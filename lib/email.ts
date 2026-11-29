@@ -305,8 +305,9 @@ export async function sendVerificationEmail(email: string, code: string) {
   const result = await postResend(
     {
       to: email,
-      subject: "Your White Glove verification code",
-      html: `<p>Your verification code is:</p><h2 style="letter-spacing:4px;">${escapeHtml(code)}</h2><p>This code expires in 30 minutes.</p>`,
+      subject: "Verify your White Glove Itineraries account",
+      html: `<div lang="en" style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#15204A"><h1 style="font-size:22px;">Welcome to White Glove Itineraries</h1><p>Enter this verification code on the sign-up screen:</p><p style="font-family:monospace;font-size:30px;font-weight:bold;letter-spacing:4px;">${escapeHtml(code)}</p><p>This code expires in 30 minutes.</p><p>Once verified, you can build or copy an itinerary and save it to your account.</p><p>If you did not request this code, you can ignore this email.</p></div>`,
+      text: `Welcome to White Glove Itineraries.\n\nYour verification code is: ${code}\nThis code expires in 30 minutes.\n\nOnce verified, you can build or copy an itinerary and save it to your account.\nIf you did not request this code, you can ignore this email.`,
     },
     email,
     "verification code",

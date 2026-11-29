@@ -130,6 +130,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     keywords: "password lock closed open account admin team finance email maps ai technical advanced referral membership collaboration group voting plus earnings partners travel essentials insurance esim transfer tours words headline footer about profile proof case study limits free account trello board duffel flight ticket search book stays flight itinerary itineraries sell private customer send pdf amazon gear blech hotplate shelf products provider providers routestack stay22 travelpayouts car rental hire compare health sandbox security csp content policy report only block allow load rule",
     children: [
       { href: "/admin/settings", label: "Overview", blurb: "All settings in one place." },
+      { href: "/admin/settings/growth", label: "Itinerary growth", blurb: "Traffic, templates and customer activity.", keywords: "conversion analytics views visitors installs referrals" },
       { href: "/admin/settings/words", label: "Words", blurb: "Headline, contact line and footer.", keywords: "headline contact line footer wording copy" },
       { href: "/admin/settings/about", label: "About", blurb: "Optional About page fields." },
       { href: "/admin/settings/limits", label: "Limits", blurb: "Trip and print limits.", keywords: "trip print limit free" },

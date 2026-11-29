@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { rateLimit, requesterKey } from "@/lib/rate-limit";
-import { trackDestinationOpen, trackPageView, trackSampleCopy, trackSearch, trackSearchSelection } from "@/lib/site-analytics";
+import { trackDestinationOpen, trackGrowthEvent, trackPageView, trackSampleCopy, trackSearch, trackSearchSelection } from "@/lib/site-analytics";
+import { isGrowthEvent, isGrowthPublicPath } from "@/lib/growth-events";
 import { recordPromotionEvent } from "@/lib/admin-content";
 
 // Longest string this endpoint will record. A real page path, search term,
@@ -31,11 +32,17 @@ export async function POST(request: NextRequest) {
   const body = { ...raw, value: clip(raw.value), id: clip(raw.id), kind: clip(raw.kind), slug: clip(raw.slug) };
   if (body.type === "page_view" || body.type === "search") {
     if (typeof body.value !== "string") return NextResponse.json({ ok: false }, { status: 400 });
-    if (body.type === "page_view") await trackPageView(body.value);
+    if (body.type === "page_view") {
+      if (isGrowthPublicPath(body.value)) await trackPageView(body.value);
+    }
     // `found` is how many results the person was actually shown. A search that
     // showed none is recorded separately — it is somebody asking for something
     // this site has never heard of.
     else await trackSearch(body.value, typeof body.found === "number" ? body.found : undefined);
+  }
+  else if (body.type === "growth_event") {
+    if (!isGrowthEvent(body.value)) return NextResponse.json({ ok: false }, { status: 400 });
+    await trackGrowthEvent(body.value);
   }
   else if (body.type === "sample_copy") {
     if (typeof raw.value !== "string" || !(await trackSampleCopy(raw.value))) {

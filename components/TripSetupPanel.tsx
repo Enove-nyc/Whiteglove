@@ -153,6 +153,7 @@ export default function TripSetupPanel({
           >
             {itin.pendingSampleDates ? "Set trip dates" : "Create trip"}
           </button>
+          {!itin.pendingSampleDates && !draft.startDate && !draft.endDate && draft.title.trim() && <button type="button" onClick={() => onApply({ title: draft.title.trim() })} className="ml-3 min-h-11 text-sm font-semibold underline">Save name for now</button>}
         </div>
       )}
 

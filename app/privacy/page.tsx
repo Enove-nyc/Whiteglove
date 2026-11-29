@@ -99,7 +99,7 @@ export default async function PrivacyPolicyPage() {
             <li><strong className="text-[var(--navy)]">Content you save</strong> — the destinations, routes, and favorites you add to your account.</li>
             {itineraries && <li><strong className="text-[var(--navy)]">Family trip content</strong> — traveler details, group messages, booking files and boarding passes you add. Trip members can read the group chat. Wallet files assigned to a traveler are available to that traveler and the organizer. Reports include the selected message for review.</li>}
             <li><strong className="text-[var(--navy)]">Searches and trip details</strong> — the cities, flights, and hotels you search for, so we can show relevant results and tools.</li>
-            <li><strong className="text-[var(--navy)]">Usage analytics</strong> — aggregate counts such as page visits and popular search terms. These are totals and are not linked to your identity.</li>
+            <li><strong className="text-[var(--navy)]">Usage analytics</strong> — aggregate counts such as page visits, popular search terms, template copies, browser sessions and traffic-source categories. A browser-storage flag helps count returning sessions without recording an identifier. These totals are not linked to your identity.</li>
             <li><strong className="text-[var(--navy)]">Cookies</strong> — a sign-in cookie that keeps you logged in, and, where enabled, a site-access cookie. We do not use advertising cookies.</li>
           </ul>
         </Section>

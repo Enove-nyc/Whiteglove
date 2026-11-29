@@ -647,6 +647,9 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
 
       {!hasDates && itineraries && (
         <section className="rounded-xl border border-[var(--gold-light)] bg-white p-4">
+          <h2 className="mb-2 font-semibold text-[var(--navy)]">Other ways to start</h2>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <Link href="/sample-itineraries" className="inline-flex min-h-11 items-center font-semibold underline">Browse itinerary templates</Link>
           {guest ? (
             <Link href="/login?next=%2Fitinerary%3Fimport%3D1" className="inline-flex min-h-11 items-center font-semibold underline">Sign in to import a booking</Link>
           ) : tab === "import" ? (
@@ -654,6 +657,8 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
           ) : (
             <button type="button" className={toolbarButton(false)} onClick={() => setTab("import")}>Import a booking</button>
           )}
+          </div>
+          {guest && <p className="mt-1 text-sm text-stone-600">Build without an account. Your draft stays in this browser until you save it.</p>}
         </section>
       )}
 

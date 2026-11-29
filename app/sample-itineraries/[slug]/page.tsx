@@ -3,6 +3,7 @@ import { searchHref } from "@/lib/travel-tabs";
 import { notFound } from "next/navigation";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
+import SampleShareButton from "@/components/SampleShareButton";
 import SampleCopyButton from "@/components/SampleCopyButton";
 import StructuredData from "@/components/StructuredData";
 import { SAMPLE_ITINERARIES, sampleBySlug } from "@/data/sample-itineraries";
@@ -51,8 +52,9 @@ export default async function SampleItineraryPage({ params }: { params: Promise<
   if (!sample) notFound();
   const { itinerary } = sample;
   const dates = Array.from(new Set(itinerary.activities.map((stop) => stop.date))).sort();
-  const stay = itinerary.lodging[0];
-  const nights = dates.length - 1;
+  const nights = Math.round((Date.parse(itinerary.endDate) - Date.parse(itinerary.startDate)) / 86_400_000);
+  const stayAreas = sample.stayAreas ?? [sample.stayArea];
+  const related = SAMPLE_ITINERARIES.filter(other => other.slug !== sample.slug && other.country === sample.country).slice(0, 3);
 
   const linkButton =
     "inline-flex min-h-11 items-center justify-center rounded-lg border border-[#D9D2C4] bg-white px-4 text-sm font-semibold text-[var(--navy)] transition hover:border-[var(--navy)]";
@@ -73,28 +75,31 @@ export default async function SampleItineraryPage({ params }: { params: Promise<
         </p>
         <h1 className="mt-3 font-[family-name:var(--font-display)] text-[clamp(2rem,6vw,3.2rem)] leading-[1.05] text-[var(--navy-deep)]">{sample.title}</h1>
         <p className="mt-3 text-base leading-7 text-stone-700">{sample.intro}</p>
+        <p className="mt-3 text-sm font-semibold text-[var(--navy)]">{dates.length} planned days · {nights} nights · Editable template</p>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <SampleCopyButton itinerary={itinerary} templatePath={`/sample-itineraries/${sample.slug}`} />
         </div>
+        <SampleShareButton path={`/sample-itineraries/${sample.slug}`} title={sample.title} />
 
         <section aria-labelledby="book-heading" className="mt-8 rounded-2xl border border-[#E6DCC8] bg-white p-5">
           <h2 id="book-heading" className="text-lg font-semibold text-[var(--navy)]">Book this trip</h2>
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
             <Link href={searchHref("flights", { to: sample.airport })} className={linkButton}>Flights to {sample.city}</Link>
-            <a href={partner("hotel", sample.slug, { destination: sample.stayArea })} target="_blank" rel="noopener sponsored" className={linkButton}>Hotels in {sample.stayArea.split(",")[0]}</a>
+            {stayAreas.map(area => <a key={area} href={partner("hotel", sample.slug, { destination: area })} target="_blank" rel="noopener sponsored" className={linkButton}>Hotels in {area.split(",")[0]}</a>)}
             <a href={partner("activity", sample.slug, { destination: sample.city })} target="_blank" rel="noopener sponsored" className={linkButton}>Tours and tickets</a>
           </div>
         </section>
 
-        {stay ? (
+        {itinerary.lodging.length > 0 && (
           <section aria-labelledby="stay-heading" className="mt-10">
             <h2 id="stay-heading" className="font-[family-name:var(--font-display)] text-2xl text-[var(--navy)]">Where to stay</h2>
-            <p className="mt-2 leading-7 text-stone-700">
-              <strong className="text-[var(--navy)]">{sample.stayArea.split(",")[0]}</strong> — {nights} {nights === 1 ? "night" : "nights"}
-            </p>
+            <ul className="mt-3 space-y-2 text-sm text-stone-700">{itinerary.lodging.map((stay, index) => {
+              const nights = Math.round((Date.parse(stay.checkOut) - Date.parse(stay.checkIn)) / 86_400_000);
+              return <li key={stay.id}><strong className="text-[var(--navy)]">{stayAreas[index] ?? stay.address ?? stay.name}</strong> — {nights} {nights === 1 ? "night" : "nights"}</li>;
+            })}</ul>
           </section>
-        ) : null}
+        )}
 
         <section aria-labelledby="days-heading" className="mt-10">
           <h2 id="days-heading" className="font-[family-name:var(--font-display)] text-2xl text-[var(--navy)]">Day by day</h2>
@@ -104,7 +109,7 @@ export default async function SampleItineraryPage({ params }: { params: Promise<
               return (
                 <li key={date} className="rounded-2xl border border-[#E6DCC8] bg-white p-5">
                   <h3 className="font-[family-name:var(--font-display)] text-xl text-[var(--navy-deep)]">
-                    Day {index + 1}{index === dates.length - 1 ? " — last morning" : ""}
+                    Day {index + 1}
                   </h3>
                   <ul className="mt-3 divide-y divide-[#EDE6D8]">
                     {day.map((stop) => (
@@ -124,7 +129,9 @@ export default async function SampleItineraryPage({ params }: { params: Promise<
           </ol>
         </section>
 
-        <div className="mt-10"><SampleCopyButton itinerary={itinerary} templatePath={`/sample-itineraries/${sample.slug}`} /></div>
+        <div className="mt-10 rounded-2xl border bg-white p-5"><h2 className="mb-3 text-lg font-semibold text-[var(--navy)]">Make this trip your own</h2><SampleCopyButton itinerary={itinerary} templatePath={`/sample-itineraries/${sample.slug}`} /></div>
+        {sample.sources && <section className="mt-8"><h2 className="font-semibold text-[var(--navy)]">Useful travel information</h2><ul className="mt-2 space-y-2 text-sm">{sample.sources.map(source => <li key={source.href}><a href={source.href} target="_blank" rel="noreferrer" className="underline">{source.label} ↗</a></li>)}</ul></section>}
+        <section className="mt-8"><h2 className="font-semibold text-[var(--navy)]">More itineraries</h2><ul className="mt-2 space-y-2 text-sm">{related.map(other => <li key={other.slug}><Link href={`/sample-itineraries/${other.slug}`} className="underline">{other.title}</Link></li>)}<li><Link href="/sample-itineraries" className="underline">Browse all itinerary templates →</Link></li></ul></section>
       </article>
       <Footer />
     </main>

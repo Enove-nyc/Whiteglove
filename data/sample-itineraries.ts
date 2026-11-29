@@ -34,6 +34,10 @@ export type SampleItinerary = {
   /** The airport to fly into, as the flight search's "To" box reads it. */
   airport: string;
   itinerary: Itinerary;
+  /** Accommodation search for every overnight base of a multi-city trip. */
+  stayAreas?: string[];
+  /** Official destination or transport guidance, not booking promises. */
+  sources?: { label: string; href: string }[];
 };
 
 type Stop = [date: string, time: string, minutes: number, name: string, address: string, coordinates: string, notes: string];
@@ -258,6 +262,75 @@ SAMPLE_ITINERARIES.push({
         .map((stop) => ({ ...stop, date: "2027-05-20" })),
     ].map((stop) => stop.name === "The London Eye" ? { ...stop, date: "2027-05-19", startTime: "15:00" } : stop),
   },
+});
+
+// Short city trips and multi-city rail holidays. Suggested times are not bookings.
+const parisBase = SAMPLE_ITINERARIES.find((sample) => sample.slug === "four-days-in-paris")!;
+SAMPLE_ITINERARIES.push({
+  slug: "three-days-in-paris", city: "Paris", country: "France", title: "3 days in Paris",
+  summary: "A first visit to Paris with the historic centre, the Louvre, the Eiffel Tower and Montmartre.",
+  intro: "A three-day city break using the Métro and short walks. Keep one major ticketed attraction per morning and leave room for cafés, gardens and a slower afternoon.",
+  stayArea: "Le Marais, Paris", airport: "Paris (CDG)",
+  sources: [{ label: "Paris tourist office – short visits", href: "https://parisjetaime.com/eng/discover-paris/paris-in-1-2-or-3-days-i126" }],
+  itinerary: { ...parisBase.itinerary, title: "3 days in Paris", endDate: "2027-05-13",
+    lodging: parisBase.itinerary.lodging.map(stay => ({ ...stay, checkOut: "2027-05-13" })),
+    activities: stops("paris-short", [
+      ["2027-05-11", "09:30", 90, "Notre-Dame and Île de la Cité", "Parvis Notre-Dame, Paris", "48.8530, 2.3499", "Start on the island and walk along the Seine."],
+      ["2027-05-11", "13:30", 120, "Latin Quarter and Luxembourg Gardens", "Jardin du Luxembourg, Paris", "48.8462, 2.3372", "An unhurried afternoon across the river."],
+      ["2027-05-12", "09:00", 180, "Louvre Museum", "Rue de Rivoli, Paris", "48.8606, 2.3376", "Choose a few galleries and check timed entry before travelling."],
+      ["2027-05-12", "14:00", 90, "Tuileries Garden", "Jardin des Tuileries, Paris", "48.8635, 2.3275", "A walk through the gardens toward Place de la Concorde."],
+      ["2027-05-12", "16:30", 120, "Eiffel Tower and Champ de Mars", "Champ de Mars, Paris", "48.8584, 2.2945", "Reserve a tower visit if wanted, or enjoy the park and views."],
+      ["2027-05-13", "09:00", 150, "Montmartre", "Place du Tertre, Paris", "48.8865, 2.3408", "A morning exploring the hill, with time to return for your bags."],
+    ]),
+  },
+});
+
+SAMPLE_ITINERARIES.push({
+  slug: "seven-days-in-italy", city: "Rome, Florence & Venice", country: "Italy", title: "7 days in Italy by train",
+  summary: "Ancient Rome, Florence’s Renaissance streets and the canals of Venice in one easy-to-customize week.",
+  intro: "Spend two nights in each city and travel between them by train. Choose accommodation near the centre, leave time for travel on transfer days, and reserve only the tickets you want.",
+  stayArea: "Rome historic centre", stayAreas: ["Rome historic centre", "Florence historic centre", "Venice Santa Lucia"], airport: "Rome (FCO)",
+  sources: [{ label: "Italy tourist office – travelling by train", href: "https://www.italia.it/en/italy/practical-information/how-to-travel-around-italy" }, { label: "Florence city break", href: "https://www.italia.it/en/tuscany/florence/things-to-do/florence-weekend-breaks" }],
+  itinerary: { title: "7 days in Italy by train", startDate: "2027-06-01", endDate: "2027-06-07", dayStartTime: "09:00", travelers: [], flights: [], lodging: [
+    { id: "italy-rome", type: "hotel", name: "Your hotel in Rome", address: "Rome historic centre", coordinates: "41.8992, 12.4731", checkIn: "2027-06-01", checkOut: "2027-06-03" },
+    { id: "italy-florence", type: "hotel", name: "Your hotel in Florence", address: "Florence historic centre", coordinates: "43.7731, 11.2560", checkIn: "2027-06-03", checkOut: "2027-06-05" },
+    { id: "italy-venice", type: "hotel", name: "Your hotel in Venice", address: "Venice Santa Lucia area", coordinates: "45.4411, 12.3212", checkIn: "2027-06-05", checkOut: "2027-06-07" },
+  ], activities: stops("italy-week", [
+    ["2027-06-01", "14:00", 90, "Piazza Navona and the Pantheon area", "Piazza Navona, Rome", "41.8992, 12.4731", "An easy first afternoon after arrival."],
+    ["2027-06-02", "09:00", 180, "Colosseum and Roman Forum", "Piazza del Colosseo, Rome", "41.8902, 12.4922", "Choose a timed ticket and allow time to walk the archaeological area."],
+    ["2027-06-02", "15:00", 120, "Jewish Quarter and the Tiber", "Via Catalana, Rome", "41.8919, 12.4776", "Walk through the historic neighborhood. Check museum and synagogue visit arrangements separately."],
+    ["2027-06-03", "09:00", 180, "Travel to Florence", "Rome Termini station", "41.9010, 12.5018", "Allow time for checkout, a train you choose and the transfer to your hotel."],
+    ["2027-06-03", "15:00", 120, "Piazza del Duomo", "Piazza del Duomo, Florence", "43.7731, 11.2560", "Explore the cathedral square and nearby historic streets."],
+    ["2027-06-04", "09:30", 150, "Uffizi Gallery", "Piazzale degli Uffizi, Florence", "43.7677, 11.2553", "Choose a timed reservation or swap for a relaxed walk."],
+    ["2027-06-04", "15:00", 120, "Ponte Vecchio and the Oltrarno", "Ponte Vecchio, Florence", "43.7680, 11.2531", "Explore the streets across the Arno."],
+    ["2027-06-05", "09:00", 240, "Travel to Venice", "Florence Santa Maria Novella station", "43.7765, 11.2470", "Plan a train to Venezia Santa Lucia, then travel to your accommodation."],
+    ["2027-06-05", "15:30", 120, "Rialto Bridge and Grand Canal", "Ponte di Rialto, Venice", "45.4380, 12.3359", "Explore the canal-side streets on foot."],
+    ["2027-06-06", "09:30", 150, "St Mark’s Square", "Piazza San Marco, Venice", "45.4340, 12.3385", "Choose the Doge’s Palace or basilica if you wish to reserve a visit."],
+    ["2027-06-06", "15:00", 120, "Cannaregio and the historic Jewish Ghetto", "Campo del Ghetto Nuovo, Venice", "45.4454, 12.3265", "A quieter neighborhood walk. Check individual museum opening days."],
+    ["2027-06-07", "09:00", 90, "Last canal walk", "Fondamenta di Cannaregio, Venice", "45.4439, 12.3226", "Leave ample time for checkout and the onward airport or rail connection."],
+  ]) },
+});
+
+SAMPLE_ITINERARIES.push({
+  slug: "five-days-in-switzerland", city: "Lucerne & Interlaken", country: "Switzerland", title: "5 days in Switzerland by train",
+  summary: "Lake Lucerne, a scenic rail journey, Interlaken and the Lauterbrunnen valley with four nights in two bases.",
+  intro: "Start from Zurich, spend two nights in Lucerne and two in Interlaken, then return to Zurich. Build flexibility into the mountain days for weather and seasonal transport.",
+  stayArea: "Lucerne old town", stayAreas: ["Lucerne old town", "Interlaken"], airport: "Zurich (ZRH)",
+  sources: [{ label: "Switzerland Tourism – Lucerne to Interlaken by train", href: "https://www.myswitzerland.com/en-ca/experiences/luzern-interlaken-express/" }, { label: "Switzerland Tourism – day trips from Interlaken", href: "https://www.myswitzerland.com/en-us/experiences/experience-tour/day-discoveries/day-discoveries-from-interlaken/" }],
+  itinerary: { title: "5 days in Switzerland by train", startDate: "2027-06-08", endDate: "2027-06-12", dayStartTime: "09:00", travelers: [], flights: [], lodging: [
+    { id: "swiss-lucerne", type: "hotel", name: "Your hotel in Lucerne", address: "Lucerne old town", coordinates: "47.0515, 8.3065", checkIn: "2027-06-08", checkOut: "2027-06-10" },
+    { id: "swiss-interlaken", type: "hotel", name: "Your hotel in Interlaken", address: "Interlaken", coordinates: "46.6863, 7.8632", checkIn: "2027-06-10", checkOut: "2027-06-12" },
+  ], activities: stops("swiss-five", [
+    ["2027-06-08", "12:00", 180, "Arrive and travel to Lucerne", "Zurich Airport", "47.4581, 8.5555", "Choose a train matching your arrival and check into your accommodation."],
+    ["2027-06-08", "16:00", 90, "Chapel Bridge and the old town", "Kapellbrücke, Lucerne", "47.0516, 8.3073", "A lakeside introduction to the city."],
+    ["2027-06-09", "09:00", 240, "Lake Lucerne excursion", "Lucerne boat landing", "47.0506, 8.3117", "Choose a lake cruise or shore walk depending on the weather and timetable."],
+    ["2027-06-09", "15:00", 90, "Lion Monument and city stroll", "Denkmalstrasse, Lucerne", "47.0583, 8.3107", "A compact afternoon within the city."],
+    ["2027-06-10", "09:30", 240, "Lucerne–Interlaken scenic rail journey", "Lucerne railway station", "47.0503, 8.3104", "Allow time for checkout, the train and arrival at your hotel."],
+    ["2027-06-10", "15:00", 120, "Höhematte and the Aare", "Höheweg, Interlaken", "46.6866, 7.8586", "An easy walk with mountain views when skies are clear."],
+    ["2027-06-11", "09:00", 240, "Lauterbrunnen valley", "Lauterbrunnen railway station", "46.5997, 7.9086", "Travel by regional train and choose a valley walk appropriate to the conditions."],
+    ["2027-06-11", "15:00", 120, "Interlaken lakeside afternoon", "Bönigen, Lake Brienz", "46.6876, 7.8931", "A flexible lakeside stop or return to town."],
+    ["2027-06-12", "09:00", 240, "Return toward Zurich", "Interlaken Ost station", "46.6905, 7.8698", "Select the connection that leaves sufficient time before your onward flight or train."],
+  ]) },
 });
 
 export function sampleBySlug(slug: string): SampleItinerary | undefined {

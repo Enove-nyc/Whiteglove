@@ -151,6 +151,7 @@ export default async function AdminSettingsPage() {
             detail="Pictures, listings and reports."
             state={stats.configured ? undefined : "Needs the private store"}
           />
+          <Card href="/admin/settings/growth" title="Itinerary growth" detail="Traffic, template use and customer activity." />
           <Card href="/admin/accounts" title="Customers" detail="Regular and Pro accounts, itinerary counts." />
           <Card href="/admin/accounts/support" title="Itinerary support" detail="Open a customer’s one-time support code." />
           <Card href="/admin/messages" title="Messages" detail="What people wrote from the site." />

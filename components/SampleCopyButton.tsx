@@ -8,7 +8,7 @@ import DateField from "@/components/DateField";
 import { GUEST_TRIP_KEY } from "@/lib/guest-trip";
 
 /**
- * "Use this itinerary" on a sample itinerary.
+ * "Customize this itinerary" on a sample itinerary.
  *
  * Signed in: the sample becomes a NEW trip on the account and opens — nothing
  * already there is touched (the trips route's "import"). Not signed in: it
@@ -54,11 +54,12 @@ export default function SampleCopyButton({ itinerary, templatePath }: { itinerar
         return;
       }
     } catch {
-      /* not signed in, or offline: keep it in this browser */
+      if (navigator.onLine) { setError("Could not reach your account. Try again before copying this itinerary."); setBusy(false); return; }
+      /* Offline: keep the copy in this browser. */
     }
     try {
       const existing = JSON.parse(window.localStorage.getItem(GUEST_TRIP_KEY) || "null") as Partial<Itinerary> | null;
-      const hasTrip = Boolean(existing && ((existing.activities?.length ?? 0) + (existing.lodging?.length ?? 0) + (existing.flights?.length ?? 0) > 0));
+      const hasTrip = Boolean(existing && (existing.startDate || existing.endDate || existing.notes?.trim() || (existing.title?.trim() && existing.title !== "My trip") || (existing.activities?.length ?? 0) + (existing.lodging?.length ?? 0) + (existing.flights?.length ?? 0) > 0));
       if (hasTrip && !window.confirm("This replaces the trip you have in this browser. Copy the sample anyway?")) {
         setBusy(false);
         return;
@@ -84,7 +85,7 @@ export default function SampleCopyButton({ itinerary, templatePath }: { itinerar
         disabled={busy}
         className="inline-flex min-h-12 items-center rounded-lg bg-[var(--navy)] px-5 text-[15px] font-semibold text-white transition hover:bg-[var(--navy-deep)] disabled:opacity-60"
       >
-        {busy ? "Copying…" : "Use this itinerary"}
+        {busy ? "Copying…" : "Customize this itinerary"}
       </button>
       {error ? <p role="alert" className="mt-2 text-sm text-red-700">{error}</p> : null}
     </div>

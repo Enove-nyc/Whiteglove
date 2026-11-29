@@ -75,9 +75,9 @@ try {
     await navigator.serviceWorker.ready;
     if (!navigator.serviceWorker.controller) await new Promise((resolve) => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
   });
-  await page.waitForLoadState('networkidle');
+  await page.waitForLoadState('domcontentloaded');
   assert.equal(documentLoads, 1, 'First worker installation must not reload the active page');
-  await page.getByRole('button', { name: 'Chat', exact: true }).click();
+  await page.getByRole('button', { name: /^Chat(?: \(unread messages\))?$/ }).click();
   await page.getByText('Meet by the entrance', { exact: true }).waitFor();
   await page.getByLabel('Message your trip group', { exact: true }).fill('See you by the entrance');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
@@ -110,7 +110,7 @@ try {
   const hotelRefresh=await (await post(two,'read',{channel:'hotels',after:hotels.messages[0].id})).json();assert.equal(hotelRefresh.unchanged,true);
   console.log('PASS: private chat channels, legacy General history, draft retention and unchanged-poll payload avoidance');
   await page.screenshot({path:'companion-results/chat-channels-mobile.png',fullPage:true});
-  await page.reload();await page.getByRole('button',{name:'Chat',exact:true}).click();
+  await page.reload();await page.getByRole('button',{name:/^Chat(?: \(unread messages\))?$/}).click();
   await page.getByRole('group',{name:'Chat channels'}).getByRole('button',{name:'Hotels & rooms',exact:true}).click();
   await page.getByText('Rooms on the same floor please',{exact:true}).waitFor();
   await page.getByRole('button', { name: 'Wallet', exact: true }).click();
@@ -118,13 +118,13 @@ try {
   await page.getByRole('button', { name: 'boarding-pass.pdf' }).waitFor();
   await page.getByText('Saved on this device. You can open it without a connection.', { exact: true }).waitFor();
   await page.reload();
-  await page.waitForLoadState('networkidle');
+  await page.waitForLoadState('domcontentloaded');
   await page.getByRole('button', { name: 'Wallet', exact: true }).click();
   await page.getByRole('button', { name: 'boarding-pass.pdf' }).waitFor();
   const secondPage = await two.newPage();
   await secondPage.goto(`${base}/i/${code}/app`);
   await secondPage.getByRole('button', { name: 'Wallet', exact: true }).click();
-  await secondPage.getByText('No personal documents saved for this trip yet.', { exact: true }).waitFor();
+  await secondPage.getByText('Nothing saved yet.', { exact: true }).waitFor();
   assert.equal(await secondPage.getByRole('button', { name: 'boarding-pass.pdf' }).count(), 0);
   await one.setOffline(true);
   await page.getByRole('button', { name: 'boarding-pass.pdf' }).click();
@@ -147,8 +147,8 @@ try {
   console.log('PASS: mobile group chat, wallet persistence, private device files, offline file bytes, removal and viewport fit');
 
   const samplePage = await one.newPage();
-  await samplePage.goto(`${base}/app/preview`);
-  await samplePage.getByRole('button', { name: 'Chat', exact: true }).click();
+  await samplePage.goto(`${base}/i/12345678/app`);
+  await samplePage.getByRole('button', { name: /^Chat(?: \(unread messages\))?$/ }).click();
   await samplePage.getByRole('region', { name: 'Sample trip group chat' }).waitFor();
   assert.equal(await samplePage.getByRole('button', { name: 'Advisor', exact: true }).count(), 0);
   await samplePage.screenshot({ path: 'companion-results/sample-group-chat-mobile.png', fullPage: true });
@@ -188,10 +188,10 @@ try {
   tabletPage.on('pageerror', (error) => errors.push(error.message));
   const affiliateRequests = [];
   tabletPage.on('request', (request) => { if (new URL(request.url()).hostname.endsWith('emrldco.com')) affiliateRequests.push(request.url()); });
-  await tabletPage.goto(`${base}/app/preview`);
+  await tabletPage.goto(`${base}/i/12345678/app`);
   for (const viewport of [{ width: 768, height: 1024 }, { width: 1024, height: 768 }]) {
     await tabletPage.setViewportSize(viewport);
-    for (const tab of ['Chat', 'Wallet', 'You', 'Trip']) {
+    for (const tab of ['Chat', 'Wallet', 'Updates', 'Itinerary']) {
       await tabletPage.getByRole('button', { name: tab, exact: true }).click();
       if (tab === 'Chat') await tabletPage.getByRole('region', { name: 'Sample trip group chat' }).waitFor();
     }
@@ -199,7 +199,7 @@ try {
     await tabletPage.screenshot({ path: `companion-results/tablet-${viewport.width}.png`, fullPage: true });
   }
   await tabletPage.goto(`${base}/app?enter=1`);
-  await tabletPage.getByRole('textbox', { name: 'Trip code', exact: true }).waitFor();
+  await tabletPage.getByRole('textbox', { name: 'Trip code or link', exact: true }).waitFor();
   assert.deepEqual(affiliateRequests, [], 'Private companion routes must not load affiliate scripts');
   await tablet.close();
   console.log('PASS: installed tablet portrait/landscape tabs, code entry and private route scripts');

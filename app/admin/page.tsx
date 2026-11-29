@@ -133,6 +133,7 @@ export default async function AdminHome() {
     { href: "/admin/accounts/support", title: "Itinerary support", detail: "Open a customer’s one-time support code." },
     { href: "/admin/messages", title: "Messages", detail: "What people wrote in." },
     { href: "/admin/settings/connections", title: "Connections", detail: "Email and service status." },
+    { href: "/admin/settings/growth", title: "Growth", detail: "Traffic, templates and customer activity." },
     { href: "/admin/settings/earnings", title: "Earnings", detail: "Partners and placements." },
     { href: "/admin/settings", title: "Settings", detail: "Website access and advanced tools." },
   ].filter((action) => may(action.href));
