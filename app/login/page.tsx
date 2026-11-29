@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { describeProblem, googleConfig } from "@/lib/google-signin";
 import Footer from "@/components/Footer";
 import LoginForm from "@/components/LoginForm";
@@ -39,10 +40,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   // logo back into the app) so it isn't a one-tap exit to marketing. Kosher is
   // unaffected. The logo follows where they were headed.
   const itineraries = (await currentBrand()) === "itineraries";
+  const travelerLogin = itineraries && (backPath === "/app" || /^\/(i|t)\/[^/]+\/app$/.test(backPath));
   const appHome = backPath.startsWith("/advisor") ? "/advisor" : "/app";
   return (
     <main className="flex min-h-screen flex-col bg-[var(--cream)]">
-      <Navbar minimal={itineraries} homeHref={itineraries ? appHome : undefined} />
+      {travelerLogin ? <header className="border-b border-slate-200 bg-white px-4 pt-[env(safe-area-inset-top)]"><div className="mx-auto flex min-h-16 max-w-lg items-center gap-3"><Link href="/app?enter=1" className="min-h-11 content-center text-sm font-semibold">‹ Trips</Link><span className="flex-1 text-center text-base font-bold">White Glove Itineraries</span><span className="w-14" /></div></header> : <Navbar minimal={itineraries} homeHref={itineraries ? appHome : undefined} />}
       {/*
         THE FORM COMES FIRST, and on a phone that is the whole point.
         Side by side on a wide screen the order does not matter — the pitch is
@@ -58,8 +60,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         puts the pitch back on the left on a wide screen, where the two-column
         layout is unchanged.
       */}
-      <section className={itineraries ? "mx-auto max-w-md px-5 py-10 sm:py-16" : "mx-auto grid max-w-7xl gap-10 px-5 py-14 sm:px-8 sm:py-20 lg:grid-cols-[.9fr_1.1fr] lg:items-center"}>
-        <div className="wg-card border border-[var(--gold-light)] bg-[#FAF8F3] p-6 sm:p-10 lg:col-start-2 lg:row-start-1">
+      <section className={itineraries ? "mx-auto w-full max-w-md px-5 py-6 sm:py-12" : "mx-auto grid max-w-7xl gap-10 px-5 py-14 sm:px-8 sm:py-20 lg:grid-cols-[.9fr_1.1fr] lg:items-center"}>
+        <div className={travelerLogin ? "rounded-2xl border border-slate-200 bg-white p-5" : "wg-card border border-[var(--gold-light)] bg-[#FAF8F3] p-6 sm:p-10 lg:col-start-2 lg:row-start-1"}>
           {/* White Glove Itineraries: just "Log in" and the form (owner, 22 November 2026: "the least wording possible"). */}
           {!itineraries && <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--gold-ink)]">Log in</p>}
           <h1 id="login-title" className={`${itineraries ? "" : "mt-3 "}font-[family-name:var(--font-display)] text-3xl leading-tight text-[var(--navy)] sm:text-4xl`}>{itineraries ? "Log in" : "Your personal travel book."}</h1>
@@ -111,7 +113,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </div>
         </div>}
       </section>
-      <Footer minimal={itineraries} />
+      {!travelerLogin && <Footer minimal={itineraries} />}
     </main>
   );
 }

@@ -3,7 +3,6 @@
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
-import { Icon } from "@/components/icons/Icon";
 
 const TravelAssistantBox = dynamic(() => import("@/components/TravelAssistantBox"));
 const OpenAssistant = createContext<(question?: string) => boolean>(() => false);
@@ -16,8 +15,7 @@ export default function TravelAssistantPopup({ children }: { children: ReactNode
   const pathname = usePathname();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [request, setRequest] = useState<{ id: number; path: string; question: string }>();
-  const inApp = pathname === "/app" || /^\/(i|t)\/[^/]+\/app\/?$/.test(pathname);
-  const inTrip = inApp && pathname !== "/app";
+
 
   function open(question = "") {
     const dialog = dialogRef.current;
@@ -34,18 +32,6 @@ export default function TravelAssistantPopup({ children }: { children: ReactNode
   return (
     <OpenAssistant.Provider value={open}>
       {children}
-      {inApp && (
-        <button
-          type="button"
-          aria-label="Ask the AI travel assistant"
-          aria-haspopup="dialog"
-          title="Ask AI"
-          onClick={() => open()}
-          className={`fixed right-4 z-[var(--wg-z-popover)] grid size-11 place-items-center rounded-full border border-[var(--gold-light)] bg-[var(--navy)] text-white shadow-lg hover:bg-[var(--navy-deep)] ${inTrip ? "bottom-[calc(4.75rem+env(safe-area-inset-bottom))]" : "bottom-[calc(1rem+env(safe-area-inset-bottom))]"}`}
-        >
-          <Icon name="sparkle" className="h-5 w-5" />
-        </button>
-      )}
       <dialog
         key={pathname}
         ref={dialogRef}

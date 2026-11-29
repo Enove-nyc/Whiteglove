@@ -39,6 +39,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import PersonalTravelWallet from "@/components/companion/PersonalTravelWallet";
 import TripGroupChat from "@/components/companion/TripGroupChat";
+import { FamilyTripShell, FamilySchedule, FamilyAccount } from "@/components/companion/FamilyTripShell";
 import {
   COMPANION_DEMO_TRIP,
   COMPANION_KIND,
@@ -1572,7 +1573,7 @@ export default function CompanionApp({
   const actHasDirections = Boolean(act.place) && act.kind !== "travel";
 
   // ── shared bits of style ────────────────────────────────────────────────
-  const serif = "Georgia,'Times New Roman',serif";
+  const serif = familyNavigation ? "Inter,system-ui,sans-serif" : "Georgia,'Times New Roman',serif";
   const kicker = (color: string): CSSProperties => ({
     font: `600 10.5px/1 Inter,sans-serif`,
     letterSpacing: ".13em",
@@ -2545,6 +2546,24 @@ export default function CompanionApp({
   else if (st.screen === "wallet") body = walletScreen;
   else if (st.screen === "profile") body = profileScreen;
   else if (st.screen === "pay") body = payScreen;
+
+  // The traveler-facing application has its own navigation and viewport.
+  // The organizer/advisor and marketing showcase retain their existing layout.
+  if (familyNavigation) {
+    const selectDay = (day: number) => {
+      setSt((state) => ({ ...state, screen: "home", selDay: day, prev: null }));
+    };
+    const schedule = <FamilySchedule title={trip.tripTitle} dates={trip.tripDates} days={days} selected={curDay} today={todayIdx}
+      isToday={selIsToday} items={items} next={nextIdx} current={nowIdx} timeZone={tripTimeZone} finished={trip.tripFinished}
+      preview={travelerPreview} select={selectDay} open={openActivity} actions={eventActions}
+      extras={trip.payment && trip.payment.remainingCents > 0 ? <button type="button" onClick={() => go("pay")} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white font-semibold">View trip balance</button> : null} />;
+    const account = <FamilyAccount name={travelerName} preview={travelerPreview} signedIn={travelerInvite}
+      onWallet={() => go("wallet")} onUpdates={() => go("alerts")} />;
+    const familyBody = st.screen === "home" || st.screen === "day" ? schedule : st.screen === "profile" ? account : body;
+    return <><style>{COMPANION_CSS}</style><FamilyTripShell screen={st.screen} title={titles[st.screen]} tripTitle={trip.tripTitle}
+      preview={travelerPreview} offline={offline} unread={unread} updates={unreadAlerts.length > 0} go={go} back={back}
+      scrollRef={screenScroll} hideTabs={composerUp && st.screen === "messages"} notice={topNotice}> {familyBody}</FamilyTripShell></>;
+  }
 
   // The advisor's Messages tab is a root tab, reached from the bottom pill, and
   // its inbox carries its own back arrow (an open thread → the conversation
