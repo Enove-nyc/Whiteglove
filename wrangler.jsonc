@@ -33,6 +33,10 @@
       "service": "whiteglove"
     }
   ],
+  "durable_objects": {
+    "bindings": [{ "name": "ACCOUNT_PASSWORD_DERIVATION", "class_name": "AccountPasswordDerivation" }]
+  },
+  "migrations": [{ "tag": "account-password-derivation-v1", "new_sqlite_classes": ["AccountPasswordDerivation"] }],
   "r2_buckets": [
     { "binding": "MEDIA", "bucket_name": "whiteglove-media" },
     { "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "whiteglove-cache" }
