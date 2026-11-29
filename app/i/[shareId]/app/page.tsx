@@ -8,6 +8,7 @@ import { emptyItinerary } from "@/data/itinerary";
 import { SAMPLE_ITINERARY, SAMPLE_TRIP_CODE } from "@/data/sample-itinerary";
 import { buildCompanionFromItinerary } from "@/lib/companion-build";
 import { pageMetadata } from "@/lib/seo";
+import { tripTimeZone } from "@/lib/trip-timezone";
 import { currentBrand } from "@/lib/site-brand";
 
 export async function generateMetadata() {
@@ -27,15 +28,17 @@ export default async function SharedAppPage({ params }: { params: Promise<{ shar
     redirect(`/i/${encodeURIComponent(shareId)}`);
   }
   await noteShareOpened(shareId, shared.ownerEmail);
-  const trip = await buildCompanionFromItinerary({ ...emptyItinerary(), ...shared.itinerary }, {
-    today: new Date().toISOString().slice(0, 10),
+  const itinerary = { ...emptyItinerary(), ...shared.itinerary };
+  const timeZone = tripTimeZone(itinerary);
+  const trip = await buildCompanionFromItinerary(itinerary, {
+    today: new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()),
     kosher: (await currentBrand()) === "kosher",
   });
   if (!trip) redirect(`/i/${encodeURIComponent(shareId)}`);
   if (shared.tripId) trip.liveAlerts = await getTripAlerts(shared.ownerEmail, shared.tripId).catch(() => []);
   return <main>
     <ClientCodeMemory path={`/i/${shareId}/app`} />
-    <CompanionApp trip={trip} travelerGroupCode={shareId} pictures={tripPictureUrls(sharedTripPictures(shared.itinerary), shareId)} personalWalletKey={`trip:${shareId}`} calendarHref={`/i/${encodeURIComponent(shareId)}/calendar`} />
+    <CompanionApp trip={trip} travelerGroupCode={shareId} tripTimeZone={timeZone} syncedAt={new Date().toISOString()} pictures={tripPictureUrls(sharedTripPictures(shared.itinerary), shareId)} personalWalletKey={`trip:${shareId}`} calendarHref={`/i/${encodeURIComponent(shareId)}/calendar`} />
   </main>;
 }
 

@@ -49,9 +49,11 @@ export default function PersonalTravelWallet({ tripKey }: { tripKey: string }) {
   const inputId = useId();
   const [scope, setScope] = useState("");
   const [ready, setReady] = useState(false);
+  const [reload, setReload] = useState(0);
   const [documents, setDocuments] = useState<PersonalTravelDocument[]>([]);
   const [kind, setKind] = useState("Boarding pass");
   const [busy, setBusy] = useState(false);
+  const [syncing, setSyncing] = useState(!tripKey.startsWith("sample:"));
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [preview, setPreview] = useState<PersonalTravelDocument | null>(null);
@@ -66,6 +68,7 @@ export default function PersonalTravelWallet({ tripKey }: { tripKey: string }) {
       if (!active) return;
       setScope(key); setDocuments(rows); setReady(true);
       if (sample) return;
+      setSyncing(true);
       try {
         const response = await fetch(`/api/account/wallet?scope=${key}`, { cache: "no-store" });
         const account = await response.json() as AccountWallet;
@@ -75,9 +78,15 @@ export default function PersonalTravelWallet({ tripKey }: { tripKey: string }) {
         const synced = await syncWithAccount(key, rows, account.files ?? []);
         if (active) setDocuments(synced);
       } catch { /* the device copy still works */ }
-    }).catch(() => { if (active) { setReady(true); setError("This device’s wallet could not be opened. Try again with device storage enabled."); } });
+      finally { if (active) setSyncing(false); }
+    }).catch(() => { if (active) { setReady(true); setSyncing(false); setError("This device’s wallet could not be opened. Try again with device storage enabled."); } });
     return () => { active = false; };
-  }, [tripKey, sample]);
+  }, [tripKey, sample, reload]);
+  useEffect(() => {
+    const reconnect = () => { if (!busy && !syncing) setReload((value) => value + 1); };
+    window.addEventListener("online", reconnect);
+    return () => window.removeEventListener("online", reconnect);
+  }, [busy, syncing]);
 
   async function add(file: File) {
     setBusy(true); setError(""); setNotice("");
@@ -86,7 +95,7 @@ export default function PersonalTravelWallet({ tripKey }: { tripKey: string }) {
       await savePersonalDocument(document);
       setDocuments((rows) => [document, ...rows]);
       if (mode === "account") {
-        try { await uploadToAccount(document); document.synced = true; await savePersonalDocument(document); }
+        try { await uploadToAccount(document); document.synced = true; await savePersonalDocument(document); setDocuments((rows) => rows.map((row) => row.id === document.id ? { ...document } : row)); }
         catch (problem) { setNotice(`Saved on this device. ${problem instanceof Error ? problem.message : "It was not saved to your account."}`); return; }
       }
       if (file.type === "application/pdf") {
@@ -109,25 +118,25 @@ export default function PersonalTravelWallet({ tripKey }: { tripKey: string }) {
     finally { setBusy(false); }
   }
   return <section aria-labelledby={`${inputId}-heading`} className="rounded-2xl border border-stone-200 bg-white p-4 text-[#15204A]">
-    <h2 id={`${inputId}-heading`} className="text-lg font-semibold">Your personal wallet</h2>
+    <div className="flex flex-wrap items-center justify-between gap-2"><h2 id={`${inputId}-heading`} className="text-lg font-semibold">Your personal wallet</h2>{!sample && <button type="button" disabled={busy || syncing || !ready} onClick={() => { setSyncing(true); setReload((value) => value + 1); }} className="min-h-11 text-sm font-semibold underline">Refresh</button>}</div>
     <p className="mt-2 text-sm leading-6 text-stone-600">{mode === "account"
-      ? "Boarding passes, confirmations and tickets. Private to you, offline on this phone and saved to your account."
-      : "Boarding passes, confirmations and tickets. Private to you, kept on this phone only."}</p>
+      ? "Boarding passes, confirmations and tickets. Private to you. Files are kept offline on this device and can sync to your account."
+      : "Boarding passes, confirmations and tickets. Private to you, kept on this device."}</p>
     {mode === "signed-out" ? <p className="mt-2 text-sm leading-6 text-stone-600"><a href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/app" : window.location.pathname)}`} className="font-semibold underline underline-offset-4">Log in</a> to save them to your account.</p> : null}
     <label htmlFor={`${inputId}-kind`} className="mt-4 block text-sm font-semibold">Document type</label>
     <select id={`${inputId}-kind`} value={kind} onChange={(event) => setKind(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-stone-300 bg-white px-3">
       {["Boarding pass", "Hotel confirmation", "Entry ticket", "Other travel document"].map((label) => <option key={label}>{label}</option>)}
     </select>
     <label htmlFor={inputId} className="mt-3 block text-sm font-semibold">Add a PDF or photo · up to 15 MB</label>
-    <input id={inputId} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" disabled={busy || !scope} className="mt-2 min-h-11 w-full min-w-0 text-sm file:mr-3 file:min-h-11 file:rounded-xl file:border-0 file:bg-[#15204A] file:px-4 file:text-white" onChange={(event) => {
+    <input id={inputId} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" disabled={busy || syncing || !scope} className="mt-2 min-h-11 w-full min-w-0 text-sm file:mr-3 file:min-h-11 file:rounded-xl file:border-0 file:bg-[#15204A] file:px-4 file:text-white" onChange={(event) => {
       const file = event.target.files?.[0]; event.target.value = ""; if (file) void add(file);
     }} />
-    <p role="status" className="mt-2 text-sm leading-6">{busy ? "Saving changes…" : notice}</p>
+    <p role="status" className="mt-2 text-sm leading-6">{busy ? "Saving changes…" : syncing ? "Checking your wallet…" : notice}</p>
     {error ? <p role="alert" className="mt-2 text-sm text-red-800">{error}</p> : null}
     {documents.length ? <ul className="mt-3 divide-y divide-stone-200">{documents.map((document) => <li key={document.id} className="py-3">
-      <p className="text-xs font-semibold text-stone-600">{document.kind}</p>
-      <div className="flex flex-wrap items-center justify-between gap-2 break-all"><button type="button" onClick={() => setPreview(document)} className="inline-flex min-h-11 items-center text-left font-semibold underline underline-offset-4">{document.name}</button><button type="button" disabled={busy} onClick={() => setRemoveId(document.id)} className="min-h-11 px-2 text-sm underline">Remove</button></div>
-      {removeId === document.id ? <div className="mt-2 rounded-xl bg-stone-50 p-3 text-sm"><p>Remove this file from your wallet?</p><div className="mt-1 flex gap-4"><button type="button" disabled={busy} onClick={() => void remove(document.id)} className="min-h-11 font-semibold text-red-800">Remove file</button><button type="button" onClick={() => setRemoveId(null)} className="min-h-11">Keep it</button></div></div> : null}
+      <p className="text-xs font-semibold text-stone-600">{document.kind} · {document.synced ? "Saved to account" : "On this device"} · Available offline</p>
+      <div className="flex flex-wrap items-center justify-between gap-2 break-all"><button type="button" onClick={() => setPreview(document)} className="inline-flex min-h-11 items-center text-left font-semibold underline underline-offset-4">{document.name}</button><button type="button" disabled={busy || syncing} onClick={() => setRemoveId(document.id)} className="min-h-11 px-2 text-sm underline">Remove</button></div>
+      {removeId === document.id ? <div className="mt-2 rounded-xl bg-stone-50 p-3 text-sm"><p>Remove this file from your wallet?</p><div className="mt-1 flex gap-4"><button type="button" disabled={busy || syncing} onClick={() => void remove(document.id)} className="min-h-11 font-semibold text-red-800">Remove file</button><button type="button" onClick={() => setRemoveId(null)} className="min-h-11">Keep it</button></div></div> : null}
     </li>)}</ul> : ready ? <p className="mt-2 text-sm text-stone-600">{error ? "" : "Nothing saved yet."}</p> : <p role="status" className="mt-2 text-sm text-stone-600">Opening your wallet…</p>}
     {preview ? <TravelDocumentPreview key={preview.id} document={preview} onClose={() => setPreview(null)} /> : null}
   </section>;

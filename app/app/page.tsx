@@ -37,7 +37,7 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
         {remembered && !rememberedTrip && <ClientCodeMemory path={null} />}
         <div className="mx-auto max-w-5xl">
           <h1 className="font-[family-name:var(--font-display)] text-4xl sm:text-5xl">Open your trip</h1>
-          <p className="mt-3 text-base text-stone-700">Open the invitation from your trip organizer to see the itinerary, group chat, and your tickets.</p>
+          <p className="mt-3 text-base text-stone-700">Open your invitation to see your daily itinerary, chat, travel wallet and updates.</p>
           {itineraries && process.env.NEXT_PUBLIC_ITINERARIES_PLAY_STORE_AVAILABLE === "1" && (
             <a href="https://play.google.com/store/apps/details?id=com.whitegloveitineraries.family" className="mt-3 inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Get it on Google Play</a>
           )}
@@ -70,6 +70,7 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
                 </>
               ) : null}
             </section>
+            {itineraries && <details className="rounded-2xl border border-stone-200 bg-white p-5 text-sm"><summary className="min-h-11 cursor-pointer font-semibold">Use White Glove on your phone</summary><p className="mt-2 leading-6 text-stone-600">On iPhone or iPad, open in Safari and use Share → Add to Home Screen. On Android, use the browser menu to install the app when available. You can always open a trip link in your browser.</p></details>}
             {itineraries && <Link href={`/i/${SAMPLE_TRIP_CODE}/app`} className="inline-flex min-h-11 items-center self-start font-semibold underline">Try a sample</Link>}
           </div>
         </div>

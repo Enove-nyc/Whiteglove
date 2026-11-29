@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { currentBrand } from "@/lib/site-brand";
 
-// Itineraries opens in the browser from an invitation. The Android app is distributed through Google Play.
+// Invitations open in the browser; users may also install the companion on their Home Screen.
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const brand = await currentBrand();
   const itineraries = brand === "itineraries";
@@ -13,7 +13,7 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
       : "Kosher food, destinations, shuls and practical travel information while you travel.",
     ...(itineraries ? { id: "/" } : {}),
     start_url: itineraries ? "/app" : "/travel",
-    display: itineraries ? "browser" : "standalone",
+    display: "standalone",
     background_color: "#15204A",
     theme_color: "#15204A",
     orientation: "portrait",
