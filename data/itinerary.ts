@@ -237,6 +237,8 @@ export type DayAdjustment = {
 
 export type Itinerary = {
   title: string;
+  /** Placeholder dates for a copied sample awaiting the traveller’s dates. */
+  pendingSampleDates?: { start: string; end: string; stopIds: string[]; stayIds: string[]; flightIds: string[] };
   coverPhoto?: ItinAttachment;
   /** Superseded by `travelers`; kept so older saved trips still read. */
   travelerName?: string;

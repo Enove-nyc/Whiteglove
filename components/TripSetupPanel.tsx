@@ -7,6 +7,7 @@ import { vacationDestinations } from "@/data/vacation-destinations";
 import { answersAreFresh, describeAnswered, hasAnswers, plannerSeed, readAnswers, summarize, TRIP_PLAN_KEY, type TripPlanAnswers } from "@/lib/trip-plan";
 import { destinationForTrip, setupProgress, setupSteps, tripIsUntouched, type TripTemplate } from "@/lib/trip-setup";
 import { destinationHref } from "@/lib/vacation-ideas";
+import { applySampleDates } from "@/data/sample-itineraries";
 import DateField from "@/components/DateField";
 import { correctedEnd, earliestEnd } from "@/lib/date-range";
 
@@ -129,7 +130,7 @@ export default function TripSetupPanel({
 
       {!datesDone && (
         <div className="mt-5 rounded-xl border-2 border-[var(--navy)] bg-white p-5">
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--gold-ink)]">Start here</p>
+          <h3 className="text-lg font-semibold text-[var(--navy)]">{itin.pendingSampleDates ? "Choose dates for this itinerary" : "Start with your trip dates"}</h3>
           <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
             <label className="block">
               <span className={startCaption}>Trip name</span>
@@ -137,7 +138,7 @@ export default function TripSetupPanel({
             </label>
             <label className="block">
               <span className={startCaption}>First day</span>
-              <DateField ariaLabel="Trip start date" className={startInput} value={draft.startDate} onChange={(startDate) => setDraft((d) => ({ ...d, startDate, endDate: correctedEnd(startDate, d.endDate) }))} />
+              <DateField ariaLabel="Trip start date" className={startInput} value={draft.startDate} onChange={(startDate) => setDraft((d) => ({ ...d, startDate, endDate: itin.pendingSampleDates && startDate ? applySampleDates(itin, startDate).endDate : correctedEnd(startDate, d.endDate) }))} />
             </label>
             <label className="block">
               <span className={startCaption}>Last day</span>
@@ -150,7 +151,7 @@ export default function TripSetupPanel({
             onClick={() => onApply({ title: draft.title.trim() || itin.title, startDate: draft.startDate, endDate: draft.endDate })}
             className="mt-4 inline-flex min-h-11 items-center rounded-md border border-[var(--navy)] bg-[var(--navy)] px-6 text-xs font-bold uppercase tracking-[0.1em] text-white transition hover:border-[var(--gold)] hover:bg-[var(--gold)] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Create trip
+            {itin.pendingSampleDates ? "Set trip dates" : "Create trip"}
           </button>
         </div>
       )}

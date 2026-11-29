@@ -22,6 +22,8 @@ import SendToClientPanel from "@/components/SendToClientPanel";
 import ShareItineraryPanel from "@/components/ShareItineraryPanel";
 import TripProgressStrip, { useDeviceClock } from "@/components/TripProgressStrip";
 import { createItinerarySaveQueue, type SaveState } from "@/lib/itinerary-save-queue";
+import { applySampleDates } from "@/data/sample-itineraries";
+import TripPlacesMap from "@/components/TripPlacesMap";
 import TripSetupPanel from "@/components/TripSetupPanel";
 import type { Crossing } from "@/lib/border-crossings";
 import DayProgress from "@/components/DayProgress";
@@ -580,7 +582,6 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
   return (
     <GuestContext.Provider value={guest}>
     <div className="space-y-5">
-      {!guest && tripId && <ShareTripWithSupport key={tripId} tripId={tripId} />}
       {/* Back to the index — the planner is a CRM now, one itinerary at a time.
           Always here in edit mode: even with a single itinerary it is the way
           to the list, where a new one is started and the others are managed. */}
@@ -592,7 +593,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
       >
         ← Back to all itineraries
       </button>}
-      <div id="itinerary-save-status" role="status" aria-live="polite" className="sticky top-16 z-30 flex flex-wrap items-center gap-3 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--surface)] px-4 py-3 text-sm">
+      <div id="itinerary-save-status" role="status" aria-live="polite" className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--surface)] px-4 py-3 text-sm">
         <span className="mr-auto font-semibold text-[var(--navy)]">{itin.title?.trim() || "Your trip"}{itin.startDate ? " · " + tripBarDates({ startDate: itin.startDate, endDate: itin.endDate }) : ""} · Editing</span>
         {guest && <Link href="/login?next=%2Fitinerary" className="font-semibold underline">Sign in to save this browser draft</Link>}
         {draftStatus && <span>{draftStatus}</span>}
@@ -638,7 +639,8 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
         templates={templates}
         signedIn={guest ? false : viewer === null ? null : Boolean(viewer.signedIn)}
         onApply={(patch, template) => {
-          const base = { ...itin, ...patch };
+          const scheduled = patch.startDate && itin.pendingSampleDates ? applySampleDates(itin, patch.startDate) : itin;
+          const base = { ...scheduled, ...patch };
           persist(template ? applyTemplate(base, template, uid) : base);
         }}
       />
@@ -718,11 +720,11 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
           </div>
         </details>
         <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[var(--gold-light)] pt-4">
-          <span className={`${caption} mr-1`}>Add to trip</span>
-          <button type="button" onClick={() => { setEditingFlightId(null); setTab(tab === "flight" ? null : "flight"); }} className={toolbarButton(nextSetup === "flights")}>Flight</button>
-          <button type="button" onClick={() => { setEditingLodgingId(null); setTab(tab === "hotel" ? null : "hotel"); }} className={toolbarButton(nextSetup === "stay")}>Hotel</button>
-          <button type="button" onClick={() => setTab(tab === "activity" ? null : "activity")} className={toolbarButton(nextSetup === "stops")}>Stop</button>
-          {!guest && <button type="button" onClick={() => setTab(tab === "import" ? null : "import")} className={toolbarButton(false)}>Smart Import</button>}
+          <h2 className="w-full text-sm font-semibold text-[var(--navy)]">Add to your itinerary</h2>
+          <button type="button" onClick={() => { setEditingFlightId(null); setTab(tab === "flight" ? null : "flight"); }} className={toolbarButton(nextSetup === "flights")}>Add flight</button>
+          <button type="button" onClick={() => { setEditingLodgingId(null); setTab(tab === "hotel" ? null : "hotel"); }} className={toolbarButton(nextSetup === "stay")}>Add hotel</button>
+          <button type="button" onClick={() => setTab(tab === "activity" ? null : "activity")} className={toolbarButton(nextSetup === "stops")}>Add activity</button>
+          {!guest && <button type="button" onClick={() => setTab(tab === "import" ? null : "import")} className={toolbarButton(false)}>Import booking</button>}
           {/* Only once there are stops to arrange: on an empty trip it used to
               answer "Route planned." with nothing to plan. */}
           {itin.activities.length > 0 && <button type="button" onClick={planMyRoute} disabled={planning} className={`ml-auto ${toolbarButton(unscheduled.length > 0)} disabled:opacity-60`}>{planning ? "Planning…" : "Plan my route"}</button>}
@@ -865,6 +867,19 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
             </details>
           )}
 
+          {itineraries && <TripPlacesMap itinerary={itin} days={days} />}
+          {itineraries && view === "days" && days.length > 1 && (
+            <nav aria-label="Jump to a trip day" className="flex gap-2 overflow-x-auto pb-2">
+              {days.map((day) => (
+                <a key={day.date} href={`#trip-day-${day.date}`} onClick={() => {
+                  const element = document.getElementById(`trip-day-${day.date}`);
+                  if (element instanceof HTMLDetailsElement) element.open = true;
+                }} className="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-[var(--gold-light)] bg-white px-3 text-sm font-semibold text-[var(--navy)]">
+                  Day {day.index + 1}
+                </a>
+              ))}
+            </nav>
+          )}
           {view === "calendar" ? (
             <CalendarView days={days} />
           ) : (
@@ -989,6 +1004,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
       )}
 
 
+      {!guest && tripId && <ShareTripWithSupport key={tripId} tripId={tripId} />}
     </div>
     </GuestContext.Provider>
   );
@@ -1365,7 +1381,7 @@ function DayCard({ day, isToday, defaultOpen, adjustments, zmanim, onRecordAdjus
   return (
     <details
       id={`trip-day-${day.date}`}
-      className={`group overflow-hidden rounded-2xl border shadow-[0_8px_24px_rgba(23,45,82,.045)] ${
+      className={`group scroll-mt-24 overflow-hidden rounded-2xl border shadow-[0_8px_24px_rgba(23,45,82,.045)] ${
         isToday ? "border-[var(--gold)] bg-[#FAF8F3] ring-1 ring-[var(--gold-light)]" : "border-[var(--gold-light)] bg-[#FAF8F3]"
       }`}
       open={expanded}

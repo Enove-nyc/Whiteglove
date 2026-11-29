@@ -145,6 +145,21 @@ describe("public sample itineraries", () => {
     assert.equal(moved.lodging[0].checkOut, "2030-01-13");
     assert.ok(moved.activities.every((stop) => stop.date >= "2030-01-10" && stop.date <= "2030-01-13"));
   });
+  it("keeps the original daily arrangement when dates are chosen later", async () => {
+    const { SAMPLE_ITINERARIES, undatedSample, applySampleDates } = await import("@/data/sample-itineraries");
+    const original = SAMPLE_ITINERARIES[0].itinerary;
+    const draft = undatedSample(original);
+    assert.equal(draft.startDate, "");
+    const imported = { id: "import-confirmation", date: "2030-01-11", name: "My reservation" };
+    const result = applySampleDates({ ...draft, activities: [...draft.activities, imported] }, "2030-01-10");
+    assert.equal(result.startDate, "2030-01-10");
+    assert.equal(result.endDate, "2030-01-13");
+    assert.equal(result.activities[0].date, "2030-01-10");
+    assert.deepEqual(result.activities.at(-1), imported);
+    assert.equal(result.pendingSampleDates, undefined);
+    assert.equal(result.lodging[0].checkIn, "2030-01-10");
+  });
+
 });
 
 describe("booked already? the confirmation fills the trip", () => {

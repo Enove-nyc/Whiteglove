@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Itinerary } from "@/data/itinerary";
-import { shiftItinerary } from "@/data/sample-itineraries";
+import { shiftItinerary, undatedSample } from "@/data/sample-itineraries";
+import DateField from "@/components/DateField";
 import { GUEST_TRIP_KEY } from "@/lib/guest-trip";
 
 /**
@@ -14,7 +15,7 @@ import { GUEST_TRIP_KEY } from "@/lib/guest-trip";
  * becomes the trip kept in this browser, the same place the guest planner keeps
  * its own, and the visitor is asked first if that would replace one.
  *
- * A start date shifts the whole sample. An empty date leaves the plans unscheduled.
+ * A start date shifts the whole sample. An empty date keeps its day order until dates are chosen.
  */
 export default function SampleCopyButton({ itinerary, templatePath }: { itinerary: Itinerary; templatePath: string }) {
   const router = useRouter();
@@ -35,14 +36,7 @@ export default function SampleCopyButton({ itinerary, templatePath }: { itinerar
   async function copy() {
     setBusy(true);
     setError("");
-    const trip = start ? shiftItinerary(itinerary, start) : {
-      ...itinerary,
-      startDate: "",
-      endDate: "",
-      lodging: itinerary.lodging.map((stay) => ({ ...stay, checkIn: "", checkOut: "" })),
-      activities: itinerary.activities.map((stop) => ({ ...stop, date: "" })),
-      flights: itinerary.flights.map((flight) => ({ ...flight, date: "", arriveDate: undefined })),
-    };
+    const trip = start ? shiftItinerary(itinerary, start) : undatedSample(itinerary);
     try {
       const response = await fetch("/api/account/trips", {
         method: "POST",
@@ -81,7 +75,7 @@ export default function SampleCopyButton({ itinerary, templatePath }: { itinerar
     <div className="space-y-3">
       <label className="block max-w-xs text-sm font-semibold text-[var(--navy)]">
         Trip start date (optional)
-        <input type="date" value={start} onChange={(event) => setStart(event.target.value)} className="mt-1 block min-h-11 w-full rounded-md border border-[var(--gold-light)] bg-white px-3" />
+        <DateField ariaLabel="Sample trip start date" value={start} onChange={setStart} className="mt-1 block min-h-11 w-full rounded-md border border-[var(--gold-light)] bg-white px-3" />
       </label>
       <p className="text-sm text-stone-600">Leave the date blank if you’re still deciding.</p>
       <button

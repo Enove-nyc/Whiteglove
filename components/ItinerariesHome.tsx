@@ -5,6 +5,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import TravelSearch, { type TravelSearchPrefill } from "@/components/TravelSearch";
 import { TRAVEL_TABS, type TravelTab } from "@/lib/travel-tabs";
+import { SAMPLE_ITINERARIES } from "@/data/sample-itineraries";
 import HomeStartItinerary from "@/components/HomeStartItinerary";
 import { Icon, type IconName } from "@/components/icons/Icon";
 
@@ -125,29 +126,6 @@ export default function ItinerariesHome({
         </p>
       </div>
 
-      <section aria-labelledby="ask-ai-heading" className="mx-auto max-w-6xl px-3 pt-10 sm:px-6">
-        <TravelAssistantForm className="rounded-2xl border border-[#E6DCC8] bg-white p-4 shadow-[0_8px_26px_rgba(21,32,74,.06)] sm:p-6">
-          <h2 id="ask-ai-heading" className="flex items-center gap-2 font-[family-name:var(--font-display)] text-2xl font-semibold text-[var(--navy-deep)]">
-            <Icon name="sparkle" className="h-5 w-5 text-[var(--gold-ink)]" />
-            Ask AI
-          </h2>
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-            <label htmlFor="ask-ai" className="sr-only">Your travel question</label>
-            <input
-              id="ask-ai"
-              name="ask"
-              required
-              maxLength={500}
-              placeholder="e.g. Best area to stay in Lisbon with children?"
-              className="min-h-12 w-full min-w-0 rounded-lg border border-[#D9D2C4] bg-white px-3 text-[15px] outline-none focus:border-[var(--navy)] focus:ring-1 focus:ring-[var(--navy)]"
-            />
-            <button type="submit" className="min-h-12 shrink-0 rounded-lg bg-[var(--navy)] px-6 text-[15px] font-semibold text-white transition hover:bg-[var(--navy-deep)]">
-              Ask
-            </button>
-          </div>
-        </TravelAssistantForm>
-      </section>
-
       <section className="mx-auto max-w-6xl px-5 py-12 sm:px-6 sm:py-16">
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_1px_minmax(0,1.1fr)] lg:items-center lg:gap-12">
           <div>
@@ -157,7 +135,7 @@ export default function ItinerariesHome({
             <p className="mt-3 text-sm leading-6 text-stone-700">You can start without an account. Your draft stays in this browser until you save it to your account.</p>
             <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-semibold text-[var(--navy)]">
               <Link className="inline-flex min-h-11 items-center underline" href="/itinerary?import=1">Import a booking</Link>
-              <Link className="inline-flex min-h-11 items-center underline" href="/sample-itinerary">Use a sample itinerary</Link>
+              <Link className="inline-flex min-h-11 items-center underline" href="/sample-itineraries">Use a sample itinerary</Link>
             </div>
             <HomeStartItinerary />
           </div>
@@ -196,9 +174,51 @@ export default function ItinerariesHome({
             </span>
           </Link>
           <p className="text-sm lg:col-start-3">
-            <Link href="/sample-itineraries" className="font-semibold text-[var(--navy)] underline underline-offset-4">More sample itineraries</Link>
+            <Link href="/sample-itineraries" className="font-semibold text-[var(--navy)] underline underline-offset-4">Browse all sample itineraries</Link>
           </p>
         </div>
+      </section>
+
+      <section className="mx-auto w-full max-w-6xl px-5 pb-8 sm:px-6" aria-labelledby="templates-heading">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 id="templates-heading" className="font-[family-name:var(--font-display)] text-3xl font-semibold text-[var(--navy-deep)]">Explore ready-to-use itineraries</h2>
+          <Link href="/sample-itineraries" className="font-semibold text-[var(--navy)] underline underline-offset-4">All itineraries</Link>
+        </div>
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {SAMPLE_ITINERARIES.map((sample) => (
+            <li key={sample.slug}>
+              <Link href={`/sample-itineraries/${sample.slug}`} className="block h-full rounded-xl border border-[#E6DCC8] bg-white p-4">
+                <span className="text-xs uppercase tracking-wide text-stone-500">{sample.city}, {sample.country}</span>
+                <span className="mt-1 block font-[family-name:var(--font-display)] text-xl font-semibold text-[var(--navy)]">{sample.title}</span>
+                <span className="mt-2 block text-sm leading-5 text-stone-600">{sample.summary}</span>
+                <span className="mt-3 block text-sm font-semibold text-[var(--navy)]">View itinerary →</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="ask-ai-heading" className="mx-auto max-w-6xl px-3 pb-12 sm:px-6">
+        <TravelAssistantForm className="rounded-2xl border border-[#E6DCC8] bg-white p-4 shadow-[0_8px_26px_rgba(21,32,74,.06)] sm:p-6">
+          <h2 id="ask-ai-heading" className="flex items-center gap-2 font-[family-name:var(--font-display)] text-2xl font-semibold text-[var(--navy-deep)]">
+            <Icon name="sparkle" className="h-5 w-5 text-[var(--gold-ink)]" />
+            Ask AI
+          </h2>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <label htmlFor="ask-ai" className="sr-only">Your travel question</label>
+            <input
+              id="ask-ai"
+              name="ask"
+              required
+              maxLength={500}
+              placeholder="e.g. Best area to stay in Lisbon with children?"
+              className="min-h-12 w-full min-w-0 rounded-lg border border-[#D9D2C4] bg-white px-3 text-[15px] outline-none focus:border-[var(--navy)] focus:ring-1 focus:ring-[var(--navy)]"
+            />
+            <button type="submit" className="min-h-12 shrink-0 rounded-lg bg-[var(--navy)] px-6 text-[15px] font-semibold text-white transition hover:bg-[var(--navy-deep)]">
+              Ask
+            </button>
+          </div>
+        </TravelAssistantForm>
       </section>
 
       <Footer brand="itineraries" />

@@ -72,6 +72,7 @@ export default async function SampleItineraryPage({ params }: { params: Promise<
           <span className="text-stone-500"> · {sample.city}, {sample.country}</span>
         </p>
         <h1 className="mt-3 font-[family-name:var(--font-display)] text-[clamp(2rem,6vw,3.2rem)] leading-[1.05] text-[var(--navy-deep)]">{sample.title}</h1>
+        <p className="mt-3 text-base leading-7 text-stone-700">{sample.intro}</p>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <SampleCopyButton itinerary={itinerary} templatePath={`/sample-itineraries/${sample.slug}`} />

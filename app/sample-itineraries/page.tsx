@@ -10,7 +10,7 @@ export async function generateMetadata() {
   const brand = await currentBrand();
   return pageMetadata({
     title: `Sample itineraries — day-by-day city trips | ${BRAND_NAME[brand]}`,
-    description: "Free day-by-day itineraries for Rome, Paris, London, Barcelona and Lake Como. Copy one into your planner and make it your own.",
+    description: "Free day-by-day itineraries for Rome, Paris, London, Barcelona and Lake Como, including a family-friendly London trip. Copy one into your planner and make it your own.",
     path: "/sample-itineraries",
     brand,
   });
@@ -23,12 +23,15 @@ export default function SampleItinerariesPage() {
       <Navbar />
       <section className="mx-auto max-w-5xl px-5 py-8 sm:px-8 sm:py-14">
         <h1 className="font-[family-name:var(--font-display)] text-[clamp(2rem,6vw,3.2rem)] leading-[1.05] text-[var(--navy-deep)]">Sample itineraries</h1>
+        <p className="mt-3 text-stone-600">Pick a trip, choose your dates and customise the daily plans.</p>
         <ul className="mt-8 grid gap-4 sm:grid-cols-2">
           {SAMPLE_ITINERARIES.map((sample) => (
             <li key={sample.slug}>
               <Link href={`/sample-itineraries/${sample.slug}`} className="block h-full rounded-2xl border border-[#E6DCC8] bg-white p-5 transition hover:shadow-[0_14px_34px_rgba(21,32,74,.12)]">
                 <span className="block text-xs font-bold uppercase tracking-[0.16em] text-[var(--gold-ink)]">{sample.city}, {sample.country}</span>
                 <span className="mt-2 block font-[family-name:var(--font-display)] text-2xl text-[var(--navy-deep)]">{sample.title}</span>
+                <span className="mt-2 block text-sm leading-6 text-stone-600">{sample.summary}</span>
+                <span className="mt-4 block text-sm font-semibold text-[var(--navy)]">View itinerary →</span>
               </Link>
             </li>
           ))}
@@ -36,6 +39,8 @@ export default function SampleItinerariesPage() {
             <Link href="/sample-itinerary" className="block h-full rounded-2xl border border-[#E6DCC8] bg-white p-5 transition hover:shadow-[0_14px_34px_rgba(21,32,74,.12)]">
               <span className="block text-xs font-bold uppercase tracking-[0.16em] text-[var(--gold-ink)]">Lake Como, Italy</span>
               <span className="mt-2 block font-[family-name:var(--font-display)] text-2xl text-[var(--navy-deep)]">A week on Lake Como</span>
+              <span className="mt-2 block text-sm leading-6 text-stone-600">A relaxed family week with lake visits and time to explore.</span>
+              <span className="mt-4 block text-sm font-semibold text-[var(--navy)]">View itinerary →</span>
             </Link>
           </li>
         </ul>

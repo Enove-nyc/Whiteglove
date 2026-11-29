@@ -15,8 +15,8 @@ import type { ItinActivity, Itinerary } from "@/data/itinerary";
  * price. Where a stay would sit, the trip names the AREA to stay in, and the
  * page offers the partner search for it.
  *
- * Dates are a placeholder week; "Copy into my planner" moves the whole trip to
- * start a month from the day it is copied (shiftItinerary below).
+ * Dates are placeholders; copying a sample preserves the day order until the
+ * traveller chooses their own start date (shiftItinerary below).
  */
 
 export type SampleItinerary = {
@@ -233,6 +233,33 @@ export const SAMPLE_ITINERARIES: SampleItinerary[] = [
   },
 ];
 
+const londonFamilyBase = SAMPLE_ITINERARIES.find((sample) => sample.slug === "four-days-in-london")!;
+
+// A shorter, deliberately slower version of the existing public London route.
+SAMPLE_ITINERARIES.push({
+  slug: "three-day-london-family-itinerary",
+  city: "London",
+  country: "United Kingdom",
+  title: "Three days in London with children",
+  summary: "Royal parks, the river and the dinosaurs, with one main stop each morning.",
+  intro: "A family-friendly pace with a break for lunch each day. Adapt the stops to the children’s ages and check museum ticketing before the trip.",
+  stayArea: londonFamilyBase.stayArea,
+  airport: londonFamilyBase.airport,
+  itinerary: {
+    ...londonFamilyBase.itinerary,
+    title: "Three days in London with children",
+    endDate: "2027-05-21",
+    lodging: londonFamilyBase.itinerary.lodging.map((stay) => ({ ...stay, checkOut: "2027-05-21" })),
+    activities: [
+      ...londonFamilyBase.itinerary.activities.filter((stop) =>
+        ["The Houses of Parliament and Big Ben", "St James's Park to Buckingham Palace", "Tower Bridge", "The London Eye"].includes(stop.name)),
+      ...londonFamilyBase.itinerary.activities.filter((stop) =>
+        ["The Natural History Museum", "Hyde Park and Kensington Gardens"].includes(stop.name))
+        .map((stop) => ({ ...stop, date: "2027-05-20" })),
+    ].map((stop) => stop.name === "The London Eye" ? { ...stop, date: "2027-05-19", startTime: "15:00" } : stop),
+  },
+});
+
 export function sampleBySlug(slug: string): SampleItinerary | undefined {
   return SAMPLE_ITINERARIES.find((sample) => sample.slug === slug);
 }
@@ -258,5 +285,47 @@ export function shiftItinerary(itinerary: Itinerary, startDate: string): Itinera
     lodging: itinerary.lodging.map((stay) => ({ ...stay, checkIn: shiftDate(stay.checkIn, days) ?? stay.checkIn, checkOut: shiftDate(stay.checkOut, days) ?? stay.checkOut })),
     activities: itinerary.activities.map((stop) => ({ ...stop, date: shiftDate(stop.date, days) ?? stop.date })),
     flights: itinerary.flights.map((flight) => ({ ...flight, date: shiftDate(flight.date, days) ?? flight.date, arriveDate: shiftDate(flight.arriveDate, days) })),
+  };
+}
+
+/** Keep the template's daily arrangement while the traveller chooses dates. */
+export function undatedSample(itinerary: Itinerary): Itinerary {
+  return {
+    ...itinerary,
+    startDate: "",
+    endDate: "",
+    pendingSampleDates: {
+      start: itinerary.startDate,
+      end: itinerary.endDate,
+      stopIds: itinerary.activities.map(({ id }) => id),
+      stayIds: itinerary.lodging.map(({ id }) => id),
+      flightIds: itinerary.flights.map(({ id }) => id),
+    },
+  };
+}
+
+export function applySampleDates(itinerary: Itinerary, startDate: string): Itinerary {
+  const sample = itinerary.pendingSampleDates;
+  if (!sample || !startDate) return itinerary;
+  const shifted = shiftItinerary({
+    ...itinerary,
+    startDate: sample.start,
+    endDate: sample.end,
+    activities: itinerary.activities.filter((stop) => sample.stopIds.includes(stop.id)),
+    lodging: itinerary.lodging.filter((stay) => sample.stayIds.includes(stay.id)),
+    flights: itinerary.flights.filter((flight) => sample.flightIds.includes(flight.id)),
+  }, startDate);
+  // Bookings imported while dates were undecided already have real dates.
+  const stops = new Map(shifted.activities.map((stop) => [stop.id, stop]));
+  const stays = new Map(shifted.lodging.map((stay) => [stay.id, stay]));
+  const flights = new Map(shifted.flights.map((flight) => [flight.id, flight]));
+  return {
+    ...itinerary,
+    startDate: shifted.startDate,
+    endDate: shifted.endDate,
+    pendingSampleDates: undefined,
+    activities: itinerary.activities.map((stop) => stops.get(stop.id) ?? stop),
+    lodging: itinerary.lodging.map((stay) => stays.get(stay.id) ?? stay),
+    flights: itinerary.flights.map((flight) => flights.get(flight.id) ?? flight),
   };
 }
