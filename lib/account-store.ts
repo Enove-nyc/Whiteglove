@@ -1,6 +1,7 @@
+import { deriveAccountPassword } from "@/lib/account-password";
 import { DateTime } from "luxon";
 import { createInvitedAccount } from "@/lib/account-invitations";
-import { createHash, createHmac, pbkdf2Sync, randomBytes, randomInt } from "crypto";
+import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "crypto";
 import { type AccountPlan, planOf } from "@/lib/account-plans";
 import { sharedTripPictures, travelerAttachments, withoutAttachments } from "@/lib/attachments";
 import { buildDays, emptyItinerary, flightRouteLabel, redactForTraveler, type Itinerary } from "@/data/itinerary";
@@ -457,8 +458,10 @@ function normalizeId(identifier: string) {
   return identityKey(identifier);
 }
 
-function hashPassword(password: string, salt: string) {
-  return pbkdf2Sync(password, salt, 120000, 64, "sha256").toString("hex");
+async function passwordMatches(password: string, record: AccountRecord) {
+  if (!/^[a-f0-9]{128}$/.test(record.passwordHash)) return false;
+  const actual = await deriveAccountPassword(password, record.salt);
+  return timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(record.passwordHash, "hex"));
 }
 
 function verificationSecret() {
@@ -616,7 +619,7 @@ export async function createAccount(identifier: string, password: string, name?:
     // chose to give us, which may be nothing.
     phone: identity.kind === "phone" ? normalized : contactPhone?.trim() || undefined,
     salt,
-    passwordHash: hashPassword(password, salt),
+    passwordHash: await deriveAccountPassword(password, salt),
     createdAt: new Date().toISOString(),
     verificationRequestedAt: new Date().toISOString(),
   };
@@ -713,14 +716,14 @@ export async function verifyAccount(email: string, password: string) {
   const normalized = normalizeId(email);
   const record = await getAccountRecord(normalized);
   if (!record) return false;
-  return hashPassword(password, record.salt) === record.passwordHash;
+  return passwordMatches(password, record);
 }
 
 export async function verifyAccountStatus(email: string, password: string) {
   const normalized = normalizeId(email);
   const record = await getAccountRecord(normalized);
   if (!record) return { ok: false as const, reason: "missing" as const };
-  if (hashPassword(password, record.salt) !== record.passwordHash) return { ok: false as const, reason: "credentials" as const };
+  if (!(await passwordMatches(password, record))) return { ok: false as const, reason: "credentials" as const };
   if (!record.verifiedAt) return { ok: false as const, reason: "unverified" as const, record };
   return { ok: true as const, record };
 }
@@ -754,7 +757,7 @@ export async function resetPassword(email: string, code: string, newPassword: st
   const next: AccountRecord = {
     ...record,
     salt,
-    passwordHash: hashPassword(newPassword, salt),
+    passwordHash: await deriveAccountPassword(newPassword, salt),
     resetCodeHash: undefined,
     resetCodeExpiresAt: undefined,
   };

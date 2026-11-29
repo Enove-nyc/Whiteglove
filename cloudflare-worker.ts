@@ -14,6 +14,7 @@
 // Built by `opennextjs-cloudflare build` before Wrangler bundles this file.
 import openNextWorker from "./.open-next/worker.js";
 import { EDGE_CACHE_SECONDS, edgeCacheKey, edgeCacheable } from "./lib/edge-page-cache";
+export { AccountPasswordDerivation } from "./lib/account-password-derivation";
 
 type Env = {
   CRON_SECRET?: string;
