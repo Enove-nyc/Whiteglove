@@ -37,7 +37,7 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
           {/* App icon, not the marketing navigation. */}
           <div className="grid size-10 place-items-center rounded-xl bg-[#15204A] text-[#e8c985]"><Icon name="suitcase" className="size-6" /></div>
           <span className="min-w-0 flex-1 text-base font-bold">White Glove Itineraries</span>
-          {account && <Link href="/account" aria-label="Manage account" className="grid size-11 place-items-center rounded-full bg-slate-100"><Icon name="account" className="size-5" /></Link>}
+          {account && <Link href="/app/settings" aria-label="Manage account" className="grid size-11 place-items-center rounded-full bg-slate-100"><Icon name="account" className="size-5" /></Link>}
         </div>
       </header>
       {remembered && !rememberedTrip && <ClientCodeMemory path={null} />}
@@ -64,7 +64,8 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
         </section>
         {itineraries && <Link href={`/i/${SAMPLE_TRIP_CODE}/app`} className="flex min-h-[58px] items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 font-semibold"><span className="flex items-center gap-3"><Icon name="map-pin" className="size-5" /> Explore a sample trip</span><span aria-hidden="true">›</span></Link>}
         {account && <AppSignOut />}
-        <details className="rounded-xl bg-white px-4 text-sm text-slate-600"><summary className="min-h-12 cursor-pointer py-3 font-semibold">Help and about</summary><div className="divide-y divide-slate-100">{[["Contact support", "/contact"], ["Privacy policy", "/privacy"], ["Terms of use", "/terms"]].map(([label, href]) => <Link key={href} href={href} className="flex min-h-12 items-center justify-between">{label}<span aria-hidden="true">›</span></Link>)}</div></details>
+        {itineraries && process.env.NEXT_PUBLIC_ITINERARIES_PLAY_STORE_AVAILABLE === "1" && <a href="https://play.google.com/store/apps/details?id=com.whitegloveitineraries.family" className="inline-flex min-h-11 items-center text-sm font-semibold">Get it on Google Play</a>}
+        <details className="rounded-xl bg-white px-4 text-sm text-slate-600"><summary className="min-h-12 cursor-pointer py-3 font-semibold">Help and about</summary><div className="divide-y divide-slate-100">{[["Contact support", "/contact?app=1"], ["Privacy policy", "/privacy?app=1"], ["Terms of use", "/terms?app=1"]].map(([label, href]) => <Link key={href} href={href} className="flex min-h-12 items-center justify-between">{label}<span aria-hidden="true">›</span></Link>)}</div></details>
       </div>
     </main>
   );

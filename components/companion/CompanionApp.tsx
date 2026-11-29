@@ -756,7 +756,7 @@ function WalletDocLink({
         target="_blank"
         rel="noreferrer noopener"
         onClick={(e) => void open(e)}
-        style={{ ...TAP_INLINE, ...(label ? { minHeight: 44, display: "inline-flex", alignItems: "center" } : {}), fontSize: 12.5, fontWeight: 600, color: "#1F2E5C", textDecoration: "underline" }}
+        style={{ ...TAP_INLINE, ...((label || explicitDownload) ? { minHeight: 44, display: "inline-flex", alignItems: "center", fontSize: 14 } : {}), fontSize: explicitDownload || label ? 14 : 12.5, fontWeight: 600, color: "#1F2E5C", textDecoration: "underline" }}
       >
         {label ?? name}
       </a>
@@ -958,6 +958,7 @@ function MediaViewer({
 export default function CompanionApp({
   travelerGroupCode,
   travelerInvite = false,
+  accountSignedIn = false,
   syncedAt,
   travelerName,
   tripTimeZone,
@@ -979,6 +980,7 @@ export default function CompanionApp({
   /** A traveler-owned group, with no advisor role. */
   travelerGroupCode?: string;
   travelerInvite?: boolean;
+  accountSignedIn?: boolean;
   syncedAt?: string;
   travelerName?: string;
   tripTimeZone?: string;
@@ -1598,9 +1600,11 @@ export default function CompanionApp({
       ? share && `/api/trip-file/${encodeURIComponent(share)}?id=${encodeURIComponent(document.id)}`
       : `/api/account/attachments?id=${encodeURIComponent(document.id)}`));
     const address = event?.kind === "lodging" ? row?.address : item.kind !== "travel" ? item.place : "";
-    if (!address && (!document || !url)) return null;
+    if (!address && (!document || !url) && !item.phone && !item.href) return null;
 
     return <div className="flex flex-wrap items-start gap-x-4 text-sm text-[#15204A]">
+      {item.phone && <a className="inline-flex min-h-11 items-center font-semibold" href={`tel:${item.phone.replace(/[^\d+]/g, "")}`}>Call</a>}
+      {item.href && <a className="inline-flex min-h-11 items-center font-semibold" href={item.href} target="_blank" rel="noreferrer">Confirmation</a>}
       {address && <a className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`} target="_blank" rel="noreferrer">Directions</a>}
       {document && url && <WalletDocLink
         url={url}
@@ -2058,7 +2062,8 @@ export default function CompanionApp({
   );
 
   const alertsScreen = (
-    <div style={{ padding: "16px 16px 28px", display: "flex", flexDirection: "column", gap: 14, animation: "wgIn .28s ease both" }}>
+    <div style={{ padding: "16px 16px 28px", display: "flex", flexDirection: "column", gap: 14, animation: familyNavigation ? "none" : "wgIn .28s ease both" }}>
+      {travelerPreview && <section className="rounded-2xl border border-slate-200 bg-white p-6 text-center"><span className="mx-auto grid size-12 place-items-center rounded-full bg-[#e9edf7]"><Icon name="check" className="size-6" /></span><h2 className="mt-3 text-lg font-bold">You’re all caught up</h2><p className="mt-1 text-sm text-slate-600">On a real trip, changes and reminders appear here. This sample does not send notifications.</p></section>}
       {/* Only where a client is looking at their own trip through a real
           share link — the subscription is keyed by that token (see
           savePushSubscription in lib/account-store.ts), and neither the
@@ -2069,7 +2074,7 @@ export default function CompanionApp({
         <button type="button" disabled={offline} className="min-h-11 self-start text-sm font-semibold underline disabled:opacity-50" onClick={() => router.refresh()}>Refresh itinerary</button>
         {syncedAt && <p className="text-sm">Last synced <time dateTime={syncedAt}>{syncedAt.replace("T", " ").slice(0, 16)} UTC</time></p>}
         {unread && <button type="button" className="min-h-11 self-start text-sm font-semibold underline" onClick={() => go("messages")}>Read your new message</button>}
-        {liveAlerts.length === 0 && !unread && <p className="text-sm">No trip updates yet.</p>}
+        {liveAlerts.length === 0 && !unread && <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center"><span className="mx-auto grid size-12 place-items-center rounded-full bg-[#e9edf7]"><Icon name="check" className="size-6" /></span><h2 className="mt-3 text-lg font-bold">You’re all caught up</h2><p className="mt-1 text-sm text-slate-600">Changes to your trip and new messages will appear here.</p></div>}
       </>}
       {/* The advisor's own side of the trip: a way to send the traveler a line
           by hand. Shown only where the account actually serves clients
@@ -2167,7 +2172,7 @@ export default function CompanionApp({
         </div>
       </div>
       )}
-      {travelerPreview && liveAlerts.length === 0 && <p className="text-sm">No updates on this sample trip.</p>}
+
     </div>
   );
 
@@ -2261,7 +2266,8 @@ export default function CompanionApp({
     : trip.walletGroups;
 
   const walletScreen = (
-    <div style={{ padding: "16px 16px 28px", display: "flex", flexDirection: "column", gap: 16, animation: "wgIn .28s ease both" }}>
+    <div style={{ padding: "16px 16px 28px", display: "flex", flexDirection: "column", gap: 16, animation: familyNavigation ? "none" : "wgIn .28s ease both" }}>
+      {familyNavigation && <section className="rounded-2xl bg-[#15204A] p-4 text-white"><div className="flex items-center gap-3"><Icon name="wallet" className="size-7 shrink-0 text-[#e8c985]" /><div><h2 className="text-lg font-bold">Travel documents</h2><p className="mt-1 text-sm text-white/85">Boarding passes, tickets and confirmations</p></div></div></section>}
       {familyNavigation && !travelerPreview && <p className="text-sm leading-6 text-stone-600">Save the tickets you need before you go offline. Private wallet files are visible only to you.</p>}
       {personalWalletKey ? <PersonalTravelWallet key={personalWalletKey} tripKey={personalWalletKey} /> : null}
       {!familyNavigation && offlineDocs.total > 0 && (() => {
@@ -2557,7 +2563,7 @@ export default function CompanionApp({
       isToday={selIsToday} items={items} next={nextIdx} current={nowIdx} timeZone={tripTimeZone} finished={trip.tripFinished}
       preview={travelerPreview} select={selectDay} open={openActivity} actions={eventActions}
       extras={trip.payment && trip.payment.remainingCents > 0 ? <button type="button" onClick={() => go("pay")} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white font-semibold">View trip balance</button> : null} />;
-    const account = <FamilyAccount name={travelerName} preview={travelerPreview} signedIn={travelerInvite}
+    const account = <FamilyAccount name={travelerName} preview={travelerPreview} signedIn={travelerInvite || accountSignedIn}
       onWallet={() => go("wallet")} onUpdates={() => go("alerts")} />;
     const familyBody = st.screen === "home" || st.screen === "day" ? schedule : st.screen === "profile" ? account : body;
     return <><style>{COMPANION_CSS}</style><FamilyTripShell screen={st.screen} title={titles[st.screen]} tripTitle={trip.tripTitle}

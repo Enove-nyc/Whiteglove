@@ -183,23 +183,23 @@ function LegacyChannelTripGroupChat({ code, channel, label, draft, onDraftChange
       <button disabled={busy || offline || !name.trim()} className="mt-3 min-h-11 rounded-xl bg-[#15204A] px-5 text-white disabled:opacity-50">Join the conversation</button>
     </form> : member ? <>
       <div className="text-sm text-stone-600">Chatting as {member.name} <button type="button" onClick={() => { setName(member.name); setNeedsName(true); }} className="min-h-11 px-2 underline">Change name</button></div>
-      <ol aria-label="Trip messages" className="flex flex-col gap-3">{messages.map((message) => <li key={message.id} className={`max-w-[92%] rounded-2xl px-4 py-3 ${message.memberId === member.id ? "self-end bg-[#15204A] text-white" : "self-start bg-white"}`}>
+      <ol aria-label="Trip messages" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain py-2">{messages.map((message) => <li key={message.id} className={`max-w-[92%] rounded-2xl px-4 py-3 ${message.memberId === member.id ? "self-end bg-[#15204A] text-white" : "self-start bg-white"}`}>
         <p className="text-xs font-semibold">{message.memberId === member.id ? "You" : message.name}</p><p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6">{message.text}</p><time dateTime={message.at} className="mt-1 block text-xs opacity-80">{new Date(message.at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</time>
-      </li>)}</ol><div ref={endOfMessages} />
+      </li>)}<li aria-hidden="true"><div ref={endOfMessages} /></li></ol>
       {!messages.length && !loading ? <p className="text-sm text-stone-600">No messages yet. Start the conversation with your travel group.</p> : null}
-      <form onSubmit={(event) => { event.preventDefault(); void send(); }} className="sticky bottom-0 mt-auto rounded-2xl bg-white p-3">
-        <label htmlFor={`${id}-message`} className="sr-only">Message your trip group</label><textarea id={`${id}-message`} value={draft} onChange={(event) => onDraftChange(event.target.value)} maxLength={2000} rows={2} disabled={busy} placeholder="Message your trip group…" className="min-h-20 w-full resize-y rounded-xl border border-stone-300 p-3 text-base" />
-        <button disabled={busy || offline || !draft.trim()} className="mt-2 min-h-11 rounded-xl bg-[#15204A] px-5 text-white disabled:opacity-50">{busy ? "Sending…" : "Send"}</button>
+      <form onSubmit={(event) => { event.preventDefault(); void send(); }} className="mt-auto flex shrink-0 items-end gap-2 rounded-2xl border border-slate-200 bg-white p-2">
+        <label htmlFor={`${id}-message`} className="sr-only">Message your trip group</label><textarea id={`${id}-message`} value={draft} onChange={(event) => onDraftChange(event.target.value)} maxLength={2000} rows={2} disabled={busy} placeholder="Write a message…" className="min-h-12 min-w-0 flex-1 resize-none rounded-xl border border-slate-200 p-3 text-base" />
+        <button disabled={busy || offline || !draft.trim()} className="min-h-12 shrink-0 rounded-xl bg-[#15204A] px-4 font-semibold text-white disabled:opacity-50">{busy ? "Sending…" : "Send"}</button>
       </form>
     </> : null}
   </section>;
 }
 
 function ChannelButtons({ channel, onChange }: { channel: TripChatChannel; onChange: (value: TripChatChannel) => void }) {
-  return <div role="group" aria-label="Chat channels" className="grid grid-cols-2 gap-2 px-4 pt-4 sm:grid-cols-4">
+  return <div role="group" aria-label="Chat channels" className="flex shrink-0 gap-2 overflow-x-auto border-b border-slate-200 bg-white px-3 py-2 [scrollbar-width:none]">
     {TRIP_CHAT_CHANNELS.map(item => <button key={item.id} type="button" aria-pressed={channel === item.id}
       onClick={() => onChange(item.id)}
-      className={`min-h-11 rounded-xl border px-3 py-2 text-sm font-medium ${channel === item.id ? "border-[#15204A] bg-[#15204A] text-white" : "border-stone-300 bg-white text-[#15204A]"}`}>{item.label}</button>)}
+      className={`min-h-11 shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${channel === item.id ? "border-[#15204A] bg-[#15204A] text-white" : "border-stone-300 bg-white text-[#15204A]"}`}>{item.label}</button>)}
   </div>;
 }
 function LiveTripGroupChat({ code, family }: { code: string; family?: boolean }) {
@@ -310,8 +310,8 @@ function ChannelTripGroupChat({ code, family, channel, draft, onDraftChange }: {
       setError(problem instanceof Error ? problem.message : "The report could not be sent. Try again.");
     }
   }
-  return <section className="flex min-h-0 flex-1 flex-col gap-3 p-4 text-[#15204A]" aria-labelledby={`${id}-heading`}>
-    <div><h2 id={`${id}-heading`} className="text-lg font-semibold">{label}</h2><p className="mt-1 text-sm leading-6 text-stone-600">{family ? "Everyone invited to this trip can read and send messages here." : "A conversation for everyone with this trip’s code. Your display name is chosen by you."}</p></div>
+  return <section className="flex min-h-0 flex-1 flex-col gap-2 p-3 text-[#15204A]" aria-labelledby={`${id}-heading`}>
+    <div className="shrink-0"><h2 id={`${id}-heading`} className="sr-only">{label}</h2><p className="text-xs leading-5 text-slate-600">{family ? "Everyone invited to this trip can read and send messages here." : "A conversation for everyone with this trip’s code. Your display name is chosen by you."}</p></div>
     {reported && <p role="status" className="text-sm">{reported}</p>}
     {offline && <p role="status" className="rounded-xl bg-stone-100 p-3 text-sm">{member ? "Offline. Saved messages are readable here; reconnect to send." : "Offline. Open this chat while connected to save messages for later."}</p>}
     {loading ? <p role="status">Opening the conversation…</p> : null}
@@ -321,7 +321,7 @@ function ChannelTripGroupChat({ code, family, channel, draft, onDraftChange }: {
       <button disabled={busy || offline || !name.trim()} className="mt-3 min-h-11 rounded-xl bg-[#15204A] px-5 text-white disabled:opacity-50">Join the conversation</button>
     </form> : member ? <>
       <div className="text-sm text-stone-600">Chatting as {member.name} {!family && <button type="button" onClick={() => { setName(member.name); setNeedsName(true); }} className="min-h-11 px-2 underline">Change name</button>}</div>
-      <ol aria-label="Trip messages" className="flex flex-col gap-3">{messages.map((message) => <li key={message.id} className={`max-w-[92%] rounded-2xl px-4 py-3 ${message.memberId === member.id ? "self-end bg-[#15204A] text-white" : "self-start bg-white"}`}>
+      <ol aria-label="Trip messages" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain py-2">{messages.map((message) => <li key={message.id} className={`max-w-[92%] rounded-2xl px-4 py-3 ${message.memberId === member.id ? "self-end bg-[#15204A] text-white" : "self-start bg-white"}`}>
         <p className="text-xs font-semibold">{message.memberId === member.id ? "You" : message.name}</p><p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6">{message.text}</p><time dateTime={message.at} className="mt-1 block text-xs opacity-80">{new Date(message.at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</time>
         {family && message.memberId !== member.id && <details className="mt-1">
           <summary className="flex min-h-11 cursor-pointer items-center text-xs underline">Report</summary>
@@ -330,11 +330,11 @@ function ChannelTripGroupChat({ code, family, channel, draft, onDraftChange }: {
             <button type="button" className="min-h-11 text-xs underline" onClick={() => void report(message.id, "traveler")}>Report traveler</button>
           </div>
         </details>}
-      </li>)}</ol><div ref={endOfMessages} />
+      </li>)}<li aria-hidden="true"><div ref={endOfMessages} /></li></ol>
       {!messages.length && !loading ? <p className="text-sm text-stone-600">No messages yet. Start the conversation with your travel group.</p> : null}
-      <form onSubmit={(event) => { event.preventDefault(); void send(); }} className="sticky bottom-0 mt-auto rounded-2xl bg-white p-3">
-        <label htmlFor={`${id}-message`} className="sr-only">Message your trip group</label><textarea id={`${id}-message`} value={draft} onChange={(event) => onDraftChange(event.target.value)} maxLength={2000} rows={2} disabled={busy} placeholder="Message your trip group…" className="min-h-20 w-full resize-y rounded-xl border border-stone-300 p-3 text-base" />
-        <button disabled={busy || offline || !draft.trim()} className="mt-2 min-h-11 rounded-xl bg-[#15204A] px-5 text-white disabled:opacity-50">{busy ? "Sending…" : "Send"}</button>
+      <form onSubmit={(event) => { event.preventDefault(); void send(); }} className="mt-auto flex shrink-0 items-end gap-2 rounded-2xl border border-slate-200 bg-white p-2">
+        <label htmlFor={`${id}-message`} className="sr-only">Message your trip group</label><textarea id={`${id}-message`} value={draft} onChange={(event) => onDraftChange(event.target.value)} maxLength={2000} rows={2} disabled={busy} placeholder="Write a message…" className="min-h-12 min-w-0 flex-1 resize-none rounded-xl border border-slate-200 p-3 text-base" />
+        <button disabled={busy || offline || !draft.trim()} className="min-h-12 shrink-0 rounded-xl bg-[#15204A] px-4 font-semibold text-white disabled:opacity-50">{busy ? "Sending…" : "Send"}</button>
       </form>
     </> : null}
   </section>;
@@ -348,9 +348,8 @@ function SampleTripGroupChat() {
     flights: ["Our flight leaves at 10:30 tomorrow.", "Let’s meet at the check-in desk at 07:30."],
     plans: ["Shall we visit the gardens after breakfast?", "Sounds good. I’ll bring the walking map."],
   };
-  return <section className="space-y-4 p-4 text-[#15204A]" aria-label="Sample trip group chat">
-    <h2 className="text-lg font-semibold">Trip group chat</h2>
-    <p className="text-sm leading-6 text-stone-600">Sample conversation between people on the same trip. Open your own trip code to send messages.</p>
+  return <section className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 text-[#15204A]" aria-label="Sample trip group chat">
+    <p className="text-xs leading-5 text-slate-600">Example conversation · Join your own trip to send messages.</p>
     <ChannelButtons channel={channel} onChange={setChannel} />
     <h3 className="text-sm font-semibold">{TRIP_CHAT_CHANNELS.find(item => item.id === channel)!.label}</h3>
     <div className="rounded-2xl bg-white p-4"><p className="text-xs font-semibold">Miriam · Sample</p><p className="mt-1 text-sm leading-6">{samples[channel][0]}</p></div>

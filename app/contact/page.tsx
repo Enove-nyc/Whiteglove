@@ -1,3 +1,4 @@
+import AppUtilityHeader from "@/components/companion/AppUtilityHeader";
 import { readWords } from "@/lib/site-words-store";
 import { pageMetadata } from "@/lib/seo";
 import ContactForm from "@/components/ContactForm";
@@ -37,14 +38,15 @@ export async function generateMetadata() {
  * goes to the inbox a person reads, with the email address beside it. An old
  * link carrying ?reason= simply opens this same form.
  */
-export default async function ContactPage() {
+export default async function ContactPage({ searchParams }: { searchParams: Promise<{ app?: string }> }) {
+  const inApp = (await searchParams).app === "1";
   const [page, words, brand] = await Promise.all([resolvePage("contact"), readWords(), currentBrand()]);
   const contactEmail = contactEmailFor(brand, words);
 
   return (
     <main className="min-h-screen bg-[var(--cream)]">
-      <Navbar />
-      <PageBlocks blocks={page!.blocks} />
+      {inApp ? <AppUtilityHeader title="Contact support" /> : <Navbar />}
+      {inApp ? <h1 className="mx-auto max-w-3xl px-5 pt-6 text-2xl font-bold">How can we help?</h1> : <PageBlocks blocks={page!.blocks} />}
 
       <section className="mx-auto grid max-w-7xl gap-8 px-5 pb-16 pt-8 sm:px-8 sm:pt-10 lg:grid-cols-[minmax(0,44rem)_20rem] lg:items-start lg:gap-12">
         <ContactForm reason="help" words={{ ...words, contactEmail }} />
@@ -56,7 +58,7 @@ export default async function ContactPage() {
         </p>
       </section>
 
-      <Footer />
+      {!inApp && <Footer />}
     </main>
   );
 }

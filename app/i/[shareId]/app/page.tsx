@@ -1,6 +1,8 @@
 import { sharedTripPictures, tripPictureUrls } from "@/lib/attachments";
 import { noteShareOpened } from "@/lib/share-open-recorder";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { readSessionEmail, accountCookieName } from "@/lib/account-store";
 import CompanionApp from "@/components/companion/CompanionApp";
 import ClientCodeMemory from "@/components/companion/ClientCodeMemory";
 import { getSharedItineraryByShareId, getSharedTraveler, getTripAlerts } from "@/lib/account-store";
@@ -22,6 +24,7 @@ export const dynamic = "force-dynamic";
 export default async function SharedAppPage({ params }: { params: Promise<{ shareId: string }> }) {
   const { shareId } = await params;
   if (shareId === SAMPLE_TRIP_CODE) return sampleApp();
+  const accountSignedIn = Boolean(readSessionEmail((await cookies()).get(accountCookieName())?.value));
   const shared = await getSharedItineraryByShareId(shareId);
   if (!shared) {
     if (await getSharedTraveler(shareId)) redirect(`/t/${encodeURIComponent(shareId)}/app`);
@@ -38,7 +41,7 @@ export default async function SharedAppPage({ params }: { params: Promise<{ shar
   if (shared.tripId) trip.liveAlerts = await getTripAlerts(shared.ownerEmail, shared.tripId).catch(() => []);
   return <main>
     <ClientCodeMemory path={`/i/${shareId}/app`} />
-    <CompanionApp trip={trip} travelerGroupCode={shareId} tripTimeZone={timeZone} syncedAt={new Date().toISOString()} pictures={tripPictureUrls(sharedTripPictures(shared.itinerary), shareId)} personalWalletKey={`trip:${shareId}`} calendarHref={`/i/${encodeURIComponent(shareId)}/calendar`} />
+    <CompanionApp trip={trip} accountSignedIn={accountSignedIn} travelerGroupCode={shareId} tripTimeZone={timeZone} syncedAt={new Date().toISOString()} pictures={tripPictureUrls(sharedTripPictures(shared.itinerary), shareId)} personalWalletKey={`trip:${shareId}`} calendarHref={`/i/${encodeURIComponent(shareId)}/calendar`} />
   </main>;
 }
 

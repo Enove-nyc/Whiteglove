@@ -40,7 +40,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   // logo back into the app) so it isn't a one-tap exit to marketing. Kosher is
   // unaffected. The logo follows where they were headed.
   const itineraries = (await currentBrand()) === "itineraries";
-  const travelerLogin = itineraries && (backPath === "/app" || /^\/(i|t)\/[^/]+\/app$/.test(backPath));
+  const travelerLogin = itineraries && (backPath.startsWith("/app") || /^\/(i|t)\/[^/]+\/app$/.test(backPath));
   const appHome = backPath.startsWith("/advisor") ? "/advisor" : "/app";
   return (
     <main className="flex min-h-screen flex-col bg-[var(--cream)]">
