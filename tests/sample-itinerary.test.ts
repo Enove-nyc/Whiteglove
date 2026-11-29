@@ -146,7 +146,8 @@ describe("the sample itinerary", () => {
     // Linked from the list of sample itineraries (which the footer and the
     // home page link) — the planner itself carries no explanatory line now.
     const LIST = readFileSync("app/sample-itineraries/page.tsx", "utf8");
-    assert.match(LIST, /href="\/sample-itinerary"/, "no way to the sample from the sample list");
+    assert.match(LIST, /href:\s*"\/sample-itinerary"/, "the template catalogue must include Lake Como");
+    assert.match(readFileSync("components/ItineraryTemplateExplorer.tsx", "utf8"), /<Link href=\{t\.href\}/, "the catalogue must render each template link");
   });
 });
 

@@ -16,6 +16,7 @@ try {
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     await page.screenshot({path:artifacts+"/home-"+width+".png",fullPage:true});
     await page.getByRole("link",{name:/View all templates/}).click();
+    assert.ok(await page.getByRole("link").filter({has:page.getByRole("heading",{name:"A week on Lake Como"})}).isVisible());
     await page.getByLabel("Search destinations").fill("Paris");
     await page.getByRole("status").filter({hasText:/2 itineraries/}).waitFor();
     await page.getByRole("heading",{name:"Four days in Paris",exact:true}).waitFor();
