@@ -129,7 +129,7 @@ export default function TripSetupPanel({
       </div>
 
       {!datesDone && (
-        <div className="mt-5 rounded-xl border-2 border-[var(--navy)] bg-white p-5">
+        <div className="mt-5 rounded-xl border border-slate-200 bg-[#f8fafc] p-4 sm:p-5">
           <h3 className="text-lg font-semibold text-[var(--navy)]">{itin.pendingSampleDates ? "Choose dates for this itinerary" : "Start with your trip dates"}</h3>
           <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
             <label className="block">
@@ -149,7 +149,7 @@ export default function TripSetupPanel({
             type="button"
             disabled={!draft.startDate || !draft.endDate}
             onClick={() => onApply({ title: draft.title.trim() || itin.title, startDate: draft.startDate, endDate: draft.endDate })}
-            className="mt-4 inline-flex min-h-11 items-center rounded-md border border-[var(--navy)] bg-[var(--navy)] px-6 text-xs font-bold uppercase tracking-[0.1em] text-white transition hover:border-[var(--gold)] hover:bg-[var(--gold)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="mt-4 inline-flex min-h-12 items-center rounded-xl border border-[var(--navy)] bg-[var(--navy)] px-6 text-sm font-semibold text-white transition hover:border-[var(--gold)] hover:bg-[var(--gold)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {itin.pendingSampleDates ? "Set trip dates" : "Create trip"}
           </button>

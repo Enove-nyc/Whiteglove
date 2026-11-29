@@ -67,15 +67,16 @@ export default async function ItineraryPage() {
           for a plan that can only reach one of them. */}
       {!guest && <TripContextBar current="/itinerary" />}
 
-      <section className="border-b border-[var(--gold-light)] px-5 py-9 sm:px-8 sm:py-12">
+      <section className="border-b border-[var(--gold-light)] bg-white px-5 py-5 sm:px-8 sm:py-7">
         <div className="mx-auto max-w-7xl">
           <PageHeader title="Itinerary planner" />
+          {itineraries && <p className="mt-1 text-sm text-slate-600">Build your trip, add bookings and share it when you’re ready.</p>}
           {!guest && itineraries && <Link className="mt-3 inline-flex min-h-11 items-center font-semibold underline" href="/itinerary/inbox">Family trip chats</Link>}
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-12">
-        <div className="itinerary-planner mt-6">
+      <section className="mx-auto max-w-7xl px-4 py-5 sm:px-8 sm:py-7">
+        <div className="itinerary-planner">
           {!guest && <SharedWithMe />}
           <ItineraryBuilder crossings={crossings} today={new Date().toISOString().slice(0, 10)} assume={assume} templates={templates} itineraries={itineraries} kosher={kosher} guest={guest} />
         </div>

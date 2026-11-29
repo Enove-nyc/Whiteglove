@@ -1,4 +1,4 @@
-import Link from "next/link";
+import ItineraryTemplateExplorer from "@/components/ItineraryTemplateExplorer";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
 import { SAMPLE_ITINERARIES } from "@/data/sample-itineraries";
@@ -18,34 +18,16 @@ export async function generateMetadata() {
 
 /** The index of public sample itineraries (data/sample-itineraries.ts). */
 export default function SampleItinerariesPage() {
-  return (
-    <main className="min-h-screen bg-[var(--cream)] text-[var(--ink)]">
-      <Navbar />
-      <section className="mx-auto max-w-5xl px-5 py-8 sm:px-8 sm:py-14">
-        <h1 className="font-[family-name:var(--font-display)] text-[clamp(2rem,6vw,3.2rem)] leading-[1.05] text-[var(--navy-deep)]">Travel itinerary templates</h1>
-        <p className="mt-3 text-stone-600">Pick a destination, choose your own dates, and customize a free itinerary.</p>
-        <ul className="mt-8 grid gap-4 sm:grid-cols-2">
-          {SAMPLE_ITINERARIES.map((sample) => (
-            <li key={sample.slug}>
-              <Link href={`/sample-itineraries/${sample.slug}`} className="block h-full rounded-2xl border border-[#E6DCC8] bg-white p-5 transition hover:shadow-[0_14px_34px_rgba(21,32,74,.12)]">
-                <span className="block text-xs font-bold uppercase tracking-[0.16em] text-[var(--gold-ink)]">{sample.city}, {sample.country}</span>
-                <span className="mt-2 block font-[family-name:var(--font-display)] text-2xl text-[var(--navy-deep)]">{sample.title}</span>
-                <span className="mt-2 block text-sm leading-6 text-stone-600">{sample.summary}</span>
-                <span className="mt-4 block text-sm font-semibold text-[var(--navy)]">View & customize →</span>
-              </Link>
-            </li>
-          ))}
-          <li>
-            <Link href="/sample-itinerary" className="block h-full rounded-2xl border border-[#E6DCC8] bg-white p-5 transition hover:shadow-[0_14px_34px_rgba(21,32,74,.12)]">
-              <span className="block text-xs font-bold uppercase tracking-[0.16em] text-[var(--gold-ink)]">Lake Como, Italy</span>
-              <span className="mt-2 block font-[family-name:var(--font-display)] text-2xl text-[var(--navy-deep)]">A week on Lake Como</span>
-              <span className="mt-2 block text-sm leading-6 text-stone-600">A relaxed family week with lake visits and time to explore.</span>
-              <span className="mt-4 block text-sm font-semibold text-[var(--navy)]">View & customize →</span>
-            </Link>
-          </li>
-        </ul>
-      </section>
-      <Footer />
-    </main>
-  );
+  const templates = SAMPLE_ITINERARIES.map(sample => ({
+    href: `/sample-itineraries/${sample.slug}`, title: sample.title, city: sample.city, country: sample.country, summary: sample.summary,
+    days: new Set(sample.itinerary.activities.map(stop => stop.date).filter(Boolean)).size || Math.max(1, Math.round((Date.parse(sample.itinerary.endDate) - Date.parse(sample.itinerary.startDate)) / 86400000) + 1),
+  }));
+  templates.unshift({ href: "/sample-itinerary", title: "A week on Lake Como", city: "Lake Como", country: "Italy", summary: "A relaxed family week with lake visits and time to explore.", days: 8 });
+  return <main className="min-h-screen bg-[#faf9f6] text-[#15204A]"><Navbar />
+    <section className="mx-auto max-w-7xl px-5 py-9 sm:px-8 sm:py-14">
+      <p className="text-xs font-bold uppercase tracking-widest text-[#795a26]">Find your starting point</p>
+      <h1 className="mt-2 font-[family-name:var(--font-display)] text-4xl font-semibold sm:text-5xl">Itinerary templates</h1>
+      <p className="mt-3 max-w-xl text-slate-600">Choose a destination and copy a ready-to-customize plan. Set your own dates or leave them undecided.</p>
+      <ItineraryTemplateExplorer templates={templates} />
+    </section><Footer /></main>;
 }

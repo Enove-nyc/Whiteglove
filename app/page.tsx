@@ -134,7 +134,7 @@ export default async function Home({
     const who = askingForSearch ? "" : account?.email || readSessionEmail(cookie) || "";
     if (who) {
       const plan = await getPlan(who).catch(() => "free" as const);
-      redirect(ADVISER_SCREENS_ARE_PUBLIC && mayServeCompanionClients(plan) ? "/advisor" : "/app");
+      redirect(ADVISER_SCREENS_ARE_PUBLIC && mayServeCompanionClients(plan) ? "/advisor" : "/itinerary");
     }
     return (
       <>

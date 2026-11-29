@@ -1,5 +1,6 @@
 "use client";
 
+import { useBookingLink } from "@/components/BookingLinkProvider";
 import { useOpenTravelAssistant } from "@/components/TravelAssistantPopup";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -26,6 +27,7 @@ const ITEMS: Array<{ key: string; icon: IconName; label: string; href: string }>
 
 export default function MobileBottomBar({ signedIn, brand }: { signedIn: boolean; brand?: SiteBrand }) {
   const pathname = usePathname();
+  const booking = useBookingLink();
   const openTravelAssistant = useOpenTravelAssistant();
   const openSignIn = useOpenSignIn();
   const items = [
@@ -35,7 +37,11 @@ export default function MobileBottomBar({ signedIn, brand }: { signedIn: boolean
     // No search and no Route on Itineraries (Route came off at the owner's word, 18 November 2026).
     ...ITEMS.filter((item) => !((item.key === "search" || item.key === "route") && brand === "itineraries")),
     // The travel assistant, on the phone too (owner, 20 November 2026).
-    ...(brand === "itineraries" ? [{ key: "assistant", icon: "sparkle" as IconName, label: "Ask AI", href: "/assistant" }] : []),
+    ...(brand === "itineraries" ? [
+      { key: "templates", icon: "list" as IconName, label: "Templates", href: "/sample-itineraries" },
+      { key: "booking", icon: "plane" as IconName, label: "Find travel", href: booking.searchIsPublic ? "/find/flights" : booking.href },
+      { key: "assistant", icon: "sparkle" as IconName, label: "Ask AI", href: "/assistant" },
+    ] : []),
     {
       key: "account",
       icon: "account" as IconName,

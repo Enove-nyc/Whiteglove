@@ -257,13 +257,13 @@ export default function TripSwitcher({
   const active = trips.find((t) => t.active);
 
   return (
-    <section className="mt-6 border border-[var(--gold-light)] bg-[#FAF8F3] p-5">
+    <section className="mt-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--gold-ink)]">
             {onOpen ? "Your itineraries" : "Your trips"}
           </p>
-          <h3 className="mt-1 font-[family-name:var(--font-display)] text-xl text-[var(--navy)]">
+          <h3 className="mt-1 font-[family-name:var(--font-display)] text-3xl text-[var(--navy)]">
             {onOpen ? "All itineraries" : (active?.name ?? "My trip")}
           </h3>
         </div>
@@ -278,9 +278,9 @@ export default function TripSwitcher({
           : "Everything you plan below belongs to the trip that is open. The others are kept exactly as you left them."}
       </p>
 
-      <ul className="mt-4 divide-y divide-[var(--gold-light)] border-t border-[var(--gold-light)]">
+      <ul className="mt-5 space-y-3">
         {trips.map((trip) => (
-          <li key={trip.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+          <li key={trip.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-[#fafafa] p-4" >
             <div className="min-w-0">
               {renaming === trip.id ? (
                 <form

@@ -305,7 +305,8 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
           {/* The four dropdowns. Hidden below lg (~1024px), where the hamburger
               carries the same categories as an accordion. */}
           <div className="hidden min-w-0 flex-1 items-center gap-0.5 lg:flex">
-            {categories.map((category) => {
+            {isItineraries && !minimal && <><Link href="/itinerary" className="whitespace-nowrap rounded-full px-3 py-3 text-sm font-semibold text-[var(--navy)] hover:bg-[var(--cream-deep)]">My itineraries</Link><Link href="/sample-itineraries" className="whitespace-nowrap rounded-full px-3 py-3 text-sm font-semibold text-[var(--navy)] hover:bg-[var(--cream-deep)]">Templates</Link></>}
+            {categories.filter(category => !isItineraries || category.label !== "My itineraries").map((category) => {
               const key = category.label;
               const current = categoryIsCurrent(category, pathname);
               const open = openKey === key;
@@ -436,7 +437,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
                   Ask AI
                 </Link>
               )}
-              <IconLink icon="suitcase" label="Itinerary" href="/itinerary" />
+              {isItineraries && !minimal ? <Link href="/app?enter=1" className="inline-flex min-h-10 items-center whitespace-nowrap rounded-full px-3 text-sm font-semibold text-[var(--navy)] hover:bg-[var(--cream-deep)]">Traveler app</Link> : <IconLink icon="suitcase" label="Itinerary" href="/itinerary" />}
               {/* Signed in, the icon opens the four places an account has —
                   /account is a page holding all four, and somebody who wanted
                   their trips used to land on their own name and scroll. Signed

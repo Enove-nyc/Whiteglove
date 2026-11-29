@@ -68,7 +68,8 @@ export default async function SampleItineraryPage({ params }: { params: Promise<
           { name: sample.title, path: `/sample-itineraries/${sample.slug}` },
         ])}
       />
-      <article className="mx-auto max-w-3xl px-5 py-8 sm:px-8 sm:py-14">
+      <article className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-12">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start"><div className="rounded-2xl bg-[#e9edf5] p-5 sm:p-8">
         <p className="text-sm">
           <Link href="/sample-itineraries" className="font-semibold text-[var(--navy)] underline underline-offset-4">Sample itineraries</Link>
           <span className="text-stone-500"> · {sample.city}, {sample.country}</span>
@@ -77,10 +78,8 @@ export default async function SampleItineraryPage({ params }: { params: Promise<
         <p className="mt-3 text-base leading-7 text-stone-700">{sample.intro}</p>
         <p className="mt-3 text-sm font-semibold text-[var(--navy)]">{dates.length} planned days · {nights} nights · Editable template</p>
 
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          <SampleCopyButton itinerary={itinerary} templatePath={`/sample-itineraries/${sample.slug}`} />
-        </div>
         <SampleShareButton path={`/sample-itineraries/${sample.slug}`} title={sample.title} />
+        </div><section id="customize" className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><h2 className="text-xl font-bold text-[var(--navy)]">Make this trip your own</h2><p className="mb-4 mt-2 text-sm text-slate-600">Copy the plan and edit each day in your itinerary planner.</p><SampleCopyButton itinerary={itinerary} templatePath={`/sample-itineraries/${sample.slug}`} /></section></div>
 
         <section aria-labelledby="book-heading" className="mt-8 rounded-2xl border border-[#E6DCC8] bg-white p-5">
           <h2 id="book-heading" className="text-lg font-semibold text-[var(--navy)]">Book this trip</h2>
@@ -103,11 +102,12 @@ export default async function SampleItineraryPage({ params }: { params: Promise<
 
         <section aria-labelledby="days-heading" className="mt-10">
           <h2 id="days-heading" className="font-[family-name:var(--font-display)] text-2xl text-[var(--navy)]">Day by day</h2>
+          <nav aria-label="Jump to a day" className="mt-4 flex gap-2 overflow-x-auto pb-2">{dates.map((date,i)=><a key={date} href={`#template-day-${i+1}`} className="flex min-h-11 shrink-0 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold">Day {i+1}</a>)}</nav>
           <ol className="mt-4 space-y-6">
             {dates.map((date, index) => {
               const day = itinerary.activities.filter((stop) => stop.date === date).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
               return (
-                <li key={date} className="rounded-2xl border border-[#E6DCC8] bg-white p-5">
+                <li id={`template-day-${index+1}`} key={date} className="scroll-mt-28 rounded-2xl border border-[#E6DCC8] bg-white p-5">
                   <h3 className="font-[family-name:var(--font-display)] text-xl text-[var(--navy-deep)]">
                     Day {index + 1}
                   </h3>
@@ -129,7 +129,7 @@ export default async function SampleItineraryPage({ params }: { params: Promise<
           </ol>
         </section>
 
-        <div className="mt-10 rounded-2xl border bg-white p-5"><h2 className="mb-3 text-lg font-semibold text-[var(--navy)]">Make this trip your own</h2><SampleCopyButton itinerary={itinerary} templatePath={`/sample-itineraries/${sample.slug}`} /></div>
+        <div className="mt-10 rounded-2xl bg-[#15204A] p-5 text-white"><h2 className="text-xl font-bold">Ready to make it yours?</h2><a href="#customize" className="mt-3 inline-flex min-h-12 items-center rounded-xl bg-white px-5 font-semibold text-[#15204A]">Customize this itinerary ↑</a></div>
         {sample.sources && <section className="mt-8"><h2 className="font-semibold text-[var(--navy)]">Useful travel information</h2><ul className="mt-2 space-y-2 text-sm">{sample.sources.map(source => <li key={source.href}><a href={source.href} target="_blank" rel="noreferrer" className="underline">{source.label} ↗</a></li>)}</ul></section>}
         <section className="mt-8"><h2 className="font-semibold text-[var(--navy)]">More itineraries</h2><ul className="mt-2 space-y-2 text-sm">{related.map(other => <li key={other.slug}><Link href={`/sample-itineraries/${other.slug}`} className="underline">{other.title}</Link></li>)}<li><Link href="/sample-itineraries" className="underline">Browse all itinerary templates →</Link></li></ul></section>
       </article>
