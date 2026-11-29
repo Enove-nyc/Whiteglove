@@ -101,9 +101,9 @@ export function lastEmailFailure() {
 
 /** POST one email to Resend and report exactly what happened. Never throws. */
 async function postResend(payload: Record<string, unknown>, to: string, kind = "email", sensitive = false): Promise<SendResult> {
-  const apiKey = process.env.RESEND_API_KEY;
+  const apiKey = (process.env.ITINERARIES_RESEND_API_KEY || process.env.RESEND_API_KEY);
   if (!apiKey) {
-    const result: SendResult = { ok: false, error: "RESEND_API_KEY is not set on the deployment, so no email can be sent." };
+    const result: SendResult = { ok: false, error: "An Itineraries sending key is not set on the deployment, so no email can be sent." };
     lastFailure = { ...result, at: new Date().toISOString(), to };
     console.error("[email]", result.error);
     await recordEmailAttempt({ at: new Date().toISOString(), kind, to, ok: false, error: result.error });
@@ -151,7 +151,7 @@ async function postResend(payload: Record<string, unknown>, to: string, kind = "
 
 /** Current delivery configuration, for the admin diagnostic panel. */
 export async function emailConfigStatus() {
-  const apiKeySet = Boolean(process.env.RESEND_API_KEY);
+  const apiKeySet = Boolean((process.env.ITINERARIES_RESEND_API_KEY || process.env.RESEND_API_KEY));
   const edits = editsInbox();
   const contactKosher = contactInbox("kosher");
   const contactItineraries = contactInbox("itineraries");
