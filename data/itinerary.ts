@@ -237,6 +237,8 @@ export type DayAdjustment = {
 
 export type Itinerary = {
   title: string;
+  /** Shared organizer-entered trip cost estimates, not personal financial records. */
+  budget?: import("./trip-budget").TripExpense[];
   /** Placeholder dates for a copied sample awaiting the traveller’s dates. */
   pendingSampleDates?: { start: string; end: string; stopIds: string[]; stayIds: string[]; flightIds: string[] };
   coverPhoto?: ItinAttachment;

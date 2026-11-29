@@ -37,6 +37,7 @@ export async function forgetOfflineData(): Promise<void> {
 
   try {
     if (typeof window === "undefined") return;
+    try { for (const key of Object.keys(localStorage)) if (key.startsWith("wg-personal-packing:")) localStorage.removeItem(key); } catch { /* storage may be disabled; still sweep caches */ }
     if ("serviceWorker" in navigator) {
       const registration = await navigator.serviceWorker.getRegistration();
       registration?.active?.postMessage({ type: "wg-offline-forget" });

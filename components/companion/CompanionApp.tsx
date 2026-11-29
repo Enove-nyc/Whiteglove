@@ -32,6 +32,7 @@
  * to be.
  */
 
+import TripBudget from "@/components/TripBudget";
 import { TravelerProfilePhoto } from "@/components/TripPictureEditor";
 import { Fragment, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useOnValueChange } from "@/components/useOnValueChange";
@@ -1036,6 +1037,7 @@ export default function CompanionApp({
   // afterward doesn't carry the same shared place along with it.
   const [pendingShare, setPendingShare] = useState(sharedDraft ?? null);
   const [showDays, setShowDays] = useState(familyNavigation);
+  const [plansChannel, setPlansChannel] = useState(false);
   const [st, setSt] = useState<State>({
     // A shared-in place has nowhere to go but the Messages/Advisor tab, so
     // that's where a shared draft opens straight to — otherwise it would sit
@@ -1195,21 +1197,26 @@ export default function CompanionApp({
   const walletFileIds = trip.walletGroups
     .flatMap((g) => g.rows)
     .flatMap((r) => r.attachments ?? [])
+    .filter(a => !a.sampleUrl)
     .map((a) => walletScope ? `${walletScope}:${a.id}` : a.id)
     .join("|");
   const [offlineDocs, setOfflineDocs] = useState<{ kept: number; total: number }>({ kept: 0, total: 0 });
   useEffect(() => {
     const ids = walletFileIds ? walletFileIds.split("|") : [];
     let cancelled = false;
-    void (async () => {
+    const refresh = async () => {
       let kept = 0;
       for (const id of ids) {
         if (await readDocumentOffline(id)) kept += 1;
       }
       if (!cancelled) setOfflineDocs({ kept, total: ids.length });
-    })();
+    };
+    void refresh();
+    const onChange = () => void refresh();
+    window.addEventListener("wg-wallet-offline-change", onChange);
     return () => {
       cancelled = true;
+      window.removeEventListener("wg-wallet-offline-change", onChange);
     };
   }, [walletFileIds, st.screen]);
 
@@ -1256,6 +1263,7 @@ export default function CompanionApp({
 
   function go(screen: Screen) {
     if (st.screen === screen) return;
+    if (screen !== "messages") setPlansChannel(false);
     setSt((s) => ({ ...s, screen, prev: s.screen, selDay: screen === "home" && familyNavigation ? -1 : s.selDay }));
     pushScreenHistory(screen);
   }
@@ -1353,7 +1361,10 @@ export default function CompanionApp({
   const selIsToday = !travelerPreview && (deviceToday ? sel.date === deviceToday : Boolean(sel.today));
   const offline = useSyncExternalStore(subscribeOnline, getIsOffline, getIsOfflineServer);
   const followStops: FollowStop[] = items.map((it, i) => ({ id: String(i), name: it.title, arrivalTime: it.time || undefined }));
-  const follow = selIsToday ? followAlong({ stops: followStops, nowMinutes }) : null;
+  // On a day crossing time zones, clock-only ordering cannot reliably identify
+  // what is happening now. Keep the schedule visible with each local zone.
+  const mixedTimeZones = items.some(item => item.time && item.timeZone && tripTimeZone && item.timeZone !== tripTimeZone);
+  const follow = selIsToday && !mixedTimeZones ? followAlong({ stops: followStops, nowMinutes }) : null;
   const nowIdx = follow?.now ? Number(follow.now.id) : null;
   const nextIdx = follow?.next ? Number(follow.next.id) : null;
   const hasSwap = Boolean(trip.swaps);
@@ -2268,7 +2279,7 @@ export default function CompanionApp({
   const walletScreen = (
     <div style={{ padding: "16px 16px 28px", display: "flex", flexDirection: "column", gap: 16, animation: familyNavigation ? "none" : "wgIn .28s ease both" }}>
       {familyNavigation && <section className="rounded-2xl bg-[#15204A] p-4 text-white"><div className="flex items-center gap-3"><Icon name="wallet" className="size-7 shrink-0 text-[#e8c985]" /><div><h2 className="text-lg font-bold">Travel documents</h2><p className="mt-1 text-sm text-white/85">Boarding passes, tickets and confirmations</p></div></div></section>}
-      {familyNavigation && !travelerPreview && <p className="text-sm leading-6 text-stone-600">Save the tickets you need before you go offline. Private wallet files are visible only to you.</p>}
+      {familyNavigation && !travelerPreview && <section className="rounded-xl border border-slate-200 bg-white p-4"><h3 className="font-bold">Offline readiness</h3><p className="mt-1 text-sm text-slate-600">{syncedAt ? "Itinerary last synced " + syncedAt.replace("T", " ").slice(0,16) + " UTC" : "No itinerary sync time available"}</p><p className="mt-2 text-sm font-semibold">{offlineDocs.kept} of {offlineDocs.total} trip documents saved on this device</p><p className="mt-1 text-sm leading-6 text-stone-600">Save tickets before going offline. Your personal wallet files are listed separately. Private files are visible only to you.</p></section>}
       {personalWalletKey ? <PersonalTravelWallet key={personalWalletKey} tripKey={personalWalletKey} /> : null}
       {!familyNavigation && offlineDocs.total > 0 && (() => {
         // Only promise "works with no signal" when every document is actually
@@ -2531,7 +2542,7 @@ export default function CompanionApp({
   else if (st.screen === "chat") body = isConcierge ? conciergeChat : guideChat;
   else if (st.screen === "messages")
     body = groupMode ? (
-      <TripGroupChat key={groupCode} code={groupCode} preview={travelerPreview} family={travelerInvite} />
+      <TripGroupChat key={groupCode} code={groupCode} preview={travelerPreview} family={travelerInvite} initialChannel={plansChannel ? "plans" : "general"} />
     ) : advisorInbox ? (
       <AdvisorInbox
         pendingShare={pendingShare}
@@ -2561,10 +2572,14 @@ export default function CompanionApp({
     };
     const schedule = <FamilySchedule title={trip.tripTitle} dates={trip.tripDates} days={days} selected={curDay} today={todayIdx}
       isToday={selIsToday} items={items} next={nextIdx} current={nowIdx} timeZone={tripTimeZone} finished={trip.tripFinished}
-      preview={travelerPreview} select={selectDay} open={openActivity} actions={eventActions}
-      extras={trip.payment && trip.payment.remainingCents > 0 ? <button type="button" onClick={() => go("pay")} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white font-semibold">View trip balance</button> : null} />;
+      preview={travelerPreview} select={selectDay} open={openActivity} actions={eventActions} walletGroups={walletGroups} onWallet={() => go("wallet")} openDocument={file => {
+        const share = groupCode ?? liveChat?.shareId;
+        const url = file.sampleUrl || (isClientViewer ? share && `/api/trip-file/${encodeURIComponent(share)}?id=${encodeURIComponent(file.id)}` : `/api/account/attachments?id=${encodeURIComponent(file.id)}`);
+        return url ? <WalletDocLink url={url} fileId={walletScope ? `${walletScope}:${file.id}` : file.id} name={file.name} explicitDownload offlineCapable={!file.sampleUrl} /> : null;
+      }}
+      extras={<>{(travelerInvite || travelerPreview) && <button type="button" onClick={() => {setPlansChannel(true);go("messages");}} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 font-semibold">Suggest an activity in Trip plans</button>}{trip.budget?.length ? <TripBudget rows={trip.budget} /> : null}{trip.payment && trip.payment.remainingCents > 0 ? <button type="button" onClick={() => go("pay")} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white font-semibold">View trip balance</button> : null}</>} />;
     const account = <FamilyAccount name={travelerName} preview={travelerPreview} signedIn={travelerInvite || accountSignedIn}
-      onWallet={() => go("wallet")} onUpdates={() => go("alerts")} />;
+      onWallet={() => go("wallet")} onUpdates={() => go("alerts")} calendarHref={calendarHref} packingScope={travelerInvite ? personalWalletKey : undefined} />;
     const familyBody = st.screen === "home" || st.screen === "day" ? schedule : st.screen === "profile" ? account : body;
     return <><style>{COMPANION_CSS}</style><FamilyTripShell screen={st.screen} title={titles[st.screen]} tripTitle={trip.tripTitle}
       preview={travelerPreview} offline={offline} unread={unread} updates={unreadAlerts.length > 0} go={go} back={back}

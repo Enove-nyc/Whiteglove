@@ -4,6 +4,7 @@ import { codeOf } from "./helpers/source";
 import { followAlong } from "@/lib/trip-progress";
 
 const APP = codeOf("components/companion/CompanionApp.tsx");
+const FAMILY = codeOf("components/companion/FamilyTripShell.tsx");
 
 /**
  * The traveller's app opens on what happens next.
@@ -18,45 +19,44 @@ const APP = codeOf("components/companion/CompanionApp.tsx");
 
 describe("what is next is the first thing on the screen", () => {
   it("the decorative panel gives way to it while a trip is running", () => {
-    assert.match(APP, /\{showNextCard \? \(/);
-    // The panel is the else branch now, not the unconditional opening.
-    const home = APP.slice(APP.indexOf("const homeScreen = ("));
-    const branch = home.indexOf("showNextCard ? (");
-    const suitcase = home.indexOf('name="suitcase"');
-    assert.ok(branch !== -1 && suitcase > branch, "the suitcase panel should be the fallback, not the default");
+    const next = FAMILY.indexOf("{!terms.length && upcoming &&");
+    const search = FAMILY.indexOf('htmlFor="family-trip-search"');
+    const day = FAMILY.indexOf('aria-label="Choose a day"');
+    assert.ok(next >= 0 && next < search && next < day, "upcoming activity precedes search and the day strip");
   });
 
   it("it appears only while the trip is actually running", () => {
     // Not before it, not after it, and not on a day with nothing timed left.
-    assert.match(APP, /const showNextCard = selIsToday && !trip\.tripFinished && Boolean\(nowOrNext\)/);
+    assert.match(FAMILY, /const upcoming = isToday \? items\[current \?\? next \?\? -1\] : undefined/);
   });
 
   it("it shows what is happening now in preference to what is next", () => {
-    assert.match(APP, /const nowOrNext = nowIdx !== null \? items\[nowIdx\] : nextIdx !== null \? items\[nextIdx\] : null/);
+    assert.match(FAMILY, /items\[current \?\? next \?\? -1\]/);
   });
 
   it("it opens the right stop, through the helper the day rows already use", () => {
     // Hand-rolled navigation here first, and set a field that does not exist
     // on the state — which would have opened whichever stop was last viewed.
-    assert.match(APP, /onClick=\{\(\) => openActivity\(curDay, nowOrNextIsNow \? nowIdx! : nextIdx!\)\}/);
+    assert.match(FAMILY, /onClick=\{\(\) => open\(selected,current \?\? next!\)\}/);
   });
 });
 
 describe("the actions belong to the thing, and are honest about it", () => {
   it("calling, walking and the confirmation are on this screen, not one tap in", () => {
-    const actions = APP.slice(APP.indexOf("const nextActions ="), APP.indexOf("const homeScreen = ("));
+    const actions = APP.slice(APP.indexOf("function eventActions("), APP.indexOf("const nextCard ="));
     assert.match(actions, /tel:/);
-    assert.match(actions, /google\.com\/maps\/search/);
+    assert.match(actions, /google\.com\/maps\/dir/);
+    assert.match(FAMILY, /actions\(upcoming\)/);
     assert.match(actions, /Confirmation/);
   });
 
   it("each one appears only when the stop actually has it", () => {
-    const actions = APP.slice(APP.indexOf("const nextActions ="), APP.indexOf("const homeScreen = ("));
-    assert.match(actions, /\{nowOrNext\.phone && \(/);
-    assert.match(actions, /\{nowOrNext\.href && \(/);
+    const actions = APP.slice(APP.indexOf("function eventActions("), APP.indexOf("const nextCard ="));
+    assert.match(actions, /\{item\.phone &&/);
+    assert.match(actions, /\{item\.href &&/);
     // Directions to a flight or a train is not a thing — the activity screen
     // makes the same exclusion.
-    assert.match(actions, /nowOrNext\.kind !== "travel"/);
+    assert.match(actions, /item\.kind !== "travel"/);
   });
 
   it("the links sit outside the button, not nested inside it", () => {

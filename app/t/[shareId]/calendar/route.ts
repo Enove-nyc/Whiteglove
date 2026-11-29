@@ -1,10 +1,12 @@
 import { emptyItinerary, redactForTraveler } from "@/data/itinerary";
-import { getSharedTraveler } from "@/lib/account-store";
+import { cookies } from "next/headers";
+import { accountCookieName, getCurrentAccountSummary, getSharedTraveler } from "@/lib/account-store";
 import { tripCalendarResponse } from "@/lib/trip-calendar";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ shareId: string }> }) {
   const { shareId } = await params;
-  const shared = await getSharedTraveler(shareId);
+  const viewer = await getCurrentAccountSummary((await cookies()).get(accountCookieName())?.value);
+  const shared = await getSharedTraveler(shareId, viewer?.email);
   const itinerary = shared
     ? redactForTraveler({ ...emptyItinerary(), ...shared.itinerary }, shared.traveler.id, { individual: true })
     : null;

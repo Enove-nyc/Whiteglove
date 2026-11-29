@@ -34,6 +34,8 @@ export type CompanionItem = {
   time: string;
   title: string;
   place: string;
+  coordinates?: string;
+  timeZone?: string;
   kind: CompanionKind;
   note: string;
   /** How far on foot, when it is worth saying. */
@@ -212,6 +214,7 @@ export type CompanionTrip = {
   familyMeta: string;
   days: CompanionDay[];
   walletGroups: CompanionWalletGroup[];
+  budget?: import("./trip-budget").TripExpense[];
   prefs: CompanionPref[];
   guideSections: CompanionGuideSection[];
   /**

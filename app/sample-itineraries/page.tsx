@@ -1,6 +1,8 @@
 import ItineraryTemplateExplorer from "@/components/ItineraryTemplateExplorer";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
+import { discoveryPhotos } from "@/data/discovery-photos.generated";
+import type { TemplateCard } from "@/components/ItineraryTemplateExplorer";
 import { SAMPLE_ITINERARIES } from "@/data/sample-itineraries";
 import { pageMetadata } from "@/lib/seo";
 import { currentBrand } from "@/lib/site-brand";
@@ -18,11 +20,12 @@ export async function generateMetadata() {
 
 /** The index of public sample itineraries (data/sample-itineraries.ts). */
 export default function SampleItinerariesPage() {
-  const templates = SAMPLE_ITINERARIES.map(sample => ({
+  const templates: TemplateCard[] = SAMPLE_ITINERARIES.map(sample => ({
+    photo: discoveryPhotos.city[`${sample.city.toLowerCase().split(/,| & /)[0]}|${sample.country.toLowerCase()}`],
     href: `/sample-itineraries/${sample.slug}`, title: sample.title, city: sample.city, country: sample.country, summary: sample.summary,
     days: new Set(sample.itinerary.activities.map(stop => stop.date).filter(Boolean)).size || Math.max(1, Math.round((Date.parse(sample.itinerary.endDate) - Date.parse(sample.itinerary.startDate)) / 86400000) + 1),
   }));
-  templates.unshift({ href: "/sample-itinerary", title: "A week on Lake Como", city: "Lake Como", country: "Italy", summary: "A relaxed family week with lake visits and time to explore.", days: 8 });
+  templates.unshift({ href: "/sample-itinerary", title: "A week on Lake Como", city: "Lake Como", country: "Italy", summary: "A relaxed family week with lake visits and time to explore.", days: 8, photo: discoveryPhotos.attraction["lake-como"] });
   return <main className="min-h-screen bg-[#faf9f6] text-[#15204A]"><Navbar />
     <section className="mx-auto max-w-7xl px-5 py-9 sm:px-8 sm:py-14">
       <p className="text-xs font-bold uppercase tracking-widest text-[#795a26]">Find your starting point</p>

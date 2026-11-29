@@ -202,8 +202,8 @@ function ChannelButtons({ channel, onChange }: { channel: TripChatChannel; onCha
       className={`min-h-11 shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${channel === item.id ? "border-[#15204A] bg-[#15204A] text-white" : "border-stone-300 bg-white text-[#15204A]"}`}>{item.label}</button>)}
   </div>;
 }
-function LiveTripGroupChat({ code, family }: { code: string; family?: boolean }) {
-  const [channel, setChannel] = useState<TripChatChannel>("general");
+function LiveTripGroupChat({ code, family, initialChannel = "general" }: { code: string; family?: boolean; initialChannel?: "general" | "plans" }) {
+  const [channel, setChannel] = useState<TripChatChannel>(initialChannel);
   const [drafts, setDrafts] = useState<Partial<Record<TripChatChannel, string>>>({});
   return <div className="flex min-h-0 flex-1 flex-col">
     <ChannelButtons channel={channel} onChange={setChannel} />
@@ -340,8 +340,8 @@ function ChannelTripGroupChat({ code, family, channel, draft, onDraftChange }: {
   </section>;
 }
 
-function SampleTripGroupChat() {
-  const [channel, setChannel] = useState<TripChatChannel>("general");
+function SampleTripGroupChat({ initialChannel = "general" }: { initialChannel?: "general" | "plans" }) {
+  const [channel, setChannel] = useState<TripChatChannel>(initialChannel);
   const samples: Record<TripChatChannel, [string, string]> = {
     general: ["Let’s meet by the hotel entrance before we head out.", "On my way. I have the tickets in my wallet."],
     hotels: ["Our rooms are booked under the family name.", "I’ll ask reception about the connecting rooms."],
@@ -356,8 +356,8 @@ function SampleTripGroupChat() {
     <div className="ml-6 rounded-2xl bg-[#15204A] p-4 text-white"><p className="text-xs font-semibold">David · Sample</p><p className="mt-1 text-sm leading-6">{samples[channel][1]}</p></div>
   </section>;
 }
-export default function TripGroupChat({ code, preview = false, family }: { code?: string; preview?: boolean; family?: boolean }) {
-  if (preview) return <SampleTripGroupChat />;
+export default function TripGroupChat({ code, preview = false, family, initialChannel }: { code?: string; preview?: boolean; family?: boolean; initialChannel?: "general" | "plans" }) {
+  if (preview) return <SampleTripGroupChat initialChannel={initialChannel} />;
   if (!code) return null;
-  return family ? <LiveTripGroupChat key={code} code={code} family /> : <LegacyLiveTripGroupChat key={code} code={code} />;
+  return family ? <LiveTripGroupChat key={code} code={code} family initialChannel={initialChannel} /> : <LegacyLiveTripGroupChat key={code} code={code} />;
 }

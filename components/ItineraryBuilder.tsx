@@ -24,6 +24,7 @@ import ShareItineraryPanel from "@/components/ShareItineraryPanel";
 import TripProgressStrip, { useDeviceClock } from "@/components/TripProgressStrip";
 import { createItinerarySaveQueue, type SaveState } from "@/lib/itinerary-save-queue";
 import { applySampleDates } from "@/data/sample-itineraries";
+import TripBudget from "@/components/TripBudget";
 import TripPlacesMap from "@/components/TripPlacesMap";
 import TripSetupPanel from "@/components/TripSetupPanel";
 import type { Crossing } from "@/lib/border-crossings";
@@ -210,6 +211,8 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
     }
   }, [editingFlightId, editingLodgingId]);
   const [view, setView] = useState<ItineraryView>("days");
+  const [tripQuery, setTripQuery] = useState("");
+  const [mapVisible, setMapVisible] = useState(false);
   const requireSignIn = useRequireSignIn();
 
   // The planner is a CRM now, not one long stacked page: with more than one
@@ -585,7 +588,8 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
     <div className={itineraries && hasDates ? "grid items-start gap-5 lg:grid-cols-[200px_minmax(0,1fr)]" : ""}>
     {itineraries && hasDates && <nav aria-label="Trip workspace" className="flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 lg:sticky lg:top-24 lg:flex-col lg:overflow-visible lg:p-3">
       <p className="hidden px-3 pb-2 pt-2 text-xs font-bold uppercase tracking-wide text-slate-500 lg:block">Trip workspace</p>
-      {([{ id: "trip-details", label: "Trip details", icon: "pencil" }, { id: "trip-bookings", label: "Add bookings", icon: "plane" }, { id: "trip-schedule", label: "Daily schedule", icon: "list" }, { id: "trip-travelers", label: "Travelers & sharing", icon: "users" }] as { id:string; label:string; icon:IconName }[]).map(item => <button key={item.id} type="button" onClick={() => { const el = document.getElementById(item.id); if (el instanceof HTMLDetailsElement) el.open = true; el?.scrollIntoView({behavior:"smooth",block:"start"}); }} className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-left text-sm font-semibold text-[var(--navy)] hover:bg-slate-100"><Icon name={item.icon} className="size-5 shrink-0"/>{item.label}</button>)}
+      {([{ id: "trip-details", label: "Trip details", icon: "pencil" }, { id: "trip-bookings", label: "Add bookings", icon: "plane" }, { id: "trip-schedule", label: "Daily schedule", icon: "list" }, { id: "trip-budget", label: "Trip budget", icon: "wallet" }, { id: "trip-travelers", label: "Travelers & sharing", icon: "users" }] as { id:string; label:string; icon:IconName }[]).map(item => <button key={item.id} type="button" onClick={() => { const el = document.getElementById(item.id); if (el instanceof HTMLDetailsElement) el.open = true; el?.scrollIntoView({behavior:"smooth",block:"start"}); }} className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-left text-sm font-semibold text-[var(--navy)] hover:bg-slate-100"><Icon name={item.icon} className="size-5 shrink-0"/>{item.label}</button>)}
+      <Link href="/packing" className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold hover:bg-slate-100"><Icon name="list" className="size-5"/>Packing checklist</Link>
       <Link href="/itinerary/print" target="_blank" className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold hover:bg-slate-100"><Icon name="paperclip" className="size-5"/>Print / PDF</Link>
     </nav>}
     <div className="min-w-0 space-y-5">
@@ -611,6 +615,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
           <PrintableItinerary itin={itin} burials={burials} siteBrand={itineraries ? "itineraries" : "kosher"} embedded />
         </PreviewDialog>
       </div>
+      {itineraries && <TripBudget key={tripId ?? "guest"} rows={itin.budget ?? []} onChange={budget => set({budget})} />}
       {openedSample && <p className="text-sm text-stone-700">{hasDates ? "Next, add a booking to make this trip your own." : "Next, set your trip dates or add a booking when you’re ready."}</p>}
       {/* How long until it, and once it starts, where in it you are. Above
           everything else, because on the third morning in Kraków it is the
@@ -851,9 +856,9 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
           </div>
 
           {unscheduled.length > 0 && (
-            <details open={unscheduledOpen} onToggle={(e) => setUnscheduledOpen(e.currentTarget.open)} className="group rounded-xl border border-dashed border-[var(--gold)] bg-[#FAF8F3]">
+            <details id="trip-unscheduled" open={unscheduledOpen} onToggle={(e) => setUnscheduledOpen(e.currentTarget.open)} className="group rounded-xl border border-dashed border-[var(--gold)] bg-[#FAF8F3]">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 marker:content-none">
-                <span className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--gold-ink)]">Not scheduled yet ({unscheduled.length})</span>
+                <span className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--gold-ink)]">Not scheduled yet · Ideas ({unscheduled.length})</span>
                 <span aria-hidden="true" className="text-lg text-[var(--gold-ink)] transition-transform group-open:rotate-180">⌄</span>
               </summary>
               <div className="border-t border-[var(--gold-light)] px-4 pb-4">
@@ -879,7 +884,24 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
             </details>
           )}
 
-          {itineraries && <TripPlacesMap itinerary={itin} days={days} />}
+          {itineraries && <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+            <label htmlFor="planner-trip-search" className="block text-sm font-bold text-[var(--navy)]">Search this itinerary</label>
+            <input id="planner-trip-search" type="search" value={tripQuery} onChange={e => setTripQuery(e.target.value)} placeholder="Find a flight, hotel, activity or address" className="min-h-12 w-full rounded-lg border border-slate-300 px-3 text-base" />
+            {tripQuery.trim() && <div className="space-y-2" aria-live="polite">{(() => {
+              const terms = tripQuery.trim().toLowerCase().split(/\s+/);
+              const match = (parts: (string | undefined)[]) => terms.every(t => parts.join(" ").toLowerCase().includes(t));
+              const matches = days.flatMap(day => [
+                ...day.activities.map(a => ({ title: a.name, parts: [a.name,a.address], day })),
+                ...(day.lodging ? [{ title: day.lodging.name, parts: [day.lodging.name,day.lodging.address], day }] : []),
+                ...day.flightsDeparting.map(f => ({ title: [f.airline,f.flightNo,f.from,"to",f.to].filter(Boolean).join(" "), parts: [f.airline,f.flightNo,f.from,f.to], day }))
+              ].filter(item => match([...item.parts,day.date,day.label])));
+              const ideas = unscheduled.filter(a => match([a.name,a.address]));
+              return matches.length || ideas.length ? <>{ideas.map(a => <button key={a.id} type="button" onClick={() => {setUnscheduledOpen(true);setTripQuery("");document.getElementById("trip-unscheduled")?.scrollIntoView({block:"start",behavior:"smooth"});}} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-left text-sm"><strong>{a.name}</strong><span className="block text-slate-600">Not scheduled yet · Assign a day</span></button>)}{matches.map((item,i) => <button type="button" key={i} onClick={() => {setView("days"); setTripQuery(""); requestAnimationFrame(() => requestAnimationFrame(() => {const element = document.getElementById("trip-day-" + item.day.date); if(element instanceof HTMLDetailsElement) element.open = true; element?.scrollIntoView({block:"start",behavior:"smooth"});}));}} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-left text-sm"><strong>{item.title}</strong><span className="block text-slate-600">Day {item.day.index + 1} · {item.day.label}</span></button>)}</> : <p className="text-sm text-slate-600">No matching events or ideas.</p>;
+            })()}</div>}
+            <button type="button" aria-pressed={mapVisible} onClick={() => setMapVisible(v=>!v)} className="min-h-11 rounded-lg border border-slate-300 px-4 text-sm font-semibold">{mapVisible ? "Schedule only" : "Schedule + map"}</button>
+          </section>}
+          <div className={itineraries && mapVisible ? "grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.85fr)]" : ""}>
+          <div className="min-w-0 space-y-4">
           {itineraries && view === "days" && days.length > 1 && (
             <nav aria-label="Jump to a trip day" className="flex gap-2 overflow-x-auto pb-2">
               {days.map((day) => (
@@ -928,6 +950,9 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
               ))}
             </div>
           )}
+          </div>
+          {itineraries && mapVisible && <div className="order-first min-w-0 xl:order-last xl:sticky xl:top-24 xl:max-h-[calc(100dvh-7rem)] xl:overflow-y-auto"><TripPlacesMap itinerary={itin} days={days} initiallyOpen /></div>}
+          </div>
         </>
       )}
 

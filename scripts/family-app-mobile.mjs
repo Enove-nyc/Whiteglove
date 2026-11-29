@@ -26,6 +26,11 @@ try {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "No horizontal page overflow");
     };
     await verifyNav();
+    await page.getByLabel("Find anything in this trip").fill("boarding pass");
+    await page.getByRole("link",{name:/Sample boarding pass/}).first().waitFor();
+    await page.getByLabel("Find anything in this trip").fill("");
+    await page.getByRole("button",{name:"Daily map and directions"}).click();
+    await page.getByRole("button",{name:"Hide daily locations"}).click();
     assert.equal(await page.getByRole("navigation", {name:"Trip workspace"}).count(), 0);
     await page.getByRole("button", {name:"Next day",exact:true}).click();
     await page.getByRole("heading", { name: "Monday 14 June" }).waitFor();
@@ -53,6 +58,10 @@ try {
     await verifyNav();
     await page.screenshot({ path: artifacts + "/updates-" + width + ".png" });
     await page.getByRole("button", { name: "Account and settings" }).click();
+    await page.getByText("My packing checklist",{exact:false}).click();
+    const checkbox = page.getByRole("checkbox").first();
+    await checkbox.check();
+    assert.ok(await checkbox.isChecked());
     await page.getByRole("link", { name: "Privacy policy" }).click();
     await page.getByRole("button", { name: "‹ Back" }).waitFor();
     await page.getByRole("button", { name: "‹ Back" }).click();

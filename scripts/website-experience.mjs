@@ -40,6 +40,17 @@ try {
     assert.ok(await page.locator("#trip-travelers").evaluate(el=>el.open));
     await workspace.getByRole("button",{name:"Daily schedule"}).click();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await page.getByLabel("Search this itinerary").fill("Eiffel");
+    await page.getByRole("button", {name:/The Eiffel Tower.*Day/}).click();
+    await page.getByRole("button",{name:"Schedule + map"}).click();
+    await page.getByRole("heading",{name:"Trip map"}).waitFor();
+    await page.getByRole("button",{name:"Schedule only"}).click();
+    await workspace.getByRole("button",{name:"Trip budget"}).click();
+    await page.getByLabel("Expense",{exact:true}).fill("Museum");
+    await page.getByLabel("Estimated amount").fill("100");
+    await page.getByLabel("Actual amount").fill("90");
+    await page.getByRole("button",{name:"Add expense"}).click();
+    await page.getByText("Museum",{exact:true}).waitFor();
     await page.screenshot({path:artifacts+"/planner-"+width+".png",fullPage:true});
     assert.equal(errors.length,0,errors.join("\n"));
     console.log(`PASS website ${width}: homepage, template search, guest copy, dates, workspace and responsive layout`);

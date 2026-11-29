@@ -133,7 +133,7 @@ export default function AreaMap({
       // Leaflet touches window on import, so it can only be loaded in the browser.
       const leaflet = (await import("leaflet")).default;
       if (cancelled || !boxRef.current || mapRef.current) return;
-      const map = leaflet.map(boxRef.current, { scrollWheelZoom: false, attributionControl: true }).setView([48, 14], 4);
+      const map = leaflet.map(boxRef.current, { scrollWheelZoom: false, attributionControl: true, zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false }).setView([48, 14], 4);
       leaflet
         .tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
           maxZoom: 18,
@@ -178,6 +178,9 @@ export default function AreaMap({
     }
 
     void (async () => {
+      // Trip maps are requested explicitly and use the existing OSM tile path.
+      // Avoid introducing new billable Google Maps loads for the companion.
+      if (tripOnly) { await drawOsm(); return; }
       authOff = onGoogleMapsAuthFailure(() => {
         if (!cancelled) void drawOsm();
       });
@@ -194,6 +197,7 @@ export default function AreaMap({
     return () => {
       cancelled = true;
       authOff?.();
+      mapRef.current?.stop();
       mapRef.current?.remove();
       mapRef.current = null;
       layersRef.current = {};
@@ -202,14 +206,14 @@ export default function AreaMap({
       gmapRef.current = null;
       ginfoRef.current = null;
     };
-  }, []);
+  }, [tripOnly]);
 
   // A searched place stays at the centre. Otherwise frame curated markers.
   useEffect(() => {
     if (engine === "deciding") return;
 
     if (center) {
-      mapRef.current?.setView([center.lat, center.lng], 11);
+      mapRef.current?.setView([center.lat, center.lng], 11, { animate: false });
       gmapRef.current?.setCenter({ lat: center.lat, lng: center.lng });
       gmapRef.current?.setZoom(11);
       return;
@@ -230,7 +234,7 @@ export default function AreaMap({
         [frame.south, frame.west],
         [frame.north, frame.east],
       ],
-      { padding: [56, 56] },
+      { padding: [56, 56], animate: false },
     );
   }, [center, frame, engine]);
 

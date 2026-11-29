@@ -11,8 +11,8 @@ const AreaMap = dynamic(() => import("@/components/AreaMap"), {
   loading: () => <p className="py-8 text-sm text-stone-600">Loading map…</p>,
 });
 
-export default function TripPlacesMap({ itinerary, days }: { itinerary: Itinerary; days: ItineraryDay[] }) {
-  const [open, setOpen] = useState(false);
+export default function TripPlacesMap({ itinerary, days, initiallyOpen = false }: { itinerary: Itinerary; days: ItineraryDay[]; initiallyOpen?: boolean }) {
+  const [open, setOpen] = useState(initiallyOpen);
   const [selectedDay, setSelectedDay] = useState("");
   const day = days.find((item) => item.date === selectedDay);
   const places = useMemo(() => {

@@ -51,6 +51,7 @@ export default function PersonalTravelWallet({ tripKey }: { tripKey: string }) {
   const [ready, setReady] = useState(false);
   const [reload, setReload] = useState(0);
   const [documents, setDocuments] = useState<PersonalTravelDocument[]>([]);
+  const [query, setQuery] = useState("");
   const [kind, setKind] = useState("Boarding pass");
   const [busy, setBusy] = useState(false);
   const [syncing, setSyncing] = useState(!tripKey.startsWith("sample:"));
@@ -133,7 +134,9 @@ export default function PersonalTravelWallet({ tripKey }: { tripKey: string }) {
     }} />
     <p role="status" className="mt-2 text-sm leading-6">{busy ? "Saving changes…" : syncing ? "Checking your wallet…" : notice}</p>
     {error ? <p role="alert" className="mt-2 text-sm text-red-800">{error}</p> : null}
-    {documents.length ? <ul className="mt-3 divide-y divide-stone-200">{documents.map((document) => <li key={document.id} className="py-3">
+    {documents.length > 0 && <label className="mt-3 block text-sm font-semibold">Find a personal document<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="File name or document type" className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-base"/></label>}
+    {query.trim() && documents.length > 0 && !documents.some(document => (document.name + " " + document.kind).toLowerCase().includes(query.trim().toLowerCase())) && <p className="mt-2 text-sm text-slate-600">No matching personal documents.</p>}
+    {documents.length ? <ul className="mt-3 divide-y divide-stone-200">{documents.filter(document => (document.name + " " + document.kind).toLowerCase().includes(query.trim().toLowerCase())).map((document) => <li key={document.id} className="py-3">
       <p className="text-xs font-semibold text-stone-600">{document.kind} · {document.synced ? "Saved to account" : "On this device"} · Available offline</p>
       <div className="flex flex-wrap items-center justify-between gap-2 break-all"><button type="button" onClick={() => setPreview(document)} className="inline-flex min-h-11 items-center text-left font-semibold underline underline-offset-4">{document.name}</button><button type="button" disabled={busy || syncing} onClick={() => setRemoveId(document.id)} className="min-h-11 px-2 text-sm underline">Remove</button></div>
       {removeId === document.id ? <div className="mt-2 rounded-xl bg-stone-50 p-3 text-sm"><p>Remove this file from your wallet?</p><div className="mt-1 flex gap-4"><button type="button" disabled={busy || syncing} onClick={() => void remove(document.id)} className="min-h-11 font-semibold text-red-800">Remove file</button><button type="button" onClick={() => setRemoveId(null)} className="min-h-11">Keep it</button></div></div> : null}
