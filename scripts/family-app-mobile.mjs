@@ -26,6 +26,11 @@ try {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "No horizontal page overflow");
     };
     await verifyNav();
+    assert.equal(await page.getByRole("navigation", {name:"Trip workspace"}).count(), 0);
+    await page.getByRole("button", {name:"Next day",exact:true}).click();
+    await page.getByRole("heading", { name: "Monday 14 June" }).waitFor();
+    await page.getByRole("button", {name:"Previous day",exact:true}).click();
+    await page.getByRole("heading", { name: "Sunday 13 June" }).waitFor();
     await page.getByRole("button", { name: "Monday 14 June", exact: true }).click();
     await page.getByRole("heading", { name: "Monday 14 June" }).waitFor();
     await verifyNav();
