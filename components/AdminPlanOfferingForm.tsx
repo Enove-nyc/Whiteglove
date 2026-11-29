@@ -2,10 +2,9 @@
 
 import { useActionState, useState } from "react";
 import { savePlanOfferingAction } from "@/app/admin/settings/plans/actions";
-import { PLAN_BLURB, PLAN_LABELS } from "@/lib/account-plans";
-import { isOneTimePlan, PAID_PLANS, type PaidPlan, type PlanOffering } from "@/lib/plan-billing";
+import { type PaidPlan, type PlanOffering } from "@/lib/plan-billing";
 
-const PAID_PLAN_LIST = PAID_PLANS.map((plan) => PLAN_LABELS[plan]).join(", ");
+const PAID_PLAN_LIST = "Pro";
 
 const input =
   "mt-1.5 w-full rounded-md border border-[var(--gold-light)] bg-white px-3 py-2.5 text-sm text-[var(--navy)] focus:border-[var(--gold)] focus:outline-none focus:ring-2 focus:ring-[var(--gold-light)]";
@@ -67,9 +66,8 @@ export default function AdminPlanOfferingForm({
             <span>
               <span className="font-semibold text-[var(--navy)]">Named, not open yet</span>
               <span className="block text-stone-500">
-                Both accounts are shown and nobody can sign up for either. Pressing one opens a note saying it opens
-                shortly, and takes an address to write to on the day it does. Use this until you have settled what each
-                one includes — it is the only setting that promises nothing.
+                Pro is shown but customers cannot sign up yet. Choosing it opens a note saying it opens
+                shortly, and takes an address to write to on the day it does. Use this until you have settled what Pro includes — it is the only setting that promises nothing.
               </span>
             </span>
           </label>
@@ -79,7 +77,7 @@ export default function AdminPlanOfferingForm({
               <span className="font-semibold text-[var(--navy)]">They ask, you answer</span>
               <span className="block text-stone-500">
                 No card is taken anywhere on the site. The request arrives in your inbox and you grant the account under
-                Visitor accounts. You settle up however you like, outside the site.
+                Customers. You settle up however you like, outside the site.
               </span>
             </span>
           </label>
@@ -115,15 +113,14 @@ export default function AdminPlanOfferingForm({
 
       <fieldset disabled={!open || !storeReady || busy} className={`space-y-6 ${open ? "" : "opacity-50"}`}>
         <legend className={caption}>The plans</legend>
-        {PAID_PLANS.map((plan: PaidPlan) => {
-          const oneTime = isOneTimePlan(plan);
+        {(["pro"] as PaidPlan[]).map((plan) => {
           return (
             <div key={plan} className="rounded-md border border-[var(--gold-light)] bg-white p-4">
               <label className="flex cursor-pointer gap-3 text-sm leading-6 text-stone-700">
                 <input type="checkbox" name={`${plan}-on`} defaultChecked={current.plans[plan]} className="mt-1.5" />
                 <span>
-                  <span className="font-semibold text-[var(--navy)]">{PLAN_LABELS[plan]}</span>
-                  <span className="block text-stone-500">{PLAN_BLURB[plan]}</span>
+                  <span className="font-semibold text-[var(--navy)]">Pro</span>
+                  <span className="block text-stone-500">Set how customers can upgrade to Pro.</span>
                 </span>
               </label>
 
@@ -137,13 +134,6 @@ export default function AdminPlanOfferingForm({
                     className={input}
                   />
                 </label>
-                {oneTime ? (
-                  <label className="block sm:col-span-2">
-                    <span className={caption}>Stripe price id — one-time</span>
-                    <input name={`${plan}-monthly`} defaultValue={current.pricing[plan].monthlyPriceId} placeholder="price_…" className={input} />
-                  </label>
-                ) : (
-                  <>
                     <label className="block">
                       <span className={caption}>Stripe price id — monthly</span>
                       <input name={`${plan}-monthly`} defaultValue={current.pricing[plan].monthlyPriceId} placeholder="price_…" className={input} />
@@ -152,8 +142,7 @@ export default function AdminPlanOfferingForm({
                       <span className={caption}>Stripe price id — yearly</span>
                       <input name={`${plan}-yearly`} defaultValue={current.pricing[plan].yearlyPriceId} placeholder="price_… (optional)" className={input} />
                     </label>
-                  </>
-                )}
+
               </div>
               <p className="mt-2 text-xs leading-5 text-stone-500">
                 With Stripe chosen, the price a visitor reads is fetched from Stripe itself — so it cannot disagree with
@@ -162,39 +151,6 @@ export default function AdminPlanOfferingForm({
             </div>
           );
         })}
-      </fieldset>
-
-      <fieldset disabled={!open || !storeReady || busy} className={`space-y-4 ${open ? "" : "opacity-50"}`}>
-        <legend className={caption}>Agency seats</legend>
-        <div className="rounded-md border border-[var(--gold-light)] bg-white p-4">
-          <p className="text-sm leading-6 text-stone-700">
-            <span className="font-semibold text-[var(--navy)]">$25 a seat</span>
-            <span className="block text-stone-500">
-              What Advisor Pro buys into an agency — one extra advisor login sharing the same subscription and
-              letterhead. Nothing about this is offered until a Stripe price is set below, whatever the setting
-              above is: seats are never asked about, only bought.
-            </span>
-          </p>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <label className="block sm:col-span-2">
-              <span className={caption}>What the page says a seat costs — only used when they ask rather than pay</span>
-              <input
-                name="agencySeat-asking"
-                defaultValue={current.agencySeat.askingLine}
-                placeholder="Leave blank to say nothing about money"
-                className={input}
-              />
-            </label>
-            <label className="block">
-              <span className={caption}>Stripe price id — monthly</span>
-              <input name="agencySeat-monthly" defaultValue={current.agencySeat.monthlyPriceId} placeholder="price_…" className={input} />
-            </label>
-            <label className="block">
-              <span className={caption}>Stripe price id — yearly</span>
-              <input name="agencySeat-yearly" defaultValue={current.agencySeat.yearlyPriceId} placeholder="price_… (optional)" className={input} />
-            </label>
-          </div>
-        </div>
       </fieldset>
 
       <div className="flex flex-wrap items-center gap-4">

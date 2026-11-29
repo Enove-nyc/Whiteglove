@@ -11,6 +11,7 @@ import { messagesAlert } from "@/lib/contact-messages";
 import { listContactMessages } from "@/lib/contact-store";
 import { listPlanRequests } from "@/lib/account-plan-store";
 import { getDashboardStats } from "@/lib/site-analytics";
+import { listAllAccounts, hasAccountStorage } from "@/lib/account-store";
 import { PageHeader } from "@/components/ui/PageHeader";
 
 export const dynamic = "force-dynamic";
@@ -34,10 +35,11 @@ export default async function AdminHome() {
       console.error(`[admin home] ${label} could not be read`, error);
       return fallback;
     });
-  const [stats, content, messages] = await Promise.all([
+  const [stats, content, messages, accounts] = await Promise.all([
     safe("site stats", getDashboardStats(), null),
     safe("promotions", getAdminContent(), null),
     safe("messages", listContactMessages(), []),
+    may("/admin/accounts") && hasAccountStorage() ? safe("accounts", listAllAccounts(), null) : Promise.resolve(null),
   ]);
 
   const alerts: Array<{ text: string; href: string; label: string }> = [];
@@ -127,12 +129,12 @@ export default async function AdminHome() {
     { label: "Plan requests", count: plansWaiting, href: "/admin/accounts" },
   ].filter((item) => item.count > 0 && may(item.href));
   const quickActions = [
-    { href: "/admin/accounts", title: "Users", detail: "Accounts and invitations." },
+    { href: "/admin/accounts", title: "Customers", detail: "Regular and Pro accounts, saved itineraries." },
+    { href: "/admin/accounts/support", title: "Itinerary support", detail: "Open a customer’s one-time support code." },
     { href: "/admin/messages", title: "Messages", detail: "What people wrote in." },
-    { href: "/admin/travel", title: "Travel providers", detail: "Flights, hotels and cars." },
+    { href: "/admin/settings/connections", title: "Connections", detail: "Email and service status." },
     { href: "/admin/settings/earnings", title: "Earnings", detail: "Partners and placements." },
-    { href: "/admin/duffel", title: "Duffel", detail: "Book flights here." },
-    { href: "/admin/flight-itineraries", title: "Flight itineraries", detail: "Write up flights you sell." },
+    { href: "/admin/settings", title: "Settings", detail: "Website access and advanced tools." },
   ].filter((action) => may(action.href));
   const sections = ADMIN_SECTIONS.filter((section) => section.side === "itineraries" && section.href !== "/admin")
     .map((section) => ({ ...section, children: (section.children ?? []).filter((child) => may(child.href)) }))
@@ -155,6 +157,15 @@ export default async function AdminHome() {
         </div>
       </header>
 
+      {accounts !== null && <section aria-labelledby="customer-summary" className="mt-6">
+        <h2 id="customer-summary" className="mb-3 text-lg font-semibold text-[var(--navy)]">Customer overview</h2>
+        <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <TotalCard label="Customers" value={accounts.length} href="/admin/accounts" />
+          <TotalCard label="Regular" value={accounts.filter(a => a.plan === "free").length} href="/admin/accounts" />
+          <TotalCard label="Pro" value={accounts.filter(a => a.plan === "pro").length} href="/admin/accounts" />
+          <TotalCard label="Saved itineraries" value={accounts.reduce((sum,a) => sum + a.itineraryCount, 0)} href="/admin/accounts" />
+        </ul>
+      </section>}
       {/* The one surface that actually demands action, so it comes first —
           before anything merely informational. */}
       {visibleAlerts.length > 0 && (
@@ -210,7 +221,9 @@ export default async function AdminHome() {
           counts are in the one list above. */}
 
 
-      <section aria-labelledby="all-tools-heading" className="mt-10 border-t border-[var(--gold-light)] pt-9">
+      <details className="mt-10 rounded-xl border border-[var(--gold-light)] p-4">
+        <summary className="cursor-pointer font-semibold text-[var(--navy)]">Advanced tools</summary>
+        <section aria-labelledby="all-tools-heading" className="mt-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--gold-ink)]">Full dashboard</p>
           <h2 id="all-tools-heading" className="mt-1 font-[family-name:var(--font-display)] text-3xl text-[var(--navy)]">Everything you can manage</h2>
@@ -243,6 +256,7 @@ export default async function AdminHome() {
           ))}
         </div>
       </section>
+      </details>
     </div>
   );
 }

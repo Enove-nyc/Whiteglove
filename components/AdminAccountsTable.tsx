@@ -3,7 +3,8 @@
 import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
 import { setPlanAction } from "@/app/admin/accounts/actions";
-import { ACCOUNT_PLANS, type AccountPlan, PLAN_LABELS } from "@/lib/account-plans";
+import type { AccountPlan } from "@/lib/account-plans";
+import { ADMIN_ACCOUNT_PLANS, ADMIN_ACCOUNT_LABELS, isAdminAccountPlan } from "@/lib/admin-account-plans";
 import type { AdminAccountSummary } from "@/lib/account-store";
 
 const inputClass = "w-full rounded-md border border-[var(--gold-light)] bg-white px-2 py-1.5 text-sm text-[var(--navy)] shadow-sm focus:border-[var(--gold)] focus:outline-none focus:ring-2 focus:ring-[var(--gold-light)]";
@@ -14,37 +15,29 @@ function fmtDate(value?: string) {
   return Number.isFinite(d.getTime()) ? d.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" }) : "—";
 }
 
-/**
- * Which kind of account this is, and a way to change it.
- *
- * Its own form rather than a field in the row's editor: the row's editor saves
- * a name and a number, and this changes what the account IS. Mixing them would
- * mean fixing somebody's phone number and moving them onto Business in one
- * press, without either being the thing that was meant.
- *
- * Saves on choosing rather than on a second button, because there is exactly
- * one field and nothing to get half-finished.
- */
 function PlanCell({ account, plan }: { account: string; plan: AccountPlan }) {
   const [state, act, pending] = useActionState(setPlanAction, null);
+  const [choice, setChoice] = useState(plan);
   return (
-    <form action={act} className="whitespace-nowrap">
+    <form action={act} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="account" value={account} />
       <select
         name="plan"
-        defaultValue={plan}
+        value={choice}
         disabled={pending}
         aria-label={`Plan for ${account}`}
-        onChange={(e) => e.currentTarget.form?.requestSubmit()}
-        className="min-h-9 rounded-md border border-[var(--gold-light)] bg-white px-2 py-1 text-xs text-[var(--navy)] focus:border-[var(--gold)] focus:outline-none disabled:opacity-50"
+        onChange={(e) => setChoice(e.target.value as AccountPlan)}
+        className="min-h-11 rounded-md border border-[var(--gold-light)] bg-white px-2 py-1 text-xs text-[var(--navy)] focus:border-[var(--gold)] focus:outline-none disabled:opacity-50"
       >
-        {ACCOUNT_PLANS.map((option) => (
+        {!isAdminAccountPlan(plan) && <option value={plan} disabled>{ADMIN_ACCOUNT_LABELS[plan]}</option>}
+        {ADMIN_ACCOUNT_PLANS.map((option) => (
           <option key={option} value={option}>
-            {PLAN_LABELS[option]}
+            {ADMIN_ACCOUNT_LABELS[option]}
           </option>
         ))}
       </select>
-      {state && !state.ok && <span className="ml-2 text-[10px] font-semibold text-red-700">{state.message}</span>}
+      <button type="submit" disabled={pending || choice === plan} className="min-h-11 rounded-md border px-3 text-xs font-semibold disabled:opacity-50">{pending ? "Saving…" : "Save plan"}</button>
+      {state && <p role="status" className={`text-xs ${state.ok ? "text-emerald-700" : "text-red-700"}`}>{state.message}</p>}
     </form>
   );
 }
@@ -88,56 +81,35 @@ export default function AdminAccountsTable({ accounts }: { accounts: AdminAccoun
   }
 
   return (
-    <div className="overflow-x-auto border border-[var(--gold-light)] bg-[#FAF8F3]">
-      {error && <p className="border-b border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-700">{error}</p>}
-      <table className="w-full min-w-[960px] text-left text-sm">
-        <thead className="border-b border-[var(--gold-light)] text-[10px] font-bold uppercase tracking-[0.12em] text-stone-500">
-          <tr>
-            <th className="px-4 py-3">Name</th>
-            <th className="px-4 py-3">Email</th>
-            <th className="px-4 py-3">Phone</th>
-            <th className="px-4 py-3">Plan</th>
-            <th className="px-4 py-3">Joined</th>
-            <th className="px-4 py-3">Verified</th>
-            <th className="px-4 py-3">Itineraries</th>
-            <th className="px-4 py-3 text-right">Edit</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-[var(--gold-light)]">
-          {accounts.map((a) =>
-            editing === a.email ? (
-              <tr key={a.email} className="bg-[var(--cream-deep)] text-stone-700">
-                <td className="px-4 py-3"><input className={inputClass} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Name" /></td>
-                <td className="px-4 py-3"><input className={inputClass} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="email@example.com" /></td>
-                <td className="px-4 py-3"><input className={inputClass} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="Phone" /></td>
-                {/* The plan is its own form below, not part of this one — it
-                    is the one field here that changes what the account IS. */}
-                <td className="px-4 py-3"><PlanCell account={a.email} plan={a.plan} /></td>
-                <td className="px-4 py-3 whitespace-nowrap text-stone-400">{fmtDate(a.createdAt)}</td>
-                <td className="px-4 py-3">{a.verifiedAt ? <span className="text-emerald-700">Yes</span> : <span className="text-stone-400">No</span>}</td>
-                <td className="px-4 py-3 whitespace-nowrap text-xs text-stone-500">{a.itineraryCount}</td>
-                <td className="px-4 py-3">
-                  <div className="flex justify-end gap-2 whitespace-nowrap">
-                    <button type="button" disabled={busy} onClick={() => save(a.email)} className="border border-[var(--navy)] bg-[var(--navy)] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-white transition hover:bg-[var(--gold)] hover:border-[var(--gold)] disabled:opacity-60">{busy ? "Saving…" : "Save"}</button>
-                    <button type="button" disabled={busy} onClick={() => { setEditing(null); setError(null); }} className="border border-[var(--gold-light)] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-stone-500">Cancel</button>
-                  </div>
-                </td>
-              </tr>
-            ) : (
-              <tr key={a.email} className="text-stone-700">
-                <td className="px-4 py-3 font-semibold text-[var(--navy)]">{a.name || "—"}</td>
-                <td className="px-4 py-3"><a href={`mailto:${a.email}`} className="underline decoration-[var(--gold)] underline-offset-2">{a.email}</a></td>
-                <td className="px-4 py-3">{a.phone ? <a href={`tel:${a.phone.replace(/[^+\d]/g, "")}`} className="underline decoration-[var(--gold-light)] underline-offset-2">{a.phone}</a> : "—"}</td>
-                <td className="px-4 py-3"><PlanCell account={a.email} plan={a.plan} /></td>
-                <td className="px-4 py-3 whitespace-nowrap">{fmtDate(a.createdAt)}</td>
-                <td className="px-4 py-3">{a.verifiedAt ? <span className="text-emerald-700">Yes</span> : <span className="text-stone-400">No</span>}</td>
-                <td className="px-4 py-3 whitespace-nowrap text-xs text-stone-500">{a.itineraryCount}</td>
-                <td className="px-4 py-3 text-right"><button type="button" onClick={() => startEdit(a)} className="border border-[var(--gold)] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--navy)] transition hover:bg-[var(--navy)] hover:text-white">Edit</button></td>
-              </tr>
-            ),
-          )}
-        </tbody>
-      </table>
+    <div className="space-y-3">
+      {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
+      {accounts.length === 0 && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-stone-600">No accounts match this search.</p>}
+      {accounts.map((a) => (
+        <article key={a.email} className="rounded-xl border border-[var(--gold-light)] bg-white p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <h3 className="text-lg font-semibold text-[var(--navy)]">{a.name || "Unnamed traveler"}</h3>
+              <a href={`mailto:${a.email}`} className="break-all text-sm underline decoration-[var(--gold)] underline-offset-2">{a.email}</a>
+              <p className="mt-1 text-xs text-stone-600">Joined {fmtDate(a.createdAt)} · {a.verifiedAt ? "Email verified" : "Email not verified"}</p>
+            </div>
+            <div className="rounded-lg bg-[var(--cream-deep)] px-3 py-2 text-center text-[var(--navy)]">
+              <p className="text-xl font-semibold tabular-nums">{a.itineraryCount} / 2</p>
+              <p className="text-xs">Saved itineraries</p>
+            </div>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 pt-3">
+            <PlanCell key={`${a.email}:${a.plan}`} account={a.email} plan={a.plan} />
+            {a.phone && <a href={`tel:${a.phone.replace(/[^+\d]/g, "")}`} className="text-sm underline">{a.phone}</a>}
+            <button type="button" onClick={() => editing === a.email ? setEditing(null) : startEdit(a)} className="min-h-11 rounded-md border border-[var(--gold)] px-3 text-sm font-semibold text-[var(--navy)]">{editing === a.email ? "Close" : "Edit details"}</button>
+          </div>
+          {editing === a.email && <div className="mt-4 grid gap-3 rounded-lg bg-[var(--cream-deep)] p-3 sm:grid-cols-3">
+            <label className="text-sm">Name<input className={inputClass} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+            <label className="text-sm">Email<input type="email" className={inputClass} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
+            <label className="text-sm">Phone<input type="tel" className={inputClass} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
+            <div className="flex gap-3 sm:col-span-3"><button type="button" disabled={busy} onClick={() => save(a.email)} className="min-h-11 rounded-md bg-[var(--navy)] px-4 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Saving…" : "Save details"}</button><button type="button" disabled={busy} onClick={() => { setEditing(null); setError(null); }} className="min-h-11 px-3 text-sm underline">Cancel</button></div>
+          </div>}
+        </article>
+      ))}
     </div>
   );
 }

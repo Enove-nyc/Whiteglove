@@ -54,13 +54,13 @@ export default async function AdminSettingsPage() {
           <Card
             href="/admin/settings/limits"
             title="Limits"
-            detail="Trip and print limits."
+            detail="Two saved itineraries per account."
             state={stats.configured ? undefined : "Needs the private store"}
           />
           <Card
             href="/admin/settings/plans"
-            title="Paid plans"
-            detail="Whether they are offered, and how."
+            title="Pro upgrades"
+            detail="Manage Pro availability and pricing."
             state={stats.configured ? undefined : "Needs the private store"}
           />
           <Card
@@ -151,7 +151,8 @@ export default async function AdminSettingsPage() {
             detail="Pictures, listings and reports."
             state={stats.configured ? undefined : "Needs the private store"}
           />
-          <Card href="/admin/accounts" title="Accounts" detail="People who signed up." />
+          <Card href="/admin/accounts" title="Customers" detail="Regular and Pro accounts, itinerary counts." />
+          <Card href="/admin/accounts/support" title="Itinerary support" detail="Open a customer’s one-time support code." />
           <Card href="/admin/messages" title="Messages" detail="What people wrote from the site." />
         </div>
       </section>

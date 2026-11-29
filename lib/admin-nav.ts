@@ -133,7 +133,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
       { href: "/admin/settings/words", label: "Words", blurb: "Headline, contact line and footer.", keywords: "headline contact line footer wording copy" },
       { href: "/admin/settings/about", label: "About", blurb: "Optional About page fields." },
       { href: "/admin/settings/limits", label: "Limits", blurb: "Trip and print limits.", keywords: "trip print limit free" },
-      { href: "/admin/settings/plans", label: "Paid plans", blurb: "Whether they are offered, and how.", keywords: "plan membership paid subscription" },
+      { href: "/admin/settings/plans", label: "Pro upgrades", blurb: "Manage Pro availability and pricing.", keywords: "plan membership paid subscription" },
       { href: "/admin/history", label: "Audit log", blurb: "Edits, and how to undo them.", keywords: "history audit change undo revision" },
       { href: "/admin/team", label: "Team", blurb: "Who else can get in.", keywords: "team staff colleague access" },
       { href: "/admin/settings/website", label: "Website access", blurb: "Open or close the site.", keywords: "open closed lock site access password" },
@@ -141,7 +141,8 @@ export const ADMIN_SECTIONS: AdminSection[] = [
       { href: "/admin/settings/security", label: "Security policy", blurb: "The load rule, and what it blocks.", keywords: "csp content policy report only block allow load rule" },
       { href: "/admin/settings/move-files", label: "Move uploaded files", blurb: "Copy files off the old hosts.", keywords: "netlify railway move migrate media photos uploads blobs" },
       { href: "/admin/settings/trello", label: "Trello", blurb: "Pictures, listings and reports." },
-      { href: "/admin/accounts", label: "Users", blurb: "People who signed up.", keywords: "user account customer signed up" },
+      { href: "/admin/accounts", label: "Customers", blurb: "Regular and Pro accounts, itinerary counts.", keywords: "user account customer signed up" },
+      { href: "/admin/accounts/support", label: "Itinerary support", blurb: "Open a customer’s read-only support code." },
       { href: "/admin/messages", label: "Messages", blurb: "What people wrote from the site." },
       {
         href: "/admin/settings/travel-gear",

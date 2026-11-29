@@ -1,12 +1,12 @@
 import Link from "next/link";
 import AdminPlanOfferingForm from "@/components/AdminPlanOfferingForm";
-import { PLAN_LABELS } from "@/lib/account-plans";
-import { describeOffering, PAID_PLANS } from "@/lib/plan-billing";
+import { ADMIN_ACCOUNT_LABELS } from "@/lib/admin-account-plans";
+import { offerablePlans } from "@/lib/plan-billing";
 import { listSubscriptions, planBillingStoreAvailable, readPlanOffering } from "@/lib/plan-billing-store";
 import { stripeReadiness } from "@/lib/stripe";
 import { PageHeader } from "@/components/ui/PageHeader";
 
-const PAID_PLAN_LIST = PAID_PLANS.map((plan) => PLAN_LABELS[plan]).join(", ");
+const PAID_PLAN_LIST = "Pro upgrades";
 
 export const dynamic = "force-dynamic";
 
@@ -33,8 +33,7 @@ export default async function PlanOfferingSettings() {
                 renamed, and a heading that lies about them is worse than none. */}
             <PageHeader eyebrow="White Glove admin" title={PAID_PLAN_LIST} />
             <p className="mt-4 max-w-2xl text-sm leading-6 text-stone-600">
-              Whether the paid plans are offered, and how somebody comes by one. Off is the state a site that has
-              never been set up is in, and it is a perfectly good state to leave this in.
+              Manage the Pro upgrade. Saving these settings retires older offers without removing existing subscriptions or saved trips.
             </p>
           </div>
           <Link
@@ -48,7 +47,7 @@ export default async function PlanOfferingSettings() {
 
       <section className={`${card} mt-8`}>
         <p className="text-xs font-bold uppercase tracking-[0.12em] text-stone-500">Right now</p>
-        <p className="mt-2 text-lg leading-7 text-[var(--navy)]">{describeOffering(offering)}</p>
+        <p className="mt-2 text-lg leading-7 text-[var(--navy)]">{offering.open ? `New upgrades: ${offerablePlans(offering).map(plan => ADMIN_ACCOUNT_LABELS[plan]).join(", ") || "None ready"}.` : "New upgrades are closed."}</p>
         {offering.open && offering.how === "stripe" && stripe.testMode && (
           <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
             This is a Stripe <strong>test</strong> key. Checkout will work and no real money will move — which is right
@@ -84,7 +83,7 @@ export default async function PlanOfferingSettings() {
               <li key={row.account} className={`${card} flex flex-wrap items-center justify-between gap-3 text-sm`}>
                 <span className="text-[var(--navy)]">{row.account}</span>
                 <span className="text-stone-600">
-                  {PLAN_LABELS[row.plan]} · {row.status}
+                  {ADMIN_ACCOUNT_LABELS[row.plan]} · {row.status}
                   {row.cancelAtPeriodEnd ? " · ending at the end of the period" : ""}
                 </span>
               </li>
