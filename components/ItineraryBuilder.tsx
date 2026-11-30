@@ -24,6 +24,7 @@ import ShareItineraryPanel from "@/components/ShareItineraryPanel";
 import TripProgressStrip, { useDeviceClock } from "@/components/TripProgressStrip";
 import { createItinerarySaveQueue, type SaveState } from "@/lib/itinerary-save-queue";
 import { applySampleDates } from "@/data/sample-itineraries";
+import TripCompanionCode from "@/components/companion/TripCompanionCode";
 import TripBudget from "@/components/TripBudget";
 import TripPlacesMap from "@/components/TripPlacesMap";
 import TripSetupPanel from "@/components/TripSetupPanel";
@@ -966,7 +967,8 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
           </summary>
           <div className="border-t border-[var(--gold-light)] p-3">
             {itineraries && tripId && !guest && <div className="mb-4 space-y-2 text-sm text-stone-600">
-              <p>Enter each traveler’s email and send an invitation. New travelers choose their own password. The first invite publishes your itinerary. Use Publish changes after editing. Everyone invited can chat together. Each traveler can open their own assigned documents.</p>
+              <p>Enter a different email for each traveler and send an individual invitation. New travelers choose their own password. They stay the same person in the chat on every device. The first invite publishes your itinerary. Use Publish changes after editing. Everyone invited can chat together. Each traveler can open their own assigned documents.</p>
+              <TripCompanionCode tripId={tripId} openDirectly openChat />
               <button type="button" disabled={saveState === "saving" || saveState === "error" || draftStatus === "Publishing…"} onClick={() => void publishChanges()} className={toolbarButton(false)}>Publish changes to travelers</button>
             </div>}
             <TravelersPanel
@@ -2699,7 +2701,7 @@ function TravelerShareLink({ tripId, traveler, privateInvites, tripSaving }: { t
   const [copied, setCopied] = useState(false);
   const [emailed, setEmailed] = useState(false);
 
-  async function invite(action: "invite" | "revoke") {
+  async function invite(action: "invite" | "revoke" | "link") {
     if (!tripId) return;
     setBusy(true);
     setError("");
@@ -2731,7 +2733,8 @@ function TravelerShareLink({ tripId, traveler, privateInvites, tripSaving }: { t
   return (
     <div className="mt-1.5 w-full space-y-2 text-xs">
       {privateInvites && emailed && <p role="status">Invitation email sent.</p>}
-      {privateInvites && link && <a href={link + "?screen=messages"} className="inline-flex min-h-11 items-center px-2 font-semibold underline">Open family chat</a>}
+      {privateInvites && link && <div className="space-y-1"><p className="text-slate-600">Personal invitation for {traveler.email}. Only that account can use it.</p><input aria-label="Personal invitation link" readOnly value={link} onFocus={e => e.target.select()} className={inputClass}/><button type="button" className="min-h-11 px-2 font-semibold underline" onClick={() => void navigator.clipboard.writeText(link).then(()=>setCopied(true)).catch(()=>setError("Select the link to copy it."))}>{copied ? "Copied" : "Copy personal invitation"}</button></div>}
+      {privateInvites && !link && !revoked && traveler.hasOwnAccess && <button type="button" disabled={busy || tripSaving} onClick={()=>void invite("link")} className="min-h-11 px-2 font-semibold underline">Show personal code</button>}
       {link && !privateInvites ? (
         <>
           <input aria-label="Traveler invite link" readOnly value={link} className={inputClass} onFocus={(event) => event.target.select()} />

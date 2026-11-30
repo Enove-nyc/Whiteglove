@@ -4,6 +4,11 @@ export type TripGroupMember = { id: string; name: string; group: string; credent
 export function groupKey(code: string): string {
   return createHash("sha256").update(code).digest("hex");
 }
+/** Same existing ID for a family member on every device and invite link. */
+export function familyChatMember(ownerEmail: string, tripId: string, accountEmail: string, name: string): TripGroupMember {
+  const group = groupKey(JSON.stringify([ownerEmail, tripId]));
+  return { id: groupKey(JSON.stringify([group, accountEmail])), name: name.trim().slice(0, 60) || "Traveler", group };
+}
 export function memberCookieName(code: string): string {
   return `wg-trip-member-${groupKey(code).slice(0, 16)}`;
 }

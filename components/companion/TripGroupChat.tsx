@@ -202,16 +202,16 @@ function ChannelButtons({ channel, onChange }: { channel: TripChatChannel; onCha
       className={`min-h-11 shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${channel === item.id ? "border-[#15204A] bg-[#15204A] text-white" : "border-stone-300 bg-white text-[#15204A]"}`}>{item.label}</button>)}
   </div>;
 }
-function LiveTripGroupChat({ code, family, initialChannel = "general" }: { code: string; family?: boolean; initialChannel?: "general" | "plans" }) {
+function LiveTripGroupChat({ code, family, memberId, initialChannel = "general" }: { code: string; family?: boolean; memberId?: string; initialChannel?: "general" | "plans" }) {
   const [channel, setChannel] = useState<TripChatChannel>(initialChannel);
   const [drafts, setDrafts] = useState<Partial<Record<TripChatChannel, string>>>({});
   return <div className="flex min-h-0 flex-1 flex-col">
     <ChannelButtons channel={channel} onChange={setChannel} />
-    <ChannelTripGroupChat key={channel} code={code} family={family} channel={channel} draft={drafts[channel] ?? ""}
+    <ChannelTripGroupChat key={channel + ":" + memberId} code={code} family={family} memberId={memberId} channel={channel} draft={drafts[channel] ?? ""}
       onDraftChange={draft => setDrafts(previous => ({ ...previous, [channel]: draft }))} />
   </div>;
 }
-function ChannelTripGroupChat({ code, family, channel, draft, onDraftChange }: { code: string; family?: boolean; channel: TripChatChannel; draft: string; onDraftChange: (value: string) => void }) {
+function ChannelTripGroupChat({ code, family, memberId, channel, draft, onDraftChange }: { code: string; family?: boolean; memberId?: string; channel: TripChatChannel; draft: string; onDraftChange: (value: string) => void }) {
   const id = useId();
   const [messages, setMessages] = useState<TripGroupMessage[]>([]);
   const [member, setMember] = useState<ChatReply["member"]>();
@@ -225,7 +225,7 @@ function ChannelTripGroupChat({ code, family, channel, draft, onDraftChange }: {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const offline = useOfflineChat();
-  const cacheKey = `group:${code}:${channel}`;
+  const cacheKey = `family:${memberId ?? "unavailable"}:${code}:${channel}`;
   const [reported, setReported] = useState("");
   const sequence = useRef(0);
   const mutating = useRef(false);
@@ -241,11 +241,12 @@ function ChannelTripGroupChat({ code, family, channel, draft, onDraftChange }: {
       if (!navigator.onLine) {
         const saved = (await readMessagesOffline<SavedConversation>(cacheKey))?.[0];
         if (current !== sequence.current) return;
-        if (saved) { setMember(saved.member); setMessages(saved.messages); cursor.current = saved.messages.at(-1)?.id; }
+        if (saved && memberId && saved.member?.id === memberId) { setMember(saved.member); setMessages(saved.messages); cursor.current = saved.messages.at(-1)?.id; }
         setError("");
         return;
       }
       const data = await request("read", cursor.current ? { after: cursor.current } : {});
+      if (family && (!memberId || data.member?.id !== memberId)) throw Object.assign(new Error("Your account changed. Reopen your trip to continue."), {accessLost:true});
       if (current !== sequence.current) return;
       setNeedsName(Boolean(data.needsName));
       if (data.needsName) { setMember(undefined); setMessages([]); cursor.current = undefined; void saveMessagesOffline(cacheKey, []); }
@@ -261,7 +262,7 @@ function ChannelTripGroupChat({ code, family, channel, draft, onDraftChange }: {
       setError(problem instanceof Error ? problem.message : "Could not load messages.");
     } }
     finally { if (current === sequence.current) setLoading(false); }
-  }, [request, cacheKey]);
+  }, [request, cacheKey, memberId, family]);
   const invalidate = useCallback(() => { ++sequence.current; }, []);
   const quietSince = useRef(Date.now());
   const lastSeen = useRef<string | undefined>(undefined);
@@ -311,12 +312,12 @@ function ChannelTripGroupChat({ code, family, channel, draft, onDraftChange }: {
     }
   }
   return <section className="flex min-h-0 flex-1 flex-col gap-2 p-3 text-[#15204A]" aria-labelledby={`${id}-heading`}>
-    <div className="shrink-0"><h2 id={`${id}-heading`} className="sr-only">{label}</h2><p className="text-xs leading-5 text-slate-600">{family ? "Everyone invited to this trip can read and send messages here." : "A conversation for everyone with this trip’s code. Your display name is chosen by you."}</p></div>
+    <div className="shrink-0"><h2 id={`${id}-heading`} className="sr-only">{label}</h2><p className="text-xs leading-5 text-slate-600">{family ? "Everyone invited to this trip can read and send messages here. You are identified by your signed-in account on every device." : "A conversation for everyone with this trip’s code. Your display name is chosen by you."}</p></div>
     {reported && <p role="status" className="text-sm">{reported}</p>}
     {offline && <p role="status" className="rounded-xl bg-stone-100 p-3 text-sm">{member ? "Offline. Saved messages are readable here; reconnect to send." : "Offline. Open this chat while connected to save messages for later."}</p>}
     {loading ? <p role="status">Opening the conversation…</p> : null}
     {error ? <p role="alert" className="rounded-xl bg-white p-3 text-sm text-red-800">{error} <button type="button" onClick={() => void refresh()} className="min-h-11 px-2 font-semibold underline">Try again</button></p> : null}
-    {needsName ? <form onSubmit={(event) => { event.preventDefault(); void join(); }} className="rounded-2xl bg-white p-4">
+    {needsName && family ? <p role="alert" className="rounded-xl bg-white p-4 text-sm">Sign in with your personal invitation to access this conversation.</p> : needsName ? <form onSubmit={(event) => { event.preventDefault(); void join(); }} className="rounded-2xl bg-white p-4">
       <label htmlFor={`${id}-name`} className="block text-sm font-semibold">Your name in this trip</label><input id={`${id}-name`} value={name} onChange={(event) => setName(event.target.value)} maxLength={60} autoComplete="given-name" required className="mt-2 min-h-11 w-full rounded-xl border border-stone-300 px-3" />
       <button disabled={busy || offline || !name.trim()} className="mt-3 min-h-11 rounded-xl bg-[#15204A] px-5 text-white disabled:opacity-50">Join the conversation</button>
     </form> : member ? <>
@@ -356,8 +357,8 @@ function SampleTripGroupChat({ initialChannel = "general" }: { initialChannel?: 
     <div className="ml-6 rounded-2xl bg-[#15204A] p-4 text-white"><p className="text-xs font-semibold">David · Sample</p><p className="mt-1 text-sm leading-6">{samples[channel][1]}</p></div>
   </section>;
 }
-export default function TripGroupChat({ code, preview = false, family, initialChannel }: { code?: string; preview?: boolean; family?: boolean; initialChannel?: "general" | "plans" }) {
+export default function TripGroupChat({ code, preview = false, family, memberId, initialChannel }: { code?: string; preview?: boolean; family?: boolean; memberId?: string; initialChannel?: "general" | "plans" }) {
   if (preview) return <SampleTripGroupChat initialChannel={initialChannel} />;
   if (!code) return null;
-  return family ? <LiveTripGroupChat key={code} code={code} family initialChannel={initialChannel} /> : <LegacyLiveTripGroupChat key={code} code={code} />;
+  return family ? <LiveTripGroupChat key={code} code={code} family memberId={memberId} initialChannel={initialChannel} /> : <LegacyLiveTripGroupChat key={code} code={code} />;
 }

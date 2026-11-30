@@ -1,10 +1,11 @@
+import { cookies } from "next/headers";
 import PrintableItinerary from "@/components/PrintableItinerary";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LinkButton } from "@/components/ui/Button";
 import { emptyItinerary } from "@/data/itinerary";
 import { mayBrandOwnItinerary } from "@/lib/account-limits";
 import { getPlan } from "@/lib/account-plan-store";
-import { getSharedItineraryByShareId } from "@/lib/account-store";
+import { accountCookieName, readSessionEmail, getSharedItineraryByShareId } from "@/lib/account-store";
 import { printBrandFor } from "@/lib/business-brand";
 import { readBrand } from "@/lib/business-brand-store";
 import { burialsForSlugs } from "@/lib/kever-search";
@@ -21,7 +22,7 @@ export const dynamic = "force-dynamic";
 // footer, advertisement and all.
 export default async function SharedItineraryPrintPage({ params }: { params: Promise<{ shareId: string }> }) {
   const { shareId } = await params;
-  const shared = await getSharedItineraryByShareId(shareId);
+  const shared = await getSharedItineraryByShareId(shareId, readSessionEmail((await cookies()).get(accountCookieName())?.value));
 
   if (!shared) {
     return (

@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { sameOrigin } from "@/lib/secure-access";
-import { accountCookieName, getAccountData, getAccountRecord, getShareOwnerEmail, readSessionEmail, tripAccessFor } from "@/lib/account-store";
+import { accountCookieName, getAccountData, getAccountRecord, getShareOwnerEmail, getShareKind, readSessionEmail, tripAccessFor } from "@/lib/account-store";
 import { sendTripChangedForCollaboratorEmail, sendTripNoteEmail } from "@/lib/email";
 import { othersToTell, readCollaborators } from "@/lib/trip-roles";
 import { isPhoneIdentity } from "@/lib/identity";
@@ -33,6 +33,7 @@ async function whoAndWhat(request: NextRequest): Promise<Ok | { error: NextRespo
   if (!asker) return { error: NextResponse.json({ error: "Please sign in first." }, { status: 401 }) };
 
   const owner = await getShareOwnerEmail(shareId);
+  if (owner && owner !== asker && await getShareKind(shareId) === "self") return { error: NextResponse.json({ error: "That trip is not here." }, { status: 404 }) };
   const nowhere = NextResponse.json({ error: "That trip is not here." }, { status: 404 });
   if (!owner) return { error: nowhere };
 

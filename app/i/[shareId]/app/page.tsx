@@ -1,11 +1,12 @@
+import { familyChatMember } from "@/lib/trip-group-identity";
 import { sharedTripPictures, tripPictureUrls } from "@/lib/attachments";
 import { noteShareOpened } from "@/lib/share-open-recorder";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
-import { readSessionEmail, accountCookieName } from "@/lib/account-store";
+import { getCurrentAccountSummary, accountCookieName } from "@/lib/account-store";
 import CompanionApp from "@/components/companion/CompanionApp";
 import ClientCodeMemory from "@/components/companion/ClientCodeMemory";
-import { getSharedItineraryByShareId, getSharedTraveler, getTripAlerts } from "@/lib/account-store";
+import { getSharedItineraryByShareId, getShareKind, getTripAlerts } from "@/lib/account-store";
 import { emptyItinerary } from "@/data/itinerary";
 import { SAMPLE_ITINERARY, SAMPLE_TRIP_CODE } from "@/data/sample-itinerary";
 import { buildCompanionFromItinerary } from "@/lib/companion-build";
@@ -21,15 +22,18 @@ export const dynamic = "force-dynamic";
 
 // A code is already a read credential for this exact shared itinerary.
 // Viewing that itinerary in its companion needs no advisor or subscription.
-export default async function SharedAppPage({ params }: { params: Promise<{ shareId: string }> }) {
+export default async function SharedAppPage({ params, searchParams }: { params: Promise<{ shareId: string }>; searchParams: Promise<{ screen?: string }> }) {
   const { shareId } = await params;
   if (shareId === SAMPLE_TRIP_CODE) return sampleApp();
-  const accountSignedIn = Boolean(readSessionEmail((await cookies()).get(accountCookieName())?.value));
-  const shared = await getSharedItineraryByShareId(shareId);
+  const viewer = await getCurrentAccountSummary((await cookies()).get(accountCookieName())?.value);
+  const accountSignedIn = Boolean(viewer);
+  const shared = await getSharedItineraryByShareId(shareId, viewer?.email);
   if (!shared) {
-    if (await getSharedTraveler(shareId)) redirect(`/t/${encodeURIComponent(shareId)}/app`);
-    redirect(`/i/${encodeURIComponent(shareId)}`);
+    if (!viewer && await getShareKind(shareId) === "self") redirect(`/login?next=${encodeURIComponent(`/i/${shareId}/app`)}`);
+    redirect(`/t/${encodeURIComponent(shareId)}/app`);
   }
+  const organizer = Boolean(viewer && shared.tripId && shared.ownerEmail === viewer.email);
+  const { screen } = await searchParams;
   await noteShareOpened(shareId, shared.ownerEmail);
   const itinerary = { ...emptyItinerary(), ...shared.itinerary };
   const timeZone = tripTimeZone(itinerary);
@@ -41,7 +45,7 @@ export default async function SharedAppPage({ params }: { params: Promise<{ shar
   if (shared.tripId) trip.liveAlerts = await getTripAlerts(shared.ownerEmail, shared.tripId).catch(() => []);
   return <main>
     <ClientCodeMemory path={`/i/${shareId}/app`} />
-    <CompanionApp trip={trip} accountSignedIn={accountSignedIn} travelerGroupCode={shareId} tripTimeZone={timeZone} syncedAt={new Date().toISOString()} pictures={tripPictureUrls(sharedTripPictures(shared.itinerary), shareId)} personalWalletKey={`trip:${shareId}`} calendarHref={`/i/${encodeURIComponent(shareId)}/calendar`} />
+    <CompanionApp trip={trip} accountSignedIn={accountSignedIn} travelerGroupCode={shareId} familyChatAccess={organizer ? "account" : "invite-required"} familyMemberId={organizer && viewer && shared.tripId ? familyChatMember(shared.ownerEmail, shared.tripId, viewer.email, viewer.name ?? "Trip organizer").id : undefined} initialScreen={screen === "messages" && organizer ? "messages" : undefined} travelerName={organizer ? viewer?.name : undefined} tripTimeZone={timeZone} syncedAt={new Date().toISOString()} pictures={tripPictureUrls(sharedTripPictures(shared.itinerary), shareId)} personalWalletKey={`trip:${shareId}`} calendarHref={`/i/${encodeURIComponent(shareId)}/calendar`} />
   </main>;
 }
 

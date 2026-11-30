@@ -576,7 +576,7 @@ function GuideNoteEdit({
         onChange={(e) => setText(e.target.value)}
         rows={3}
         placeholder="Enter through the side door, table held at one o'clock, park at the lot on Via del…"
-        style={{ border: "1px solid rgba(21,32,74,.16)", background: "#ffffff", borderRadius: 10, padding: "10px 12px", fontFamily: "Inter,sans-serif", fontSize: 13.5, lineHeight: 1.5, color: INK, outline: "none", resize: "vertical" }}
+        style={{ border: "1px solid rgba(21,32,74,.16)", background: "#ffffff", borderRadius: 10, padding: "10px 12px", fontFamily: "Inter,sans-serif", fontSize: 13.5, lineHeight: 1.5, color: INK, outline: "none", resize: "none" }}
       />
       <div style={{ display: "flex", gap: 8 }}>
         <button onClick={() => void save()} disabled={busy} className="wg-press" style={{ border: 0, cursor: "pointer", background: GOLD, color: ON_GOLD, borderRadius: 10, minHeight: 44, padding: "8px 16px", fontSize: 12.5, fontWeight: 700, opacity: busy ? 0.6 : 1 }}>
@@ -959,6 +959,8 @@ function MediaViewer({
 export default function CompanionApp({
   travelerGroupCode,
   travelerInvite = false,
+  familyChatAccess,
+  familyMemberId,
   accountSignedIn = false,
   syncedAt,
   travelerName,
@@ -981,6 +983,8 @@ export default function CompanionApp({
   /** A traveler-owned group, with no advisor role. */
   travelerGroupCode?: string;
   travelerInvite?: boolean;
+  familyChatAccess?: "account" | "invite-required";
+  familyMemberId?: string;
   accountSignedIn?: boolean;
   syncedAt?: string;
   travelerName?: string;
@@ -1023,6 +1027,7 @@ export default function CompanionApp({
   const liveChat = chat ?? null;
   const groupCode = travelerGroupCode;
   const groupMode = Boolean(groupCode) || travelerPreview;
+  const accountFamilyChat = travelerInvite || familyChatAccess === "account";
   const familyNavigation = !embedded && !advisorInbox && (travelerInvite || groupMode);
   // A client on a per-trip code, as opposed to whoever is signed into the
   // account that owns the trip (an advisor, or a Gold member on their own).
@@ -1122,9 +1127,9 @@ export default function CompanionApp({
   }, [liveChat, travelerInvite]);
 
   useEffect(() => {
-    if (!groupCode) return;
+    if (!groupCode || familyChatAccess === "invite-required") return;
     let active = true;
-    const key = `wg-family-chat-seen:${groupCode}`;
+    const key = `wg-family-chat-seen:${familyMemberId ?? groupCode}:${groupCode}`;
     async function check() {
       if (document.hidden || !navigator.onLine) return;
       try {
@@ -1144,7 +1149,7 @@ export default function CompanionApp({
     const timer = window.setInterval(check, 45_000);
     document.addEventListener("visibilitychange", check);
     return () => { active = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", check); };
-  }, [groupCode, st.screen]);
+  }, [groupCode, st.screen, familyChatAccess, familyMemberId]);
 
   // KEEP THE WALLET DOCUMENTS ON THE DEVICE. Whoever opens the trip with a
   // connection — the client through their share link, the advisor through their
@@ -2542,7 +2547,9 @@ export default function CompanionApp({
   else if (st.screen === "chat") body = isConcierge ? conciergeChat : guideChat;
   else if (st.screen === "messages")
     body = groupMode ? (
-      <TripGroupChat key={groupCode} code={groupCode} preview={travelerPreview} family={travelerInvite} initialChannel={plansChannel ? "plans" : "general"} />
+      familyChatAccess === "invite-required" ? (
+        <section className="m-4 space-y-3 rounded-xl bg-white p-5 text-[#15204A]"><h2 className="text-lg font-bold">Your personal invitation is needed</h2><p className="text-sm leading-6 text-slate-600">This shared itinerary does not give access to family chat. Ask the trip organizer to email your own invitation, then sign in with that email on any device.</p><Link href="/app?enter=1" className="inline-flex min-h-11 items-center font-semibold underline">Find my trips</Link></section>
+      ) : <TripGroupChat key={groupCode} code={groupCode} preview={travelerPreview} family={accountFamilyChat} memberId={familyMemberId} initialChannel={plansChannel ? "plans" : "general"} />
     ) : advisorInbox ? (
       <AdvisorInbox
         pendingShare={pendingShare}
@@ -2577,9 +2584,9 @@ export default function CompanionApp({
         const url = file.sampleUrl || (isClientViewer ? share && `/api/trip-file/${encodeURIComponent(share)}?id=${encodeURIComponent(file.id)}` : `/api/account/attachments?id=${encodeURIComponent(file.id)}`);
         return url ? <WalletDocLink url={url} fileId={walletScope ? `${walletScope}:${file.id}` : file.id} name={file.name} explicitDownload offlineCapable={!file.sampleUrl} /> : null;
       }}
-      extras={<>{(travelerInvite || travelerPreview) && <button type="button" onClick={() => {setPlansChannel(true);go("messages");}} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 font-semibold">Suggest an activity in Trip plans</button>}{trip.budget?.length ? <TripBudget rows={trip.budget} /> : null}{trip.payment && trip.payment.remainingCents > 0 ? <button type="button" onClick={() => go("pay")} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white font-semibold">View trip balance</button> : null}</>} />;
+      extras={<>{(accountFamilyChat || travelerPreview) && <button type="button" onClick={() => {setPlansChannel(true);go("messages");}} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 font-semibold">Suggest an activity in Trip plans</button>}{trip.budget?.length ? <TripBudget rows={trip.budget} /> : null}{trip.payment && trip.payment.remainingCents > 0 ? <button type="button" onClick={() => go("pay")} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white font-semibold">View trip balance</button> : null}</>} />;
     const account = <FamilyAccount name={travelerName} preview={travelerPreview} signedIn={travelerInvite || accountSignedIn}
-      onWallet={() => go("wallet")} onUpdates={() => go("alerts")} calendarHref={calendarHref} packingScope={travelerInvite ? personalWalletKey : undefined} />;
+      onWallet={() => go("wallet")} onUpdates={() => go("alerts")} calendarHref={calendarHref} packingScope={accountFamilyChat ? personalWalletKey : undefined} personalCode={travelerInvite && liveChat?.side === "client" ? groupCode : undefined} />;
     const familyBody = st.screen === "home" || st.screen === "day" ? schedule : st.screen === "profile" ? account : body;
     return <><style>{COMPANION_CSS}</style><FamilyTripShell screen={st.screen} title={titles[st.screen]} tripTitle={trip.tripTitle}
       preview={travelerPreview} offline={offline} unread={unread} updates={unreadAlerts.length > 0} go={go} back={back}

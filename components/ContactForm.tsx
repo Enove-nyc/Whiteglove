@@ -138,7 +138,8 @@ export default function ContactForm({
               <textarea
                 required={field.required}
                 placeholder={field.placeholder}
-                className={`${inputClass} min-h-[100px]`}
+                rows={4}
+                className={`${inputClass} min-h-[100px] resize-none`}
                 value={answers[field.name] ?? ""}
                 onChange={(e) => setAnswers({ ...answers, [field.name]: e.target.value })}
               />
@@ -190,7 +191,8 @@ export default function ContactForm({
           <span className={caption}>{spec.messageLabel} *</span>
           <textarea
             required
-            className={`${inputClass} min-h-[140px]`}
+            rows={6}
+            className={`${inputClass} min-h-[140px] resize-none`}
             placeholder={spec.messagePlaceholder}
             value={form.message}
             onChange={(e) => setForm({ ...form, message: e.target.value })}

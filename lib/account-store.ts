@@ -2566,12 +2566,16 @@ export async function getSharedTraveler(shareId: string, viewerEmail?: string | 
   const rec = await readJson<{ ownerEmail: string; tripId: string; travelerId: string; invitedEmail?: string }>(travelerShareKey(shareId));
   if (!rec) return null;
   const viewer = normalizeId(viewerEmail ?? "");
-  if (rec.invitedEmail && viewer !== rec.ownerEmail && viewer !== rec.invitedEmail) return null;
+  if (!viewer || (rec.invitedEmail && viewer !== rec.ownerEmail && viewer !== rec.invitedEmail)) return null;
   const [data, record] = await Promise.all([getAccountData(rec.ownerEmail), getAccountRecord(rec.ownerEmail)]);
   const trip = withTrips(data).trips.find((t) => t.id === rec.tripId);
   const traveler = trip?.itinerary.travelers?.find((p) => p.id === rec.travelerId);
   if (!trip || !traveler || trip.travelerShares?.[traveler.id] !== shareId) return null;
   if (rec.invitedEmail && normalizeId(traveler.email ?? "") !== rec.invitedEmail) return null;
+  // Older traveler-specific links are not public credentials. A traveler with
+  // a saved email can still view the legacy itinerary, but needs a personal
+  // invitation to chat. A link with no email belongs only to the organizer.
+  if (!rec.invitedEmail && viewer !== rec.ownerEmail && viewer !== normalizeId(traveler.email ?? "")) return null;
   return {
     ownerEmail: rec.ownerEmail,
     tripId: rec.tripId,
@@ -2626,24 +2630,75 @@ function travelerInviteInboxKey(email: string) {
 }
 
 async function rememberTravelerInvite(email: string, shareId: string): Promise<boolean> {
-  const key = travelerInviteInboxKey(email);
-  const tokens = await readJson<string[]>(key) ?? [];
-  if (tokens.includes(shareId)) return true;
-  return writeJson(key, [shareId, ...tokens].slice(0, 15));
+  // Two organizers inviting the same person at once must not lose an entry.
+  // Keep the existing JSON index, append atomically, and page it on read.
+  const result = await redis<number>([
+    "EVAL",
+    "local raw=redis.call('GET',KEYS[1]); local tokens=raw and cjson.decode(raw) or {}; " +
+    "for _,token in ipairs(tokens) do if token==ARGV[1] then return 1 end end; " +
+    "table.insert(tokens,1,ARGV[1]); redis.call('SET',KEYS[1],cjson.encode(tokens)); return 1",
+    1, travelerInviteInboxKey(email), shareId,
+  ]);
+  return result?.result === 1;
 }
 
-export async function listTravelerInvites(email: string): Promise<{ shareId: string; title: string }[]> {
+export async function listTravelerInvites(email: string, page = 0): Promise<{ invites: { shareId: string; title: string }[]; hasMore: boolean }> {
   const tokens = await readJson<string[]>(travelerInviteInboxKey(normalizeId(email))) ?? [];
-  const invites = await Promise.all(tokens.slice(0, 10).map(async (shareId) => {
+  const offset = Math.max(0, Math.floor(page)) * 10;
+  const invites = await Promise.all(tokens.slice(offset, offset + 10).map(async (shareId) => {
     const trip = await getSharedTraveler(shareId, email);
     return trip?.privateInvite ? { shareId, title: trip.itinerary.title } : null;
   }));
-  return invites.filter((invite) => invite !== null);
+  return { invites: invites.filter((invite) => invite !== null), hasMore: offset + 10 < tokens.length };
+}
+
+/** Save exactly one personal code even when the organizer opens two devices. */
+async function ensurePrivateTravelerShare(email: string, tripId: string, travelerId: string): Promise<string | null> {
+  const owner = normalizeId(email);
+  const key = dataKey(owner);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const raw = (await redis<string>(`get/${encodeURIComponent(key)}`))?.result;
+    if (!raw) return null;
+    const data = JSON.parse(raw) as AccountData;
+    const { trips, activeId } = withTrips(data);
+    const trip = trips.find(t => t.id === tripId);
+    const traveler = trip?.itinerary.travelers?.find(t => t.id === travelerId);
+    if (!trip || !traveler || !trip.itinerary.startDate || !trip.itinerary.endDate) return null;
+    const invited = normalizeIdentity(traveler.email ?? "");
+    if (invited?.kind !== "email" || invited.value === owner ||
+      (trip.itinerary.travelers ?? []).some(t => t.id !== travelerId && normalizeId(t.email ?? "") === invited.value)) return null;
+    const previous = trip.travelerShares?.[travelerId];
+    const record = previous ? await readJson<{ ownerEmail?: string; tripId?: string; travelerId?: string; invitedEmail?: string }>(travelerShareKey(previous)) : null;
+    if (previous && record?.ownerEmail === owner && record.tripId === tripId && record.travelerId === travelerId && record.invitedEmail === invited.value) {
+      const [indexed, scheduled] = await Promise.all([rememberTravelerInvite(invited.value, previous), queueTravelerReminder(owner, tripId, trip.travelerPublication?.itinerary ?? trip.itinerary)]);
+      return indexed && scheduled ? previous : null;
+    }
+    const token = shareToken();
+    const now = new Date().toISOString();
+    const updated: SavedTrip = {
+      ...trip,
+      itinerary: { ...trip.itinerary, travelers: (trip.itinerary.travelers ?? []).map(p => p.id === travelerId ? {...p, hasOwnAccess:true} : p) },
+      travelerShares: { ...trip.travelerShares, [travelerId]: token },
+      travelerPublication: trip.travelerPublication ?? { itinerary: trip.itinerary, updatedAt: now },
+      updatedAt: now,
+    };
+    const dataNext = accountWithTrips(data, trips.map(t => t.id === tripId ? updated : t), activeId);
+    const committed = await redis<number>([
+      "EVAL", "if redis.call('GET',KEYS[1]) ~= ARGV[1] then return 0 end redis.call('SET',KEYS[1],ARGV[2]); redis.call('SET',KEYS[2],ARGV[3]); return 1",
+      2, key, travelerShareKey(token), raw, JSON.stringify(dataNext), JSON.stringify({ownerEmail:owner,tripId,travelerId,invitedEmail:invited.value,createdAt:now}),
+    ]);
+    if (!committed) return null;
+    if (committed.result !== 1) continue;
+    const [indexed, scheduled] = await Promise.all([rememberTravelerInvite(invited.value, token), queueTravelerReminder(owner, tripId, updated.travelerPublication!.itinerary)]);
+    return indexed && scheduled ? token : null;
+  }
+  return null;
 }
 
 /** One traveler's own link — created once, reused after. */
 export async function ensureTravelerShare(email: string, tripId: string, travelerId: string, privateInvite = false): Promise<string | null> {
   if (!hasAccountStorage()) return null;
+  if (privateInvite) return ensurePrivateTravelerShare(email, tripId, travelerId);
   const normalized = normalizeId(email);
   const data = await getAccountData(normalized);
   const { trips, activeId } = withTrips(data);
@@ -2651,53 +2706,21 @@ export async function ensureTravelerShare(email: string, tripId: string, travele
   const traveler = trip?.itinerary.travelers?.find((p) => p.id === travelerId);
   if (!trip || !traveler) return null;
 
-  const invitedEmail = privateInvite ? normalizeId(traveler.email ?? "") : undefined;
-  if (privateInvite && (!invitedEmail || invitedEmail === normalized || !invitedEmail.includes("@") || !trip.itinerary.startDate || !trip.itinerary.endDate)) return null;
   const existing = trip.travelerShares?.[travelerId];
   const record = existing ? await readJson<{ invitedEmail?: string }>(travelerShareKey(existing)) : null;
-  if (existing && record && record.invitedEmail === invitedEmail) {
-    if (invitedEmail) {
-      const [indexed, scheduled] = await Promise.all([
-        rememberTravelerInvite(invitedEmail, existing),
-        queueTravelerReminder(normalized, tripId, trip.travelerPublication?.itinerary ?? trip.itinerary),
-      ]);
-      return indexed && scheduled ? existing : null;
-    }
+  if (existing && record && !record.invitedEmail) {
     await writeJson(travelerShareKey(existing), { ownerEmail: normalized, tripId, travelerId, createdAt: new Date().toISOString() });
-    // A trip that already had per-traveler links from before this was added
-    // may still have no trip-wide share — ensure one now, since the chat
-    // thread a traveler's link opens is keyed by the TRIP's own share token.
     await ensureTripShare(normalized, tripId);
     return existing;
   }
   const token = shareToken();
-  const wrote = await writeJson(travelerShareKey(token), { ownerEmail: normalized, tripId, travelerId, invitedEmail, createdAt: new Date().toISOString() });
+  const wrote = await writeJson(travelerShareKey(token), { ownerEmail: normalized, tripId, travelerId, createdAt: new Date().toISOString() });
   if (!wrote) return null;
   const nextTravelers = (trip.itinerary.travelers ?? []).map((p) => (p.id === travelerId ? { ...p, hasOwnAccess: true } : p));
-  const next = trips.map((t) =>
-    t.id === tripId
-      ? {
-          ...t,
-          itinerary: { ...t.itinerary, travelers: nextTravelers },
-          travelerShares: { ...(t.travelerShares ?? {}), [travelerId]: token },
-          ...(privateInvite && !t.travelerPublication ? { travelerPublication: { itinerary: t.itinerary, updatedAt: new Date().toISOString() } } : {}),
-          updatedAt: new Date().toISOString(),
-        }
-      : t,
-  );
+  const next = trips.map((t) => t.id === tripId ? { ...t, itinerary: { ...t.itinerary, travelers: nextTravelers }, travelerShares: { ...t.travelerShares, [travelerId]: token }, updatedAt: new Date().toISOString() } : t);
   const saved = await writeTrips(normalized, next, activeId);
   if (!saved) return null;
-  // Same reason as above: guarantee a trip-wide share exists so this
-  // traveler's app has a chat thread to open, even if the planner never
-  // created a whole-trip client link.
-  if (!privateInvite) await ensureTripShare(normalized, tripId);
-  if (invitedEmail) {
-    const [indexed, scheduled] = await Promise.all([
-      rememberTravelerInvite(invitedEmail, token),
-      queueTravelerReminder(normalized, tripId, trip.travelerPublication?.itinerary ?? trip.itinerary),
-    ]);
-    if (!indexed || !scheduled) return null;
-  }
+  await ensureTripShare(normalized, tripId);
   return token;
 }
 
@@ -3236,6 +3259,14 @@ export async function getShareOwnerEmail(shareId: string): Promise<string | null
   return rec?.ownerEmail ?? null;
 }
 
+/** Owner's personal chat entry. The share token must still belong to this exact trip. */
+export async function getOwnedTripChatAccess(shareId: string, viewerEmail: string) {
+  const ownerEmail = await getShareOwnerEmail(shareId);
+  if (!ownerEmail || ownerEmail !== normalizeId(viewerEmail)) return null;
+  const trip = withTrips(await getAccountData(ownerEmail)).trips.find(t => t.shareId === shareId);
+  return trip ? { ownerEmail, tripId: trip.id } : null;
+}
+
 /**
  * What kind of code this is. A record written before kinds existed has none,
  * and reads as "client" — every code that exists today was made by an adviser
@@ -3256,11 +3287,13 @@ export async function getShareKind(shareId: string): Promise<ShareKind | null> {
  * planner. A token from before trips had their own share links has no trip that
  * matches, and falls back to the open trip, which is exactly the one it was.
  */
-export async function getSharedItineraryByShareId(shareId: string) {
-  const ownerEmail = await getShareOwnerEmail(shareId);
-  if (!ownerEmail) return null;
+export async function getSharedItineraryByShareId(shareId: string, viewerEmail?: string | null) {
+  const share = await readJson<{ ownerEmail: string; kind?: ShareKind }>(shareKey(shareId));
+  const ownerEmail = share?.ownerEmail;
+  if (!ownerEmail || (share.kind === "self" && normalizeId(viewerEmail ?? "") !== ownerEmail)) return null;
   const [data, record] = await Promise.all([getAccountData(ownerEmail), getAccountRecord(ownerEmail)]);
   const trip = withTrips(data).trips.find((t) => t.shareId === shareId);
+  if (share.kind === "self" && !trip) return null;
   const itinerary = trip?.itinerary ?? data.itinerary; // legacy: the account-level share is the open trip
   if (!itinerary) return null;
   // Who the trip was planned for, and by whom — the two names the client reads

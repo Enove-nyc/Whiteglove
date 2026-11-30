@@ -7,6 +7,7 @@ import {
   getAccountData,
   getAccountRecord,
   getShareOwnerEmail,
+  getShareKind,
   pushToAccountSubscribers,
   readSessionEmail,
   saveAccountItinerary,
@@ -45,6 +46,7 @@ async function whoAndWhat(request: NextRequest) {
   if (!asker) return { error: NextResponse.json({ error: "Please sign in first." }, { status: 401 }) };
 
   const owner = await getShareOwnerEmail(shareId);
+  if (owner && owner !== asker && await getShareKind(shareId) === "self") return { error: NextResponse.json({ error: "That trip is not here." }, { status: 404 }) };
   // The same 404 for a token that does not exist and one that is not yours.
   if (!owner) return { error: NextResponse.json({ error: "That trip is not here." }, { status: 404 }) };
 

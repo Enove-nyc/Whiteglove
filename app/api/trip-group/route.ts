@@ -1,9 +1,8 @@
-import { randomUUID } from "node:crypto";
 import { after as afterResponse, NextRequest, NextResponse } from "next/server";
-import { accountCookieName, getCurrentAccountSummary, getSharedTraveler, getShareOwnerEmail, getSharedItineraryByShareId, notifyFamilyChat } from "@/lib/account-store";
+import { accountCookieName, getCurrentAccountSummary, getOwnedTripChatAccess, getSharedTraveler, notifyFamilyChat } from "@/lib/account-store";
 import { sameOrigin } from "@/lib/secure-access";
 import { rateLimit } from "@/lib/rate-limit";
-import { groupKey, memberCookieName, readMember, signMember } from "@/lib/trip-group-identity";
+import { familyChatMember, groupKey } from "@/lib/trip-group-identity";
 import { createTripChannel, newestTripGroupMessage, pollTripGroup, readTripChannels, readTripGroup, removeTripChannel, reportFamilyChat, sendTripGroup, tripHasChannel } from "@/lib/trip-group-store";
 
 import { cleanChannelLabel, isTripChatChannel } from "@/lib/trip-chat-channels";
@@ -35,36 +34,28 @@ export async function POST(request: NextRequest) {
   if (!limited.ok) return reply({ error: "Please wait a moment before trying again." }, 429);
   // Always resolve against the live trip. Revoking sharing closes chat too;
   // a stale cookie, raw trip id, or guessed neighboring id grants no access.
-  const wholeTrip = action === "join" ? await getSharedItineraryByShareId(code) : await getShareOwnerEmail(code);
-  const legacyTraveler = wholeTrip ? null : await getSharedTraveler(code);
-  const legacyGroup = wholeTrip ? code : legacyTraveler?.internalChatKey;
-  const account = legacyGroup ? null : await getCurrentAccountSummary(request.cookies.get(accountCookieName())?.value);
-  const family = account ? await getSharedTraveler(code, account.email) : null;
-  if (!legacyGroup && !family?.privateInvite) return reply({ error: "That trip invitation is not active." }, 404);
+  // Authentication and authorization do not depend on the host, brand,
+  // client-provided name or browser-specific cookies.
+  const account = await getCurrentAccountSummary(request.cookies.get(accountCookieName())?.value);
+  if (!account) return reply({ error: "Sign in with the email that received your personal trip invitation." }, 401);
+  const invite = await getSharedTraveler(code, account.email);
+  const personalInvite = invite?.privateInvite ? invite : null;
+  const owned = personalInvite ? null : await getOwnedTripChatAccess(code, account.email);
+  const family = personalInvite ?? owned;
+  if (!family) return reply({ error: "Your personal trip invitation is not active. Ask the organizer for your own invitation." }, 404);
 
-  const group = family?.privateInvite ? groupKey(JSON.stringify([family.ownerEmail, family.tripId])) : groupKey(legacyGroup!);
-  const secret = process.env.WHITE_GLOVE_SESSION_SECRET?.trim() || process.env.ADMIN_PASSWORD?.trim();
-  if (!secret) return reply({ error: "Trip chat is unavailable. Please try again later." }, 503);
-  const cookie = memberCookieName(code);
-  let member = account && family?.privateInvite
-    ? { id: groupKey(JSON.stringify([group, account.email])), name: (family.ownerEmail === account.email ? account.name || "Trip organizer" : family.traveler.name).slice(0, 60), group }
-    : readMember(request.cookies.get(cookie)?.value, code, secret, group);
-  if (action === "join" && family?.privateInvite && member) return reply({ member: { id: member.id, name: member.name } });
-  if (action === "join") {
-    const name = typeof body.name === "string" ? body.name.trim() : "";
-    if (!name || name.length > 60) return reply({ error: "Enter your name, up to 60 characters." }, 400);
-    member = { id: member?.id ?? randomUUID(), name, group, credential: rateKey };
-    const response = reply({ member: { id: member.id, name: member.name } });
-    response.cookies.set(cookie, signMember(member, secret), {
-      httpOnly: true, secure: process.env.NODE_ENV === "production" || request.nextUrl.protocol === "https:", sameSite: "lax", path: "/api/trip-group", maxAge: 60 * 60 * 24 * 180,
-    });
-    return response;
-  }
-  if (!member) return reply({ needsName: true }, 401);
+  // The organizer and all invitees share one conversation; each individual
+  // keeps the same member ID on new devices, sign-ins and replacement links.
+  const member = familyChatMember(
+    family.ownerEmail, family.tripId, account.email,
+    family.ownerEmail === account.email ? account.name || "Trip organizer" : personalInvite?.traveler.name || account.name || "Traveler"
+  );
+  const group = member.group;
+  if (action === "join") return reply({ member: { id: member.id, name: member.name } });
   const who = { id: member.id, name: member.name };
   try {
     if (action === "report") {
-      if (!family?.privateInvite || typeof body.messageId !== "string" || !/^[a-f0-9-]{36}$/.test(body.messageId) ||
+      if (typeof body.messageId !== "string" || !/^[a-f0-9-]{36}$/.test(body.messageId) ||
           (body.reportKind !== "message" && body.reportKind !== "traveler")) {
         return reply({ error: "Choose a message from the family trip chat." }, 400);
       }
@@ -72,7 +63,6 @@ export async function POST(request: NextRequest) {
       return saved ? reply({ reported: true }) : reply({ error: "That message is no longer available to report." }, 404);
     }
     if (action === "peek") {
-      if (!family?.privateInvite) return reply({ error: "This trip does not support chat previews." }, 404);
       const message = await newestTripGroupMessage(group);
       return reply({ newestId: message?.id, mine: message?.memberId === member.id });
     }
@@ -93,9 +83,7 @@ export async function POST(request: NextRequest) {
       const text = typeof body.text === "string" ? body.text.trim() : "";
       if (!text || text.length > 2000) return reply({ error: "Write a message of up to 2,000 characters." }, 400);
       const messages = await sendTripGroup(member, text, channel);
-      if (account && family?.privateInvite) {
-        afterResponse(() => notifyFamilyChat(family.ownerEmail, family.tripId, account.email).catch(() => undefined));
-      }
+      afterResponse(() => notifyFamilyChat(family.ownerEmail, family.tripId, account.email).catch(() => undefined));
       return reply({ messages, member: { id: member.id, name: member.name } });
     }
     const messages = after ? await pollTripGroup(group, channel, after as string) : await readTripGroup(group, channel);

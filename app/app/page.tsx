@@ -18,7 +18,7 @@ export async function generateMetadata() {
   return pageMetadata({ title: brand === "itineraries" ? "Your trip companion — White Glove Itineraries" : "Your trip companion — White Glove Kosher Travel", description: "Your itinerary, personal travel wallet and trip group chat.", path: "/app", noIndex: true });
 }
 
-export default async function AppPage({ searchParams }: { searchParams: Promise<{ enter?: string }> }) {
+export default async function AppPage({ searchParams }: { searchParams: Promise<{ enter?: string; invitePage?: string }> }) {
   const params = await searchParams;
   const itineraries = (await currentBrand()) === "itineraries";
   const jar = await cookies();
@@ -27,9 +27,10 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
   const match = /^\/(i|t)\/([A-Za-z0-9_-]+)\/app$/.exec(remembered);
   const rememberedTrip = match && (match[1] === "t"
     ? await getSharedTraveler(match[2], account?.email)
-    : await getSharedItineraryByShareId(match[2]));
+    : await getSharedItineraryByShareId(match[2], account?.email));
   if (params.enter !== "1" && rememberedTrip) redirect(remembered);
-  const invites = account && itineraries ? await listTravelerInvites(account.email) : [];
+  const invitePage = /^(0|[1-9][0-9]{0,6})$/.test(params.invitePage ?? "") ? Number(params.invitePage) : 0;
+  const {invites,hasMore} = account && itineraries ? await listTravelerInvites(account.email,invitePage) : {invites:[],hasMore:false};
   const trips = account ? await getTrips(account.email) : [];
   return (
     <main className="min-h-dvh bg-[#f5f6f9] text-[#15204A]">
@@ -45,22 +46,23 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
       <div className="mx-auto max-w-lg space-y-5 px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-6">
         <div className={account ? "" : "rounded-2xl bg-[#15204A] p-5 text-white"}>
           <h1 className="text-3xl font-bold tracking-tight">{account ? "Your trips" : "Welcome"}</h1>
-          <p className={account ? "mt-2 text-sm leading-relaxed text-slate-600" : "mt-2 text-sm leading-relaxed text-white/85"}>{account ? "Choose a trip to see your schedule, family chat and tickets." : "Your itinerary, family chat and tickets, together in one place."}</p>{!account && <div className="mt-4 grid grid-cols-3 gap-2">{([{name:"Itinerary",icon:"list"},{name:"Family chat",icon:"chat"},{name:"Tickets",icon:"wallet"}] as const).map(item=><div key={item.name} className="flex flex-col items-center gap-2 rounded-xl bg-white/10 p-3 text-center text-xs font-semibold"><Icon name={item.icon} className="size-6 text-[#e8c985]"/>{item.name}</div>)}</div>}
+          <p className={account ? "mt-2 text-sm leading-relaxed text-slate-600" : "mt-2 text-sm leading-relaxed text-white/85"}>{account ? "Your invitations and trips follow your account. You can sign in on any device." : "Your itinerary, family chat and tickets, together in one place."}</p>{!account && <div className="mt-4 grid grid-cols-3 gap-2">{([{name:"Itinerary",icon:"list"},{name:"Family chat",icon:"chat"},{name:"Tickets",icon:"wallet"}] as const).map(item=><div key={item.name} className="flex flex-col items-center gap-2 rounded-xl bg-white/10 p-3 text-center text-xs font-semibold"><Icon name={item.icon} className="size-6 text-[#e8c985]"/>{item.name}</div>)}</div>}
         </div>
         {!account && <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
           <h2 className="text-lg font-bold">Find your trips</h2>
-          <p className="text-sm text-slate-600">Sign in with the email that received your invitation.</p>
+          <p className="text-sm text-slate-600">Sign in with your own email and password. Your trips, chat identity and assigned tickets follow you to every device.</p>
           <Link href="/login?next=%2Fapp%3Fenter%3D1" className="flex min-h-[52px] items-center justify-center rounded-xl bg-[#15204A] px-4 font-semibold text-white">Sign in</Link>
         </section>}
-        {invites.length > 0 && <section aria-labelledby="invited-trips">
+        {(invites.length > 0 || invitePage > 0 || hasMore) && <section aria-labelledby="invited-trips">
           <h2 id="invited-trips" className="mb-2 text-sm font-bold text-slate-600">Shared with you</h2>
           <ul className="space-y-2">{invites.map(({ shareId, title }) => <li key={shareId}><Link href={`/t/${encodeURIComponent(shareId)}/app`} prefetch={false} className="flex min-h-[76px] items-center gap-3 rounded-xl border border-slate-200 bg-white p-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#e9edf7]"><Icon name="suitcase" className="size-5" /></span><span className="min-w-0 flex-1 font-semibold">{title}</span><span aria-hidden="true" className="text-xl text-slate-500">›</span></Link></li>)}</ul>
+          {(invitePage > 0 || hasMore) && <nav aria-label="Shared trip pages" className="mt-3 flex justify-between text-sm font-semibold">{invitePage > 0 ? <Link href={`/app?enter=1&invitePage=${invitePage-1}`} className="inline-flex min-h-11 items-center underline">Newer trips</Link> : <span/>}{hasMore && <Link href={`/app?enter=1&invitePage=${invitePage+1}`} className="inline-flex min-h-11 items-center underline">Older trips</Link>}</nav>}
         </section>}
         {account && trips.length > 0 && <section aria-label="Saved trips"><h2 className="mb-2 text-sm font-bold text-slate-600">Created by you</h2><ul className="space-y-2">{trips.map(trip => <li key={trip.id} className="rounded-xl border border-slate-200 bg-white p-4"><div className="flex items-center gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#e9edf7]"><Icon name="suitcase" className="size-5"/></span><div className="min-w-0"><h3 className="font-semibold">{trip.name}</h3>{trip.startDate && <p className="mt-1 text-xs text-slate-600">{tripBarDates({startDate:trip.startDate,endDate:trip.endDate})}</p>}</div></div><TripCompanionCode tripId={trip.id} openDirectly /></li>)}</ul></section>}
-        {account && !trips.length && !invites.length && <section className="rounded-xl border border-slate-200 bg-white p-4"><h2 className="font-semibold">No trips yet</h2><p className="mt-1 text-sm text-slate-600">Open an invitation below, or build a trip on the White Glove website.</p><Link href="/itinerary" className="mt-2 inline-flex min-h-11 items-center font-semibold">Start an itinerary ›</Link></section>}
+        {account && !trips.length && !invites.length && !hasMore && invitePage === 0 && <section className="rounded-xl border border-slate-200 bg-white p-4"><h2 className="font-semibold">No trips yet</h2><p className="mt-1 text-sm text-slate-600">Open an invitation below, or build a trip on the White Glove website.</p><Link href="/itinerary" className="mt-2 inline-flex min-h-11 items-center font-semibold">Start an itinerary ›</Link></section>}
         <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
           <h2 className="text-lg font-bold">Have an invitation?</h2>
-          <p className="text-sm text-slate-600">Paste your invitation link or enter a trip code.</p>
+          <p className="text-sm text-slate-600">Paste the invitation sent to your own email, or enter your personal trip code.</p>
           <AppCodeEntry />
         </section>
         {itineraries && <Link href={`/i/${SAMPLE_TRIP_CODE}/app`} className="flex min-h-[58px] items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 font-semibold"><span className="flex items-center gap-3"><Icon name="map-pin" className="size-5" /> Explore a sample trip</span><span aria-hidden="true">›</span></Link>}

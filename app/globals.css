@@ -712,6 +712,10 @@ p {
   border-radius: 0.75rem;
 }
 
+/* Text fields must fit the layout on both desktop and mobile. Long messages
+   scroll inside the field rather than letting a resize handle break the form. */
+textarea { resize: none; max-inline-size: 100%; min-inline-size: 0; }
+
 /* Fully-rounded (pill) buttons by default, to match the rounded-full design-
  * system Button and echo the round compass in the mark.
  *

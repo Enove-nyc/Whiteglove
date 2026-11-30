@@ -44,17 +44,19 @@ describe("the route", () => {
   it("refuses a message to a channel the trip does not have", () => {
     assert.match(ROUTE, /tripHasChannel\(group, channel\)/);
   });
-  it("needs a joined member to add or remove a channel, and limits how often", () => {
-    assert.ok(ROUTE.indexOf('if (!member) return reply({ needsName: true }, 401)') < ROUTE.indexOf("createTripChannel(member"));
-    assert.match(ROUTE, /limit: writes \? 10/);
+  it("needs an authorized account to add or remove a channel, and limits how often", () => {
+    assert.ok(ROUTE.indexOf('if (!family) return reply') > 0 && ROUTE.indexOf('if (!family) return reply') < ROUTE.indexOf("createTripChannel(member"));
+    assert.match(ROUTE, /writes \? 10/);
   });
 });
 
 describe("an open chat stays cheap on the free plans", () => {
   const ROUTE = readFileSync("app/api/trip-group/route.ts", "utf8");
   const UI = readFileSync("components/companion/TripGroupChat.tsx", "utf8");
-  it("loads the whole trip only on join; every other call checks the code's own key", () => {
-    assert.match(ROUTE, /action === "join" \? Boolean\(await getSharedItineraryByShareId\(code\)\) : Boolean\(await getShareOwnerEmail\(code\)\)/);
+  it("rechecks the authenticated account and active invitation before every chat operation", () => {
+    assert.match(ROUTE, /getSharedTraveler\(code, account.email\)/);
+    assert.match(ROUTE, /getOwnedTripChatAccess\(code, account.email\)/);
+    assert.doesNotMatch(ROUTE, /signMember|readMember/);
   });
   it("eases off polling when the conversation is quiet", () => {
     assert.match(UI, /quiet < 60_000 \? 10_000 : quiet < 300_000 \? 30_000 : 60_000/);
