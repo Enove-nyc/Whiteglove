@@ -42,13 +42,15 @@ test("replacing or revoking one code preserves the other traveler and the origin
     changeTravelerShare(email, tripId, "b", "ensure"),
   ]);
   assert.ok(a?.shareId && b?.shareId);
-  assert.equal(await getSharedTraveler("legacy-code"), null);
-  assert.equal((await getSharedTraveler(a.shareId))?.walletKey, "traveler:legacy-code");
-  assert.equal((await getSharedTraveler(b.shareId))?.traveler.id, "b");
+  assert.equal(await getSharedTraveler("legacy-code", email), null);
+  assert.equal((await getSharedTraveler(a.shareId, email))?.walletKey, "traveler:legacy-code");
+  assert.equal(await getSharedTraveler(a.shareId), null, "Legacy per-traveler codes are no longer anonymous access");
+  assert.equal(await getSharedTraveler(a.shareId, "unrelated@example.com"), null);
+  assert.equal((await getSharedTraveler(b.shareId, email))?.traveler.id, "b");
   assert.equal((await changeTravelerShare(email, tripId, "a", "revoke"))?.shareId, null);
-  assert.equal(await getSharedTraveler(a.shareId), null);
-  assert.equal((await getSharedTraveler(b.shareId))?.traveler.id, "b");
+  assert.equal(await getSharedTraveler(a.shareId, email), null);
+  assert.equal((await getSharedTraveler(b.shareId, email))?.traveler.id, "b");
   const reissued = await changeTravelerShare(email, tripId, "a", "ensure");
   assert.ok(reissued?.shareId);
-  assert.equal((await getSharedTraveler(reissued.shareId))?.walletKey, "traveler:legacy-code");
+  assert.equal((await getSharedTraveler(reissued.shareId, email))?.walletKey, "traveler:legacy-code");
 });

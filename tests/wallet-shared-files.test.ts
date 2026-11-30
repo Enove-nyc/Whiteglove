@@ -67,7 +67,7 @@ describe("the route that serves one", () => {
   const route = codeOf("app/api/trip-file/[shareId]/route.ts");
 
   it("checks the code, the trip and the flag — all three", () => {
-    assert.match(route, /getSharedItineraryByShareId\(shareId\)/);
+    assert.match(route, /getSharedItineraryByShareId\(shareId, readSessionEmail/);
     assert.match(route, /sharedAttachmentIds\(shared\.itinerary, travelerId\)\.has\(id\)/);
     assert.match(route, /getSharedTraveler\(shareId, viewer.email\)/);
     assert.match(route, /sharedAttachmentIds\(invite.currentItinerary, travelerId\)\.has\(id\)/);

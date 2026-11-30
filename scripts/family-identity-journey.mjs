@@ -1,12 +1,13 @@
 // Local fixture only: no production cookies, credentials, emails or data.
 import assert from "node:assert/strict";
-import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID, pbkdf2Sync } from "node:crypto";
 import { chromium } from "playwright";
 const base = process.env.COMPANION_TEST_URL || "http://127.0.0.1:3012", redis = process.env.COMPANION_TEST_REDIS_URL || "http://127.0.0.1:6380";
 for (const target of [base,redis]) assert.equal(new URL(target).hostname,"127.0.0.1");
 const suffix = randomBytes(6).toString("hex"), secret = "isolated-companion-test-secret";
 const owner = "owner-"+suffix+"@example.test", alice = "alice-"+suffix+"@example.test", bob = "bob-"+suffix+"@example.test", other = "other-"+suffix+"@example.test";
 const now = new Date().toISOString();
+const fixturePassword="Local-fixture-password-9!";
 const keys = new Set();
 const cookie = email => "white_glove_account="+encodeURIComponent(email)+"."+createHmac("sha256",secret).update(email).digest("base64url");
 const auth = email => email ? {Cookie:cookie(email)} : {};
@@ -27,7 +28,8 @@ const duplicate={...trip,id:"duplicate-trip-"+suffix,name:"Duplicate email examp
 let browser;
 try {
   for (const email of [owner,alice,bob,other]) {
-    await put("white-glove:account:"+email,{email,name:email===owner?"Organizer":email===alice?"Alice":email===bob?"Bob":"Other",salt:"fixture",passwordHash:"fixture",createdAt:now,verifiedAt:now});
+    const salt=randomBytes(16).toString("hex");
+    await put("white-glove:account:"+email,{email,name:email===owner?"Organizer":email===alice?"Alice":email===bob?"Bob":"Other",salt,passwordHash:pbkdf2Sync(fixturePassword,salt,120000,64,"sha256").toString("hex"),createdAt:now,verifiedAt:now});
     await put("white-glove:account-data:"+email,{route:[],favorites:[]});
   }
   await put("white-glove:account-data:"+owner,{route:[],favorites:[],activeTripId:trip.id,trips:[trip,duplicate,legacy]});
@@ -82,7 +84,8 @@ try {
   browser=await chromium.launch(executable ? {executablePath:executable} : {});
   for (const viewport of [{width:390,height:844},{width:1440,height:900}]) {
     const context=await browser.newContext({viewport,serviceWorkers:"block"});
-    await context.addCookies([{name:"white_glove_account",value:cookie(alice).split("=")[1],url:base,httpOnly:true,sameSite:"Lax"}]);
+    const login = await context.request.post(base+"/api/account/login",{data:{email:alice,password:fixturePassword}});
+    assert.equal(login.status(),200,"Same account signs in independently on each device");
     const page=await context.newPage();
     await page.goto(base+"/app?enter=1",{waitUntil:"load"});
     await page.getByRole("link",{name:itinerary.title}).waitFor();
