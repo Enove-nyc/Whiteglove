@@ -3120,7 +3120,9 @@ export async function getAssignedTravelerDetails(code:string,email:string){
   if(!trip||!template?.collection)return null;
   const representative=owned ? participantsOf(trip.itinerary).find(p=>normalizeId(p.email??"")===normalizeId(email))?.id : invite?.traveler.id;
   if(!representative)return null;
-  const people=travelersOf(trip.itinerary).filter(p=>template.collection!.assignments[p.id]===representative);
+  const respondent=participantsOf(trip.itinerary).find(p=>p.id===representative);
+  if(!respondent)return null;
+  const people=travelersOf(trip.itinerary).filter(p=>template.collection!.assignments[p.id]===representative && (p.id===representative || travelerUnitKey(p)===travelerUnitKey(respondent)));
   if(!people.length)return null;
   const drafts:Record<string,Record<string,string>>={};
   for(const p of people){const row=(trip.formResponses??[]).find(r=>r.travelerId===p.id&&r.respondentId===representative);if(row?.sealedAnswers) drafts[p.id]=openDetails(row.sealedAnswers,`${access.ownerEmail}:${trip.id}:${p.id}`);}
@@ -3136,8 +3138,9 @@ export async function saveAssignedTravelerDetails(code:string,email:string,answe
     const data=JSON.parse(raw) as AccountData;const {trips,activeId}=withTrips(data);
     const trip=trips.find(t=>t.id===assigned.tripId);
     if(!trip?.formTemplate?.collection || trip.formTemplate.updatedAt!==assigned.template.updatedAt)return false;
-    if(!participantsOf(trip.itinerary).some(p=>p.id===assigned.representative&&normalizeId(p.email??"")===normalizeId(email)))return false;
-    if(assigned.people.some(p=>!travelersOf(trip.itinerary).some(t=>t.id===p.id)||trip.formTemplate!.collection!.assignments[p.id]!==assigned.representative))return false;
+    const respondent=participantsOf(trip.itinerary).find(p=>p.id===assigned.representative&&normalizeId(p.email??"")===normalizeId(email));
+    if(!respondent)return false;
+    if(assigned.people.some(p=>!travelersOf(trip.itinerary).some(t=>t.id===p.id&&(t.id===respondent.id||travelerUnitKey(t)===travelerUnitKey(respondent)))||trip.formTemplate!.collection!.assignments[p.id]!==assigned.representative))return false;
     if(trip.shareId!==code && trip.travelerShares?.[assigned.representative]!==code)return false;
     const rows:ClientFormResponse[]=[];
     for(const person of assigned.people){

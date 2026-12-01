@@ -7,7 +7,7 @@ import {
   getCurrentAccountData,
   getFormResponses,
   getFormTemplate,
-  getTripItinerary,
+  getTripItinerary, tripAccessByCode,
   saveFormTemplate,
 } from "@/lib/account-store";
 import { mayServeCompanionClients } from "@/lib/account-limits";
@@ -35,9 +35,13 @@ async function signedInEmail() {
 }
 
 export async function GET(request: NextRequest) {
-  const email = await signedInEmail();
-  if (!email) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
+  const actor = await signedInEmail();
+  if (!actor) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
   const wanted = request.nextUrl.searchParams.get("trip") ?? undefined;
+  const share=request.nextUrl.searchParams.get("share");
+  const permission=share?await tripAccessByCode(share,actor):null;
+  if(share&&(!permission?.personal||!permission.access.canEdit||permission.tripId!==wanted||request.nextUrl.searchParams.get("details")!=="1"))return NextResponse.json({error:"Trip unavailable"},{status:404});
+  const email=permission?.owner??actor;
   const trip = await getTripItinerary(email, wanted);
   if (!trip || (wanted && trip.tripId !== wanted)) return NextResponse.json({ error: "No trip to build a form for yet." }, { status: 404 });
   if (request.nextUrl.searchParams.get("details")==="1") { if(!wanted || trip.tripId!==wanted) return NextResponse.json({error:"Trip unavailable"},{status:404}); return NextResponse.json(await getTravelerDetailsProgress(email,wanted),{headers:{"Cache-Control":"private, no-store"}}); }
@@ -49,11 +53,14 @@ export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) {
     return NextResponse.json({ error: "That request did not come from this site." }, { status: 403 });
   }
-  const email = await signedInEmail();
-  if (!email) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
-  const body = (await request.json().catch(() => null)) as {action?:string;tripId?:string;template?:ClientFormTemplate;mode?:"individual"|"household";representativeId?:string;travelerId?:string;emailLink?:boolean}|null;
+  const actor = await signedInEmail();
+  if (!actor) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
+  const body = (await request.json().catch(() => null)) as {action?:string;tripId?:string;template?:ClientFormTemplate;mode?:"individual"|"household";representativeId?:string;travelerId?:string;emailLink?:boolean;share?:string}|null;
   const tripId=body?.tripId;
   if(!tripId)return NextResponse.json({error:"Which trip?"},{status:400});
+  const permission=body.share?await tripAccessByCode(body.share,actor):null;
+  if(body.share&&(!permission?.personal||!permission.access.canEdit||permission.tripId!==tripId||!["collect","details-link"].includes(body.action??"")))return NextResponse.json({error:"Trip unavailable"},{status:404});
+  const email=permission?.owner??actor;
   const target=await getTripItinerary(email,tripId);
   if(!target||target.tripId!==tripId)return NextResponse.json({error:"Trip unavailable"},{status:404});
   if(body.action==="collect"){
