@@ -34,6 +34,19 @@ try{
  assert.ok(!stored.includes("Fictional Child")&&!stored.includes("Rachel Sample"),"Private details must not be plaintext");
  const results=await get("/api/account/client-form?trip="+trip.id,owner);assert.ok(results.responses.some(r=>r.answers.legalName==="Fictional Child"));
  const co=await fetch(base+"/t/"+code+"/edit",{headers:auth(parent)});assert.equal(co.status,200);
+ const shared="/api/account/itinerary/shared?share="+code;
+ const editable=await get(shared,parent);assert.equal(editable.canEdit,true);
+ assert.equal((await fetch(base+shared,{headers:auth(friend)})).status,404);
+ editable.itinerary.activities.push({id:"co-plan",name:"Fictional family picnic",date:"2027-06-01"});
+ await post(shared,parent,{itinerary:editable.itinerary,expectedUpdatedAt:editable.itinerary.updatedAt});
+ const updated=await get("/api/account/itinerary?trip="+trip.id,owner);assert.ok(updated.itinerary.activities.some(a=>a.id==="co-plan"));assert.equal(updated.itinerary.travelers.length,4);
+ const friendLink=await post("/api/account/client-form",owner,{action:"details-link",travelerId:"friend",tripId:trip.id});
+ const friendCode=new URL(friendLink.link).pathname.split("/").pop();keys.push("white-glove:traveler-share:"+friendCode);
+ await post("/api/client-form/"+friendCode,friend,{assignedAnswers:{friend:{legalName:"Fictional friend"}},complete:true});
+ assert.equal((await get(path,owner)).progress.filter(p=>p.complete).length,3);
+ await post("/api/trip-group",parent,{code,action:"send",text:"Picnic is planned"});
+ const messages=await post("/api/trip-group",friend,{code:friendCode,action:"read"});assert.ok(messages.messages.some(m=>m.text==="Picnic is planned"));
+
  assert.equal((await fetch(base+"/t/"+code+"/app",{headers:auth(parent)})).status,200);
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||"/usr/bin/chromium",args:["--no-sandbox"]});
  const dir="/workspace/artifacts/whiteglove-dec1";await mkdir(dir,{recursive:true});
@@ -47,6 +60,6 @@ try{
   await ctx.close();
  }
  await post("/api/account/client-form",owner,{action:"delete-details",travelerId:"child",tripId:trip.id});
- assert.equal((await get(path,owner)).progress.filter(p=>p.complete).length,1);
+ assert.equal((await get(path,owner)).progress.filter(p=>p.complete).length,2);
  console.log("PASS role exclusion, individual/household assignments, private encryption, per-person progress, isolation, co-organizer route, itinerary access, three form viewports, deletion");
 }finally{await browser?.close();for(const k of keys)await command("DEL",k)}
