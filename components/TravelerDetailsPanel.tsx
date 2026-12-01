@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { travelerUnitKey, type ItinTraveler } from "@/data/itinerary";
 import type { ClientFormTemplate, ClientFormResponse } from "@/data/client-form";
 type State={template:ClientFormTemplate|null;progress:{id:string;name:string;status:string;complete:boolean}[];legacyForm:boolean};
-export default function TravelerDetailsPanel({tripId,people,disabled}:{tripId:string;people:ItinTraveler[];disabled:boolean}){
+export default function TravelerDetailsPanel({tripId,people,disabled,onProgress}:{tripId:string;people:ItinTraveler[];disabled:boolean;onProgress:(summary:{tripId:string;complete:number;total:number})=>void}){
  const [data,setData]=useState<State|null>(null),[mode,setMode]=useState<"individual"|"household">("individual"),[rep,setRep]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[links,setLinks]=useState<Record<string,string>>({}),[response,setResponse]=useState<ClientFormResponse[]|null>(null);
  const travelers=people.filter(p=>p.traveling!==false), representative=people.find(p=>p.id===rep);
  const load=async()=>{const r=await fetch(`/api/account/client-form?trip=${encodeURIComponent(tripId)}&details=1`,{cache:"no-store"});if(!r.ok)throw Error("Could not load traveler details");setData(await r.json());};
@@ -12,6 +12,7 @@ export default function TravelerDetailsPanel({tripId,people,disabled}:{tripId:st
  const household=representative?travelers.filter(p=>travelerUnitKey(p)===travelerUnitKey(representative)):[];
  const assigned=Object.values(data?.template?.collection?.assignments??{});
  const completed=data?.progress.filter(p=>p.complete).length??0;
+ useEffect(()=>{if(data)onProgress({tripId,complete:completed,total:data.progress.length})},[data,completed,tripId,onProgress]);
  return <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
  <h3 className="font-bold">Trip readiness · Traveler details</h3>
  <p role="status" className="text-sm">{data?`${completed} of ${data.progress.length} travelers complete`:"Loading details…"}</p>

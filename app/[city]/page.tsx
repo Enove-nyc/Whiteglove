@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { configuredBrand } from "@/lib/site-brand-core";
+import { currentBrand } from "@/lib/site-brand";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
 import SubBrandBanner from "@/components/SubBrand";
@@ -59,6 +59,7 @@ export async function generateMetadata({ params }: { params: Promise<{ city: str
     title: `${guide.city} Travel Guide & Kever of ${guide.tzaddik} | White Glove`,
     description: `${guide.city}, ${guide.country}: how to reach the kever of ${guide.tzaddik}, who else is buried there, access and shomer details, kosher food, minyanim and mikvaos — checked before it is published.`,
     path: `/${guide.slug}`,
+    brand: "kosher",
   });
 }
 
@@ -90,7 +91,7 @@ export default async function CityGuidePage({ params }: { params: Promise<{ city
   // the kosher city guide on the general-travel domain. `configuredBrand`
   // (the build's own brand) rather than the per-request host, so the page
   // stays statically rendered on the kosher build instead of going dynamic.
-  if (configuredBrand() === "itineraries") notFound();
+  if (await currentBrand() === "itineraries") notFound();
   const guide = getCityGuide(city);
   if (!guide) notFound();
   const cemetery = getCemetery(guide.slug);

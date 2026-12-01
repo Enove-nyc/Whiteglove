@@ -70,8 +70,10 @@ export default function TripSetupPanel({
   onApply,
   onNext,
   itineraries = false,
+  detailsSummary,
 }: {
   itin: Itinerary;
+  detailsSummary?: {complete:number;total:number}|null;
   onNext: (step: "dates" | "travelers" | "stay" | "stops" | "flights") => void;
   /** True on White Glove Itineraries, which has no destination pages. */
   itineraries?: boolean;
@@ -225,6 +227,7 @@ export default function TripSetupPanel({
                 {!step.done && <p className="mt-1.5 text-xs leading-5 text-stone-500">{step.why}</p>}
               </li>
             ))}
+            {detailsSummary&&<li className="rounded-xl border border-[var(--gold-light)] bg-white p-4"><p className="font-bold text-sm">Traveler details: {detailsSummary.complete} of {detailsSummary.total} complete</p><p className="text-xs text-stone-600">Optional — does not block your trip.</p><button type="button" className="min-h-11 text-sm underline" onClick={()=>onNext("travelers")}>Open traveler details</button></li>}
           </ol>
           )}
 

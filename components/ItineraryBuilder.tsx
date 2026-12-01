@@ -204,6 +204,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
   // Which trip is loaded, so a per-traveler access link can be requested for
   // it. Read once off the load response; the itinerary itself carries no id.
   const [tripId, setTripId] = useState<string | null>(null);
+  const [detailsSummary,setDetailsSummary]=useState<{tripId:string;complete:number;total:number}|null>(null);
   // The add/edit form sits at the top of the builder, while the flights and
   // hotels it edits are listed further down. Pressing Edit down there opens the
   // top form — so bring it into view, or it reads as nothing happening.
@@ -640,6 +641,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
       <TripSetupPanel
         itineraries={itineraries}
         itin={itin}
+        detailsSummary={detailsSummary?.tripId===tripId?detailsSummary:undefined}
         onNext={(step) => {
           if (step === "dates" || step === "travelers") {
             const details = document.getElementById(step === "travelers" ? "trip-travelers" : "trip-details") as HTMLDetailsElement | null;
@@ -985,7 +987,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
               privateInvites={itineraries}
               tripSaving={saveState === "saving" || saveState === "error"}
             />
-            {itineraries && tripId && !guest && <TravelerDetailsPanel key={tripId} tripId={tripId} people={participantsOf(itin)} disabled={saveState==="saving"||saveState==="error"}/>}
+            {itineraries && tripId && !guest && <TravelerDetailsPanel key={tripId} tripId={tripId} people={participantsOf(itin)} onProgress={setDetailsSummary} disabled={saveState==="saving"||saveState==="error"}/>}
           </div>
         </details>
         {!guest && <details className="group rounded-xl border border-[var(--gold-light)] bg-[#FAF8F3]">

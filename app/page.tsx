@@ -44,6 +44,7 @@ export async function generateMetadata() {
   }
   return pageMetadata({
     title: "Jewish Travel Guide — Kosher Destinations & Trip Planning",
+    brand: "kosher",
     description:
       "A Jewish travel guide for kosher trips: destinations, kosher food, Shabbos, shuls and mikvaos — plan your own itinerary or search booking partners.",
     path: "/",
@@ -161,7 +162,7 @@ export default async function Home({
     <main className="wg-travel-home min-h-screen overflow-x-clip bg-[var(--cream)] text-[var(--ink)]">
       <StructuredData data={website()} />
       <SearchMemory />
-      <Navbar />
+      <Navbar brand="kosher" />
 
       {/* ---- 1. The hero: one place, one search ---------------------------
           NO overflow-hidden on this section — the search dropdown is
@@ -300,7 +301,7 @@ export default async function Home({
       {/* Genuine case studies only — the component returns null when none are
           approved, and no quote is invented here to fill the space. */}
 
-      <Footer />
+      <Footer brand="kosher" />
     </main>
   );
 }
