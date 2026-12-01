@@ -176,6 +176,7 @@ export default async function Home({
           <h1 className="sr-only">Jewish travel guide — kosher destinations and trip planning</h1>
 
           <DestinationSearch id="home-hero-search" placeholder="Search destinations" />
+          <div className="mt-4 text-center"><a href="https://www.whitegloveitineraries.com/itinerary" className="inline-flex min-h-11 items-center rounded-xl bg-[#15204A] px-5 font-semibold text-white">Build and organize your trip in White Glove Itineraries</a></div>
 
           {homepagePromotions.length > 0 && (
             <div className="mt-10">

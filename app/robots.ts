@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
-import { siteOrigin } from "@/lib/seo";
+import { currentBrand } from "@/lib/site-brand";
+import { BRAND_ORIGIN } from "@/lib/site-brand-core";
 import { PRIVATE_PATHS } from "@/lib/private-paths";
 
 /**
@@ -44,8 +45,8 @@ function disallowFor(path: string): string[] {
  */
 const NO_READERS_IN_RETURN = ["Bytespider", "TikTokSpider", "DotBot", "Amazonbot"] as const;
 
-export default function robots(): MetadataRoute.Robots {
-  const origin = siteOrigin();
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  const origin=new URL(BRAND_ORIGIN[await currentBrand()]);
   return {
     rules: [
       {

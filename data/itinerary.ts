@@ -199,6 +199,10 @@ export type ItinActivity = {
  */
 export type ItinTraveler = {
   id: string;
+  /** Missing means traveling, preserving every existing itinerary. */
+  traveling?: boolean;
+  /** Responsibility is separate from traveling. Editing access is granted through the existing trip sharing system. */
+  participantRole?: "co-organizer" | "viewer";
   name: string;
   kind?: "adult" | "child" | "infant";
   /** Passport notes, seat preference, dietary needs — whatever matters. */
@@ -332,10 +336,14 @@ export function emptyItinerary(): Itinerary {
  * one name kept a single `travelerName`; that is read as the first traveler so
  * nobody's existing itinerary loses the name they typed.
  */
-export function travelersOf(itin: Itinerary): ItinTraveler[] {
+export function participantsOf(itin: Itinerary): ItinTraveler[] {
   if (itin.travelers?.length) return itin.travelers;
   const legacy = itin.travelerName?.trim();
   return legacy ? [{ id: "legacy-traveler", name: legacy, kind: "adult" }] : [];
+}
+
+export function travelersOf(itin: Itinerary): ItinTraveler[] {
+  return participantsOf(itin).filter(person => person.traveling !== false);
 }
 
 export function travelerCount(itin: Itinerary): number {
@@ -386,7 +394,7 @@ export function unitsOf(itin: Itinerary): Array<{ unitKey: string; label: string
 
 /** Every traveler sharing this one's unit, this one included. */
 export function unitMates(itin: Itinerary, travelerId: string): ItinTraveler[] {
-  const travelers = travelersOf(itin);
+  const travelers = participantsOf(itin);
   const me = travelers.find((t) => t.id === travelerId);
   if (!me) return [];
   const key = travelerUnitKey(me);
@@ -414,7 +422,7 @@ export function redactForTraveler(itin: Itinerary, viewerTravelerId: string, { i
   const viewer = (itin.travelers ?? []).find((t) => t.id === viewerTravelerId);
   const mine = new Set(individual ? [viewerTravelerId] : unitMates(itin, viewerTravelerId).map((t) => t.id));
   const travelers = (itin.travelers ?? []).map((t) =>
-    mine.has(t.id) ? t : { id: t.id, name: t.name, kind: t.kind, family: t.family },
+    mine.has(t.id) ? t : { id: t.id, name: t.name, kind: t.kind, family: t.family, traveling: t.traveling, participantRole: t.participantRole },
   );
   // No matching traveler (a bad/old link) means nothing unit-assigned is
   // this viewer's — safer to show only the shared plan than to guess.

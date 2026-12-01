@@ -388,6 +388,12 @@ export async function sendItineraryShareEmail(
   return result.ok;
 }
 
+export async function sendTravelerDetailsRequest(to:string,url:string):Promise<boolean>{
+  const result=await postResend({to,subject:"Trip details requested on White Glove",html:`<p>Your trip organizer requested your travel details. Sign in with your own email to complete them.</p><p><a href="${escapeHtml(url)}">Complete traveler details</a></p>`,text:`Your trip organizer requested your travel details. Sign in with your own email to complete them.
+${url}`},to,"traveler details request",true);
+  return result.ok;
+}
+
 export async function sendFamilyTripInvitation(to: string, url: string, fromName: string, newAccount: boolean): Promise<boolean> {
   const who = fromName || "Someone in your travel group";
   const action = newAccount ? "Set your password and join the trip" : "Open the trip";

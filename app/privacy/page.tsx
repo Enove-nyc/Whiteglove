@@ -131,8 +131,8 @@ export default async function PrivacyPolicyPage({ searchParams }: { searchParams
           </ul>
         </Section>
 
-        <Section title="White Glove Kosher Travel">
-          <p>White Glove Kosher Travel has closed. Accounts and trips from it are the same accounts and trips here, under this policy. If you left a rating or review, sent a correction or a photograph, or signed up for updates there, those records are kept but not used; you can ask us to delete them using the contact details below. The unsubscribe link in any earlier update email still works.</p>
+        <Section title="Your White Glove account">
+          <p>Your account and eligible saved information are shared across participating White Glove products. Your private trip information remains subject to the permissions you grant.</p>
         </Section>
 
         <Section title="How long we keep it">

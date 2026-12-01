@@ -2,18 +2,21 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import {
   accountCookieName,
+  configureTravelerDetails, getTravelerDetailsProgress, deleteCollectedDetails, ensureTravelerShare, ensureTripShare,
   ensureFormShare,
   getCurrentAccountData,
   getFormResponses,
   getFormTemplate,
   getTripItinerary,
-  resolveBusinessOwner,
   saveFormTemplate,
 } from "@/lib/account-store";
 import { mayServeCompanionClients } from "@/lib/account-limits";
 import { PLAN_LABELS } from "@/lib/account-plans";
 import { getPlan } from "@/lib/account-plan-store";
 import { sameOrigin } from "@/lib/secure-access";
+import { participantsOf } from "@/data/itinerary";
+import { sendTravelerDetailsRequest } from "@/lib/email";
+import { rateLimit } from "@/lib/rate-limit";
 import type { ClientFormTemplate } from "@/data/client-form";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +31,7 @@ export const dynamic = "force-dynamic";
 async function signedInEmail() {
   const cookieStore = await cookies();
   const account = await getCurrentAccountData(cookieStore.get(accountCookieName())?.value);
-  return account?.email ? resolveBusinessOwner(account.email) : null;
+  return account?.email ?? null;
 }
 
 export async function GET(request: NextRequest) {
@@ -36,9 +39,10 @@ export async function GET(request: NextRequest) {
   if (!email) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
   const wanted = request.nextUrl.searchParams.get("trip") ?? undefined;
   const trip = await getTripItinerary(email, wanted);
-  if (!trip) return NextResponse.json({ error: "No trip to build a form for yet." }, { status: 404 });
+  if (!trip || (wanted && trip.tripId !== wanted)) return NextResponse.json({ error: "No trip to build a form for yet." }, { status: 404 });
+  if (request.nextUrl.searchParams.get("details")==="1") { if(!wanted || trip.tripId!==wanted) return NextResponse.json({error:"Trip unavailable"},{status:404}); return NextResponse.json(await getTravelerDetailsProgress(email,wanted),{headers:{"Cache-Control":"private, no-store"}}); }
   const [template, responses] = await Promise.all([getFormTemplate(email, trip.tripId), getFormResponses(email, trip.tripId)]);
-  return NextResponse.json({ template, responses, tripId: trip.tripId, tripName: trip.tripName || trip.itinerary.title });
+  return NextResponse.json({ template, responses, tripId: trip.tripId, tripName: trip.tripName || trip.itinerary.title }, {headers:{"Cache-Control":"private, no-store"}});
 }
 
 export async function POST(request: NextRequest) {
@@ -47,15 +51,30 @@ export async function POST(request: NextRequest) {
   }
   const email = await signedInEmail();
   if (!email) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
-  if (!mayServeCompanionClients(await getPlan(email))) {
-    return NextResponse.json({ error: `A client form is part of ${PLAN_LABELS.starter} and up.` }, { status: 403 });
+  const body = (await request.json().catch(() => null)) as {action?:string;tripId?:string;template?:ClientFormTemplate;mode?:"individual"|"household";representativeId?:string;travelerId?:string;emailLink?:boolean}|null;
+  const tripId=body?.tripId;
+  if(!tripId)return NextResponse.json({error:"Which trip?"},{status:400});
+  const target=await getTripItinerary(email,tripId);
+  if(!target||target.tripId!==tripId)return NextResponse.json({error:"Trip unavailable"},{status:404});
+  if(body.action==="collect"){
+    if(body.mode!=="individual"&&body.mode!=="household")return NextResponse.json({error:"Choose who completes the details"},{status:400});
+    const template=await configureTravelerDetails(email,tripId,body.mode,body.representativeId);
+    return NextResponse.json(template?{ok:true,template}:{error:"Choose travelers and a representative with an email. Existing legacy forms are preserved."},{status:template?200:400});
   }
-
-  const body = (await request.json().catch(() => null)) as
-    | { action?: string; tripId?: string; template?: ClientFormTemplate }
-    | null;
-  const tripId = body?.tripId;
-  if (!tripId) return NextResponse.json({ ok: false, error: "Which trip?" }, { status: 400 });
+  if(body.action==="details-link"){
+    const gate=await rateLimit(`traveler-details:${email}`,{limit:20,windowSeconds:3600});
+    if(!gate.ok)return NextResponse.json({error:"Try again later"},{status:429});
+    const person=participantsOf(target.itinerary).find(p=>p.id===body.travelerId);
+    const template=await getFormTemplate(email,tripId);
+    if(!person?.email || !Object.values(template?.collection?.assignments??{}).includes(person.id))return NextResponse.json({error:"Choose an assigned recipient"},{status:400});
+    const token=person.email.trim().toLowerCase()===email?await ensureTripShare(email,tripId,"self"):await ensureTravelerShare(email,tripId,person.id,true);
+    if(!token)return NextResponse.json({error:"Could not create a personal link"},{status:400});
+    const link=`https://www.whitegloveitineraries.com/form/${encodeURIComponent(token)}`;
+    const emailed=body.emailLink?await sendTravelerDetailsRequest(person.email,link):undefined;
+    return NextResponse.json({link,emailed},{headers:{"Cache-Control":"private, no-store"}});
+  }
+  if(body.action==="delete-details"&&body.travelerId)return NextResponse.json({ok:await deleteCollectedDetails(email,tripId,body.travelerId)});
+  if (!mayServeCompanionClients(await getPlan(email))) return NextResponse.json({error:`This older form is part of ${PLAN_LABELS.starter} and up.`},{status:403});
 
   switch (body?.action) {
     case "save": {

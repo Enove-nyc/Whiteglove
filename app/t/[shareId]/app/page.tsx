@@ -114,10 +114,11 @@ export default async function TravelerAppPage({ params, searchParams }: { params
     advisorName: organizer ? shared.traveler.name : trip.contactName ?? "your organizer",
   };
 
+  const assigned=shared.privateInvite&&!organizer&&shared.hasDetailsRequest;
   return (
     <main>
       {!organizer && <ClientCodeMemory path={`/t/${shareId}/app`} />}
-      <CompanionApp trip={trip} accountSignedIn={Boolean(viewer)} chat={hasClientFeatures ? chat : undefined} personalWalletKey={organizer ? undefined : shared.walletKey} calendarHref={`/t/${encodeURIComponent(shareId)}/calendar`} travelerGroupCode={shared.internalChatKey ? shareId : undefined} pictures={tripPictureUrls(shared.pictures, shareId)} travelerInvite={shared.privateInvite} familyChatAccess={shared.privateInvite ? "account" : "invite-required"} familyMemberId={shared.privateInvite && viewer ? familyChatMember(shared.ownerEmail, shared.tripId, viewer.email, organizer ? viewer.name ?? "Trip organizer" : shared.traveler.name).id : undefined} travelerName={organizer ? viewer?.name : shared.traveler.name} tripTimeZone={timeZone} pushPublicKey={process.env.VAPID_PUBLIC_KEY} syncedAt={new Date().toISOString()} initialScreen={screen === "alerts" ? "alerts" : screen === "messages" || organizer ? "messages" : undefined} />
+      <CompanionApp trip={trip} accountSignedIn={Boolean(viewer)} chat={hasClientFeatures ? chat : undefined} personalWalletKey={organizer ? undefined : shared.walletKey} calendarHref={`/t/${encodeURIComponent(shareId)}/calendar`} travelerGroupCode={shared.internalChatKey ? shareId : undefined} pictures={tripPictureUrls(shared.pictures, shareId)} travelerInvite={shared.privateInvite} familyChatAccess={shared.privateInvite ? "account" : "invite-required"} coOrganizerEditHref={shared.privateInvite&&shared.traveler.participantRole==="co-organizer" ? `/t/${encodeURIComponent(shareId)}/edit`:undefined} detailsHref={assigned ? `/form/${encodeURIComponent(shareId)}`:undefined} familyMemberId={shared.privateInvite && viewer ? familyChatMember(shared.ownerEmail, shared.tripId, viewer.email, organizer ? viewer.name ?? "Trip organizer" : shared.traveler.name).id : undefined} travelerName={organizer ? viewer?.name : shared.traveler.name} tripTimeZone={timeZone} pushPublicKey={process.env.VAPID_PUBLIC_KEY} syncedAt={new Date().toISOString()} initialScreen={screen === "alerts" ? "alerts" : screen === "messages" || organizer ? "messages" : undefined} />
     </main>
   );
 }

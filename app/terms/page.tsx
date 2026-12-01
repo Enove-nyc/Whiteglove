@@ -89,8 +89,7 @@ export default async function TermsOfUsePage({ searchParams }: { searchParams: P
             browser on that device; we do not receive or store it, and clearing your browser data removes it.
           </p>
           <p>
-            White Glove Kosher Travel has closed. If you had an account there, the same account, with the same email
-            and password, works here, and these terms now apply to it.
+            Your White Glove account uses the same email and password across participating White Glove products.
           </p>
         </Section>
 
@@ -99,8 +98,8 @@ export default async function TermsOfUsePage({ searchParams }: { searchParams: P
         </Section>
 
         <Section title="Trip codes and group conversations">
-          <p>A trip code opens one shared itinerary, and its group conversation where the trip has one. Anyone who has the code can open that trip, so share it only with the people travelling and keep it private. The person who shared a trip can withdraw its code at any time.</p>
-          <p>You are responsible for what you post in a group conversation. Display names are chosen by each traveller and are not verified. Do not post anything unlawful, abusive, or that you do not have the right to share, and do not post anyone else&rsquo;s personal or payment details.</p>
+          <p>A public trip link opens the shared itinerary. Family conversation access requires an individual invitation and the matching signed-in account. The person who shared a trip can withdraw its code at any time.</p>
+          <p>You are responsible for what you post in a group conversation. Conversation identity is tied to the signed-in account. Do not post anything unlawful, abusive, or that you do not have the right to share, and do not post anyone else&rsquo;s personal or payment details.</p>
         </Section>
 
         <Section title="Acceptable use">

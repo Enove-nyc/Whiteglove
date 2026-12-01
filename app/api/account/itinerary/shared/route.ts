@@ -1,17 +1,16 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { sameOrigin } from "@/lib/secure-access";
-import type { Itinerary } from "@/data/itinerary";
+import { emptyItinerary, type Itinerary } from "@/data/itinerary";
 import {
   accountCookieName,
   getAccountData,
   getAccountRecord,
-  getShareOwnerEmail,
-  getShareKind,
+  tripAccessByCode,
+  publishTravelerItinerary,
   pushToAccountSubscribers,
   readSessionEmail,
   saveAccountItinerary,
-  tripAccessFor,
 } from "@/lib/account-store";
 import { withoutAttachments } from "@/lib/attachments";
 import { sendTripChangedForCollaboratorEmail, sendTripEditedEmail } from "@/lib/email";
@@ -45,26 +44,21 @@ async function whoAndWhat(request: NextRequest) {
   const asker = readSessionEmail(cookieStore.get(accountCookieName())?.value);
   if (!asker) return { error: NextResponse.json({ error: "Please sign in first." }, { status: 401 }) };
 
-  const owner = await getShareOwnerEmail(shareId);
-  if (owner && owner !== asker && await getShareKind(shareId) === "self") return { error: NextResponse.json({ error: "That trip is not here." }, { status: 404 }) };
-  // The same 404 for a token that does not exist and one that is not yours.
-  if (!owner) return { error: NextResponse.json({ error: "That trip is not here." }, { status: 404 }) };
-
-  const access = await tripAccessFor(owner, asker);
-  if (!access.canView) return { error: NextResponse.json({ error: "That trip is not here." }, { status: 404 }) };
-  return { owner, asker, access };
+  const found=await tripAccessByCode(shareId,asker);
+  if(!found)return {error:NextResponse.json({error:"That trip is not here."},{status:404})};
+  return {...found,asker,shareId};
 }
 
 export async function GET(request: NextRequest) {
   const found = await whoAndWhat(request);
   if ("error" in found) return found.error;
-  const data = await getAccountData(found.owner);
+  const itinerary=found.personal?{...emptyItinerary(),title:found.itinerary.title,startDate:found.itinerary.startDate,endDate:found.itinerary.endDate,updatedAt:found.itinerary.updatedAt,activities:found.itinerary.activities.filter(a=>!a.unitKey).map(({id,name,date,startTime,durationMins,order,address})=>({id,name,date,startTime,durationMins,order,address}))}:found.itinerary;
   return NextResponse.json(
     {
       // Boarding passes and tickets never leave the account they were uploaded
       // to, whatever the role — an editor is somebody helping plan the trip,
       // not somebody who should hold a stranger's booking reference.
-      itinerary: data.itinerary ? withoutAttachments(data.itinerary) : null,
+      itinerary: withoutAttachments(itinerary),
       role: found.access.role,
       canComment: found.access.canComment,
       canEdit: found.access.canEdit,
@@ -91,7 +85,7 @@ export async function POST(request: NextRequest) {
   // Saved WITHOUT attachments, because the copy an editor was given had none.
   // Writing back what they hold would strip the owner's own boarding passes
   // off his trip — the one way this feature could destroy something.
-  const kept = await getAccountData(found.owner);
+  const kept = {itinerary:found.itinerary};
 
   /**
    * THE TRIP MUST NOT HAVE MOVED UNDER THEM.
@@ -120,15 +114,28 @@ export async function POST(request: NextRequest) {
       { status: 409 },
     );
   }
-  const merged = mergeKeepingAttachments(kept.itinerary, body.itinerary);
+  // The shared editor edits activities only. Never let a submitted object
+  // replace the roster, private reservations, or document assignments.
+  const previous=kept.itinerary;
+  const privateIds=new Set(previous.activities.filter(a=>a.unitKey).map(a=>a.id));
+  if(!Array.isArray(body.itinerary.activities))return NextResponse.json({error:"Invalid activities"},{status:400});
+  const proposed=body.itinerary.activities.filter(a=>a&&typeof a.id==="string"&&typeof a.name==="string"&&typeof a.date==="string"&&!privateIds.has(a.id)&&!a.unitKey).map(a=>{
+    const old=previous.activities.find(p=>p.id===a.id);
+    return found.personal?{...old,id:a.id,name:a.name.slice(0,200),date:a.date,startTime:a.startTime,durationMins:a.durationMins,order:a.order,address:a.address,unitKey:undefined}: {...a,attachments:old?.attachments,unitKey:undefined};
+  });
+  if(found.personal && previous.activities.some(a=>!a.unitKey&&a.attachments?.length&&!proposed.some(p=>p.id===a.id)))return NextResponse.json({error:"Ask the trip owner to remove an activity with attached documents."},{status:400});
+  const merged = mergeKeepingAttachments(previous,{...previous,activities:[...proposed,...previous.activities.filter(a=>a.unitKey)]});
+  const still=await tripAccessByCode(found.shareId,found.asker);
+  if(!still?.access.canEdit || still.itinerary.updatedAt!==previous.updatedAt)return NextResponse.json({error:"The trip or your access changed. Reload and try again."},{status:409});
   const summary = describeEdits(kept.itinerary ?? merged, merged);
-  const saved = await saveAccountItinerary(found.owner, merged);
+  const saved = await saveAccountItinerary(found.owner, merged, found.tripId);
   if (!saved) return NextResponse.json({ error: "Could not save the trip." }, { status: 503 });
 
   // Told, not merely done. Until this endpoint had a screen, nobody could
   // change somebody else's trip at all; the moment they could, the owner
   // needed telling. Awaited so the notification is attempted before the
   // response, but it can never fail the save — see tellTheOwner.
+  if(found.personal) await publishTravelerItinerary(found.owner,found.tripId);
   await tellTheOwner(found.owner, found.asker, summary, request);
   return NextResponse.json({ ok: true });
 }

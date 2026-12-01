@@ -136,3 +136,8 @@ export function isPublicPage(pathname: string): boolean {
 export function isDirectoryApi(pathname: string): boolean {
   return DIRECTORY_API_PREFIXES.some((prefix) => under(pathname, prefix));
 }
+
+/** Public discovery is available only on the dedicated travel-research host. */
+export function isKosherDiscoveryPage(pathname: string): boolean {
+  return ["/destinations","/vacations","/things-to-do","/attractions","/kosher","/kosher-food","/shuls","/mikvaos","/mikvah","/heritage","/cemeteries","/kevarim","/map","/directory","/stays","/where-to-stay","/search","/plan","/zmanim","/travel","/sources","/my-route","/hotels","/essentials","/near","/chabad-directory","/eruvin","/tzaddikim","/hechsherim","/shabbos","/stops","/info","/travel-guide","/travel-gear","/kosher-travel"].some(prefix=>under(pathname,prefix));
+}

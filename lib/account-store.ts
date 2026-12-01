@@ -1,10 +1,10 @@
 import { deriveAccountPassword } from "@/lib/account-password";
 import { DateTime } from "luxon";
 import { createInvitedAccount } from "@/lib/account-invitations";
-import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "crypto";
+import { createHash, createHmac, createCipheriv, createDecipheriv, randomBytes, randomInt, timingSafeEqual } from "crypto";
 import { type AccountPlan, planOf } from "@/lib/account-plans";
 import { sharedTripPictures, travelerAttachments, withoutAttachments } from "@/lib/attachments";
-import { buildDays, emptyItinerary, flightRouteLabel, redactForTraveler, type Itinerary } from "@/data/itinerary";
+import { buildDays, emptyItinerary, flightRouteLabel, redactForTraveler, travelersOf, participantsOf, travelerUnitKey, type Itinerary } from "@/data/itinerary";
 import { proposalOptionToItinerary, type Proposal } from "@/data/proposal";
 import type { ManualTripStage } from "@/data/trip-pipeline";
 import { formatCents, type PaymentRecord, type TripBalance } from "@/data/trip-payments";
@@ -24,7 +24,7 @@ import { accepting, openStatus, withOpen, withRevoked, type OpenStatus, type Sha
 import { tripTimeZone } from "@/lib/trip-timezone";
 import { checkFlightStatus } from "@/lib/flight-status";
 import type { LibraryItem, LibraryPack } from "@/data/library";
-import type { ClientFormResponse, ClientFormTemplate } from "@/data/client-form";
+import { detailsProgress, TRAVELER_DETAILS_FIELDS, missingRequiredFields, type ClientFormResponse, type ClientFormTemplate } from "@/data/client-form";
 import { limitsFor } from "@/lib/account-limits";
 import { getLimitOverrides } from "@/lib/account-limits-store";
 import { getPlan } from "@/lib/account-plan-store";
@@ -2590,6 +2590,7 @@ export async function getSharedTraveler(shareId: string, viewerEmail?: string | 
     alerts: trip.travelerPublication?.alerts ?? [],
     internalChatKey: rec.invitedEmail ? shareId : trip.shareId,
     privateInvite: Boolean(rec.invitedEmail),
+    hasDetailsRequest: Object.values(trip.formTemplate?.collection?.assignments ?? {}).includes(traveler.id),
     ownerName: record?.name,
     advisor: trip.advisor?.trim() ?? "",
   };
@@ -3069,6 +3070,98 @@ export async function saveFormTemplate(email: string, tripId: string, template: 
   return Boolean(await writeTrips(normalized, next, activeId));
 }
 
+/** New group requests reuse the existing form template, with assignment by roster ID. */
+export async function configureTravelerDetails(owner:string, tripId:string, mode:"individual"|"household", representativeId?:string) {
+  const data=await getAccountData(owner);
+  const trip=withTrips(data).trips.find(t=>t.id===tripId);
+  if(!trip || trip.formTemplate && !trip.formTemplate.collection && trip.formTemplate.fields.length) return null;
+  const traveling=travelersOf(trip.itinerary);
+  const people=participantsOf(trip.itinerary);
+  const representative=people.find(p=>p.id===representativeId);
+  if(!traveling.length || mode==="household" && (!representative || !representative.email)) return null;
+  const assignments:Record<string,string>={};
+  for(const p of traveling) {
+    if(mode==="individual") { if(p.email) assignments[p.id]=p.id; }
+    else if(representative && (travelerUnitKey(p)===travelerUnitKey(representative))) assignments[p.id]=representative.id;
+  }
+  if(!Object.keys(assignments).length) return null;
+  const template:ClientFormTemplate={fields:TRAVELER_DETAILS_FIELDS,updatedAt:new Date().toISOString(),collection:{mode,representativeId,assignments:mode==="individual"?assignments:{...trip.formTemplate?.collection?.assignments,...assignments}}};
+  if(!await saveFormTemplate(owner,tripId,template)) return null;
+  return template;
+}
+function detailsKey(){
+  const secret=process.env.WHITE_GLOVE_SESSION_SECRET?.trim();
+  if(!secret) throw new Error("Private details storage is unavailable");
+  return createHash("sha256").update("wg-traveler-details-v1:"+secret).digest();
+}
+function sealDetails(answers:Record<string,string>,scope:string){
+  const iv=randomBytes(12), cipher=createCipheriv("aes-256-gcm",detailsKey(),iv);
+  cipher.setAAD(Buffer.from(scope));
+  const bytes=Buffer.concat([cipher.update(JSON.stringify(answers),"utf8"),cipher.final()]);
+  return Buffer.concat([iv,cipher.getAuthTag(),bytes]).toString("base64url");
+}
+function openDetails(value:string,scope:string):Record<string,string>{
+  const bytes=Buffer.from(value,"base64url"), cipher=createDecipheriv("aes-256-gcm",detailsKey(),bytes.subarray(0,12));
+  cipher.setAAD(Buffer.from(scope));cipher.setAuthTag(bytes.subarray(12,28));
+  return JSON.parse(Buffer.concat([cipher.update(bytes.subarray(28)),cipher.final()]).toString("utf8"));
+}
+export async function getTravelerDetailsProgress(owner:string,tripId:string){
+  const data=await getAccountData(owner);const trip=withTrips(data).trips.find(t=>t.id===tripId);
+  if(!trip)return null;
+  return {template:trip.formTemplate?.collection ? trip.formTemplate:null,progress:detailsProgress(participantsOf(trip.itinerary),trip.formResponses??[]),legacyForm:Boolean(trip.formTemplate && !trip.formTemplate.collection && trip.formTemplate.fields.length)};
+}
+export async function getAssignedTravelerDetails(code:string,email:string){
+  const invite=await getSharedTraveler(code,email);
+  const owned=await getOwnedTripChatAccess(code,email);
+  if(!owned && (!invite?.privateInvite || normalizeId(invite.traveler.email??"")!==normalizeId(email))) return null;
+  const access=owned??invite!;
+  const data=await getAccountData(access.ownerEmail);const trip=withTrips(data).trips.find(t=>t.id===access.tripId);
+  const template=trip?.formTemplate;
+  if(!trip||!template?.collection)return null;
+  const representative=owned ? participantsOf(trip.itinerary).find(p=>normalizeId(p.email??"")===normalizeId(email))?.id : invite?.traveler.id;
+  if(!representative)return null;
+  const people=travelersOf(trip.itinerary).filter(p=>template.collection!.assignments[p.id]===representative);
+  if(!people.length)return null;
+  const drafts:Record<string,Record<string,string>>={};
+  for(const p of people){const row=(trip.formResponses??[]).find(r=>r.travelerId===p.id&&r.respondentId===representative);if(row?.sealedAnswers) drafts[p.id]=openDetails(row.sealedAnswers,`${access.ownerEmail}:${trip.id}:${p.id}`);}
+  return {template:{fields:template.fields,note:template.note,updatedAt:template.updatedAt},tripName:trip.name,people:people.map(p=>({id:p.id,name:p.name})),progress:detailsProgress(people,trip.formResponses??[]),drafts,representative,ownerEmail:access.ownerEmail,tripId:trip.id};
+}
+export async function saveAssignedTravelerDetails(code:string,email:string,answers:Record<string,Record<string,string>>,complete:boolean){
+  const assigned=await getAssignedTravelerDetails(code,email);
+  if(!assigned)return false;
+  const key=dataKey(assigned.ownerEmail);
+  for(let attempt=0;attempt<4;attempt++){
+    const raw=(await redis<string>(`get/${encodeURIComponent(key)}`))?.result;
+    if(!raw)return false;
+    const data=JSON.parse(raw) as AccountData;const {trips,activeId}=withTrips(data);
+    const trip=trips.find(t=>t.id===assigned.tripId);
+    if(!trip?.formTemplate?.collection || trip.formTemplate.updatedAt!==assigned.template.updatedAt)return false;
+    if(!participantsOf(trip.itinerary).some(p=>p.id===assigned.representative&&normalizeId(p.email??"")===normalizeId(email)))return false;
+    if(assigned.people.some(p=>!travelersOf(trip.itinerary).some(t=>t.id===p.id)||trip.formTemplate!.collection!.assignments[p.id]!==assigned.representative))return false;
+    if(trip.shareId!==code && trip.travelerShares?.[assigned.representative]!==code)return false;
+    const rows:ClientFormResponse[]=[];
+    for(const person of assigned.people){
+      const input=answers[person.id];
+      if(!input){if(complete)return false;continue;}
+      const clean:Record<string,string>={};
+      for(const field of assigned.template.fields){const v=input[field.id];if(typeof v==="string"&&v.trim())clean[field.id]=v.trim().slice(0,500);}
+      if(complete&&missingRequiredFields(assigned.template,clean).length)return false;
+      rows.push({id:formResponseId(),travelerId:person.id,respondentId:assigned.representative,respondentName:person.name,answers:{},sealedAnswers:sealDetails(clean,`${assigned.ownerEmail}:${trip.id}:${person.id}`),completed:missingRequiredFields(assigned.template,clean).length===0,submittedAt:new Date().toISOString()});
+    }
+    const ids=new Set(rows.map(r=>r.travelerId));
+    const updated={...trip,formResponses:[...(trip.formResponses??[]).filter(r=>!ids.has(r.travelerId)),...rows]};
+    const next=accountWithTrips(data,trips.map(t=>t.id===trip.id?updated:t),activeId);
+    const result=await redis<number>(["EVAL","if redis.call('GET',KEYS[1])~=ARGV[1] then return 0 end redis.call('SET',KEYS[1],ARGV[2]); return 1",1,key,raw,JSON.stringify(next)]);
+    if(result?.result===1)return true;
+  }
+  return false;
+}
+export async function deleteCollectedDetails(owner:string,tripId:string,travelerId:string){
+  const data=await getAccountData(owner);const {trips,activeId}=withTrips(data);
+  if(!trips.some(t=>t.id===tripId))return false;
+  return Boolean(await writeTrips(owner,trips.map(t=>t.id===tripId?{...t,formResponses:(t.formResponses??[]).filter(r=>r.travelerId!==travelerId)}:t),activeId));
+}
+
 /** The form's public link — created once, reused after. */
 export async function ensureFormShare(email: string, tripId: string): Promise<string | null> {
   if (!hasAccountStorage()) return null;
@@ -3096,7 +3189,7 @@ export async function getSharedForm(shareId: string) {
   if (!rec) return null;
   const data = await getAccountData(rec.ownerEmail);
   const trip = withTrips(data).trips.find((t) => t.id === rec.tripId);
-  if (!trip?.formTemplate) return null;
+  if (!trip?.formTemplate || trip.formTemplate.collection) return null;
   return { template: trip.formTemplate, tripName: trip.client || trip.name, advisor: trip.advisor };
 }
 
@@ -3109,7 +3202,7 @@ export async function submitFormResponse(shareId: string, respondentName: string
   const data = await getAccountData(normalized);
   const { trips, activeId } = withTrips(data);
   const trip = trips.find((t) => t.id === rec.tripId);
-  if (!trip?.formTemplate) return false;
+  if (!trip?.formTemplate || trip.formTemplate.collection) return false;
   const name = respondentName.trim().slice(0, 120);
   if (!name) return false;
   // Only what the template actually asked for — a caller cannot smuggle an
@@ -3132,7 +3225,7 @@ export async function submitFormResponse(shareId: string, respondentName: string
 export async function getFormResponses(email: string, tripId: string): Promise<ClientFormResponse[]> {
   const data = await getAccountData(email);
   const trip = withTrips(data).trips.find((t) => t.id === tripId);
-  return trip?.formResponses ?? [];
+  return (trip?.formResponses ?? []).map(r=>r.sealedAnswers && r.travelerId ? {...r,sealedAnswers:undefined,answers:openDetails(r.sealedAnswers,`${normalizeId(email)}:${tripId}:${r.travelerId}`)} : r);
 }
 
 // ---- Itinerary sharing ------------------------------------------------
@@ -3201,6 +3294,21 @@ export async function tripAccessFor(ownerEmail: string, asker: string | null) {
     canComment: may("comment", at),
     canEdit: may("edit", at),
   };
+}
+
+/** Existing collaboration permissions, resolved to the actual trip rather than the owner's active trip. */
+export async function tripAccessByCode(code:string,asker:string){
+  const personal=await getSharedTraveler(code,asker);
+  if(personal?.privateInvite && personal.traveler.participantRole==="co-organizer" && normalizeId(personal.traveler.email??"")===normalizeId(asker)){
+    return {owner:personal.ownerEmail,tripId:personal.tripId,itinerary:personal.currentItinerary,personal:true,access:{role:"editor" as const,canView:true,canComment:true,canEdit:true}};
+  }
+  const shared=await getSharedItineraryByShareId(code,asker);
+  if(!shared?.tripId)return null;
+  const data=await getAccountData(shared.ownerEmail);const trip=withTrips(data).trips.find(t=>t.id===shared.tripId&&t.shareId===code);
+  if(!trip)return null;
+  const collaborators=readCollaborators(trip.collaborators);const at={owner:shared.ownerEmail,asker:normalizeId(asker),collaborators};
+  if(!may("view",at))return null;
+  return {owner:shared.ownerEmail,tripId:trip.id,itinerary:trip.itinerary,personal:false,access:{role:at.owner===at.asker?"owner" as const:roleOf(at.asker,collaborators),canView:true,canComment:may("comment",at),canEdit:may("edit",at)}};
 }
 
 /** Ensure a public share token exists for this account's trip; returns it. */
@@ -3306,7 +3414,7 @@ export async function getSharedItineraryByShareId(shareId: string, viewerEmail?:
   // reference left behind would tell them a document exists and is being
   // withheld, which is a worse answer than silence.
   return {
-    itinerary: travelerAttachments(itinerary),
+    itinerary: travelerAttachments(normalizeId(viewerEmail??"")===ownerEmail?itinerary:redactForTraveler(itinerary,"",{individual:true})),
     ownerName: record?.name,
     ownerEmail,
     client,

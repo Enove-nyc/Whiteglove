@@ -15,11 +15,11 @@ import {
   edgeSiteIsLocked,
 } from "@/lib/edge-lock";
 import { MIGRATION_LISTS, movedTo } from "@/lib/route-migration";
-import { guideAnswer } from "@/lib/guide-paths";
-import { isDirectoryApi, isPublicPage } from "@/lib/public-access";
-import { BRAND_HEADER, brandFromRequestHeaders } from "@/lib/site-brand-core";
+import { guideAnswer, isGuidePath } from "@/lib/guide-paths";
+import { isDirectoryApi, isPublicPage, isKosherDiscoveryPage } from "@/lib/public-access";
+import { BRAND_HEADER, BRAND_HOSTS, brandFromRequestHeaders } from "@/lib/site-brand-core";
 import { KOSHER_SITE_PREFIX, kosherSiteRoute, refererPath } from "@/lib/kosher-site-archive";
-import { CLOSURE_HTML, closureAction, isClosedKosherHost, isRetiredKosherSubdomain } from "@/lib/kosher-closure";
+import { isRetiredKosherSubdomain } from "@/lib/kosher-closure";
 import { isAndroidAppHeaders } from "@/lib/android-app";
 import { isMainstreamPath } from "@/lib/mainstream-property-check";
 import { getBookingOrigin, hasBookingAccess } from "@/lib/private-booking";
@@ -311,25 +311,11 @@ export async function middleware(request: NextRequest) {
   }
 
 
-  // White Glove Kosher Travel has closed. On its own domain, and any subdomain
-  // of it, every address is the one closing notice — no admin, no API, no
-  // forwarding (the owner's word, 18 November 2026). See lib/kosher-closure.ts.
-  if (isClosedKosherHost(request.headers)) {
-    // Every subdomain but www is gone (owner, 20 November 2026).
-    if (isRetiredKosherSubdomain(request.headers)) {
-      return new NextResponse("Not found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "x-robots-tag": "noindex" } });
-    }
-    const action = closureAction(pathname);
-    if (action.kind === "notice") {
-      return new NextResponse(CLOSURE_HTML, {
-        status: 200,
-        headers: {
-          "content-type": "text/html; charset=utf-8",
-          "cache-control": "public, max-age=300",
-          "x-robots-tag": "noindex",
-        },
-      });
-    }
+  // Both products are active; only their actual public hosts select discovery.
+  if (isRetiredKosherSubdomain(request.headers)) return new NextResponse("Not found", {status:404});
+  const kosherHost = BRAND_HOSTS.kosher.includes((request.headers.get("host") ?? "").toLowerCase().split(":")[0]);
+  if (kosherHost && request.headers.get("host")?.split(":")[0] === "whiteglovekoshertravel.com") {
+    return NextResponse.redirect(new URL(pathname + request.nextUrl.search, "https://www.whiteglovekoshertravel.com"), 308);
   }
 
   // The bare domain is one address for the site, www is the other: send it to
@@ -341,7 +327,7 @@ export async function middleware(request: NextRequest) {
   }
 
   // The directory's own searches are the owner's alone now (lib/public-access.ts).
-  if (isDirectoryApi(pathname) && !(await isOwner(request))) {
+  if (!kosherHost && isDirectoryApi(pathname) && !(await isOwner(request))) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
@@ -430,7 +416,7 @@ export async function middleware(request: NextRequest) {
   //
   // NEVER on the admin host, and never for /admin itself: the admin has its
   // own sign-in below.
-  if (!onAdminHost && !pathname.startsWith("/admin") && !isPublicPage(pathname) && !(await isOwner(request))) {
+  if (!onAdminHost && !pathname.startsWith("/admin") && !isPublicPage(pathname) && !(kosherHost && (isKosherDiscoveryPage(pathname) || isGuidePath(pathname) && !pathname.startsWith("/alerts"))) && !(await isOwner(request))) {
     const answer = guideAnswer(pathname);
     if (answer?.kind === "redirect" && isPublicPage(answer.to)) {
       return NextResponse.redirect(new URL(answer.to + request.nextUrl.search, request.url), 307);

@@ -70,6 +70,7 @@ export function fieldIsSensitive(field: FormField): boolean {
 }
 
 export type ClientFormTemplate = {
+  collection?: TravelerDetailsCollection;
   fields: FormField[];
   /** A line the planner can add above the form — why it's being asked. */
   note?: string;
@@ -77,6 +78,10 @@ export type ClientFormTemplate = {
 };
 
 export type ClientFormResponse = {
+  travelerId?: string;
+  respondentId?: string;
+  completed?: boolean;
+  sealedAnswers?: string;
   id: string;
   /** Whoever filled this one out typed their own name — not tied to a
    *  pre-existing traveler record, so the form works whether or not the
@@ -98,4 +103,22 @@ export function missingRequiredFields(template: ClientFormTemplate, answers: Rec
   return template.fields
     .filter((f) => f.required && !answers[f.id]?.trim())
     .map((f) => fieldLabel(f));
+}
+
+/** Optional trip-details collection, using the existing form template and responses. */
+export type TravelerDetailsCollection = {
+  mode: "individual" | "household";
+  representativeId?: string;
+  assignments: Record<string, string>;
+};
+
+export const TRAVELER_DETAILS_FIELDS: FormField[] = [
+  {id:"legalName",kind:"standard",key:"legalName",required:true},
+  {id:"emergencyContactName",kind:"standard",key:"emergencyContactName",required:false},
+  {id:"emergencyContactPhone",kind:"standard",key:"emergencyContactPhone",required:false},
+];
+
+export function detailsProgress(participants: {id:string;name:string;traveling?:boolean}[], responses: ClientFormResponse[]) {
+  const complete = new Set(responses.filter(r=>r.travelerId && r.completed).map(r=>r.travelerId));
+  return participants.filter(p=>p.traveling!==false).map(p=>({id:p.id,name:p.name,complete:complete.has(p.id),status:complete.has(p.id) ? "Complete" as const : responses.some(r=>r.travelerId===p.id) ? "In progress" as const : "Not started" as const}));
 }

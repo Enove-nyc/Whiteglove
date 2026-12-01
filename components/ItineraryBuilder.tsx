@@ -24,6 +24,7 @@ import ShareItineraryPanel from "@/components/ShareItineraryPanel";
 import TripProgressStrip, { useDeviceClock } from "@/components/TripProgressStrip";
 import { createItinerarySaveQueue, type SaveState } from "@/lib/itinerary-save-queue";
 import { applySampleDates } from "@/data/sample-itineraries";
+import TravelerDetailsPanel from "@/components/TravelerDetailsPanel";
 import TripCompanionCode from "@/components/companion/TripCompanionCode";
 import TripBudget from "@/components/TripBudget";
 import TripPlacesMap from "@/components/TripPlacesMap";
@@ -66,6 +67,7 @@ import {
   readOvernightFlight,
   summarize,
   travelersOf,
+  participantsOf,
   unitsOf,
   unscheduledActivities,
   type Itinerary,
@@ -972,17 +974,18 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
               <button type="button" disabled={saveState === "saving" || saveState === "error" || draftStatus === "Publishing…"} onClick={() => void publishChanges()} className={toolbarButton(false)}>Publish changes to travelers</button>
             </div>}
             <TravelersPanel
-              travelers={travelersOf(itin)}
-              onChange={(travelers) => set({ travelers, travelerName: travelers[0]?.name ?? "" })}
+              travelers={participantsOf(itin)}
+              onChange={(travelers) => {const ids=new Set(travelers.filter(t=>t.traveling!==false).map(t=>t.id));set({travelers,travelerName:travelers.find(t=>t.traveling!==false)?.name??"",rooms:itin.rooms?.map(room=>({...room,travelerIds:room.travelerIds.filter(id=>ids.has(id))}))})}}
               bookingFor={itin.bookingFor}
               onBookingFor={(bookingFor, traveler) => {
-                const travelers = traveler ? [...travelersOf(itin), traveler] : travelersOf(itin);
+                const travelers = traveler ? [...participantsOf(itin), traveler] : participantsOf(itin);
                 set({ bookingFor, travelers, travelerName: travelers[0]?.name ?? "" });
               }}
               tripId={tripId}
               privateInvites={itineraries}
               tripSaving={saveState === "saving" || saveState === "error"}
             />
+            {itineraries && tripId && !guest && <TravelerDetailsPanel key={tripId} tripId={tripId} people={participantsOf(itin)} disabled={saveState==="saving"||saveState==="error"}/>}
           </div>
         </details>
         {!guest && <details className="group rounded-xl border border-[var(--gold-light)] bg-[#FAF8F3]">
@@ -993,7 +996,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
           <div className="border-t border-[var(--gold-light)] space-y-3 p-3">
             <ShareItineraryPanel />
             {/* Renders nothing at all unless this is a Business account. */}
-            <SendToClientPanel />
+            {!itineraries && <SendToClientPanel />}
           </div>
         </details>}
         <details className="group rounded-xl border border-[var(--gold-light)] bg-[#FAF8F3]">
@@ -2788,23 +2791,24 @@ function TravelersPanel({
     onChange(travelers.map((t) => (t.id === id ? { ...t, ...patch } : t)));
   const remove = (id: string) => onChange(travelers.filter((t) => t.id !== id));
 
-  const adults = travelers.filter((t) => (t.kind ?? "adult") === "adult").length;
-  const children = travelers.filter((t) => t.kind === "child").length;
-  const infants = travelers.filter((t) => t.kind === "infant").length;
+  const traveling = travelers.filter(t => t.traveling !== false);
+  const adults = traveling.filter((t) => (t.kind ?? "adult") === "adult").length;
+  const children = traveling.filter((t) => t.kind === "child").length;
+  const infants = traveling.filter((t) => t.kind === "infant").length;
 
   return (
     <section className="border-0 bg-transparent p-1 sm:p-2">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--navy)]">Who&apos;s coming</h2>
+        <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--navy)]">Trip participants</h2>
         {travelers.length > 0 && (
           <p className="text-xs font-semibold text-stone-500">
-            {travelers.length} {travelers.length === 1 ? "traveler" : "travelers"}
+            {traveling.length} {traveling.length === 1 ? "traveler" : "travelers"}
             {children || infants ? ` · ${adults} adult${adults === 1 ? "" : "s"}${children ? `, ${children} child${children === 1 ? "" : "ren"}` : ""}${infants ? `, ${infants} infant${infants === 1 ? "" : "s"}` : ""}` : ""}
           </p>
         )}
       </div>
       <p className="mt-2 max-w-2xl text-sm leading-6 text-stone-600">
-        They appear on the printed itinerary and set the head count for rooms and seats.
+        Only people traveling count toward rooms, seats and your printed traveler list.
       </p>
 
       {/* Asked once, and only of somebody signed in — there is no name to add
@@ -2817,7 +2821,7 @@ function TravelersPanel({
             <button
               type="button"
               onClick={() =>
-                onBookingFor("self", { id: uid(), name: viewer.name?.trim() || viewer.id || "Me", kind: "adult" })
+                onBookingFor("self", { id: uid(), name: viewer.name?.trim() || viewer.id || "Me", kind: "adult", email:viewer.id?.includes("@") ? viewer.id : undefined })
               }
               className="min-h-[40px] border border-[var(--navy)] bg-[var(--navy)] px-4 text-xs font-bold uppercase tracking-[0.1em] text-white transition hover:border-[var(--gold)] hover:bg-[var(--gold)]"
             >
@@ -2825,7 +2829,7 @@ function TravelersPanel({
             </button>
             <button
               type="button"
-              onClick={() => onBookingFor("someone-else")}
+              onClick={() => onBookingFor("someone-else", {id:uid(),name:viewer.name?.trim() || "Me",kind:"adult",traveling:false,email:viewer.id?.includes("@")?viewer.id:undefined})}
               className="min-h-[40px] border border-[var(--gold)] px-4 text-xs font-bold uppercase tracking-[0.1em] text-[var(--navy)] transition hover:bg-[var(--cream-deep)]"
             >
               I am arranging it for somebody else
@@ -2836,7 +2840,7 @@ function TravelersPanel({
 
       {bookingFor === "someone-else" && (
         <p className="mt-4 text-sm leading-6 text-stone-600">
-          You are not on the list. Add the people who are going below.
+          Add the people who are traveling below. You can organize without traveling.
         </p>
       )}
 
@@ -2850,7 +2854,11 @@ function TravelersPanel({
                 aria-label="Traveler name"
                 className="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm font-semibold text-[var(--navy)] outline-none"
               />
+              <label className="flex min-h-11 w-full items-center gap-2 text-sm"><input type="checkbox" checked={t.traveling !== false} onChange={e=>update(t.id,{traveling:e.target.checked})}/> Traveling on this trip</label>
+              <label className="w-full text-xs font-semibold">Trip access<select className="mt-1 w-full min-h-11 rounded-lg border px-2 text-sm" value={t.participantRole??""} onChange={e=>update(t.id,{participantRole:e.target.value==="co-organizer"?"co-organizer":e.target.value==="viewer"?"viewer":undefined})}><option value="">Traveler access</option><option value="co-organizer">Co-organizer · edit shared plans</option><option value="viewer">Viewer</option></select></label>
+              <span className="text-xs font-semibold">{viewer?.id && t.email===viewer.id ? "Trip owner · " : ""}{t.traveling !== false ? "Traveler" : "Not traveling"}{t.participantRole ? " · "+(t.participantRole==="co-organizer"?"Co-organizer":"Viewer") : ""}</span>
               <select
+                disabled={t.traveling === false}
                 value={t.kind ?? "adult"}
                 onChange={(e) => update(t.id, { kind: e.target.value as ItinTraveler["kind"] })}
                 aria-label={`${t.name || "Traveler"} type`}
@@ -2862,7 +2870,7 @@ function TravelersPanel({
                 type="button"
                 onClick={() => remove(t.id)}
                 aria-label={`Remove ${t.name || "traveler"}`}
-                className="min-h-[32px] px-2 text-xs text-stone-400 transition hover:text-red-700"
+                className="min-h-11 px-2 text-xs text-stone-400 transition hover:text-red-700"
               >
                 Remove
               </button>

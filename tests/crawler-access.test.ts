@@ -31,8 +31,8 @@ describe("public discovery and private crawler boundaries", () => {
     assert.equal(await response.text(), readFileSync("public/llms.txt", "utf8"));
   });
 
-  it("offers public pages and assets to every crawler without a special access grant", () => {
-    const policy = robots();
+  it("offers public pages and assets to every crawler without a special access grant", async () => {
+    const policy = await robots();
     // A list now: the everyone rule first, then the crawlers turned away.
     assert.ok(Array.isArray(policy.rules));
     const rules = (policy.rules as Array<{ userAgent: string; allow: string; disallow: string[] }>)[0];
@@ -43,8 +43,8 @@ describe("public discovery and private crawler boundaries", () => {
     }
   });
 
-  it("excludes newer trip, document, conversation and invitation paths, including queries", () => {
-    const rules = (robots().rules as Array<{ disallow: string[] }>)[0];
+  it("excludes newer trip, document, conversation and invitation paths, including queries", async () => {
+    const rules = ((await robots()).rules as Array<{ disallow: string[] }>)[0];
     for (const path of ["/app", "/app?enter=1", "/app/preview", "/advisor", "/agency/join", "/join?invite=placeholder", "/i/placeholder/app", "/t/placeholder/app", "/f/placeholder", "/p/placeholder", "/form/placeholder", "/payments", "/clients/placeholder", "/api/companion/chat", "/account?next=1", "/admin?next=1"]) {
       assert.ok(isPrivatePath(path), path);
       assert.ok(rules.disallow.some((rule) => matches(rule, path)), `${path} must not be discovered by crawling`);
