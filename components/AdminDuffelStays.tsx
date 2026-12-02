@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { FormEvent, useRef, useState } from "react";
+import StayRateReview from "@/components/StayRateReview";
 import { DUFFEL_DASHBOARD } from "@/lib/duffel-api";
 import type { StayPlaceMatch, StaySearchResult } from "@/lib/duffel-stays";
 
@@ -16,7 +17,7 @@ const money = (amount: string, currency: string) => {
   const value = Number(amount);
   if (!Number.isFinite(value) || !currency) return amount || "—";
   try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 0 }).format(value);
+    return new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
   } catch {
     return `${amount} ${currency}`;
   }
@@ -49,7 +50,7 @@ function placeLabel(place: StayPlaceMatch): string {
  * runs on the server. There is no stay checkout here — book from Duffel's
  * dashboard if Stays is enabled on the account.
  */
-export default function AdminDuffelStays() {
+export default function AdminDuffelStays({ privateBooking = false }: { privateBooking?: boolean } = {}) {
   const [destination, setDestination] = useState("");
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
@@ -187,7 +188,7 @@ export default function AdminDuffelStays() {
 
           {state.hotels?.length ? (
             <div className="mt-5 grid gap-3">
-              <p className="text-sm leading-6 text-stone-600">
+              {privateBooking ? <p className="text-sm">Select a hotel to check available rooms, cancellation conditions and the final quote.</p> : <p className="text-sm leading-6 text-stone-600">
                 Room and rate lists on this search can be incomplete. The amount shown is Duffel&rsquo;s cheapest total
                 for the stay. There is no stay checkout on this site — continue in the{" "}
                 <a
@@ -199,7 +200,7 @@ export default function AdminDuffelStays() {
                   Duffel dashboard
                 </a>
                 .
-              </p>
+              </p>}
               {state.hotels.map((hotel) => (
                 <article key={hotel.id} className="flex gap-4 border border-[var(--gold-light)] bg-white p-4">
                   {hotel.photo ? (
@@ -218,6 +219,7 @@ export default function AdminDuffelStays() {
                         {hotel.totalAmount ? money(hotel.totalAmount, hotel.totalCurrency) : "—"}
                       </p>
                     </div>
+                    {privateBooking && <StayRateReview key={hotel.id} resultId={hotel.id} guests={guests} rooms={rooms} checkIn={toIsoDate(checkIn)} checkOut={toIsoDate(checkOut)} />}
                   </div>
                 </article>
               ))}

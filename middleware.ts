@@ -288,8 +288,8 @@ export async function middleware(request: NextRequest) {
     const accessible = [login, "/api/private-booking/access", "/private-booking/reset",
       "/api/private-booking/forgot", "/api/private-booking/reset"].includes(pathname);
     const bookingRoutes = [
-      "/", "/private-booking", "/private-booking/review", "/api/airports",
-      "/api/flights/search", "/api/flights/book", "/api/duffel/component-key", "/api/private-booking/assistant",
+      "/", "/private-booking", "/private-booking/review", "/private-booking/hotels", "/private-booking/booking-terms", "/api/airports",
+      "/api/flights/search", "/api/flights/price", "/api/flights/book", "/api/hotels/search", "/api/hotels/rates", "/api/hotels/quote", "/api/hotels/book", "/api/duffel/component-key", "/api/private-booking/assistant",
     ];
     if (!accessible && !bookingRoutes.includes(pathname)) {
       return new NextResponse("Not found", { status: 404, headers });

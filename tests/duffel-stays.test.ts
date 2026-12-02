@@ -143,9 +143,9 @@ describe("Duffel Stays errors reach the admin", () => {
 });
 
 describe("the admin wire-up and the public site", () => {
-  it("calls POST /stays/search with official v2 headers, behind the admin guard", () => {
+  it("calls POST /stays/search with official v2 headers, behind an admin or unlocked booking session", () => {
     const route = readFileSync("app/api/hotels/search/route.ts", "utf8");
-    assert.match(route, /duffelRefusal\(request\)/);
+    assert.match(route, /duffelRefusal\(request, \{ privateBooking: true \}\)/);
     assert.match(route, /duffelBearer\(\)/);
     assert.match(route, /DUFFEL_STAYS_SEARCH_URL/);
     assert.match(route, /duffelApiHeaders/);
@@ -168,7 +168,7 @@ describe("the admin wire-up and the public site", () => {
   });
 
   it("keeps Duffel off public pages", () => {
-    const files = walk("app").filter((file) => !file.includes(`${join("app", "admin")}`) && !file.includes(`${join("app", "api")}`));
+    const files = walk("app").filter((file) => !file.includes(`${join("app", "admin")}`) && !file.includes(`${join("app", "api")}`) && !file.includes(`${join("app", "private-booking")}`));
     for (const file of files) {
       const source = readFileSync(file, "utf8");
       assert.doesNotMatch(source, /AdminDuffelStays/, file);

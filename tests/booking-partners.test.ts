@@ -53,7 +53,7 @@ describe("Duffel is off the public site", () => {
       "app/api/duffel/component-key/route.ts",
     ]) {
       const source = readFileSync(route, "utf8");
-      const guard = route.includes("/hotels/") ? /duffelRefusal\(request\)/ : /duffelRefusal\(request, \{ privateBooking: true \}\)/;
+      const guard = /duffelRefusal\(request, \{ privateBooking: true \}\)/;
       assert.match(source, guard, route);
       assert.match(readFileSync(route, "utf8"), /duffelBearer\(\)/, route);
     }
