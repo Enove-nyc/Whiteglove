@@ -14,6 +14,8 @@ The booking subdomain remains password-protected. Do not enable live hotel check
 - [Flight confirmation emails](https://duffel.com/guides/handling-order-confirmation-emails)
 - [Cancellation timeline](https://duffel.com/docs/guides/displaying-the-cancellation-timeline)
 - [Pricing and search-to-book fees](https://duffel.com/pricing)
+- [U.S. DOT ticket price disclosure](https://www.transportation.gov/individuals/aviation-consumer-protection/buying-ticket)
+- [U.S. DOT refund guidance](https://www.transportation.gov/individuals/aviation-consumer-protection/refunds)
 
 ## Implemented in this release
 
@@ -34,7 +36,7 @@ The booking subdomain remains password-protected. Do not enable live hotel check
 | Card payment approval and supported supplier methods | Verify in Duffel account and test environment. |
 | Asynchronous orders | Pending customer messaging and support alerts added; signed Duffel webhook registration, reconciliation, final receipts and notifications still need end-to-end verification. |
 | Changes/cancellations/refunds | Support channel and policy references displayed. Confirm operational handling and test supplier cancellation/refund results; no automated cancellation/refund action has been added. |
-| Customer email delivery | Receipt code uses the existing Itineraries sender. Verify inbox delivery and support alert handling with the test booking workflow. |
+| Customer email delivery | Receipt code uses the existing Itineraries sender. Resend reports the business domain verified for sending. Verify inbox delivery and support alert handling with the test booking workflow. |
 | Advertising | Keep password in place until validation, provider approval, verified business details, customer support readiness and any applicable legal disclosures are complete. Monitor paid search-to-book usage and rate limits before scaling traffic. |
 
 This is an engineering readiness review, not legal or supplier certification.
