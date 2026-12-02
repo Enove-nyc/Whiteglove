@@ -5,6 +5,7 @@ import { duffelBearer } from "@/lib/duffel-token";
 import { flightDateProblem } from "@/lib/date-range";
 import { resolveEndpoint } from "@/lib/flight-endpoint";
 import { defaultFlightFilters, filterFlightResults, timeBand, type FlightOption } from "@/lib/duffel-flight-results";
+import { rateLimit, requesterKey } from "@/lib/rate-limit";
 import { redact } from "@/lib/redact";
 
 const duffelUrl = "https://api.duffel.com/air/offer_requests";
@@ -36,7 +37,8 @@ export async function POST(request: NextRequest) {
   if (!access.ok) return NextResponse.json({ message: access.message, detail: access.detail }, { status: 503 });
   const token = access.token;
 
-  const body = await request.json();
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") return NextResponse.json({ message: "Invalid flight search." }, { status: 400 });
   const passengerCount = body.passengerCount ?? 1;
   if (!Number.isInteger(passengerCount) || passengerCount < 1 || passengerCount > 9) return NextResponse.json({ message: "Choose 1 to 9 adult travelers." }, { status: 400 });
   const { origin: submittedOrigin, destination: submittedDestination, departureDate, returnDate, maxConnections, cabin, departureTime } = body;
@@ -47,7 +49,7 @@ export async function POST(request: NextRequest) {
   const airportCode = (value: unknown) => resolveEndpoint(value)?.code ?? "";
   const origin = originPlace?.code ?? ""; const destination = destinationPlace?.code ?? "";
   const multiCitySlices = Array.isArray(body.slices) ? body.slices.map((slice: { origin?: unknown; destination?: unknown; departureDate?: unknown }) => ({ origin: airportCode(slice.origin), destination: airportCode(slice.destination), departure_date: String(slice.departureDate ?? "") })) : null;
-  if (multiCitySlices && (multiCitySlices.length < 2 || !multiCitySlices.every((slice: { origin: string; destination: string; departure_date: string }) => /^[A-Z]{3}$/.test(slice.origin) && /^[A-Z]{3}$/.test(slice.destination) && /^\d{4}-\d{2}-\d{2}$/.test(slice.departure_date)))) return NextResponse.json({ message: "Complete each multi-city flight with airports from the list and a departure date." }, { status: 400 });
+  if (multiCitySlices && (multiCitySlices.length < 2 || multiCitySlices.length > 6 || !multiCitySlices.every((slice: { origin: string; destination: string; departure_date: string }) => /^[A-Z]{3}$/.test(slice.origin) && /^[A-Z]{3}$/.test(slice.destination) && /^\d{4}-\d{2}-\d{2}$/.test(slice.departure_date)))) return NextResponse.json({ message: "Complete each multi-city flight with airports from the list and a departure date." }, { status: 400 });
   if (!multiCitySlices && (![origin, destination].every((value) => /^[A-Z]{3}$/.test(value)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(departureDate)))) return NextResponse.json({ message: "Choose an airport from the list, or enter a valid three-letter airport code." }, { status: 400 });
   if (!multiCitySlices && returnDate && (!/^\d{4}-\d{2}-\d{2}$/.test(String(returnDate)) || returnDate <= departureDate)) return NextResponse.json({ message: "Your return date must be after your departure date." }, { status: 400 });
   const past = multiCitySlices
@@ -56,7 +58,14 @@ export async function POST(request: NextRequest) {
   if (past) return NextResponse.json({ message: past }, { status: 400 });
 
   const slices = multiCitySlices ?? [{ origin, destination, departure_date: departureDate }, ...(returnDate ? [{ origin: destination, destination: origin, departure_date: returnDate }] : [])];
-  const response = await fetch(duffelUrl, { method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json", "Duffel-Version": "v2", Authorization: `Bearer ${token}` }, body: JSON.stringify({ data: { slices, passengers: Array.from({ length: passengerCount }, () => ({ type: "adult" })), cabin_class: ["economy", "premium_economy", "business", "first"].includes(cabin) ? cabin : "economy", max_connections: [0, 1, 2].includes(Number(maxConnections)) ? Number(maxConnections) : 2, return_offers: true } }), cache: "no-store" });
+  const limited = await rateLimit("duffel-search:" + requesterKey(request.headers), { limit: 12, windowSeconds: 60 });
+  if (!limited.ok) return NextResponse.json({ message: "Too many searches. Please wait a moment." }, { status: 429 });
+  let response: Response;
+  try {
+    response = await fetch(duffelUrl, { method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json", "Duffel-Version": "v2", Authorization: `Bearer ${token}` }, body: JSON.stringify({ data: { slices, passengers: Array.from({ length: passengerCount }, () => ({ type: "adult" })), cabin_class: ["economy", "premium_economy", "business", "first"].includes(cabin) ? cabin : "economy", max_connections: [0, 1, 2].includes(Number(maxConnections)) ? Number(maxConnections) : 2, return_offers: true } }), cache: "no-store", signal: AbortSignal.timeout(30000) });
+  } catch {
+    return NextResponse.json({ message: "The flight search timed out or could not connect. Please try again." }, { status: 504 });
+  }
   if (!response.ok) {
     const errorBody = await response.text().catch(() => "");
     const explained = explainDuffelError(response.status, errorBody);

@@ -1,5 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { duffelRefusal } from "@/lib/duffel-guard";
+import { readCheckoutPrice } from "@/lib/duffel-checkout-price";
+import { claimFlightBooking } from "@/lib/duffel-booking-attempt";
+import { sendFlightBookingConfirmation, sendPendingFlightAlert } from "@/lib/email";
 import { duffelBearer } from "@/lib/duffel-token";
 
 import { DUFFEL_API_ORIGIN, duffelApiHeaders } from "@/lib/duffel-api";
@@ -29,12 +32,15 @@ export async function POST(request: NextRequest) {
 
   // A malformed body used to throw a raw SyntaxError here and 500 mid-booking;
   // treat it as the same missing-detail 400 as an incomplete one.
-  const body = (await request.json().catch(() => null)) as { offerId?: string; threeDSecureSessionId?: string; traveler?: Traveler; travelers?: Traveler[] } | null;
+  const body = (await request.json().catch(() => null)) as { offerId?: string; threeDSecureSessionId?: string; traveler?: Traveler; travelers?: Traveler[]; priceToken?: string } | null;
   const { offerId, threeDSecureSessionId } = body ?? {};
   const travelers = Array.isArray(body?.travelers) ? body.travelers : body?.traveler ? [body.traveler] : [];
   if (!offerId || !threeDSecureSessionId || !travelers.length || travelers.length > 9 || travelers.some(traveler => !traveler || ![traveler.firstName, traveler.lastName, traveler.email, traveler.bornOn, traveler.title, traveler.gender, traveler.phone].every(value => typeof value === "string" && value.trim()))) {
     return NextResponse.json({ message: "Please complete every traveler detail before booking." }, { status: 400 });
   }
+
+  const price = await readCheckoutPrice(body?.priceToken, offerId);
+  if (!price) return NextResponse.json({ message: "Refresh the final card price and approve it before paying." }, { status: 409 });
 
   const offerResponse = await fetch(`https://api.duffel.com/air/offers/${encodeURIComponent(offerId)}`, { headers: duffelHeaders(token), cache: "no-store" });
   if (!offerResponse.ok) return NextResponse.json({ message: "This flight is no longer available. Please search again for a current price." }, { status: 409 });
@@ -42,6 +48,9 @@ export async function POST(request: NextRequest) {
   // An offer response missing its data would otherwise throw on the next line
   // and 500 — read it as the flight no longer being available.
   if (!offer) return NextResponse.json({ message: "This flight is no longer available. Please search again for a current price." }, { status: 409 });
+  if (offer.total_currency !== price.baseCurrency || Number(offer.total_amount) !== Number(price.baseAmount)) {
+    return NextResponse.json({ message: "The airline changed the fare. Request a new final price before paying." }, { status: 409 });
+  }
   if (!Array.isArray(offer.passengers) || offer.passengers.length !== travelers.length || offer.passengers.some((passenger: { id?: string }) => !passenger.id)) {
     return NextResponse.json({ message: "The number of travelers must match the selected fare. Please search again." }, { status: 400 });
   }
@@ -68,18 +77,34 @@ export async function POST(request: NextRequest) {
       customerUserId = details?.data?.id;
     }
   }
-  const orderResponse = await fetch("https://api.duffel.com/air/orders", {
-    method: "POST", headers: duffelHeaders(token, request), cache: "no-store",
-    body: JSON.stringify({ data: {
-      type: "instant", selected_offers: [offer.id], passengers,
-      ...(customerUserId ? { users: [customerUserId] } : {}),
-      payments: [{ type: "card", currency: offer.total_currency, amount: offer.total_amount, three_d_secure_session_id: threeDSecureSessionId }],
-    } }),
-  });
+  const claim = await claimFlightBooking(offer.id);
+  if (claim === "unavailable") return NextResponse.json({ status: "not_submitted", message: "Secure booking storage is unavailable. No booking was submitted. Try again later." }, { status: 503 });
+  const pendingMessage = "The booking outcome needs confirmation. Do not book again or pay again. Please contact contact@whitegloveitineraries.com with your offer reference.";
+  if (claim === "duplicate") return NextResponse.json({ status: "pending", message: pendingMessage, offerId: offer.id }, { status: 202 });
+  async function pending(requestId?: string) {
+    if (access.ok && access.kind === "live") await sendPendingFlightAlert(offer.id, requestId, passengers[0].email).catch(() => undefined);
+    return NextResponse.json({ status: "pending", message: pendingMessage, offerId: offer.id, requestId }, { status: 202 });
+  }
+  let orderResponse: Response;
+  try {
+    orderResponse = await fetch("https://api.duffel.com/air/orders", {
+      method: "POST", headers: duffelHeaders(token, request), cache: "no-store",
+      body: JSON.stringify({ data: {
+        type: "instant", selected_offers: [offer.id], passengers,
+        ...(customerUserId ? { users: [customerUserId] } : {}),
+        payments: [{ type: "card", currency: price.currency, amount: price.amount, three_d_secure_session_id: threeDSecureSessionId }],
+      } }),
+      signal: AbortSignal.timeout(45000),
+    });
+  } catch {
+    return pending();
+  }
   const result = await orderResponse.json().catch(() => ({}));
-  if (!orderResponse.ok) {
-    const reason = result.errors?.[0]?.message ?? result.errors?.[0]?.title;
-    return NextResponse.json({ message: reason ?? "Duffel could not complete the booking. No ticket has been issued." }, { status: 422 });
+  const requestId = orderResponse.headers.get("x-request-id") ?? undefined;
+  if (orderResponse.status === 202 || orderResponse.status >= 500 || !orderResponse.ok || !result.data?.id || !result.data?.booking_reference || result.data?.payment_status?.awaiting_payment === true) {
+    // Do not imply nothing was charged when the supplier has not returned an
+    // unambiguous confirmed reservation. Support must reconcile this attempt.
+    return pending(requestId);
   }
   let assistantReceipt: string | undefined;
   if (customerUserId && result.data?.users?.includes(customerUserId)) {
@@ -88,5 +113,10 @@ export async function POST(request: NextRequest) {
     const signature = await bookingSignature(`assistant:${payload}`).catch(() => null);
     if (signature) assistantReceipt = `${payload}.${signature}`;
   }
-  return NextResponse.json({ assistantReceipt, bookingReference: result.data?.booking_reference, orderId: result.data?.id, airline: result.data?.owner?.name, totalAmount: result.data?.total_amount, totalCurrency: result.data?.total_currency });
+  const order = result.data;
+  const itinerary = (order.slices ?? offer.slices ?? []).flatMap((slice: { segments?: Array<{ origin?: { iata_code?: string }; destination?: { iata_code?: string }; departing_at?: string; arriving_at?: string; marketing_carrier?: { name?: string }; marketing_carrier_flight_number?: string }> }) =>
+    (slice.segments ?? []).map(segment => [segment.marketing_carrier?.name, segment.marketing_carrier_flight_number, `${segment.origin?.iata_code ?? ""} → ${segment.destination?.iata_code ?? ""}`, `${segment.departing_at ?? ""} – ${segment.arriving_at ?? ""}`].filter(Boolean).join(" ")));
+  const receipt = { reference: order.booking_reference, orderId: order.id, total: `${price.currency} ${price.amount}`, itinerary, names: passengers.map(passenger => `${passenger.given_name} ${passenger.family_name}`) };
+  const email = access.kind === "live" ? await sendFlightBookingConfirmation(passengers[0].email, receipt).catch(() => ({ ok: false })) : { ok: false };
+  return NextResponse.json({ status: "confirmed", assistantReceipt, bookingReference: order.booking_reference, orderId: order.id, airline: order.owner?.name, totalAmount: price.amount, totalCurrency: price.currency, emailSent: email.ok, testMode: access.kind === "test", itinerary });
 }

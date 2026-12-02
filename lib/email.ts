@@ -100,7 +100,7 @@ export function lastEmailFailure() {
 }
 
 /** POST one email to Resend and report exactly what happened. Never throws. */
-async function postResend(payload: Record<string, unknown>, to: string, kind = "email", sensitive = false): Promise<SendResult> {
+async function postResend(payload: Record<string, unknown>, to: string, kind = "email", sensitive = false, idempotencyKey?: string): Promise<SendResult> {
   const apiKey = (process.env.ITINERARIES_RESEND_API_KEY || process.env.RESEND_API_KEY);
   if (!apiKey) {
     const result: SendResult = { ok: false, error: "An Itineraries sending key is not set on the deployment, so no email can be sent." };
@@ -112,7 +112,8 @@ async function postResend(payload: Record<string, unknown>, to: string, kind = "
   try {
     const response = await fetch(RESEND_API_URL, {
       method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}) },
+      ...(idempotencyKey ? { signal: AbortSignal.timeout(8000) } : {}),
       body: JSON.stringify({ ...payload, from: SITE_EMAIL_SENDER }),
     });
     const bodyText = await response.text().catch(() => "");
@@ -883,4 +884,31 @@ export async function sendRatingRequestEmail(input: {
     input.to,
     "rating request",
   );
+}
+
+
+// The receipt contains the confirmed itinerary and payment total, never card
+// details, passport numbers or dates of birth.
+export async function sendFlightBookingConfirmation(to: string, receipt: {
+  reference: string; orderId: string; total: string; itinerary: string[]; names: string[];
+}) {
+  const lines = [
+    "Your flight booking is confirmed.",
+    "Booking reference: " + receipt.reference,
+    "Order reference: " + receipt.orderId,
+    "Travelers: " + receipt.names.join(", "),
+    ...receipt.itinerary,
+    "Total paid: " + receipt.total,
+    "Airline fare rules and conditions of carriage apply. Your details are processed by Duffel and the airline.",
+    "Use your airline booking reference and surname to manage the reservation or check in.",
+    "For changes, refunds or booking support: contact@whitegloveitineraries.com",
+  ];
+  return postResend({to, reply_to: "contact@whitegloveitineraries.com", subject: "Flight confirmation " + receipt.reference, text: lines.join("\n"), html: '<div lang="en" style="font:16px Arial,sans-serif">' + lines.map(line => "<p>" + escapeHtml(line) + "</p>").join("") + "</div>"}, to, "flight-confirmation", true, "flight-confirmation/" + receipt.orderId);
+}
+
+
+export async function sendPendingFlightAlert(offerId: string, requestId: string | undefined, customerEmail: string) {
+  const to = contactInbox("itineraries");
+  const lines = ["A flight booking needs manual reconciliation. Do not retry until Duffel confirms the result.", "Offer: " + offerId, "Duffel request: " + (requestId ?? "Not returned"), "Customer contact: " + customerEmail];
+  return postResend({ to, subject: "Flight booking needs reconciliation", text: lines.join("\n"), html: lines.map(line => "<p>" + escapeHtml(line) + "</p>").join("") }, to, "flight-pending", true, "flight-pending/" + offerId);
 }

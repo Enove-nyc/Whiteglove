@@ -72,7 +72,7 @@ export function duffelTokenHelp(kind: DuffelTokenKind): { message: string; detai
     detail:
       kind === "test"
         ? "This is a test token: Duffel returns invented flights that cannot be ticketed. Swap it for a live token when you are ready to issue a real ticket."
-        : "This is a live token. A search here creates real offers; booking charges a card through Duffel as merchant of record.",
+        : "This is a live token. A search here creates real offers; booking uses the customer card through Duffel with the travel supplier as merchant of record.",
   };
 }
 

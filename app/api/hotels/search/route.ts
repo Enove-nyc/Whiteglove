@@ -13,23 +13,26 @@ import {
 } from "@/lib/duffel-stays";
 import { duffelBearer } from "@/lib/duffel-token";
 import { findPlaces } from "@/lib/place-lookup";
+import { rateLimit, requesterKey } from "@/lib/rate-limit";
 import { redact } from "@/lib/redact";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * Admin-only Duffel Stays search.
+ * Duffel Stays search for the admin and unlocked private booking portal.
  *
  * POST https://api.duffel.com/stays/search with Duffel-Version v2 and a Bearer
- * token. The public site never calls this: visitors use Stay22 on /book.
+ * token. The main public site uses partner links on /book.
  * Taking the buttons off /book is not the same as closing the door — see
  * lib/duffel-guard.ts.
  */
 export async function POST(request: NextRequest) {
-  const refused = await duffelRefusal(request);
+  const refused = await duffelRefusal(request, { privateBooking: true });
   if (refused) return NextResponse.json({ message: refused.error }, { status: refused.status });
 
+  const limited = await rateLimit("duffel-stays-search:" + requesterKey(request.headers), { limit: 12, windowSeconds: 60 });
+  if (!limited.ok) return NextResponse.json({ message: "Please wait before searching again." }, { status: 429 });
   const access = duffelBearer();
   if (!access.ok) return NextResponse.json({ message: access.message, detail: access.detail }, { status: 503 });
   const token = access.token;
