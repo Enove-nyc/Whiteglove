@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { BUILT_IN_WORDS, type SiteWords } from "@/data/site-words";
 import {
   composeMessage,
@@ -30,6 +30,10 @@ const inputClass =
   "mt-1.5 w-full rounded-md border border-[var(--gold-light)] bg-white px-3 py-2.5 text-base text-[var(--navy)] shadow-sm focus:border-[var(--gold)] focus:outline-none focus:ring-2 focus:ring-[var(--gold-light)] sm:text-sm";
 const caption = "text-[11px] font-bold uppercase tracking-[0.12em] text-stone-600";
 
+const subscribeToNothing = () => () => {};
+const clientReady = () => true;
+const serverReady = () => false;
+
 export default function ContactForm({
   reason,
   words = BUILT_IN_WORDS,
@@ -42,6 +46,7 @@ export default function ContactForm({
    */
   words?: SiteWords;
 }) {
+  const ready = useSyncExternalStore(subscribeToNothing, clientReady, serverReady);
   const spec = reasonSpec(reason);
   const [form, setForm] = useState({ name: "", email: "", phone: "", message: "" });
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -127,6 +132,7 @@ export default function ContactForm({
         </h2>
       )}
 
+      <fieldset disabled={!ready} className="min-w-0">
       <div className="grid gap-4 sm:grid-cols-2">
         {spec.fields.map((field) => (
           <label key={field.name} className={field.kind === "textarea" ? "block sm:col-span-2" : "block"}>
@@ -214,6 +220,7 @@ export default function ContactForm({
           </span>
         )}
       </div>
+      </fieldset>
     </form>
   );
 }
