@@ -1,11 +1,12 @@
+import { headers } from "next/headers";
 import Link from "next/link";
 import BookingSearch from "@/components/BookingSearch";
 import { inspectConfiguredDuffelToken } from "@/lib/duffel-token";
 
 export const dynamic = "force-dynamic";
 
-export default function PrivateBooking() {
-  const token = inspectConfiguredDuffelToken();
+export default async function PrivateBooking() {
+  const token = inspectConfiguredDuffelToken(await headers());
   return (
     <section>
       <h1 className="font-[family-name:var(--font-display)] text-4xl text-[var(--navy)]">Book a flight</h1>
