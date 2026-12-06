@@ -90,7 +90,8 @@ try {
     await page.goto(base+"/app?enter=1",{waitUntil:"load"});
     await page.getByRole("link",{name:itinerary.title}).waitFor();
     // A personal code typed on a new device resolves to its account-bound invitation.
-    await page.goto(base+"/i/"+a+"/app",{waitUntil:"load"});
+    await page.getByRole("textbox",{name:"Trip code or link"}).fill(a);
+    await page.getByRole("button",{name:"Open trip",exact:true}).click();
     await page.waitForURL("**/t/"+a+"/app");
     await page.getByRole("navigation",{name:"Trip navigation"}).getByRole("button",{name:/Chat/}).click();
     await page.getByText("Chatting as Alice",{exact:true}).waitFor();

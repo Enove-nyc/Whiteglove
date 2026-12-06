@@ -60,7 +60,7 @@ describe("the reasons", () => {
   it("COVERS THE ERRANDS THE SITE ACTUALLY HAS", () => {
     assert.deepEqual(
       CONTACT_REASONS.map((reason) => reason.value),
-      ["help", "correction", "advertise", "fault", "question"],
+      ["help", "app-feedback", "correction", "advertise", "fault", "question"],
     );
   });
 

@@ -170,6 +170,7 @@ export function FamilyAccount({ name, preview, signedIn, onWallet, onUpdates, on
     {(packingScope || preview) && <PersonalPackingChecklist key={packingScope ?? "sample"} scope={packingScope ?? "sample"} preview={preview} />}
     <div><h2 className="mb-2 text-sm font-bold text-slate-600">Help and about</h2><div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
       <Link href="/contact?app=1" className={row}>Contact support <span aria-hidden="true">›</span></Link>
+      <Link href="/contact?app=1&amp;reason=app-feedback" className={row}>Suggest an improvement <span aria-hidden="true">›</span></Link>
       <Link href="/privacy?app=1" className={row}>Privacy policy <span aria-hidden="true">›</span></Link>
       <Link href="/terms?app=1" className={row}>Terms of use <span aria-hidden="true">›</span></Link>
       {signedIn && <Link href="/app/settings" className={row}>Manage account <span aria-hidden="true">›</span></Link>}

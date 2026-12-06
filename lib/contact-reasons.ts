@@ -23,7 +23,7 @@
 
 import { type SiteBrand } from "@/lib/site-brand-core";
 
-export type ContactReason = "help" | "correction" | "advertise" | "question" | "fault";
+export type ContactReason = "help" | "correction" | "advertise" | "question" | "fault" | "app-feedback";
 
 export type ContactField = {
   name: string;
@@ -78,6 +78,17 @@ export const CONTACT_REASONS: readonly ContactReasonSpec[] = [
     fields: [],
     messageLabel: "Message",
     messagePlaceholder: "",
+  },
+  {
+    value: "app-feedback",
+    short: "App feedback",
+    label: "Suggest an improvement",
+    blurb: "Tell us what would make the trip app more useful.",
+    heading: "",
+    subject: "App improvement suggestion",
+    fields: [],
+    messageLabel: "What should we improve?",
+    messagePlaceholder: "Tell us what you were trying to do and how the app could help.",
   },
   {
     value: "correction",
@@ -200,7 +211,7 @@ export const CONTACT_REASONS: readonly ContactReasonSpec[] = [
  */
 export const BRAND_REASONS: Record<SiteBrand, readonly ContactReason[]> = {
   kosher: ["help", "correction", "advertise", "fault", "question"],
-  itineraries: ["help", "fault", "question"],
+  itineraries: ["help", "fault", "question", "app-feedback"],
 };
 
 /** The reasons to put on the page, in the order they are declared above. */
