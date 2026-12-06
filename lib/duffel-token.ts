@@ -47,10 +47,10 @@ export function inspectDuffelToken(raw?: string): { kind: DuffelTokenKind; ready
 
 type HeadersLike = { get(name: string): string | null };
 
-function duffelTokenFor(headers?: HeadersLike) {
+function duffelTokenFor(headers?: HeadersLike): string | undefined {
   const normalToken = cleanKey(duffelEnvToken());
   if (!headers || !isBookingPreview(headers)) return normalToken ?? duffelEnvToken();
-  const previewToken = cleanKey(process.env.DUFFEL_TEST_ACCESS_TOKEN) ?? normalToken;
+  const previewToken = cleanKey(process.env.DUFFEL_TEST_ACCESS_TOKEN) ?? normalToken ?? undefined;
   return inspectDuffelToken(previewToken).kind === "test" ? previewToken : undefined;
 }
 
