@@ -10,7 +10,7 @@ import { claimFlightBooking } from "@/lib/duffel-booking-attempt";
 export async function POST(request: NextRequest) {
   const refused = await duffelRefusal(request, { privateBooking: true });
   if (refused) return NextResponse.json({ message: refused.error }, { status: refused.status });
-  const access = duffelBearer();
+  const access = duffelBearer(request.headers);
   if (!access.ok || access.kind !== "test") return NextResponse.json({ message: "Hotel checkout is available only in Duffel test mode until go-live approval." }, { status: 403 });
   const body = await request.json().catch(() => null);
   const { quoteId, threeDSecureSessionId, guests, email, phone, total } = body ?? {};
