@@ -1,5 +1,5 @@
 import { isValidAccessToken, sameOrigin } from "@/lib/secure-access";
-import { bookingPreviewCanSearch, getBookingOrigin, hasBookingAccess } from "@/lib/private-booking";
+import { getBookingOrigin, hasBookingAccess } from "@/lib/private-booking";
 
 type GuardedRequest = {
   cookies: { get(name: string): { value: string } | undefined };
@@ -18,9 +18,6 @@ export async function duffelRefusal(
     }
     if (write && request.headers.get("origin") !== origin) {
       return { error: "That request did not come from this site.", status: 403 };
-    }
-    if (!bookingPreviewCanSearch(request.headers)) {
-      return { error: "Preview booking requires a Duffel test token.", status: 503 };
     }
     return null;
   }
