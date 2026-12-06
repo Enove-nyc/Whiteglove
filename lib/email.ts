@@ -890,7 +890,7 @@ export async function sendRatingRequestEmail(input: {
 // The receipt contains the confirmed itinerary and payment total, never card
 // details, passport numbers or dates of birth.
 export async function sendFlightBookingConfirmation(to: string, receipt: {
-  reference: string; orderId: string; total: string; itinerary: string[]; names: string[];
+  reference: string; orderId: string; total: string; itinerary: string[]; names: string[]; manageUrl?: string;
 }) {
   const lines = [
     "Your flight booking is confirmed.",
@@ -901,6 +901,7 @@ export async function sendFlightBookingConfirmation(to: string, receipt: {
     "Total paid: " + receipt.total,
     "Airline fare rules and conditions of carriage apply. Your details are processed by Duffel and the airline.",
     "Use your airline booking reference and surname to manage the reservation or check in.",
+    ...(receipt.manageUrl ? ["Manage my booking: " + receipt.manageUrl] : []),
     "For changes, refunds or booking support: contact@whitegloveitineraries.com",
   ];
   return postResend({to, reply_to: "contact@whitegloveitineraries.com", subject: "Flight confirmation " + receipt.reference, text: lines.join("\n"), html: '<div lang="en" style="font:16px Arial,sans-serif">' + lines.map(line => "<p>" + escapeHtml(line) + "</p>").join("") + "</div>"}, to, "flight-confirmation", true, "flight-confirmation/" + receipt.orderId);
