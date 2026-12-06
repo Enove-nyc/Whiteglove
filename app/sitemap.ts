@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { isGuidePath } from "@/lib/guide-paths";
 import { currentBrand } from "@/lib/site-brand";
 import { BRAND_ORIGIN } from "@/lib/site-brand-core";
-import { isPublicPage, isKosherDiscoveryPage } from "@/lib/public-access";
+import { isPublicPage, isKosherDiscoveryPage, isItineraryTemplateCatalogue } from "@/lib/public-access";
 import { publicPaths } from "@/lib/site-map";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -12,6 +12,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const { getVacationDestinations } = await import("@/lib/vacation-destinations-view");
   return publicPaths(await getVacationDestinations())
+    .filter(({ path }) => brand !== "kosher" || !isItineraryTemplateCatalogue(path))
     .filter(({ path }) => brand==="kosher" ? (isGuidePath(path)&&!path.startsWith("/alerts"))||isKosherDiscoveryPage(path)||isPublicPage(path) : !isGuidePath(path)&&isPublicPage(path))
     .map(({ path, priority, changeFrequency }) => ({
       url: new URL(path, origin).toString(),

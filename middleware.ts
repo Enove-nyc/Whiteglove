@@ -16,8 +16,8 @@ import {
 } from "@/lib/edge-lock";
 import { MIGRATION_LISTS, movedTo } from "@/lib/route-migration";
 import { guideAnswer, isGuidePath } from "@/lib/guide-paths";
-import { isDirectoryApi, isPublicPage, isKosherDiscoveryPage } from "@/lib/public-access";
-import { BRAND_HEADER, BRAND_HOSTS, brandFromRequestHeaders } from "@/lib/site-brand-core";
+import { isDirectoryApi, isPublicPage, isKosherDiscoveryPage, isItineraryTemplateCatalogue } from "@/lib/public-access";
+import { BRAND_HEADER, BRAND_HOSTS, BRAND_ORIGIN, brandFromRequestHeaders } from "@/lib/site-brand-core";
 import { KOSHER_SITE_PREFIX, kosherSiteRoute, refererPath } from "@/lib/kosher-site-archive";
 import { isRetiredKosherSubdomain } from "@/lib/kosher-closure";
 import { isAndroidAppHeaders } from "@/lib/android-app";
@@ -314,6 +314,9 @@ export async function middleware(request: NextRequest) {
   // Both products are active; only their actual public hosts select discovery.
   if (isRetiredKosherSubdomain(request.headers)) return new NextResponse("Not found", {status:404});
   const kosherHost = BRAND_HOSTS.kosher.includes((request.headers.get("host") ?? "").toLowerCase().split(":")[0]);
+  if (kosherHost && isItineraryTemplateCatalogue(pathname)) {
+    return NextResponse.redirect(new URL(pathname + request.nextUrl.search, BRAND_ORIGIN.itineraries), 308);
+  }
   if (kosherHost && request.headers.get("host")?.split(":")[0] === "whiteglovekoshertravel.com") {
     return NextResponse.redirect(new URL(pathname + request.nextUrl.search, "https://www.whiteglovekoshertravel.com"), 308);
   }

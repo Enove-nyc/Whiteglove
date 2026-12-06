@@ -141,3 +141,8 @@ export function isDirectoryApi(pathname: string): boolean {
 export function isKosherDiscoveryPage(pathname: string): boolean {
   return ["/destinations","/vacations","/things-to-do","/attractions","/kosher","/kosher-food","/shuls","/mikvaos","/mikvah","/heritage","/cemeteries","/kevarim","/map","/directory","/stays","/where-to-stay","/search","/plan","/zmanim","/travel","/sources","/my-route","/hotels","/essentials","/near","/chabad-directory","/eruvin","/tzaddikim","/hechsherim","/shabbos","/stops","/info","/travel-guide","/travel-gear","/kosher-travel"].some(prefix=>under(pathname,prefix));
 }
+
+/** The templates catalogue belongs to the itinerary product. */
+export function isItineraryTemplateCatalogue(pathname: string): boolean {
+  return under(pathname, "/sample-itineraries");
+}
