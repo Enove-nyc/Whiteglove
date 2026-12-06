@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { DUFFEL_API_ORIGIN, duffelApiHeaders } from "@/lib/duffel-api";
 import { duffelBearer } from "@/lib/duffel-token";
-import { bookingPreviewCanSearch, bookingSignature, equalBookingValue, getBookingOrigin, hasBookingAccess } from "@/lib/private-booking";
+import { bookingSignature, equalBookingValue, getBookingOrigin, hasBookingAccess } from "@/lib/private-booking";
 
 export async function POST(request: NextRequest) {
   const origin = getBookingOrigin(request.headers);
@@ -19,10 +19,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: "This booking support session is invalid." }, { status: 403 });
   }
 
-  if (!bookingPreviewCanSearch(request.headers)) {
-    return NextResponse.json({ message: "Preview booking requires a Duffel test token." }, { status: 503 });
-  }
-  const access = duffelBearer();
+  const access = duffelBearer(request.headers);
   if (!access.ok) return NextResponse.json({ message: "Booking support is unavailable." }, { status: 503 });
   const response = await fetch(`${DUFFEL_API_ORIGIN}/identity/component_client_keys`, {
     method: "POST",
