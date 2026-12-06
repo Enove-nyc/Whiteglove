@@ -87,6 +87,10 @@ export default async function AdminFlightItinerariesPage() {
                     </Link>
                     <CopyLinkButton value={url} />
                   </div>
+                  <details className="mt-4 border-t border-[var(--gold-light)] pt-3">
+                    <summary className="cursor-pointer py-2 font-semibold text-[var(--navy)]">Edit flights and traveler details</summary>
+                    <FlightItineraryBuilder storeReady={storeReady} initial={itinerary} />
+                  </details>
                   {reminders && details ? <BookingOperations itineraryId={itinerary.id} details={details[itinerary.id]} reminders={reminders.filter(item => item.itineraryId === itinerary.id)} /> : <p className="mt-3 text-sm text-stone-600">Booking details and reminders are temporarily unavailable.</p>}
                 </li>
               );

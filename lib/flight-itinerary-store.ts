@@ -95,3 +95,39 @@ export async function removeFlightItinerary(id: string): Promise<boolean> {
   if (removed) revalidatePath(`/f/${removed.shareId}`);
   return true;
 }
+
+
+/** Retain the existing share link and avoid overwriting a concurrent edit. */
+export async function updateFlightItinerary(id: string, replacement: FlightItinerary): Promise<boolean> {
+  const url = process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!url || !token) return false;
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const raw = await redis<string>(`get/${KEY}`);
+      if (!raw) return false;
+      const list = JSON.parse(raw) as FlightItinerary[];
+      const index = list.findIndex(item => item.id === id);
+      if (index < 0) return false;
+      const current = list[index];
+      list[index] = { ...current, title: replacement.title, passengers: replacement.passengers,
+        reference: replacement.reference, notes: replacement.notes, legs: replacement.legs };
+      const script = "if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end; redis.call('SET', KEYS[1], ARGV[2]); return 1";
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify(["EVAL", script, 1, KEY, raw, JSON.stringify(list)]),
+      });
+      if (!response.ok) return false;
+      const { result } = await response.json() as { result: number };
+      if (result !== 1) continue;
+      revalidatePath("/admin/flight-itineraries");
+      revalidatePath(`/f/${current.shareId}`);
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}

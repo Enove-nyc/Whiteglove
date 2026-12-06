@@ -10,6 +10,10 @@ const fields = {
   transport: ["Transfers and transportation", "Train, car rental, pickup time, location and contact"],
   activities: ["Activities and reservations", "Time, meeting point, tickets and reservation details"],
   documents: ["Tickets and documents", "Which files were received and where you keep them"],
+  contacts: ["Traveler and local contacts", "Preferred contact, travel companion, hotel desk or local operator"],
+  preferences: ["Traveler preferences and requests", "Meal, seating, accessibility or assistance requests"],
+  insurance: ["Travel insurance", "Provider, policy reference and assistance number"],
+  deadlines: ["Booking status and deadlines", "Ticketing, payment due dates, cancellation windows and items to confirm"],
   notes: ["Private notes and follow-ups", "Special requests, outstanding items and next steps"],
   travelerInstructions: ["Traveler instructions · shown on the shared itinerary", "Hotel address, pickup instructions, meeting point or other information to share"],
 };

@@ -1,5 +1,7 @@
 "use server";
 
+import { FLIGHT_EXTRA_FIELDS, flightPassengerRows } from "@/lib/flight-passenger-details";
+
 import { revalidatePath } from "next/cache";
 import { BOOKING_REMINDER_TYPES, DETAIL_FIELDS, bookingReminderTime, type BookingDetails } from "@/lib/booking-reminder";
 import { cancelBookingReminder, removeBookingDetails, saveBookingDetails, scheduleBookingReminder } from "@/lib/booking-reminder-store";
@@ -14,6 +16,7 @@ import {
 } from "@/lib/flight-itinerary";
 import {
   addFlightItinerary,
+  updateFlightItinerary,
   flightItineraryStoreAvailable,
   removeFlightItinerary,
   listFlightItineraries,
@@ -65,6 +68,8 @@ function parseLegs(formData: FormData, key: string, direction: FlightDirection):
       arriveTime: typeof leg?.arriveTime === "string" ? leg.arriveTime : "",
       cabin: typeof leg?.cabin === "string" ? leg.cabin : "",
       confirmation: typeof leg?.confirmation === "string" ? leg.confirmation : "",
+      extra: Object.fromEntries(Object.keys(FLIGHT_EXTRA_FIELDS).map(key => [key, typeof leg?.extra?.[key] === "string" ? leg.extra[key].slice(0, 240) : ""])),
+      passengerDetails: flightPassengerRows(leg?.passengerDetails),
       notes: typeof leg?.notes === "string" ? leg.notes : "",
     }));
   } catch {
@@ -95,6 +100,11 @@ export async function addFlightItineraryAction(
   if (problem) return { ok: false, message: problem };
 
   const itinerary = flightItineraryFromInput(input);
+  const existingId = str(formData, "itineraryId");
+  if (existingId) {
+    if (!await updateFlightItinerary(existingId, itinerary)) return { ok: false, message: "This itinerary could not be updated. Refresh and try again." };
+    return { ok: true, message: "Changes saved to the existing itinerary." };
+  }
   if (!(await addFlightItinerary(itinerary))) return { ok: false, message: "That could not be saved." };
   return { ok: true, message: "Saved. It has a link to send below." };
 }

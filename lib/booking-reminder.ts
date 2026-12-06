@@ -10,5 +10,5 @@ export function bookingReminderTime(local: string, zone: string): number | null 
   return date.toMillis();
 }
 
-export const DETAIL_FIELDS = ["stays", "transport", "activities", "documents", "notes", "travelerInstructions"] as const;
+export const DETAIL_FIELDS = ["stays", "transport", "activities", "documents", "contacts", "preferences", "insurance", "deadlines", "notes", "travelerInstructions"] as const;
 export type BookingDetails = Record<(typeof DETAIL_FIELDS)[number], string>;
