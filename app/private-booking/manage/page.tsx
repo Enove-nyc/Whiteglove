@@ -11,6 +11,14 @@ type Order = {
   booking_reference: string;
   owner?: { name?: string };
   cancelled_at?: string | null;
+  slices?: Array<{ segments?: Array<{
+    origin?: { iata_code?: string };
+    destination?: { iata_code?: string };
+    departing_at?: string;
+    arriving_at?: string;
+    marketing_carrier?: { iata_code?: string };
+    marketing_carrier_flight_number?: string;
+  }> }>;
   payment_status?: { awaiting_payment?: boolean };
   conditions?: { refund_before_departure?: { allowed?: boolean; penalty_amount?: string; penalty_currency?: string } };
 };
@@ -32,6 +40,14 @@ export default async function ManageBooking({ searchParams }: { searchParams: Pr
       signal: AbortSignal.timeout(8000),
     }).then(async response => response.ok ? (await response.json()).data as Order : undefined).catch(() => undefined);
   }
+  if (!order?.booking_reference) order = undefined;
+  const status = order?.cancelled_at ? "Cancelled" : order?.payment_status?.awaiting_payment ? "Awaiting payment" : "Confirmed";
+  const segments = (order?.slices ?? []).flatMap(slice => (slice.segments ?? []).map(segment =>
+    [`${segment.marketing_carrier?.iata_code ?? ""}${segment.marketing_carrier_flight_number ?? ""}`,
+      `${segment.origin?.iata_code ?? ""} → ${segment.destination?.iata_code ?? ""}`,
+      segment.departing_at, segment.arriving_at].filter(Boolean).join(" · ")));
+  const summary = order && ["White Glove Itineraries flight summary", "Booking reference: " + order.booking_reference,
+    "Status: " + status, ...(order.owner?.name ? ["Airline: " + order.owner.name] : []), ...segments].join("\n");
   const refund = order?.conditions?.refund_before_departure;
   return <section className="space-y-5">
     <Link href="/private-booking" className="underline">Back to booking</Link>
@@ -40,9 +56,11 @@ export default async function ManageBooking({ searchParams }: { searchParams: Pr
       <dl className="space-y-3 rounded-lg border border-[var(--gold-light)] p-5">
         <div><dt>Booking reference</dt><dd className="font-semibold">{order.booking_reference}</dd></div>
         {order.owner?.name && <div><dt>Airline</dt><dd>{order.owner.name}</dd></div>}
-        <div><dt>Status</dt><dd>{order.cancelled_at ? "Cancelled" : order.payment_status?.awaiting_payment ? "Awaiting payment" : "Confirmed"}</dd></div>
+        <div><dt>Status</dt><dd>{status}</dd></div>
         {refund?.allowed === true && <div><dt>Refund before departure</dt><dd>Allowed under the fare rules{refund.penalty_amount && refund.penalty_currency ? " with a " + refund.penalty_currency + " " + refund.penalty_amount + " penalty" : ""}. Contact us for a current quote.</dd></div>}
       </dl>
+      {segments.length > 0 && <ul className="space-y-2">{segments.map((segment, i) => <li key={i}>{segment}</li>)}</ul>}
+      {summary && <a className="inline-block underline" href={"data:text/plain;charset=utf-8," + encodeURIComponent(summary)} download="white-glove-flight-summary.txt">Download flight summary</a>}
       {access.ok && access.kind === "test" ? <p>Test booking</p> : <div className="flex flex-wrap gap-5">
         <a className="underline" href={supportLink("Flight change request", order.booking_reference)}>Request a change by email</a>
         <a className="underline" href={supportLink("Flight cancellation or refund request", order.booking_reference)}>Request a cancellation or refund by email</a>
