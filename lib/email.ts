@@ -913,3 +913,14 @@ export async function sendPendingFlightAlert(offerId: string, requestId: string 
   const lines = ["A flight booking needs manual reconciliation. Do not retry until Duffel confirms the result.", "Offer: " + offerId, "Duffel request: " + (requestId ?? "Not returned"), "Customer contact: " + customerEmail];
   return postResend({ to, subject: "Flight booking needs reconciliation", text: lines.join("\n"), html: lines.map(line => "<p>" + escapeHtml(line) + "</p>").join("") }, to, "flight-pending", true, "flight-pending/" + offerId);
 }
+
+export async function sendDuffelEventAlert(eventId: string, eventType: string, reference?: string) {
+  const to = contactInbox("itineraries");
+  const lines = [
+    "Duffel reported a booking update. Open Duffel to review the current reservation and follow up with the traveler as needed.",
+    "Event: " + eventType,
+    "Event reference: " + eventId,
+    ...(reference ? ["Duffel reference: " + reference] : []),
+  ];
+  return postResend({ to, subject: "Duffel booking update", text: lines.join("\n"), html: lines.map(line => "<p>" + escapeHtml(line) + "</p>").join("") }, to, "duffel-booking-update", true, "duffel-event/" + eventId);
+}
