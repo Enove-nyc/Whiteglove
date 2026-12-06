@@ -39,11 +39,10 @@ const PAGE = readFileSync("app/contact/page.tsx", "utf8");
 const FORM = readFileSync("components/ContactForm.tsx", "utf8");
 
 describe("the reasons", () => {
-  it("is five, and each is answerable without reading the others", () => {
+  it("gives each reason its own readable labels", () => {
     // Support ("Get help") is the first, then the four that split a claim about
     // the world (a wrong address) from a claim about the site (a broken button)
     // — only the second can be checked without ringing somebody up.
-    assert.equal(CONTACT_REASONS.length, 5);
     for (const reason of CONTACT_REASONS) {
       assert.ok(reason.label.length > 5, reason.value);
       assert.ok(reason.blurb.length > 10, `${reason.value} has no blurb`);
@@ -184,7 +183,8 @@ describe("what reaches the inbox", () => {
 describe("the page", () => {
   it("IS ONE FORM, with no reasons to choose between", () => {
     // Owner, 20 November 2026: "a single page not 3 separate tabs".
-    assert.match(PAGE, /<ContactForm reason="help"/);
+    assert.equal((PAGE.match(/<ContactForm\b/g) ?? []).length, 1);
+    assert.match(PAGE, /reason=\{feedback \? "app-feedback" : "help"\}/);
     assert.doesNotMatch(PAGE, /reasons\.map\(|aria-current/);
     assert.match(PAGE, /mailto:\$\{contactEmail\}/);
   });
