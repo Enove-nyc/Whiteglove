@@ -102,3 +102,31 @@ test("owner recovery is single-use and guest sessions end when the pass is repla
   assert.equal(await hasBookingAccess(request(guestSession.value)), false);
   assert.equal(await createBookingSession(headers, guest.password), null);
 });
+
+test("the booking preview cannot send a live Duffel token, even when public booking is enabled", async (t) => {
+  const { duffelBearer } = await import("@/lib/duffel-token");
+  const previewHost = "preview-whiteglove.example.workers.dev";
+  const settings = {
+    PRIVATE_BOOKING_PREVIEW_HOST: previewHost,
+    PRIVATE_BOOKING_PUBLIC: "true",
+    DUFFEL_ACCESS_TOKEN: "duffel_live_example",
+    DUFFEL_TEST_ACCESS_TOKEN: "duffel_live_misconfigured",
+  };
+  for (const [key, value] of Object.entries(settings)) {
+    const original = process.env[key];
+    process.env[key] = value;
+    t.after(() => {
+      if (original === undefined) delete process.env[key];
+      else process.env[key] = original;
+    });
+  }
+  const headers = new Headers({ host: previewHost });
+  const production = new Headers({ host: BOOKING_HOST });
+  assert.equal(duffelBearer(headers).ok, false);
+  process.env.DUFFEL_TEST_ACCESS_TOKEN = "duffel_test_example";
+  assert.deepEqual(duffelBearer(headers), { ok: true, token: "duffel_test_example", kind: "test" });
+  assert.deepEqual(duffelBearer(production), { ok: true, token: "duffel_live_example", kind: "live" });
+  const cookies = { get: () => undefined };
+  assert.equal(await hasBookingAccess({ headers: production, cookies }), true);
+  assert.equal(await hasBookingAccess({ headers, cookies }), false);
+});

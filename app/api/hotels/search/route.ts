@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
 
   const limited = await rateLimit("duffel-stays-search:" + requesterKey(request.headers), { limit: 12, windowSeconds: 60 });
   if (!limited.ok) return NextResponse.json({ message: "Please wait before searching again." }, { status: 429 });
-  const access = duffelBearer();
+  const access = duffelBearer(request.headers);
   if (!access.ok) return NextResponse.json({ message: access.message, detail: access.detail }, { status: 503 });
   const token = access.token;
 
