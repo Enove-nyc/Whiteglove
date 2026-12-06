@@ -1,0 +1,54 @@
+import Link from "next/link";
+import { DUFFEL_API_ORIGIN, duffelApiHeaders } from "@/lib/duffel-api";
+import { verifyFlightManageToken } from "@/lib/duffel-manage-link";
+import { duffelBearer } from "@/lib/duffel-token";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Manage my booking | White Glove Itineraries", referrer: "no-referrer" as const };
+
+type Order = {
+  booking_reference: string;
+  owner?: { name?: string };
+  cancelled_at?: string | null;
+  payment_status?: { awaiting_payment?: boolean };
+  conditions?: { refund_before_departure?: { allowed?: boolean; penalty_amount?: string; penalty_currency?: string } };
+};
+
+function supportLink(subject: string, reference?: string) {
+  const body = reference ? "Booking reference: " + reference + "\n\nRequest details:\n" : "";
+  return "mailto:contact@whitegloveitineraries.com?" + new URLSearchParams({ subject, body }).toString().replace(/\+/g, "%20");
+}
+
+export default async function ManageBooking({ searchParams }: { searchParams: Promise<{ booking?: string }> }) {
+  const { booking } = await searchParams;
+  const access = duffelBearer();
+  const orderId = access.ok ? await verifyFlightManageToken(booking, access.kind) : null;
+  let order: Order | undefined;
+  if (access.ok && orderId) {
+    order = await fetch(DUFFEL_API_ORIGIN + "/air/orders/" + orderId, {
+      headers: duffelApiHeaders(access.token),
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    }).then(async response => response.ok ? (await response.json()).data as Order : undefined).catch(() => undefined);
+  }
+  const refund = order?.conditions?.refund_before_departure;
+  return <section className="space-y-5">
+    <Link href="/private-booking" className="underline">Back to booking</Link>
+    <h1 className="text-4xl text-[var(--navy)]">Manage my booking</h1>
+    {order ? <>
+      <dl className="space-y-3 rounded-lg border border-[var(--gold-light)] p-5">
+        <div><dt>Booking reference</dt><dd className="font-semibold">{order.booking_reference}</dd></div>
+        {order.owner?.name && <div><dt>Airline</dt><dd>{order.owner.name}</dd></div>}
+        <div><dt>Status</dt><dd>{order.cancelled_at ? "Cancelled" : order.payment_status?.awaiting_payment ? "Awaiting payment" : "Confirmed"}</dd></div>
+        {refund?.allowed === true && <div><dt>Refund before departure</dt><dd>Allowed under the fare rules{refund.penalty_amount && refund.penalty_currency ? " with a " + refund.penalty_currency + " " + refund.penalty_amount + " penalty" : ""}. Contact us for a current quote.</dd></div>}
+      </dl>
+      {access.ok && access.kind === "test" ? <p>Test booking</p> : <div className="flex flex-wrap gap-5">
+        <a className="underline" href={supportLink("Flight change request", order.booking_reference)}>Request a change by email</a>
+        <a className="underline" href={supportLink("Flight cancellation or refund request", order.booking_reference)}>Request a cancellation or refund by email</a>
+      </div>}
+    </> : <>
+      <p>{orderId ? "Flight status is temporarily unavailable. Try again or contact support." : "Open the Manage my booking link from your flight confirmation. If you need help with an older booking, include your airline booking reference when you contact us."}</p>
+      <a className="underline" href={supportLink("Flight booking support")}>Email booking support</a>
+    </>}
+  </section>;
+}
