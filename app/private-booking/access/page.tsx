@@ -1,3 +1,4 @@
+import { flightManageAccessPath } from "@/lib/duffel-manage-link";
 import Link from "next/link";
 import { headers } from "next/headers";
 import BookingPasswordInput from "@/components/BookingPasswordInput";
@@ -5,8 +6,8 @@ import { BOOKING_ORIGIN, bookingLoginAvailable, bookingRecoveryAvailable, getBoo
 
 export const dynamic = "force-dynamic";
 
-export default async function BookingAccess({ searchParams }: { searchParams: Promise<{ invalid?: string; locked?: string; reset?: string }> }) {
-  const { invalid, locked, reset } = await searchParams;
+export default async function BookingAccess({ searchParams }: { searchParams: Promise<{ invalid?: string; locked?: string; reset?: string; booking?: string }> }) {
+  const { invalid, locked, reset, booking } = await searchParams;
   const requestHeaders = await headers();
   const canRecover = getBookingOrigin(requestHeaders) === BOOKING_ORIGIN && bookingRecoveryAvailable();
   return (
@@ -17,6 +18,7 @@ export default async function BookingAccess({ searchParams }: { searchParams: Pr
         <form action="/api/private-booking/access" method="post" className="mt-6 grid gap-4">
           <label htmlFor="booking-password" className="font-semibold">Booking password</label>
           <BookingPasswordInput />
+          {flightManageAccessPath(booking) && <input type="hidden" name="booking" value={booking} />}
           {invalid && !locked && <p role="alert" className="text-red-800">That password didn’t match.</p>}
           {locked && <p role="alert" className="text-red-800">Too many tries. Try again in 15 minutes.</p>}
           <button type="submit" className="rounded bg-[var(--navy)] px-4 py-3 font-semibold text-white">Continue</button>

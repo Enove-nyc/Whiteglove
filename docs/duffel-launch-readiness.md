@@ -34,9 +34,18 @@ The booking subdomain remains password-protected. Do not enable live hotel check
 | Business identification | The business name and support email are displayed. Set the verified business address in PRIVATE_BOOKING_BUSINESS_ADDRESS before submitting the review. |
 | Stays signed order form and live activation | Must be confirmed by Duffel. Do not claim approval from the presence of an access token. |
 | Card payment approval and supported supplier methods | Verify in Duffel account and test environment. |
-| Asynchronous orders | Pending customer messaging and support alerts added; signed Duffel webhook registration, reconciliation, final receipts and notifications still need end-to-end verification. |
-| Changes/cancellations/refunds | Support channel and policy references displayed. Confirm operational handling and test supplier cancellation/refund results; no automated cancellation/refund action has been added. |
+| Asynchronous orders | Pending customer messaging and support alerts added; the signed webhook receiver can alert support once registered, and reconciliation and customer follow-up still need end-to-end verification. |
+| Changes/cancellations/refunds | Support channel and policy references displayed. Confirm operational handling and test supplier cancellation/refund results; Manage my booking shows the current flight status and provides email requests for changes, cancellations and refunds. Support processes requests in Duffel. |
 | Customer email delivery | Receipt code uses the existing Itineraries sender. Resend reports the business domain verified for sending. Verify inbox delivery and support alert handling with the test booking workflow. |
 | Advertising | Keep password in place until validation, provider approval, verified business details, customer support readiness and any applicable legal disclosures are complete. Monitor paid search-to-book usage and rate limits before scaling traffic. |
 
 This is an engineering readiness review, not legal or supplier certification.
+
+## Owner acceptance steps
+
+1. In Cloudflare Workers, set `PRIVATE_BOOKING_PREVIEW_HOST` to the exact Workers preview hostname and add `DUFFEL_TEST_ACCESS_TOKEN` as a secret on the preview. Keep the preview password and a signing secret configured. The preview accepts only a Duffel test token. The booking hostname uses `DUFFEL_ACCESS_TOKEN`.
+2. Open the preview and record a flight search, price review, card verification, test booking, and **Manage my booking**. Repeat on a phone and a desktop. Try an expired quote and a declined test card, and verify that repeating submission does not create another order.
+3. Search Duffel's Henderson Island test property, open the successful card-booking rate, and record search, rates, checkout and confirmation for the Stays review.
+4. In the Duffel dashboard, create a test webhook targeting `https://www.whitegloveitineraries.com/api/duffel/webhook`. Save the generated secret in Cloudflare as `DUFFEL_TEST_WEBHOOK_SECRET` and use Duffel's ping. When ready, create the live webhook on the same URL, store its distinct secret as `DUFFEL_WEBHOOK_SECRET`, and subscribe to the supported events in the route. Live booking events alert the White Glove support inbox. Test events acknowledge delivery without sending email.
+5. Confirm the actual booking support address, finish sandbox acceptance, and submit the Stays evidence. Validate confirmation emails and support routing before relying on them with customers.
+6. When ready to open the flight booking site, set `PRIVATE_BOOKING_PUBLIC=true` in Cloudflare Workers. Removing the variable or setting it to `false` restores the password gate. Only the production booking hostname recognizes this switch. Hotel checkout stays in test mode until enabled separately.

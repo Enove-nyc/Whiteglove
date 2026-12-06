@@ -146,7 +146,7 @@ describe("the admin wire-up and the public site", () => {
   it("calls POST /stays/search with official v2 headers, behind an admin or unlocked booking session", () => {
     const route = readFileSync("app/api/hotels/search/route.ts", "utf8");
     assert.match(route, /duffelRefusal\(request, \{ privateBooking: true \}\)/);
-    assert.match(route, /duffelBearer\(\)/);
+    assert.match(route, /duffelBearer\(request\.headers\)/);
     assert.match(route, /DUFFEL_STAYS_SEARCH_URL/);
     assert.match(route, /duffelApiHeaders/);
     assert.doesNotMatch(route, /getCityGuide|graveCoordinates/);

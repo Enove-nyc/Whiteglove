@@ -55,7 +55,7 @@ describe("Duffel is off the public site", () => {
       const source = readFileSync(route, "utf8");
       const guard = /duffelRefusal\(request, \{ privateBooking: true \}\)/;
       assert.match(source, guard, route);
-      assert.match(readFileSync(route, "utf8"), /duffelBearer\(\)/, route);
+      assert.match(readFileSync(route, "utf8"), /duffelBearer\(request\.headers\)/, route);
     }
   });
 });

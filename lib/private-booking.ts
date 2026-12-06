@@ -30,9 +30,13 @@ export function isBookingHost(headers: HeadersLike) {
   return getBookingOrigin(headers) !== null;
 }
 
-export function bookingPreviewCanSearch(headers: HeadersLike) {
-  return getBookingOrigin(headers) === BOOKING_ORIGIN ||
-    process.env.DUFFEL_ACCESS_TOKEN?.trim().startsWith("duffel_test_") === true;
+export function isBookingPreview(headers: HeadersLike) {
+  const origin = getBookingOrigin(headers);
+  return origin !== null && origin !== BOOKING_ORIGIN;
+}
+
+export function bookingIsPublic(headers: HeadersLike) {
+  return getBookingOrigin(headers) === BOOKING_ORIGIN && process.env.PRIVATE_BOOKING_PUBLIC === "true";
 }
 
 export function bookingPassword() {
@@ -122,6 +126,7 @@ export async function createBookingSession(headers: HeadersLike, password: strin
 
 export async function hasBookingAccess(request: BookingRequest) {
   const origin = getBookingOrigin(request.headers);
+  if (bookingIsPublic(request.headers)) return true;
   if (!origin || !signingSecret()) return false;
   const cookie = request.cookies.get(BOOKING_COOKIE)?.value ?? "";
   const match = /^(g\.)?(\d{10})\.([a-f0-9]{64})$/.exec(cookie);

@@ -1,3 +1,4 @@
+import { flightManageAccessPath } from "@/lib/duffel-manage-link";
 import { NextRequest, NextResponse } from "next/server";
 import {
   adminHostEntry,
@@ -284,11 +285,11 @@ export async function middleware(request: NextRequest) {
   if (bookingOrigin) {
     const login = "/private-booking/access";
     const api = pathname.startsWith("/api/");
-    const headers = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" };
+    const headers = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer" };
     const accessible = [login, "/api/private-booking/access", "/private-booking/reset",
       "/api/private-booking/forgot", "/api/private-booking/reset"].includes(pathname);
     const bookingRoutes = [
-      "/", "/private-booking", "/private-booking/review", "/private-booking/hotels", "/private-booking/booking-terms", "/api/airports",
+      "/", "/private-booking", "/private-booking/review", "/private-booking/manage", "/private-booking/hotels", "/private-booking/booking-terms", "/api/airports",
       "/api/flights/search", "/api/flights/price", "/api/flights/book", "/api/hotels/search", "/api/hotels/rates", "/api/hotels/quote", "/api/hotels/book", "/api/duffel/component-key", "/api/private-booking/assistant",
     ];
     if (!accessible && !bookingRoutes.includes(pathname)) {
@@ -296,7 +297,10 @@ export async function middleware(request: NextRequest) {
     }
     if (!accessible && !(await hasBookingAccess(request))) {
       if (api) return NextResponse.json({ message: "Please unlock booking first." }, { status: 401, headers });
-      return NextResponse.redirect(new URL(login, bookingOrigin), { headers });
+      const target = new URL(login, bookingOrigin);
+      const token = request.nextUrl.searchParams.get("booking");
+      if (pathname === "/private-booking/manage" && token && flightManageAccessPath(token)) target.searchParams.set("booking", token);
+      return NextResponse.redirect(target, { headers });
     }
     if (pathname === "/") {
       const target = request.nextUrl.clone();

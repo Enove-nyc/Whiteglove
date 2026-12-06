@@ -47,7 +47,7 @@ function FlightCard({ flight }: { flight: Flight }) {
   </div>;
 }
 type FinalPrice = { amount: string; currency: string; expires: number; priceToken: string };
-type BookingResult = { status: "confirmed" | "pending"; bookingReference?: string; orderId?: string; offerId?: string; requestId?: string; airline?: string; assistantReceipt?: string; emailSent?: boolean; testMode?: boolean; totalAmount?: string; totalCurrency?: string; message?: string; itinerary?: string[] };
+type BookingResult = { status: "confirmed" | "pending"; bookingReference?: string; orderId?: string; offerId?: string; requestId?: string; airline?: string; assistantReceipt?: string; manageUrl?: string; emailSent?: boolean; testMode?: boolean; totalAmount?: string; totalCurrency?: string; message?: string; itinerary?: string[] };
 const bookingNotice = "Airline fare rules and conditions of carriage govern your booking. Your traveler information is processed by Duffel and the airline to arrange your flight.";
 
 function DuffelCardCheckout({ flight, travelers, clientKey, privateBooking }: { flight: Flight; travelers: Traveler[]; clientKey: string; privateBooking: boolean }) {
@@ -106,6 +106,7 @@ function DuffelCardCheckout({ flight, travelers, clientKey, privateBooking }: { 
       {booking.itinerary?.map((segment, i) => <p key={i} className="mt-2 text-sm">{segment}</p>)}
       <p className="mt-3">{booking.testMode ? "No real ticket or confirmation email was sent." : booking.emailSent ? "A confirmation email was accepted for delivery." : "Your booking is confirmed, but email delivery could not be confirmed. Save your reference and contact support."}</p>
       <p className="mt-3 text-sm">{bookingNotice}</p>
+      {booking.manageUrl && <a className="mt-3 inline-block underline" href={booking.manageUrl}>Manage my booking</a>}
       {booking.assistantReceipt && <BookingAssistant receipt={booking.assistantReceipt} />}
     </>}
   </section>;

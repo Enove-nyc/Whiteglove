@@ -10,7 +10,7 @@ export async function POST(request: NextRequest) {
   if (refused) return NextResponse.json({ message: refused.error }, { status: refused.status });
   const limit = await rateLimit("flight-price:" + requesterKey(request.headers), { limit: 20, windowSeconds: 60 });
   if (!limit.ok) return NextResponse.json({ message: "Please wait before requesting another price." }, { status: 429 });
-  const access = duffelBearer();
+  const access = duffelBearer(request.headers);
   if (!access.ok) return NextResponse.json({ message: access.message }, { status: 503 });
   const body = await request.json().catch(() => null);
   const { offerId, cardId } = body ?? {};

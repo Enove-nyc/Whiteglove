@@ -6,7 +6,8 @@ import { sendFlightBookingConfirmation, sendPendingFlightAlert } from "@/lib/ema
 import { duffelBearer } from "@/lib/duffel-token";
 
 import { DUFFEL_API_ORIGIN, duffelApiHeaders } from "@/lib/duffel-api";
-import { bookingSignature, isBookingHost } from "@/lib/private-booking";
+import { createFlightManageLink } from "@/lib/duffel-manage-link";
+import { bookingSignature, getBookingOrigin, isBookingHost } from "@/lib/private-booking";
 
 type Traveler = { firstName?: string; lastName?: string; email?: string; bornOn?: string; title?: string; gender?: string; phone?: string; passportNumber?: string; passportCountry?: string; passportExpires?: string };
 
@@ -26,7 +27,7 @@ export async function POST(request: NextRequest) {
   if (refused) return NextResponse.json({ message: refused.error }, { status: refused.status });
 
 
-  const access = duffelBearer();
+  const access = duffelBearer(request.headers);
   if (!access.ok) return NextResponse.json({ message: access.message, detail: access.detail }, { status: 503 });
   const token = access.token;
 
@@ -116,7 +117,9 @@ export async function POST(request: NextRequest) {
   const order = result.data;
   const itinerary = (order.slices ?? offer.slices ?? []).flatMap((slice: { segments?: Array<{ origin?: { iata_code?: string }; destination?: { iata_code?: string }; departing_at?: string; arriving_at?: string; marketing_carrier?: { name?: string }; marketing_carrier_flight_number?: string }> }) =>
     (slice.segments ?? []).map(segment => [segment.marketing_carrier?.name, segment.marketing_carrier_flight_number, `${segment.origin?.iata_code ?? ""} → ${segment.destination?.iata_code ?? ""}`, `${segment.departing_at ?? ""} – ${segment.arriving_at ?? ""}`].filter(Boolean).join(" ")));
-  const receipt = { reference: order.booking_reference, orderId: order.id, total: `${price.currency} ${price.amount}`, itinerary, names: passengers.map(passenger => `${passenger.given_name} ${passenger.family_name}`) };
+  const origin = getBookingOrigin(request.headers);
+  const manageUrl = origin ? await createFlightManageLink(origin, order.id, access.kind).catch(() => undefined) : undefined;
+  const receipt = { manageUrl, reference: order.booking_reference, orderId: order.id, total: `${price.currency} ${price.amount}`, itinerary, names: passengers.map(passenger => `${passenger.given_name} ${passenger.family_name}`) };
   const email = access.kind === "live" ? await sendFlightBookingConfirmation(passengers[0].email, receipt).catch(() => ({ ok: false })) : { ok: false };
-  return NextResponse.json({ status: "confirmed", assistantReceipt, bookingReference: order.booking_reference, orderId: order.id, airline: order.owner?.name, totalAmount: price.amount, totalCurrency: price.currency, emailSent: email.ok, testMode: access.kind === "test", itinerary });
+  return NextResponse.json({ status: "confirmed", assistantReceipt, manageUrl, bookingReference: order.booking_reference, orderId: order.id, airline: order.owner?.name, totalAmount: price.amount, totalCurrency: price.currency, emailSent: email.ok, testMode: access.kind === "test", itinerary });
 }

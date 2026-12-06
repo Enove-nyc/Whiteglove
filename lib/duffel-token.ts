@@ -7,6 +7,7 @@
  * when it could not run. Real tokens start `duffel_test_` or `duffel_live_`.
  */
 
+import { isBookingPreview } from "@/lib/private-booking";
 import { cleanKey } from "@/lib/api-key";
 import { DUFFEL_DASHBOARD } from "@/lib/duffel-api";
 
@@ -44,21 +45,30 @@ export function inspectDuffelToken(raw?: string): { kind: DuffelTokenKind; ready
   return { kind: "unrecognised", ready: false };
 }
 
-export function inspectConfiguredDuffelToken(): { kind: DuffelTokenKind; ready: boolean } {
-  return inspectDuffelToken(cleanKey(duffelEnvToken()) ?? duffelEnvToken());
+type HeadersLike = { get(name: string): string | null };
+
+function duffelTokenFor(headers?: HeadersLike): string | undefined {
+  const normalToken = cleanKey(duffelEnvToken());
+  if (!headers || !isBookingPreview(headers)) return normalToken ?? duffelEnvToken();
+  const previewToken = cleanKey(process.env.DUFFEL_TEST_ACCESS_TOKEN) ?? normalToken ?? undefined;
+  return inspectDuffelToken(previewToken).kind === "test" ? previewToken : undefined;
+}
+
+export function inspectConfiguredDuffelToken(headers?: HeadersLike): { kind: DuffelTokenKind; ready: boolean } {
+  return inspectDuffelToken(duffelTokenFor(headers));
 }
 
 export function duffelTokenHelp(kind: DuffelTokenKind): { message: string; detail: string } {
   if (kind === "missing") {
     return {
       message: "The Duffel account is not connected.",
-      detail: `Add a real DUFFEL_ACCESS_TOKEN from the Duffel dashboard (${DUFFEL_DASHBOARD}) under Developers, set it in Vercel, then redeploy. A made-up value will not work.`,
+      detail: `Add a real DUFFEL_ACCESS_TOKEN from the Duffel dashboard (${DUFFEL_DASHBOARD}) under Developers, set it in Cloudflare Workers, then redeploy. A made-up value will not work.`,
     };
   }
   if (kind === "placeholder") {
     return {
       message: "DUFFEL_ACCESS_TOKEN is still a placeholder, not a token from Duffel.",
-      detail: `Create an access token in the Duffel dashboard (${DUFFEL_DASHBOARD} → Developers) and paste that value into Vercel as DUFFEL_ACCESS_TOKEN, then redeploy. Do not invent a token.`,
+      detail: `Create an access token in the Duffel dashboard (${DUFFEL_DASHBOARD} → Developers) and paste that value into Cloudflare Workers as DUFFEL_ACCESS_TOKEN, then redeploy. Do not invent a token.`,
     };
   }
   if (kind === "unrecognised") {
@@ -80,12 +90,16 @@ export function duffelTokenHelp(kind: DuffelTokenKind): { message: string; detai
  * The bearer token for admin Duffel calls, or a message that is safe to show.
  * Never includes the secret.
  */
-export function duffelBearer():
+export function duffelBearer(headers?: HeadersLike):
   | { ok: true; token: string; kind: "test" | "live" }
   | { ok: false; message: string; detail: string } {
-  const cleaned = cleanKey(duffelEnvToken());
-  const inspected = inspectDuffelToken(cleaned ?? duffelEnvToken());
+  const raw = duffelTokenFor(headers);
+  const cleaned = cleanKey(raw);
+  const inspected = inspectDuffelToken(cleaned ?? raw);
   if (!inspected.ready || (inspected.kind !== "test" && inspected.kind !== "live") || !cleaned) {
+    if (headers && isBookingPreview(headers)) {
+      return { ok: false, message: "Preview booking requires a Duffel test token.", detail: "Set DUFFEL_TEST_ACCESS_TOKEN on the Cloudflare preview." };
+    }
     const help = duffelTokenHelp(inspected.kind);
     return { ok: false, message: help.message, detail: help.detail };
   }
