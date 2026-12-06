@@ -12,7 +12,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const { getVacationDestinations } = await import("@/lib/vacation-destinations-view");
   return publicPaths(await getVacationDestinations())
-    .filter(({ path }) => brand !== "kosher" || !isItineraryTemplateCatalogue(path))
+    .filter(({ path }) => brand !== "kosher" || (path !== "/android-beta" && !isItineraryTemplateCatalogue(path)))
     .filter(({ path }) => brand==="kosher" ? (isGuidePath(path)&&!path.startsWith("/alerts"))||isKosherDiscoveryPage(path)||isPublicPage(path) : !isGuidePath(path)&&isPublicPage(path))
     .map(({ path, priority, changeFrequency }) => ({
       url: new URL(path, origin).toString(),

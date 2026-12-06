@@ -318,7 +318,7 @@ export async function middleware(request: NextRequest) {
   // Both products are active; only their actual public hosts select discovery.
   if (isRetiredKosherSubdomain(request.headers)) return new NextResponse("Not found", {status:404});
   const kosherHost = BRAND_HOSTS.kosher.includes((request.headers.get("host") ?? "").toLowerCase().split(":")[0]);
-  if (kosherHost && isItineraryTemplateCatalogue(pathname)) {
+  if (kosherHost && (pathname === "/android-beta" || isItineraryTemplateCatalogue(pathname))) {
     return NextResponse.redirect(new URL(pathname + request.nextUrl.search, BRAND_ORIGIN.itineraries), 308);
   }
   if (kosherHost && request.headers.get("host")?.split(":")[0] === "whiteglovekoshertravel.com") {

@@ -48,6 +48,7 @@ const KOSHER_LINKS = [
 const ITINERARIES_LINKS = [
   // No Pricing: it came off the public site at the owner's word, 18 November 2026.
   { label: "Sample itineraries", href: "/sample-itineraries" },
+  { label: "Android beta", href: "/android-beta" },
   { label: "Contact", href: "/contact" },
   { label: "Terms", href: "/terms" },
   { label: "Privacy", href: "/privacy" },
@@ -55,7 +56,7 @@ const ITINERARIES_LINKS = [
 
 // Footer links that are marketing, not support/legal — dropped in the app's
 // minimal footer so a sealed app surface has no tap-path out to the sales side.
-const FOOTER_MARKETING = new Set(["Pricing", "Advertise", "Sources"]);
+const FOOTER_MARKETING = new Set(["Pricing", "Advertise", "Sources", "Android beta"]);
 
 export default function Footer({ brand: brandProp, minimal = false, inApp = false }: { brand?: "kosher" | "itineraries"; minimal?: boolean; inApp?: boolean } = {}) {
   /**
