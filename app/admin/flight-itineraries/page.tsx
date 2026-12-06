@@ -1,4 +1,6 @@
 import Link from "next/link";
+import BookingOperations from "@/components/BookingOperations";
+import { listBookingDetails, listBookingReminders } from "@/lib/booking-reminder-store";
 import CopyLinkButton from "@/components/CopyLinkButton";
 import FlightItineraryBuilder from "@/components/FlightItineraryBuilder";
 import FlightItineraryRemoveButton from "@/components/FlightItineraryRemoveButton";
@@ -10,18 +12,19 @@ import { PageHeader } from "@/components/ui/PageHeader";
 export const dynamic = "force-dynamic";
 
 export default async function AdminFlightItinerariesPage() {
-  const [itineraries, storeReady] = await Promise.all([
+  const [itineraries, storeReady, reminders, details] = await Promise.all([
     listFlightItineraries(),
     Promise.resolve(flightItineraryStoreAvailable()),
+    listBookingReminders().catch(() => null),
+    listBookingDetails().catch(() => null),
   ]);
 
   return (
     <>
       <header>
-        <PageHeader eyebrow="White Glove admin" title="Flight itineraries" />
+        <PageHeader eyebrow="White Glove admin" title="Itineraries & bookings" />
         <p className="mt-3 max-w-2xl text-sm leading-6 text-stone-600">
-          Write up the flights you sell privately as one clean page to send a customer. Save it, then send the link or
-          print it to PDF. Nothing here is public — each page opens only for someone who has its link.
+          Save a flight itinerary, organize the rest of the booking, and schedule traveler emails from the same place.
         </p>
       </header>
 
@@ -84,6 +87,7 @@ export default async function AdminFlightItinerariesPage() {
                     </Link>
                     <CopyLinkButton value={url} />
                   </div>
+                  {reminders && details ? <BookingOperations itineraryId={itinerary.id} details={details[itinerary.id]} reminders={reminders.filter(item => item.itineraryId === itinerary.id)} /> : <p className="mt-3 text-sm text-stone-600">Booking details and reminders are temporarily unavailable.</p>}
                 </li>
               );
             })}

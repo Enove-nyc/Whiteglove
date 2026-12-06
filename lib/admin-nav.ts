@@ -171,7 +171,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
       { href: "/admin/finances", label: "Finances", blurb: "Money in and out.", keywords: "finance finances payment refund money" },
       { href: "/admin/settings/connections", label: "Connections", blurb: "Email, maps and the assistant.", keywords: "email integration maps ai" },
       { href: "/admin/duffel", label: "Duffel", blurb: "Book flights here. Not public." },
-      { href: "/admin/flight-itineraries", label: "Flight itineraries", blurb: "Write up flights you sell to send a customer." },
+      { href: "/admin/flight-itineraries", label: "Itineraries & bookings", blurb: "Record bookings, share flight itineraries, and schedule reminders." },
     ],
   },
 ];

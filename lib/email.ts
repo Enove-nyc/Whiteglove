@@ -912,3 +912,17 @@ export async function sendPendingFlightAlert(offerId: string, requestId: string 
   const lines = ["A flight booking needs manual reconciliation. Do not retry until Duffel confirms the result.", "Offer: " + offerId, "Duffel request: " + (requestId ?? "Not returned"), "Customer contact: " + customerEmail];
   return postResend({ to, subject: "Flight booking needs reconciliation", text: lines.join("\n"), html: lines.map(line => "<p>" + escapeHtml(line) + "</p>").join("") }, to, "flight-pending", true, "flight-pending/" + offerId);
 }
+
+export function sendBookingReminderEmail(
+  reminder: { id: string; kind: string; to: string; details: string },
+  shareId: string,
+): Promise<SendResult> {
+  const title = reminder.kind;
+  const url = `https://www.whitegloveitineraries.com/f/${encodeURIComponent(shareId)}`;
+  return postResend({
+    to: reminder.to,
+    subject: `${title} | White Glove Itineraries`,
+    html: `<h1>${escapeHtml(title)}</h1><p style="white-space:pre-wrap">${escapeHtml(reminder.details)}</p><p><a href="${url}">Open your flight itinerary</a></p>`,
+    text: `${title}\n\n${reminder.details}\n\nOpen your flight itinerary: ${url}`,
+  }, reminder.to, "booking reminder", true, `booking-reminder/${reminder.id}`);
+}

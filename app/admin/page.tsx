@@ -129,6 +129,7 @@ export default async function AdminHome() {
     { label: "Plan requests", count: plansWaiting, href: "/admin/accounts" },
   ].filter((item) => item.count > 0 && may(item.href));
   const quickActions = [
+    { href: "/admin/flight-itineraries", title: "Itineraries & bookings", detail: "Record bookings and schedule traveler emails." },
     { href: "/admin/accounts", title: "Customers", detail: "Regular and Pro accounts, saved itineraries." },
     { href: "/admin/accounts/support", title: "Itinerary support", detail: "Open a customer’s one-time support code." },
     { href: "/admin/messages", title: "Messages", detail: "What people wrote in." },

@@ -41,13 +41,16 @@ async function redis<T>(path: string, body?: string): Promise<T | null> {
 }
 
 /** Never throws: an unreachable or unparseable store reads as no itineraries. */
-async function read(): Promise<FlightItinerary[]> {
+async function read(strict = false): Promise<FlightItinerary[]> {
   const raw = await redis<string>(`get/${KEY}`);
+  if (raw == null && strict) throw new Error("Could not read saved flight itineraries.");
   if (!raw) return [];
   try {
     const list = JSON.parse(raw);
-    return Array.isArray(list) ? (list as FlightItinerary[]) : [];
-  } catch {
+    if (Array.isArray(list)) return list as FlightItinerary[];
+    throw new Error("Invalid itinerary data.");
+  } catch (error) {
+    if (strict) throw error;
     return [];
   }
 }
@@ -57,8 +60,8 @@ async function read(): Promise<FlightItinerary[]> {
  * is an owner-only screen and a share link the owner has just sent, so a stale
  * read here would show him the wrong thing at the one moment it matters.
  */
-export async function listFlightItineraries(): Promise<FlightItinerary[]> {
-  return read();
+export async function listFlightItineraries(strict = false): Promise<FlightItinerary[]> {
+  return read(strict);
 }
 
 /** One itinerary by its share address, or null if it is not there. */

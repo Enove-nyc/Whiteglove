@@ -1,5 +1,8 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+import { BOOKING_REMINDER_TYPES, DETAIL_FIELDS, bookingReminderTime, type BookingDetails } from "@/lib/booking-reminder";
+import { cancelBookingReminder, removeBookingDetails, saveBookingDetails, scheduleBookingReminder } from "@/lib/booking-reminder-store";
 import { currentAdmin } from "@/lib/admin-current";
 import { mayUse } from "@/lib/admin-permissions";
 import {
@@ -13,6 +16,7 @@ import {
   addFlightItinerary,
   flightItineraryStoreAvailable,
   removeFlightItinerary,
+  listFlightItineraries,
 } from "@/lib/flight-itinerary-store";
 
 export type ActionResult = { ok: boolean; message: string };
@@ -105,5 +109,60 @@ export async function removeFlightItineraryAction(
   const id = str(formData, "id");
   if (!id) return { ok: false, message: "Nothing to remove." };
   if (!(await removeFlightItinerary(id))) return { ok: false, message: "That could not be removed." };
+  await removeBookingDetails(id).catch(() => console.error("[booking details] Could not remove notes."));
   return { ok: true, message: "Removed. Its link no longer works." };
+}
+
+export async function scheduleBookingReminderAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const denied = await gate();
+  if (denied) return denied;
+  const itineraryId = str(form, "itineraryId");
+  const to = str(form, "to").toLowerCase();
+  const kind = BOOKING_REMINDER_TYPES.find(type => type === form.get("kind"));
+  const details = str(form, "details");
+  const local = str(form, "local");
+  const zone = str(form, "zone");
+  const due = bookingReminderTime(local, zone);
+  if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(to) || to.length > 254) return { ok: false, message: "Enter one valid recipient email address." };
+  if (!kind || !details || details.length > 1000) return { ok: false, message: "Choose a reminder type and enter a message of up to 1,000 characters." };
+  if (!due || due <= Date.now()) return { ok: false, message: "Choose a future local time and a valid time zone, such as America/New_York. Avoid the hour when clocks change." };
+
+  try {
+    const itineraries = await listFlightItineraries(true);
+    if (!itineraries.some(item => item.id === itineraryId)) return { ok: false, message: "Save the itinerary before scheduling a reminder." };
+    const scheduled = await scheduleBookingReminder({ itineraryId, to, kind, details, local, zone, due });
+    if (!scheduled) return { ok: false, message: "A reminder of this type already exists for that recipient and time." };
+    revalidatePath("/admin/flight-itineraries");
+    return { ok: true, message: "Reminder scheduled." };
+  } catch {
+    return { ok: false, message: "Could not schedule the reminder. Please try again." };
+  }
+}
+
+export async function cancelBookingReminderAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const denied = await gate();
+  if (denied) return denied;
+  try {
+    if (!await cancelBookingReminder(str(form, "id"))) return { ok: false, message: "This reminder is no longer scheduled." };
+    revalidatePath("/admin/flight-itineraries");
+    return { ok: true, message: "Reminder cancelled." };
+  } catch {
+    return { ok: false, message: "Could not cancel the reminder. Please try again." };
+  }
+}
+
+export async function saveBookingDetailsAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const denied = await gate();
+  if (denied) return denied;
+  const id = str(form, "itineraryId");
+  const details = Object.fromEntries(DETAIL_FIELDS.map(field => [field, str(form, field)])) as BookingDetails;
+  if (Object.values(details).some(value => value.length > 3000)) return { ok: false, message: "Keep each section under 3,000 characters." };
+  try {
+    if (!(await listFlightItineraries(true)).some(item => item.id === id)) return { ok: false, message: "This itinerary no longer exists." };
+    await saveBookingDetails(id, details);
+    revalidatePath("/admin/flight-itineraries");
+    return { ok: true, message: "Booking details saved." };
+  } catch {
+    return { ok: false, message: "Could not save the booking details. Please try again." };
+  }
 }

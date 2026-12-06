@@ -10,6 +10,7 @@ import {
   type ConnectionInfo,
   type FlightLeg,
 } from "@/lib/flight-itinerary";
+import { getTravelerInstructions } from "@/lib/booking-reminder-store";
 import { getFlightItineraryByShareId } from "@/lib/flight-itinerary-store";
 import { pageMetadata } from "@/lib/seo";
 import { currentBrand } from "@/lib/site-brand";
@@ -190,6 +191,7 @@ export default async function FlightItineraryPage({ params }: { params: Promise<
     );
   }
 
+  const travelerInstructions = await getTravelerInstructions(itinerary.id).catch(() => "");
   const { outbound, returning } = splitByDirection(itinerary.legs);
   const hasReturn = returning.length > 0;
 
@@ -246,6 +248,11 @@ export default async function FlightItineraryPage({ params }: { params: Promise<
             <LegGroup legs={outbound} />
           )}
         </section>
+
+        {travelerInstructions && <section className="mt-6 rounded-xl border border-[var(--gold-light)] p-5">
+          <h2 className="font-semibold text-[var(--navy)]">Traveler instructions</h2>
+          <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-7 text-stone-700">{travelerInstructions}</p>
+        </section>}
 
         {itinerary.notes ? (
           <section className="mt-8 rounded-xl border border-[var(--gold-light)] bg-[#FAF8F3] p-5 sm:p-6">
