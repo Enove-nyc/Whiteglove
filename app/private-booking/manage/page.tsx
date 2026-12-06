@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import Link from "next/link";
 import { DUFFEL_API_ORIGIN, duffelApiHeaders } from "@/lib/duffel-api";
 import { verifyFlightManageToken } from "@/lib/duffel-manage-link";
@@ -21,7 +22,7 @@ function supportLink(subject: string, reference?: string) {
 
 export default async function ManageBooking({ searchParams }: { searchParams: Promise<{ booking?: string }> }) {
   const { booking } = await searchParams;
-  const access = duffelBearer();
+  const access = duffelBearer(await headers());
   const orderId = access.ok ? await verifyFlightManageToken(booking, access.kind) : null;
   let order: Order | undefined;
   if (access.ok && orderId) {
