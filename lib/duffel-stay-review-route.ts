@@ -8,7 +8,7 @@ import { rateLimit, requesterKey } from "@/lib/rate-limit";
 export async function stayReview(request: NextRequest, step: "rates" | "quote") {
   const refused = await duffelRefusal(request, { privateBooking: true });
   if (refused) return NextResponse.json({ message: refused.error }, { status: refused.status });
-  const access = duffelBearer();
+  const access = duffelBearer(request.headers);
   if (!access.ok) return NextResponse.json({ message: access.message }, { status: 503 });
   const limited = await rateLimit("stays-" + step + ":" + requesterKey(request.headers), { limit: 20, windowSeconds: 60 });
   if (!limited.ok) return NextResponse.json({ message: "Please wait before checking another room." }, { status: 429 });
