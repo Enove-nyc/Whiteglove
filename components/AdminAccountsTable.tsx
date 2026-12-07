@@ -88,7 +88,7 @@ export default function AdminAccountsTable({ accounts }: { accounts: AdminAccoun
         <article key={a.email} className="rounded-xl border border-[var(--gold-light)] bg-white p-4 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <h3 className="text-lg font-semibold text-[var(--navy)]">{a.name || "Unnamed traveler"}</h3>
+              <h3 className="text-lg font-semibold text-[var(--navy)]">{a.name || "Unnamed traveler"}{a.isTest && <span className="ml-2 rounded bg-stone-200 px-2 py-0.5 align-middle text-xs font-bold uppercase tracking-wide text-stone-700">QA test</span>}</h3>
               <a href={`mailto:${a.email}`} className="break-all text-sm underline decoration-[var(--gold)] underline-offset-2">{a.email}</a>
               <p className="mt-1 text-xs text-stone-600">Joined {fmtDate(a.createdAt)} · {a.verifiedAt ? "Email verified" : "Email not verified"}</p>
             </div>

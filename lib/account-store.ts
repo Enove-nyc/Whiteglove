@@ -39,6 +39,7 @@ import { templateFromTrip, tripFromTemplate } from "@/lib/trip-templates";
 import { readTemplatesStore, writeTemplatesStore, type SavedTemplate } from "@/lib/trip-templates-store";
 import type { PushSubscriptionRecord } from "@/data/push-subscriptions";
 import { sendPushToSubscriptions, type PushPayload } from "@/lib/push-notify";
+import { isQaTestAccount } from "@/lib/qa-test-account";
 
 type RedisResult<T> = { result?: T };
 
@@ -527,6 +528,8 @@ export type AdminAccountSummary = {
   itineraryCount: number;
   /** Traveler, Gold or Business. See lib/account-plans.ts — nothing is behind one yet. */
   plan: AccountPlan;
+  /** A QA fixture named in WGI_QA_TEST_ACCOUNTS (lib/qa-test-account.ts): listed, never counted or swept. */
+  isTest: boolean;
 };
 
 const ACCOUNT_PREFIX = "white-glove:account:";
@@ -567,6 +570,7 @@ export async function listAllAccounts(): Promise<AdminAccountSummary[]> {
         favoriteCount: data.favorites?.length ?? 0,
         itineraryCount: savedItineraryCount(data),
         plan: planOf(record),
+        isTest: isQaTestAccount(record.email),
       };
     }),
   );
@@ -2213,6 +2217,9 @@ const FLIGHT_CHECK_WINDOW_DAYS = 3;
  */
 export async function checkTripFlightStatus(email: string, tripId: string): Promise<TripAlert[]> {
   if (!hasAccountStorage()) return [];
+  // The QA fixture never spends a (free-tier, metered) status lookup, whether a
+  // sweep or a page view is asking.
+  if (isQaTestAccount(email)) return [];
   const normalized = normalizeId(email);
   const data = await getAccountData(normalized);
   const { trips } = withTrips(data);
@@ -2780,6 +2787,7 @@ export async function publishTravelerItinerary(email: string, tripId: string): P
 
 async function sendTravelerDepartureReminder(email: string, tripId: string, now: Date): Promise<"sent" | "skip" | "retry"> {
   const owner = normalizeId(email);
+  if (isQaTestAccount(owner)) return "skip";
   const { trips, activeId } = withTrips(await getAccountData(owner));
   const trip = trips.find((item) => item.id === tripId);
   const publication = trip?.travelerPublication;

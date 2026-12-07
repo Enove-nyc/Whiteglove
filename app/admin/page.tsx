@@ -12,6 +12,7 @@ import { listContactMessages } from "@/lib/contact-store";
 import { listPlanRequests } from "@/lib/account-plan-store";
 import { getDashboardStats } from "@/lib/site-analytics";
 import { listAllAccounts, hasAccountStorage } from "@/lib/account-store";
+import { withoutQaTestAccounts } from "@/lib/qa-test-account";
 import { PageHeader } from "@/components/ui/PageHeader";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +40,7 @@ export default async function AdminHome() {
     safe("site stats", getDashboardStats(), null),
     safe("promotions", getAdminContent(), null),
     safe("messages", listContactMessages(), []),
-    may("/admin/accounts") && hasAccountStorage() ? safe("accounts", listAllAccounts(), null) : Promise.resolve(null),
+    may("/admin/accounts") && hasAccountStorage() ? safe("accounts", listAllAccounts().then((all) => withoutQaTestAccounts(all)), null) : Promise.resolve(null),
   ]);
 
   const alerts: Array<{ text: string; href: string; label: string }> = [];
