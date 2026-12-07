@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { duffelRefusal } from "@/lib/duffel-guard";
 import { readCheckoutPrice } from "@/lib/duffel-checkout-price";
-import { claimFlightBooking } from "@/lib/duffel-booking-attempt";
+import { claimFlightBooking, releaseFlightBooking } from "@/lib/duffel-booking-attempt";
+import { classifyDuffelOrderFailure, testBookingDiagnostic, testDiagnosticFields, type TestBookingCause } from "@/lib/duffel-book-diagnostic";
 import { sendFlightBookingConfirmation, sendPendingFlightAlert } from "@/lib/email";
 import { flightOrderPayment } from "@/lib/duffel-order-payment";
 import { duffelBearer, duffelLiveBookingAllowed } from "@/lib/duffel-token";
@@ -95,10 +96,11 @@ export async function POST(request: NextRequest) {
   const claim = await claimFlightBooking(offer.id, { headers: request.headers, tokenKind: access.kind });
   if (claim === "unavailable") return NextResponse.json({ status: "not_submitted", message: "Secure booking storage is unavailable. No booking was submitted. Try again later." }, { status: 503 });
   const pendingMessage = "The booking outcome needs confirmation. Do not book again or pay again. Please contact contact@whitegloveitineraries.com with your offer reference.";
-  if (claim === "duplicate") return NextResponse.json({ status: "pending", message: pendingMessage, offerId: offer.id }, { status: 202 });
-  async function pending(requestId?: string) {
-    if (access.ok && access.kind === "live") await sendPendingFlightAlert(offer.id, requestId, passengers[0].email).catch(() => undefined);
-    return NextResponse.json({ status: "pending", message: pendingMessage, offerId: offer.id, requestId }, { status: 202 });
+  const bookingKind = access.kind;
+  if (claim === "duplicate") return NextResponse.json({ status: "pending", message: pendingMessage, offerId: offer.id, ...testDiagnosticFields(bookingKind, testBookingDiagnostic("duplicate-claim")) }, { status: 202 });
+  async function pending(requestId: string | undefined, cause: TestBookingCause, status?: number, body?: { errors?: Array<{ code?: unknown; type?: unknown }> } | null) {
+    if (bookingKind === "live") await sendPendingFlightAlert(offer.id, requestId, passengers[0].email).catch(() => undefined);
+    return NextResponse.json({ status: "pending", message: pendingMessage, offerId: offer.id, requestId, ...testDiagnosticFields(bookingKind, testBookingDiagnostic(cause, status, body)) }, { status: 202 });
   }
   let orderResponse: Response;
   try {
@@ -112,14 +114,23 @@ export async function POST(request: NextRequest) {
       signal: AbortSignal.timeout(45000),
     });
   } catch {
-    return pending();
+    return pending(undefined, "network");
   }
   const result = await orderResponse.json().catch(() => ({}));
   const requestId = orderResponse.headers.get("x-request-id") ?? undefined;
+  if (testBooking && orderResponse.status >= 400 && orderResponse.status < 500) {
+    await releaseFlightBooking(offer.id);
+    return NextResponse.json({
+      status: "not_booked",
+      message: "Duffel did not book this fare. Nothing was charged. You can try again.",
+      offerId: offer.id,
+      ...testDiagnosticFields("test", testBookingDiagnostic("duffel-error", orderResponse.status, result)),
+    }, { status: 409 });
+  }
   if (orderResponse.status === 202 || orderResponse.status >= 500 || !orderResponse.ok || !result.data?.id || !result.data?.booking_reference || result.data?.payment_status?.awaiting_payment === true) {
     // Do not imply nothing was charged when the supplier has not returned an
     // unambiguous confirmed reservation. Support must reconcile this attempt.
-    return pending(requestId);
+    return pending(requestId, classifyDuffelOrderFailure(orderResponse.status, result.data, false), orderResponse.status, result);
   }
   let assistantReceipt: string | undefined;
   if (customerUserId && result.data?.users?.includes(customerUserId)) {

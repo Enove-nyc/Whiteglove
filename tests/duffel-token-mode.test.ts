@@ -191,7 +191,15 @@ test("the indicator is on the unlocked booking pages and the admin Duffel screen
 
 /** Any occurrence of the live-token name, including a computed or destructured key. */
 function readsLiveDuffelToken(code: string): boolean {
-  return code.includes("DUFFEL_ACCESS_TOKEN");
+  const decoded = code.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)));
+  if (decoded.includes("DUFFEL_ACCESS_TOKEN")) return true;
+  const collapsed = decoded.replace(/["'`]\s*\+\s*["'`]/g, "");
+  if (collapsed.includes("DUFFEL_ACCESS_TOKEN")) return true;
+  for (const match of decoded.matchAll(/\[[\s\S]*?\]\.join\(\s*["']_["']\s*\)/g)) {
+    const pieces = [...match[0].matchAll(/["']([^"']*)["']/g)].map((part) => part[1]).filter((part) => part !== "_");
+    if (pieces.join("_") === "DUFFEL_ACCESS_TOKEN") return true;
+  }
+  return false;
 }
 
 test("nothing outside the token module reads the live Duffel token", async () => {
@@ -206,6 +214,11 @@ test("nothing outside the token module reads the live Duffel token", async () =>
   assert.equal(readsLiveDuffelToken("const { DUFFEL_ACCESS_TOKEN } = env"), true);
   assert.equal(readsLiveDuffelToken("env[`DUFFEL_ACCESS_TOKEN`]"), true);
   assert.equal(readsLiveDuffelToken("const K = \"DUFFEL_ACCESS_TOKEN\"; env[K]"), true);
+  assert.equal(readsLiveDuffelToken("\"DUFFEL_\" + \"ACCESS_TOKEN\""), true);
+  assert.equal(readsLiveDuffelToken("[\"DUFFEL\", \"ACCESS\", \"TOKEN\"].join(\"_\")"), true);
+  assert.equal(readsLiveDuffelToken("\\u0044UFFEL_ACCESS_TOKEN"), true);
+  // A name built only from runtime variables is not visible in the source.
+  assert.equal(readsLiveDuffelToken("env[parts.join(sep)]"), false);
   assert.equal(readsLiveDuffelToken("Check DUFFEL_ACCESS_TOKEN in the dashboard"), true);
   assert.equal(readsLiveDuffelToken("the Duffel access token"), false);
 

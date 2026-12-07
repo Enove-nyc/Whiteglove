@@ -20,14 +20,19 @@ export type FlightBalancePayment = {
   amount: string;
 };
 
+/** A Duffel money amount: digits, optional fraction, and greater than zero. */
+export function isPositiveDecimal(value: unknown): value is string {
+  return typeof value === "string" && /^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(value) && Number(value) > 0;
+}
+
 export function flightOrderPayment(
   kind: "test" | "live",
   offer: { total_amount?: string; total_currency?: string },
   card: { currency: string; amount: string; threeDSecureSessionId: string } | null,
 ): FlightCardPayment | FlightBalancePayment | null {
   if (kind === "test") {
-    if (typeof offer.total_amount !== "string" || typeof offer.total_currency !== "string") return null;
-    return { type: "balance", currency: offer.total_currency, amount: offer.total_amount };
+    if (!isPositiveDecimal(offer.total_amount) || !/^[A-Z]{3}$/.test(offer.total_currency ?? "")) return null;
+    return { type: "balance", currency: offer.total_currency!, amount: offer.total_amount };
   }
   if (!card) return null;
   return {
@@ -48,6 +53,6 @@ export function stayBookingPayment(
   cardSessionId: string | null,
 ): { three_d_secure_session_id: string } | undefined {
   if (kind === "test") return undefined;
-  if (!cardSessionId) return undefined;
+  if (!cardSessionId) throw new Error("A live stay booking needs a card session.");
   return { three_d_secure_session_id: cardSessionId };
 }

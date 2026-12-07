@@ -20,6 +20,7 @@ export default function StayTestCheckout({ quote }: { quote: StayReview }) {
       const response=await fetch("/api/hotels/book",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({quoteId:quote.id,total:quote.total,guests,email,phone})});
       const data=await response.json();
       if(data.status==="confirmed"){setBooking(data.booking);return;}
+      if(data.status==="not_booked"){submitted=false;const code=data.diagnostic?.duffelError?.code?` ${data.diagnostic.duffelError.code}`:"";throw Error(`${data.message??"Duffel did not book this stay."}${data.diagnostic?` (${data.diagnostic.cause}${data.diagnostic.duffelStatus?` HTTP ${data.diagnostic.duffelStatus}`:""}${code})`:""}`);}
       if(data.status==="pending"){setPending(true);setMessage(data.message);return;}
       submitted=false;
       throw Error(data.message??"Test booking failed.");
