@@ -103,12 +103,12 @@ describe("the live-travel-information wiring keeps the same fences everything el
 
   it("a flight check is throttled — it does not re-query a flight checked recently", () => {
     const fn = STORE.slice(STORE.indexOf("export async function checkTripFlightStatus"), STORE.indexOf("export async function getTripAlerts"));
-    assert.match(fn, /flightRecheckMs/);
+    assert.match(fn, /flightCheckPlan/);
   });
 
   it("only checks flights departing soon, not the whole itinerary regardless of date", () => {
     const fn = STORE.slice(STORE.indexOf("export async function checkTripFlightStatus"), STORE.indexOf("export async function getTripAlerts"));
-    assert.match(fn, /FLIGHT_CHECK_WINDOW_DAYS/);
+    assert.match(fn, /FLIGHT_CHECK_HORIZON_DAYS/);
   });
 
   it("never invents a status the provider did not actually report", () => {

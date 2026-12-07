@@ -1,5 +1,7 @@
 import { parseLocal } from "@/lib/flight-lookup";
 import type { FlightStatusSnapshot, FlightStatusValue } from "@/data/trip-alerts";
+import type { FlightCheckPriority } from "@/data/flight-check-schedule";
+import { getFlightByNumber, type AdbDeps, type AdbUnavailableReason } from "@/lib/aerodatabox";
 
 /**
  * A flight's real, current status — the same AeroDataBox endpoint
@@ -8,15 +10,19 @@ import type { FlightStatusSnapshot, FlightStatusValue } from "@/data/trip-alerts
  * gate, terminal, and how late it actually is. One provider, reused rather
  * than duplicated — see that route's own note on why there is only one.
  *
+ * It does not call the provider itself. Every call goes through
+ * lib/aerodatabox.ts, which caches by flight + date, counts against the free
+ * plan's monthly budget, and stands down on a 429. When there is no live
+ * reading — the budget is spent, the provider refused, the flight is not on the
+ * schedule — this says so, with the reason, instead of returning a guess; the
+ * caller shows the booked times labeled "live status unavailable"
+ * (data/flight-status-view.ts).
+ *
  * NEVER INVENTS A STATUS. AeroDataBox's own wording is read defensively and
  * mapped to a small, known set; anything unrecognized comes back "unknown"
  * rather than guessed at, and delay minutes are only ever a real difference
  * between two real timestamps AeroDataBox reported, never estimated.
  */
-
-type AdbTime = { local?: string };
-type AdbEndpoint = { scheduledTime?: AdbTime; revisedTime?: AdbTime; terminal?: string; gate?: string };
-type AdbFlight = { number?: string; status?: string; departure?: AdbEndpoint; arrival?: AdbEndpoint };
 
 function toMinutes(value?: string): number | null {
   const parsed = parseLocal(value);
@@ -38,26 +44,34 @@ function mapStatus(raw?: string): FlightStatusValue {
   return raw ? "unknown" : "unknown";
 }
 
-/** Reads one flight's current status. Null when unconfigured, not found, or the request failed — never a guess. */
-export async function checkFlightStatus(flightId: string, flightNumber: string, date: string): Promise<FlightStatusSnapshot | null> {
-  const key = process.env.AERODATABOX_API_KEY?.trim();
-  if (!key) return null;
-  try {
-    const res = await fetch(
-      `https://aerodatabox.p.rapidapi.com/flights/number/${encodeURIComponent(flightNumber)}/${encodeURIComponent(date)}?withAircraftImage=false&withLocation=false`,
-      { headers: { "X-RapidAPI-Key": key, "X-RapidAPI-Host": "aerodatabox.p.rapidapi.com" }, cache: "no-store" },
-    );
-    if (!res.ok) return null;
-    const raw = (await res.json().catch(() => null)) as AdbFlight[] | AdbFlight | null;
-    const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
-    const chosen = list.find((f) => parseLocal(f.departure?.scheduledTime?.local)?.date === date) ?? list[0];
-    if (!chosen) return null;
+export type FlightStatusOutcome =
+  | { ok: true; snapshot: FlightStatusSnapshot }
+  | { ok: false; reason: AdbUnavailableReason | "not-found" };
 
-    const scheduled = toMinutes(chosen.departure?.scheduledTime?.local);
-    const revised = toMinutes(chosen.departure?.revisedTime?.local);
-    const delayMinutes = scheduled !== null && revised !== null && revised > scheduled ? revised - scheduled : undefined;
+/**
+ * Reads one flight's current status. `ok: false` carries WHY there is no live
+ * reading — never a guess. The snapshot's `checkedAt` is when the provider was
+ * actually asked, which for a shared cached answer is earlier than now.
+ */
+export async function readFlightStatus(
+  flightId: string,
+  flightNumber: string,
+  date: string,
+  options: { priority?: FlightCheckPriority; maxAgeMs?: number; deps?: AdbDeps } = {},
+): Promise<FlightStatusOutcome> {
+  const result = await getFlightByNumber({ flightNumber, date, purpose: "status", priority: options.priority, maxAgeMs: options.maxAgeMs }, options.deps);
+  if (!result.ok) return { ok: false, reason: result.reason };
+  const list = result.flights;
+  const chosen = list.find((f) => parseLocal(f.departure?.scheduledTime?.local)?.date === date) ?? list[0];
+  if (!chosen) return { ok: false, reason: "not-found" };
 
-    return {
+  const scheduled = toMinutes(chosen.departure?.scheduledTime?.local);
+  const revised = toMinutes(chosen.departure?.revisedTime?.local);
+  const delayMinutes = scheduled !== null && revised !== null && revised > scheduled ? revised - scheduled : undefined;
+
+  return {
+    ok: true,
+    snapshot: {
       flightId,
       status: mapStatus(chosen.status),
       departureGate: chosen.departure?.gate,
@@ -65,9 +79,15 @@ export async function checkFlightStatus(flightId: string, flightNumber: string, 
       arrivalGate: chosen.arrival?.gate,
       arrivalTerminal: chosen.arrival?.terminal,
       delayMinutes,
-      checkedAt: new Date().toISOString(),
-    };
-  } catch {
-    return null;
-  }
+      checkedAt: result.fetchedAt,
+      source: "aerodatabox",
+      fromCache: result.fromCache,
+    },
+  };
+}
+
+/** Reads one flight's current status. Null when there is no live reading — never a guess. */
+export async function checkFlightStatus(flightId: string, flightNumber: string, date: string): Promise<FlightStatusSnapshot | null> {
+  const outcome = await readFlightStatus(flightId, flightNumber, date);
+  return outcome.ok ? outcome.snapshot : null;
 }
