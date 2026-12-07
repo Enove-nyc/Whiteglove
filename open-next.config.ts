@@ -12,6 +12,12 @@ import memoryQueue from "@opennextjs/cloudflare/overrides/queue/memory-queue";
  * tags that expire them live in D1, so a save in the admin still refreshes
  * what visitors see straight away, and an unchanged page costs no database
  * read at all.
+ *
+ * A non-production Workers Builds preview sets WG_ISOLATED_PREVIEW
+ * (scripts/cloudflare-build.mjs). The empty config is OpenNext's dummy cache:
+ * the preview does not bind the production R2 bucket or D1 database. The
+ * production build never sets the flag, so this file's R2 and D1 cache stays
+ * what a real deploy uses.
  */
 export default defineCloudflareConfig(process.env.WG_ISOLATED_PREVIEW === "1" ? {} : {
   incrementalCache: r2IncrementalCache,
