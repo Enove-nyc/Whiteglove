@@ -124,52 +124,30 @@ export async function createBookingSession(headers: HeadersLike, password: strin
   return signature ? { value: `g.${expires}.${signature}`, maxAge } : null;
 }
 
-/** The kind of session the cookie proves, or null. Ignores PRIVATE_BOOKING_PUBLIC. */
-async function sessionCookieKind(request: BookingRequest): Promise<"owner" | "guest" | null> {
+export async function hasBookingAccess(request: BookingRequest) {
   const origin = getBookingOrigin(request.headers);
-  if (!origin || !signingSecret()) return null;
+  if (bookingIsPublic(request.headers)) return true;
+  if (!origin || !signingSecret()) return false;
   const cookie = request.cookies.get(BOOKING_COOKIE)?.value ?? "";
   const match = /^(g\.)?(\d{10})\.([a-f0-9]{64})$/.exec(cookie);
-  if (!match || Number(match[2]) <= Date.now() / 1000) return null;
+  if (!match || Number(match[2]) <= Date.now() / 1000) return false;
   const [, guestSession, expires, supplied] = match;
   try {
     let signature: string | null;
     if (guestSession) {
-      if (origin !== BOOKING_ORIGIN) return null;
+      if (origin !== BOOKING_ORIGIN) return false;
       const guest = await bookingStorage<string | null>("GET", BOOKING_GUEST_KEY);
-      if (!guest?.startsWith(expires + ".")) return null;
+      if (!guest?.startsWith(expires + ".")) return false;
       signature = await bookingSignature(`guest-access:${guest}`);
     } else {
       const password = (origin === BOOKING_ORIGIN ? await storedPassword() : null) ?? bookingPassword();
-      if (!password) return null;
+      if (!password) return false;
       signature = await bookingSignature(`access:${expires}:${password}`);
     }
-    return signature !== null && equalBookingValue(supplied, signature) ? (guestSession ? "guest" : "owner") : null;
+    return signature !== null && equalBookingValue(supplied, signature);
   } catch {
-    return null;
+    return false;
   }
-}
-
-export async function hasBookingAccess(request: BookingRequest) {
-  if (bookingIsPublic(request.headers)) return true;
-  return (await sessionCookieKind(request)) !== null;
-}
-
-export type BookingAccessKind = "owner" | "guest" | "public" | null;
-
-/**
- * WHO is behind a valid booking session, not just whether there is one.
- *
- * "owner" holds the booking password. "guest" came in on a one-time guest
- * pass (cookie prefixed `g.`). "public" means the whole host was opened with
- * PRIVATE_BOOKING_PUBLIC, so nobody is identified at all. Duffel booking is
- * closed to everyone but "owner" until Avraham opens it (lib/duffel-public.ts).
- */
-export async function bookingAccessKind(request: BookingRequest): Promise<BookingAccessKind> {
-  // A valid owner or guest cookie says who it is even when the host is public.
-  const kind = await sessionCookieKind(request);
-  if (kind) return kind;
-  return bookingIsPublic(request.headers) ? "public" : null;
 }
 
 export async function createGuestPass(duration: number) {

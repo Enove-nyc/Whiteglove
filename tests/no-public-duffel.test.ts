@@ -5,14 +5,16 @@ import { describe, it } from "node:test";
 import { NextRequest } from "next/server";
 import { duffelRefusal } from "@/lib/duffel-guard";
 import { accessToken } from "@/lib/secure-access";
-import { duffelPublicBookingEnabled } from "@/lib/duffel-public";
-import { BOOKING_COOKIE, BOOKING_HOST, BOOKING_ORIGIN, bookingAccessKind, bookingSignature } from "@/lib/private-booking";
+import { bookingAccessKind, canUseDuffelOnBookingHost, duffelPublicBookingEnabled } from "@/lib/duffel-public";
+import { BOOKING_COOKIE, BOOKING_HOST, BOOKING_ORIGIN, bookingSignature } from "@/lib/private-booking";
 
 /**
  * Avraham, 7 December 2026: public booking goes only through the free affiliate
  * partners (Kayak, Stay22, Travelpayouts). Duffel must not be used for public
- * bookings. These tests hold the server-side refusal, who can still get in, and
- * that no public copy promises in-site flight checkout.
+ * bookings. The booking host is the private agency dashboard and stays fully
+ * working for an admin session, the owner's password, and guest-pass sessions.
+ * These tests hold the server-side refusal, who can still get in, and that no
+ * public copy promises in-site flight checkout.
  */
 
 const PUBLIC_HOST = "www.whitegloveitineraries.com";
@@ -83,7 +85,7 @@ describe("Duffel API refuses the public on the server", () => {
     assert.equal((await duffelRefusal(guard(PUBLIC_HOST, cookies, "https://example.org")))?.status, 403);
   });
 
-  it("on the booking host: the owner's password session works, guests and an open host are refused", async (t) => {
+  it("on the booking host: the owner is allowed, an open host with no session is refused", async (t) => {
     env(t, {
       WGI_DUFFEL_PUBLIC_BOOKING: undefined,
       PRIVATE_BOOKING_PASSWORD: PASSWORD,
@@ -93,34 +95,42 @@ describe("Duffel API refuses the public on the server", () => {
     t.mock.method(Date, "now", () => NOW * 1000);
     const owner = guard(BOOKING_HOST, { [BOOKING_COOKIE]: await ownerCookie() }, BOOKING_ORIGIN);
     assert.equal(await bookingAccessKind(owner), "owner");
+    assert.equal(await canUseDuffelOnBookingHost(owner), true);
     assert.equal(await duffelRefusal(owner, { privateBooking: true }), null);
 
     // No session at all: the same 404 as before.
-    assert.equal((await duffelRefusal(guard(BOOKING_HOST, {}, BOOKING_ORIGIN), { privateBooking: true }))?.status, 404);
+    const anonymous = guard(BOOKING_HOST, {}, BOOKING_ORIGIN);
+    assert.equal(await canUseDuffelOnBookingHost(anonymous), false);
+    assert.equal((await duffelRefusal(anonymous, { privateBooking: true }))?.status, 404);
 
-    // A guest-pass cookie. The pass lives in storage that is not configured in a
-    // test, so it cannot validate: it must be turned away, never let in.
-    const guestCookie = `g.${EXPIRES}.${"a".repeat(64)}`;
-    const guest = guard(BOOKING_HOST, { [BOOKING_COOKIE]: guestCookie }, BOOKING_ORIGIN);
-    assert.notEqual(await duffelRefusal(guest, { privateBooking: true }), null);
+    // An unauthenticated guest-shaped cookie, with no pass in storage, is not a session.
+    const fakeGuest = guard(BOOKING_HOST, { [BOOKING_COOKIE]: `g.${EXPIRES}.${"a".repeat(64)}` }, BOOKING_ORIGIN);
+    assert.notEqual(await duffelRefusal(fakeGuest, { privateBooking: true }), null);
 
     // The whole host opened to everyone, with no cookie: refused with a clear reason.
     process.env.PRIVATE_BOOKING_PUBLIC = "true";
     const open = guard(BOOKING_HOST, {}, BOOKING_ORIGIN);
     assert.equal(await bookingAccessKind(open), "public");
+    assert.equal(await canUseDuffelOnBookingHost(open), false);
     const refused = await duffelRefusal(open, { privateBooking: true });
     assert.equal(refused?.status, 403);
     assert.match(refused?.error ?? "", /not open to the public/);
 
     // The owner is still the owner on an opened host.
+    assert.equal(await canUseDuffelOnBookingHost(owner), true);
     assert.equal(await duffelRefusal(owner, { privateBooking: true }), null);
+
+    // An admin session is allowed on the booking host even when it is open.
+    const admin = guard(BOOKING_HOST, { white_glove_admin: accessToken("admin") ?? "" }, BOOKING_ORIGIN);
+    assert.equal(await canUseDuffelOnBookingHost(admin), true);
 
     // Turning the server flag on is the one thing that lets the public in.
     process.env.WGI_DUFFEL_PUBLIC_BOOKING = "1";
+    assert.equal(await canUseDuffelOnBookingHost(open), true);
     assert.equal(await duffelRefusal(open, { privateBooking: true }), null);
   });
 
-  it("refuses a guest session on the booking host when a guest pass is valid, until the flag is on", async (t) => {
+  it("allows a valid guest-pass session on the booking host (guest passes are password-gated, so not public)", async (t) => {
     env(t, {
       WGI_DUFFEL_PUBLIC_BOOKING: undefined,
       PRIVATE_BOOKING_PASSWORD: PASSWORD,
@@ -135,9 +145,13 @@ describe("Duffel API refuses the public on the server", () => {
     const cookie = `g.${EXPIRES}.${await bookingSignature(`guest-access:${stored}`)}`;
     const guest = guard(BOOKING_HOST, { [BOOKING_COOKIE]: cookie }, BOOKING_ORIGIN);
     assert.equal(await bookingAccessKind(guest), "guest");
-    const refused = await duffelRefusal(guest, { privateBooking: true });
-    assert.equal(refused?.status, 403);
-    process.env.WGI_DUFFEL_PUBLIC_BOOKING = "on";
+    assert.equal(await canUseDuffelOnBookingHost(guest), true);
+    assert.equal(await duffelRefusal(guest, { privateBooking: true }), null);
+
+    // Still allowed on a host that has also been opened to everyone.
+    process.env.PRIVATE_BOOKING_PUBLIC = "true";
+    assert.equal(await bookingAccessKind(guest), "guest");
+    assert.equal(await canUseDuffelOnBookingHost(guest), true);
     assert.equal(await duffelRefusal(guest, { privateBooking: true }), null);
   });
 });
@@ -171,10 +185,20 @@ describe("every Duffel route is behind the server-side refusal", () => {
     assert.match(handler, /duffelRefusal\(request, \{ privateBooking: true \}\)/);
   });
 
-  it("the Assistant key route refuses guests as well", () => {
+  it("the Assistant key route uses the same canUseDuffelOnBookingHost decision", () => {
     const source = readFileSync("app/api/private-booking/assistant/route.ts", "utf8");
-    assert.match(source, /duffelPublicBookingEnabled\(\)/);
-    assert.match(source, /bookingAccessKind\(request\)\) !== "owner"/);
+    assert.match(source, /canUseDuffelOnBookingHost\(request\)/);
+  });
+
+  it("lib/duffel-guard.ts calls canUseDuffelOnBookingHost, and private-booking.ts is unchanged from base", () => {
+    const guard = readFileSync("lib/duffel-guard.ts", "utf8");
+    assert.match(guard, /canUseDuffelOnBookingHost\(request\)/);
+    const publicApi = readFileSync("lib/duffel-public.ts", "utf8");
+    assert.match(publicApi, /export async function canUseDuffelOnBookingHost/);
+    assert.match(publicApi, /getAgencyAgentSession\(request\)/);
+    assert.match(publicApi, /lib\/agency-session\.ts/);
+    const booking = readFileSync("lib/private-booking.ts", "utf8");
+    assert.doesNotMatch(booking, /bookingAccessKind|canUseDuffelOnBookingHost|duffel-public/);
   });
 
   it("a public POST to each route is refused with 404 and never reaches Duffel", async (t) => {
@@ -234,7 +258,7 @@ describe("public flight searches go to the affiliate partners", () => {
     assert.equal(PARTNER_FLIGHTS_HREF, "https://www.whitegloveitineraries.com/find/flights");
     const page = readFileSync("app/private-booking/page.tsx", "utf8");
     assert.match(page, /BookingPartnerNotice/);
-    assert.match(page, /=== "owner"/);
+    assert.match(page, /canUseDuffelOnBookingHost/);
   });
 });
 

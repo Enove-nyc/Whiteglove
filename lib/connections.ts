@@ -240,8 +240,8 @@ export const CONNECTIONS: Connection[] = [
   },
   {
     vars: ["WGI_DUFFEL_PUBLIC_BOOKING"],
-    what: "Lets guest passes (and a booking host opened to everyone) use Duffel flight and hotel booking. Off by default.",
-    without: "Duffel stays closed to the public, which is the rule today. Only an admin session, or the owner's own booking password on the booking site, can use it. Public flight searches go to Kayak and Travelpayouts.",
+    what: "Lets a booking host opened to everyone (PRIVATE_BOOKING_PUBLIC) use Duffel without a signed-in session. Off by default.",
+    without: "Duffel on the booking host stays limited to an admin session, the owner's booking password, and guest-pass sessions (those are password-gated, so they are not public). A host opened to anyone with no session is refused. Public flight searches go to Kayak and Travelpayouts.",
     weight: "nicety",
     where: "Leave unset. Set to 1 in Cloudflare only when Avraham says Duffel public booking is going live.",
   },
