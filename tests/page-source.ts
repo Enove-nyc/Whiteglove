@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
  */
 const VIEWS: Record<string, string> = {
   "app/page.tsx": "components/page-views/ItinerariesHomeView.tsx",
+  "app/app/page.tsx": "components/page-views/AppHomeView.tsx",
   "app/about/page.tsx": "components/page-views/AboutView.tsx",
   "app/contact/page.tsx": "components/page-views/ContactView.tsx",
   "app/privacy/page.tsx": "components/page-views/PrivacyView.tsx",
