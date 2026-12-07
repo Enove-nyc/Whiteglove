@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test, { describe } from "node:test";
-import { ADMIN_SECTIONS, activeSection, adminHref, allAdminDestinations, sectionScreens, toAdminPath } from "../lib/admin-nav";
+import { ADMIN_SECTIONS, activeSection, adminHref, adminPathOnly, adminSearchDestinations, allAdminDestinations, sectionCatalog, sectionScreens, toAdminPath } from "../lib/admin-nav";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -47,12 +47,12 @@ describe("the highlight follows you on both hostnames", () => {
   test("a bare path finds its section", () => {
     // This is the one that was broken: every bare path landed on Home.
     assert.equal(activeSection(toAdminPath("/settings")).label, activeSection("/admin/settings").label);
-    assert.notEqual(activeSection(toAdminPath("/settings")).label, "Dashboard");
+    assert.notEqual(activeSection(toAdminPath("/settings")).label, "Home");
   });
 
-  test("the dashboard is Dashboard on both", () => {
-    assert.equal(activeSection(toAdminPath("/")).label, "Dashboard");
-    assert.equal(activeSection("/admin").label, "Dashboard");
+  test("home is Home on both hostnames", () => {
+    assert.equal(activeSection(toAdminPath("/")).label, "Home");
+    assert.equal(activeSection("/admin").label, "Home");
   });
 
   test("every section and child resolves from its bare path too", () => {
@@ -78,7 +78,7 @@ describe("the nav and the middleware agree about what a screen is", () => {
         .map((entry) => entry.name),
     );
     for (const destination of allAdminDestinations()) {
-      const first = destination.href.split("/")[2];
+      const first = adminPathOnly(destination.href).split("/")[2];
       if (!first) continue; // "/admin" itself
       assert.ok(folders.has(first), `${destination.href} has no folder app/admin/${first}`);
     }
@@ -91,20 +91,15 @@ describe("the nav and the middleware agree about what a screen is", () => {
     }
   });
 
-  test("Directory destinations include Bulk imports", () => {
-    const directory = ADMIN_SECTIONS.find((section) => section.href === "/admin/directory");
-    assert.ok(directory, "Directory section is missing");
-    const bulk = directory.children?.find((child) => child.href === "/admin/imports");
-    assert.ok(bulk, "Directory does not list /admin/imports");
+  test("Archive keeps Bulk imports off the sidebar and on the archive page", () => {
+    const bulk = sectionCatalog("/admin/kosher-travel").find((item) => item.href === "/admin/imports");
+    assert.ok(bulk, "Archive catalog does not list /admin/imports");
     assert.match(bulk.label, /bulk imports/i);
-    assert.ok(
+    assert.equal(
       allAdminDestinations().some((destination) => destination.href === "/admin/imports"),
-      "allAdminDestinations() omits /admin/imports",
+      false,
     );
-    assert.ok(
-      sectionScreens("/admin/directory").some((screen) => screen.href === "/admin/imports"),
-      "sectionScreens(Directory) omits /admin/imports",
-    );
+    assert.ok(adminSearchDestinations().some((destination) => destination.href === "/admin/imports"));
   });
 });
 
@@ -137,17 +132,15 @@ function hrefsIn(source: string): Set<string> {
   return found;
 }
 
-function hubListsSection(source: string, sectionHref: string): boolean {
-  return source.includes("AdminSectionScreens") && source.includes(`sectionHref="${sectionHref}"`);
-}
-
 describe("every static admin page is reachable from nav or a hub", () => {
   test("no hidden screens outside nav, settings overview, or documented flow steps", () => {
-    const destinations = new Set(allAdminDestinations().map((d) => d.href));
-    const settingsOverview = hrefsIn(readFileSync(join(process.cwd(), "app", "admin", "settings", "page.tsx"), "utf8"));
+    const destinations = new Set(adminSearchDestinations().map((d) => adminPathOnly(d.href)));
+    const settingsPage = readFileSync(join(process.cwd(), "app", "admin", "settings", "page.tsx"), "utf8");
+    const archivePage = readFileSync(join(process.cwd(), "app", "admin", "kosher-travel", "page.tsx"), "utf8");
     const home = hrefsIn(readFileSync(join(process.cwd(), "app", "admin", "page.tsx"), "utf8"));
-    const directoryHub = readFileSync(join(process.cwd(), "app", "admin", "directory", "page.tsx"), "utf8");
-    const pagesHub = readFileSync(join(process.cwd(), "app", "admin", "pages", "page.tsx"), "utf8");
+    const accounts = hrefsIn(readFileSync(join(process.cwd(), "app", "admin", "accounts", "page.tsx"), "utf8"));
+    assert.match(settingsPage, /catalog/);
+    assert.match(archivePage, /catalog/);
 
     // Flow steps: only useful after the parent screen; parent must link them.
     const flowSteps = new Map<string, { parent: string; parentSource: string }>([
@@ -181,19 +174,12 @@ describe("every static admin page is reachable from nav or a hub", () => {
       if (excluded.has(route)) continue;
       if (onlyRedirects(route)) continue;
 
-      if (destinations.has(route)) continue;
-      if (settingsOverview.has(route) || home.has(route)) continue;
-      if (hubListsSection(directoryHub, "/admin/directory") && sectionScreens("/admin/directory").some((s) => s.href === route)) {
-        continue;
-      }
-      if (hubListsSection(pagesHub, "/admin/pages") && sectionScreens("/admin/pages").some((s) => s.href === route)) {
-        continue;
-      }
+      if (destinations.has(route) || home.has(route) || accounts.has(route)) continue;
 
       const flow = flowSteps.get(route);
       if (flow) {
         assert.ok(
-          destinations.has(flow.parent) || settingsOverview.has(flow.parent) || home.has(flow.parent),
+          destinations.has(flow.parent) || home.has(flow.parent) || accounts.has(flow.parent),
           `${route} parent ${flow.parent} is itself unreachable`,
         );
         assert.ok(
@@ -204,17 +190,13 @@ describe("every static admin page is reachable from nav or a hub", () => {
       }
 
       assert.fail(
-        `${route} is not in allAdminDestinations(), settings overview, home quick links, or a documented flow step`,
+        `${route} is not in the admin menu, the archive or settings catalog, or a documented flow step`,
       );
     }
   });
 
-  test("Directory hub mounts every Directory screen, including Bulk imports", () => {
-    const directoryHub = readFileSync(join(process.cwd(), "app", "admin", "directory", "page.tsx"), "utf8");
-    const screensSource = readFileSync(join(process.cwd(), "components", "AdminSectionScreens.tsx"), "utf8");
-    assert.ok(hubListsSection(directoryHub, "/admin/directory"), "Directory hub does not render AdminSectionScreens");
-    assert.match(screensSource, /sectionScreens/);
-    const hrefs = new Set(sectionScreens("/admin/directory").map((s) => s.href));
+  test("the archive catalog lists the directory and pages screens", () => {
+    const hrefs = new Set(sectionCatalog("/admin/kosher-travel").map((item) => item.href));
     for (const required of [
       "/admin/imports",
       "/admin/imports/needs-review",
@@ -229,32 +211,31 @@ describe("every static admin page is reachable from nav or a hub", () => {
       "/admin/directory/attractions",
       "/admin/directory/stays",
       "/admin/directory/food",
+      "/admin/reports",
+      "/admin/growth",
+      "/admin/pages",
     ]) {
-      assert.ok(hrefs.has(required), `Directory sectionScreens() omits ${required}`);
+      assert.ok(hrefs.has(required), `Archive catalog omits ${required}`);
     }
+    assert.match(readFileSync(join(process.cwd(), "app", "admin", "kosher-travel", "page.tsx"), "utf8"), /catalog/);
   });
 
-  test("Pages hub mounts every Pages screen", () => {
-    const pagesHub = readFileSync(join(process.cwd(), "app", "admin", "pages", "page.tsx"), "utf8");
-    assert.ok(hubListsSection(pagesHub, "/admin/pages"), "Pages hub does not render AdminSectionScreens");
-    const hrefs = new Set(sectionScreens("/admin/pages").map((s) => s.href));
-    for (const required of ["/admin/reports", "/admin/growth"]) {
-      assert.ok(hrefs.has(required), `Pages sectionScreens() omits ${required}`);
-    }
+  test("Settings renders its few links and the screens kept one click further down", () => {
+    const settings = readFileSync(join(process.cwd(), "app", "admin", "settings", "page.tsx"), "utf8");
+    assert.match(settings, /children/);
+    assert.match(settings, /catalog/);
+    assert.match(settings, /View site/);
+    assert.ok(sectionScreens("/admin/settings").length > 0);
+    assert.ok(sectionScreens("/admin/settings").length < 12);
   });
 
-  test("Settings overview links every Settings child", () => {
-    const settingsOverview = hrefsIn(readFileSync(join(process.cwd(), "app", "admin", "settings", "page.tsx"), "utf8"));
-    for (const child of sectionScreens("/admin/settings")) {
-      assert.ok(settingsOverview.has(child.href), `Settings overview does not link ${child.href}`);
-    }
-  });
-
-  test("dashboard manage grid is drawn from ADMIN_SECTIONS", () => {
+  test("home is the four blocks and does not call Duffel", () => {
     const home = readFileSync(join(process.cwd(), "app", "admin", "page.tsx"), "utf8");
-    assert.match(home, /ADMIN_SECTIONS/);
-    assert.match(home, /Everything you can manage/);
-    assert.match(home, /AdminNavLink/);
+    assert.match(home, /Upcoming departures/);
+    assert.match(home, /Today&apos;s reminders/);
+    assert.match(home, /Recent bookings/);
+    assert.doesNotMatch(home, /duffel/i);
+    assert.doesNotMatch(home, /Everything you can manage/);
   });
 
   test("middleware lists every admin folder so the admin host serves it as a bare path", () => {
@@ -270,19 +251,26 @@ describe("every static admin page is reachable from nav or a hub", () => {
     }
   });
 
-  test("left nav keeps screens reachable inside expandable groups", () => {
+  test("a section shows its own links only while it is the current one", () => {
     const shell = readFileSync(join(process.cwd(), "components", "AdminShell.tsx"), "utf8");
-    assert.doesNotMatch(shell, /current && s\.children/);
-    assert.match(shell, /s\.children\.length > 0/);
+    assert.match(shell, /current && item\.children\.length > 0/);
+    assert.doesNotMatch(shell, /ADMIN_SIDES/);
+    assert.doesNotMatch(shell, /Kosher Travel site/);
+    assert.doesNotMatch(shell, /View site/);
   });
 });
 
 
-test("six primary destinations retain specialized screens in their groups", () => {
-  assert.deepEqual(ADMIN_SECTIONS.map(s => s.label), ["Dashboard", "Kosher Travel", "Needs Review", "Pages", "Directory", "Advertisements", "Settings"]);
-  // Two dashboards in one admin (owner, 18 November 2026).
-  assert.deepEqual(ADMIN_SECTIONS.filter((s) => s.side === "itineraries").map((s) => s.label), ["Dashboard", "Advertisements", "Settings"]);
-  assert.deepEqual(ADMIN_SECTIONS.filter((s) => s.side === "kosher").map((s) => s.label), ["Kosher Travel", "Needs Review", "Pages", "Directory"]);
-  for (const href of ["/admin/imports", "/admin/destinations", "/admin/vacation-destinations", "/admin/kevarim", "/admin/directory/businesses"]) assert.equal(activeSection(href).label, "Directory");
-  for (const href of ["/admin/accounts", "/admin/history", "/admin/finances"]) assert.equal(activeSection(href).label, "Settings");
+test("seven menu items, with bookings and clients renamed in the menu", () => {
+  assert.deepEqual(ADMIN_SECTIONS.map((section) => section.label), ["Home", "Bookings", "Clients", "Itineraries", "Agents", "Settings", "Archive"]);
+  assert.equal(activeSection("/admin/flight-itineraries").label, "Itineraries");
+  assert.equal(activeSection("/admin/flight-itineraries", "view=bookings").label, "Bookings");
+  assert.equal(activeSection("/admin/duffel").label, "Bookings");
+  assert.equal(activeSection("/admin/accounts").label, "Clients");
+  assert.equal(activeSection("/admin/messages").label, "Clients");
+  assert.equal(activeSection("/admin/team").label, "Agents");
+  assert.equal(activeSection("/admin/finances").label, "Settings");
+  assert.equal(activeSection("/admin/history").label, "Settings");
+  assert.equal(activeSection("/admin/kevarim").label, "Archive");
+  assert.equal(activeSection("/admin/imports").label, "Archive");
 });

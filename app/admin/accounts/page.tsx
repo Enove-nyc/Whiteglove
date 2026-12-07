@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AdminNavLink from "@/components/AdminNavLink";
 import AccountInvitationsPanel from "@/components/AccountInvitationsPanel";
 import { accountInvitationOwner } from "@/lib/account-invitation-owner";
 import AdminAccountsTable from "@/components/AdminAccountsTable";
@@ -34,7 +35,7 @@ export default async function AdminAccountsPage({ searchParams }: { searchParams
             <PageHeader eyebrow="White Glove admin" title="Customers" />
             <p className="mt-4 max-w-2xl text-sm leading-6 text-stone-600">Find a customer, manage their Regular or Pro plan, and see how many itineraries they have saved.</p>
           </div>
-          <Link href="/admin" className="border border-[var(--gold)] px-4 py-3 text-xs font-bold uppercase tracking-[0.12em] text-[var(--navy)]">Dashboard</Link>
+          <AdminNavLink href="/admin" className="border border-[var(--gold)] px-4 py-3 text-xs font-bold uppercase tracking-[0.12em] text-[var(--navy)]">Home</AdminNavLink>
         </div>
       </header>
 

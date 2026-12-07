@@ -50,16 +50,13 @@ describe("import needs-review queue", () => {
     assert.equal(isOpenReviewStatus("REJECTED"), false);
   });
 
-  it("is reachable from admin nav and the dashboard attention area", () => {
+  it("is reachable from the archive, not the daily home", () => {
     const nav = readFileSync("lib/admin-nav.ts", "utf8");
-    // Linked from the Kosher Travel dashboard now (owner, 18 November 2026).
-    const home = readFileSync("app/admin/kosher-travel/page.tsx", "utf8");
-    const directory = readFileSync("app/admin/directory/page.tsx", "utf8");
+    const archive = readFileSync("app/admin/kosher-travel/page.tsx", "utf8");
     assert.match(nav, /\/admin\/imports\/needs-review/);
     assert.match(nav, /Needs review/);
-    assert.match(home, /\/admin\/imports\/needs-review/);
-    assert.match(directory, /AdminSectionScreens/);
-    assert.match(directory, /sectionHref="\/admin\/directory"/);
+    assert.match(archive, /catalog/);
+    assert.match(readFileSync("app/admin/directory/page.tsx", "utf8"), /AdminSectionScreens/);
   });
 
   it("Directory hub exposes Bulk imports, not only Needs review", () => {

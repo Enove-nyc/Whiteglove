@@ -1,191 +1,226 @@
 import { toCanonicalAdminPath } from "@/lib/admin-host";
 
-// Six primary destinations. Specialized screens remain in their groups and search.
-
 /**
- * The two dashboards inside the one admin (owner, 18 November 2026): the
- * Itineraries one runs the live site — users, messages, money, settings — and
- * the Kosher Travel one holds the closed site's archive — the directory, its
- * pages and the listing review.
+ * The admin menu is seven items. A section lists its own few links only while
+ * you are inside it. Screens that stay reachable by URL, but not from this
+ * menu, live on `catalog` and on the parent page.
  */
-export type AdminSide = "itineraries" | "kosher";
 
-export const ADMIN_SIDES: ReadonlyArray<{ side: AdminSide; label: string; href: string }> = [
-  { side: "itineraries", label: "Itineraries", href: "/admin" },
-  { side: "kosher", label: "Kosher Travel", href: "/admin/kosher-travel" },
-];
-
-export type AdminSection = {
-  /** Which of the two dashboards this section belongs to. */
-  side: AdminSide;
-  /** The nav item's own path. */
+export type AdminLink = {
   href: string;
   label: string;
-  /** A one-line answer to "what is this for". */
   blurb: string;
-  /** Simple inline mark — no icon font, no dependency. */
-  icon: string;
-  /** Screens that belong to this section, shown when you are inside it. */
-  /**
-   * `keywords` on a child are ITS OWN words. They are never inherited from the
-   * section — see allAdminDestinations for what that cost. A child with none
-   * is found by its label, which is usually the whole answer.
-   */
-  children?: Array<{ href: string; label: string; blurb: string; keywords?: string }>;
-  /** Extra words the "go to" search should match. */
   keywords?: string;
+  /** Heading on the parent page. Not a sidebar row. */
+  group?: string;
 };
+
+export type AdminSection = {
+  href: string;
+  label: string;
+  blurb: string;
+  icon: string;
+  keywords?: string;
+  /** Shown in the sidebar only while this section is open. */
+  children?: AdminLink[];
+  /** Kept off the sidebar. The parent page lists them. Search can still find them. */
+  catalog?: AdminLink[];
+};
+
+const SETTINGS_CATALOG: AdminLink[] = [
+  {
+    href: "/admin/travel",
+    label: "Travel providers",
+    blurb: "Who supplies flights, hotels and cars.",
+    keywords: "provider providers routestack stay22 travelpayouts car rental hire partners",
+    group: "Partners",
+  },
+  {
+    href: "/admin/settings/earnings",
+    label: "Earnings",
+    blurb: "Searches, partners and placements.",
+    keywords: "earnings partners placements travel essentials insurance esim transfer tours referral",
+    group: "Partners",
+  },
+  {
+    href: "/admin/settings/travel-gear",
+    label: "Travel gear",
+    blurb: "The Amazon shelf.",
+    keywords: "amazon gear blech hotplate shelf products",
+    group: "Partners",
+  },
+  {
+    href: "/admin/settings/words",
+    label: "Words",
+    blurb: "Headline, contact line and footer.",
+    keywords: "headline contact line footer wording copy",
+    group: "Website text",
+  },
+  {
+    href: "/admin/settings/about",
+    label: "About",
+    blurb: "Optional About page fields.",
+    keywords: "about profile",
+    group: "Website text",
+  },
+  {
+    href: "/admin/settings/limits",
+    label: "Limits",
+    blurb: "Saved itinerary limits.",
+    keywords: "limits trips print",
+    group: "More",
+  },
+  {
+    href: "/admin/settings/plans",
+    label: "Plans",
+    blurb: "Pro availability and terms.",
+    keywords: "plans pro pricing membership",
+    group: "More",
+  },
+  {
+    href: "/admin/settings/growth",
+    label: "Itinerary growth",
+    blurb: "Traffic, templates and customer activity.",
+    keywords: "itinerary growth analytics templates visitors",
+    group: "More",
+  },
+  {
+    href: "/admin/settings/move-files",
+    label: "Move files",
+    blurb: "Copy uploads off the old hosts.",
+    keywords: "move files uploads railway netlify blobs media",
+    group: "More",
+  },
+];
+
+const ARCHIVE_CATALOG: AdminLink[] = [
+  { href: "/admin/imports/needs-review", label: "Needs review", blurb: "One candidate at a time.", keywords: "needs review queue candidate import", group: "Review" },
+  { href: "/admin/imports", label: "Bulk imports", blurb: "Source-backed listing candidates.", keywords: "bulk import batch source", group: "Review" },
+  { href: "/admin/imports/trello", label: "Trello cards", blurb: "Editorial candidates on the board.", keywords: "trello cards editorial", group: "Review" },
+  { href: "/admin/settings/trello", label: "Trello", blurb: "Pictures, listings and reports.", keywords: "trello board pictures listings reports", group: "Review" },
+  { href: "/admin/add", label: "Add", blurb: "A cemetery, a tzadik, or a new page.", keywords: "add entry", group: "Review" },
+  { href: "/admin/pages", label: "Pages", blurb: "Words and pictures on the old site.", keywords: "pages publish draft", group: "Pages" },
+  { href: "/admin/reports", label: "Reports", blurb: "Which empty pages people open.", keywords: "reports empty pages", group: "Pages" },
+  { href: "/admin/growth", label: "Growth", blurb: "Searches, clicks and the old site.", keywords: "growth searches clicks conversion", group: "Pages" },
+  { href: "/admin/updates", label: "Current updates", blurb: "Dated notices on a destination page.", keywords: "updates notices", group: "Pages" },
+  { href: "/admin/seasons", label: "Seasons", blurb: "When the holiday prompts show.", keywords: "seasons pesach sukkos", group: "Pages" },
+  { href: "/admin/inventory", label: "Checklist", blurb: "What is still unfinished.", keywords: "checklist inventory", group: "Pages" },
+  { href: "/admin/data-health", label: "Data health", blurb: "What the listings are missing.", keywords: "data health missing fields", group: "Pages" },
+  { href: "/admin/directory", label: "Directory", blurb: "One list of every entry.", keywords: "directory everything", group: "Directory" },
+  { href: "/admin/kevarim", label: "Tzaddikim", blurb: "Who is buried where.", keywords: "kever kevarim tzadik cemetery", group: "Directory" },
+  { href: "/admin/shomrim", label: "Shomrim", blurb: "Getting into a cemetery.", keywords: "shomer shomrim phone", group: "Directory" },
+  { href: "/admin/destinations", label: "Heritage towns", blurb: "Towns with kevarim in them.", keywords: "heritage towns kevarim", group: "Directory" },
+  { href: "/admin/vacation-destinations", label: "Vacation destinations", blurb: "Holiday destinations.", keywords: "vacation destination holiday", group: "Directory" },
+  { href: "/admin/directory/attractions", label: "Things to do", blurb: "Attractions already listed.", keywords: "attractions things to do", group: "Directory" },
+  { href: "/admin/directory/stays", label: "Where to stay", blurb: "Lodging already listed.", keywords: "stays hotels lodging", group: "Directory" },
+  { href: "/admin/kosher-apartments", label: "Kosher apartments", blurb: "Sites and hosts renting apartments.", keywords: "apartments kosher", group: "Directory" },
+  { href: "/admin/directory/food", label: "Kosher food", blurb: "Food listings.", keywords: "kosher food", group: "Directory" },
+  { href: "/admin/countries", label: "Countries", blurb: "Country notes.", keywords: "countries", group: "Directory" },
+  { href: "/admin/airports", label: "Airports", blurb: "Airports offered to flight search.", keywords: "airports", group: "Directory" },
+  { href: "/admin/planner", label: "Planner", blurb: "How a day is judged full.", keywords: "planner assumptions", group: "Directory" },
+  { href: "/admin/borders", label: "Borders", blurb: "Crossings, hours and notes.", keywords: "borders crossings", group: "Directory" },
+  { href: "/admin/hechsherim", label: "Hechsherim", blurb: "Who certifies a kosher place.", keywords: "hechsher kashrus", group: "Directory" },
+  { href: "/admin/mikvaos", label: "Mikvaos", blurb: "Mikvah listings.", keywords: "mikvah mikvaos", group: "Directory" },
+  { href: "/admin/eruvin", label: "Eruvin", blurb: "Community eruvin.", keywords: "eruv eruvin", group: "Directory" },
+  { href: "/admin/shuls", label: "Shuls", blurb: "Shuls that are not part of a town.", keywords: "shul synagogue", group: "Directory" },
+  { href: "/admin/heritage-cemeteries", label: "Heritage cemeteries", blurb: "Cemetery locator entries.", keywords: "heritage cemeteries", group: "Directory" },
+  { href: "/admin/directory/businesses", label: "Businesses", blurb: "Operators, planners and guides.", keywords: "businesses providers operators", group: "Directory" },
+  { href: "/admin/directory-listings", label: "Listings", blurb: "Drivers and agencies in the store.", keywords: "listings drivers agencies", group: "Directory" },
+  { href: "/admin/recycle", label: "Deleted", blurb: "Put something back.", keywords: "deleted recycle undo", group: "Directory" },
+  { href: "/admin/advertisements", label: "Advertisements", blurb: "Banners and promotions.", keywords: "advertisements ads banners promotions", group: "Promotions" },
+];
 
 export const ADMIN_SECTIONS: AdminSection[] = [
   {
-    side: "itineraries",
     href: "/admin",
-    label: "Dashboard",
-    blurb: "What needs you today.",
+    label: "Home",
+    blurb: "Departures, reminders and bookings.",
     icon: "◆",
-    keywords: "dashboard overview start home",
+    keywords: "home dashboard overview today",
   },
   {
-    side: "kosher",
-    href: "/admin/kosher-travel",
-    label: "Kosher Travel",
-    blurb: "The closed site's archive.",
-    icon: "◎",
-    keywords: "kosher travel archive closed directory listings site",
-  },
-  {
-    side: "kosher",
-    href: "/admin/imports/needs-review",
-    label: "Needs Review",
-    blurb: "One candidate at a time.",
-    icon: "◇",
-    keywords: "queue verify approve reject duplicate import candidate",
-  },
-  {
-    side: "kosher",
-    href: "/admin/pages",
-    label: "Pages",
-    blurb: "Words, pictures and reports.",
-    icon: "▤",
-    keywords: "text copy wording edit heading intro publish draft page inventory content photo picture image upload submission report analytics searches visits demand looking history changed edit undo revision who growth conversion alerts newsletter signup affiliate clicks send email blast update subscribers unsubscribe",
-    children: [
-      { href: "/admin/pages", label: "All pages", blurb: "Every page you can edit." },
-      { href: "/admin/reports", label: "Reports", blurb: "Which empty pages people open." },
-      { href: "/admin/growth", label: "Growth", blurb: "Searches, clicks and conversion." },
-      { href: "/admin/updates", label: "Current updates", blurb: "Dated notices on a destination page." },
-      { href: "/admin/seasons", label: "Seasons", blurb: "When the Yom Tov prompts show." },
-      { href: "/admin/inventory", label: "Checklist", blurb: "What is still unfinished." },
-      { href: "/admin/data-health", label: "Data health", blurb: "What the listings are missing." },
-    ],
-  },
-  {
-    side: "kosher",
-    href: "/admin/directory",
-    label: "Directory",
-    blurb: "Places and listings.",
+    href: "/admin/flight-itineraries?view=bookings",
+    label: "Bookings",
+    blurb: "Booking notes, Duffel and reminders.",
     icon: "▣",
-    keywords: "destination holiday vacation getaway cemetery kever shomer phone accommodation hotel provider listing town city country countries hechsher kashrus kosher supervision teudah mikvah mikvaos shul minyan zmanim border crossing frontier import batch source attribution review candidate duplicate publish queue needs review awaiting verification deleted removed restore undo bin trash airport flight metro planner assumptions driving day add entry attraction things to do stay food",
+    keywords: "bookings duffel reminders check-in follow-up hotel orders",
     children: [
-      { href: "/admin/directory", label: "Everything", blurb: "One list of every entry." },
-      { href: "/admin/add", label: "Add", blurb: "A cemetery, a tzadik, or a new page." },
-      { href: "/admin/kevarim", label: "Tzaddikim", blurb: "Who is buried where.", keywords: "kever kevarim tzadik cemetery beis hachaim" },
-      { href: "/admin/shomrim", label: "Shomrim", blurb: "Getting into a cemetery." },
-      { href: "/admin/destinations", label: "Heritage towns", blurb: "Towns with kevarim in them.", keywords: "town city heritage kever kevarim shomer lizhensk kerestir uman" },
-      { href: "/admin/vacation-destinations", label: "Vacation destinations", blurb: "Where to go on holiday.", keywords: "destination holiday vacation rome venice florence paris dolomites getaway trip beach mountains photos pictures" },
-      { href: "/admin/directory/attractions", label: "Things to do", blurb: "Attractions already listed." },
-      { href: "/admin/directory/stays", label: "Where to stay", blurb: "Lodging already listed.", keywords: "hotel hotels lodging accommodation" },
-      { href: "/admin/kosher-apartments", label: "Kosher apartments", blurb: "Sites and hosts renting kosher apartments." },
-      { href: "/admin/directory/food", label: "Kosher food", blurb: "Food listings on the site." },
-      { href: "/admin/countries", label: "Countries", blurb: "Country notes." },
-      { href: "/admin/airports", label: "Airports", blurb: "Flight search and the planner." },
-      { href: "/admin/planner", label: "Planner", blurb: "How a day is judged packed." },
-      { href: "/admin/imports", label: "Bulk imports", blurb: "Source-backed listing candidates.", keywords: "bulk import batch source pack trello" },
-      { href: "/admin/imports/needs-review", label: "Needs review", blurb: "Candidates awaiting verification." },
-      { href: "/admin/imports/trello", label: "Trello cards", blurb: "Editorial candidates on the board." },
-      { href: "/admin/borders", label: "Borders", blurb: "Crossings, hours and notes." },
-      { href: "/admin/hechsherim", label: "Hechsherim", blurb: "Who certifies each kosher place." },
-      { href: "/admin/mikvaos", label: "Mikvaos", blurb: "Mikvah listings across towns.", keywords: "mikvah mikvaos" },
-      { href: "/admin/eruvin", label: "Eruvin", blurb: "Add community eruvin to the public page." },
-      { href: "/admin/shuls", label: "Shuls", blurb: "Add shuls that belong to no town.", keywords: "shul synagogue minyan" },
-      { href: "/admin/heritage-cemeteries", label: "Heritage cemeteries", blurb: "Add batei hachaim to the locator and map." },
-      { href: "/admin/directory/businesses", label: "Businesses", blurb: "Operators, planners, guides.", keywords: "provider contact business operator guide" },
-      { href: "/admin/directory-listings", label: "Listings", blurb: "Drivers and agencies in the store." },
-      { href: "/admin/recycle", label: "Deleted", blurb: "Put something back." },
+      { href: "/admin/duffel", label: "Duffel", blurb: "Search and book flights. Admin only.", keywords: "duffel flights tickets" },
+      {
+        href: "/admin/flight-itineraries?view=bookings#booking-reminders",
+        label: "Reminders",
+        blurb: "Check-in and follow-up emails.",
+        keywords: "reminders check-in follow-up",
+      },
     ],
   },
   {
-    side: "itineraries",
-    href: "/admin/advertisements",
-    label: "Advertisements",
-    blurb: "Banners and promotions.",
-    icon: "◈",
-    keywords: "ads promotion banner popup sponsor campaign",
+    href: "/admin/accounts",
+    label: "Clients",
+    blurb: "People you plan for, and their messages.",
+    icon: "◎",
+    keywords: "clients customers accounts messages users",
+    children: [
+      { href: "/admin/messages", label: "Messages", blurb: "What people wrote in.", keywords: "messages contact email" },
+    ],
   },
   {
-    side: "itineraries",
+    href: "/admin/flight-itineraries",
+    label: "Itineraries",
+    blurb: "Flight itineraries and the link sent to the client.",
+    icon: "✈",
+    keywords: "itineraries flights share print client link",
+  },
+  {
+    href: "/admin/team",
+    label: "Agents",
+    blurb: "Who else can sign in.",
+    icon: "⚙",
+    keywords: "agents team staff login access",
+  },
+  {
     href: "/admin/settings",
     label: "Settings",
-    blurb: "Access, money and connections.",
+    blurb: "Access, connections, passwords and money.",
     icon: "⚙",
-    keywords: "password lock closed open account admin team finance email maps ai technical advanced referral membership collaboration group voting plus earnings partners travel essentials insurance esim transfer tours words headline footer about profile proof case study limits free account trello board duffel flight ticket search book stays flight itinerary itineraries sell private customer send pdf amazon gear blech hotplate shelf products provider providers routestack stay22 travelpayouts car rental hire compare health sandbox security csp content policy report only block allow load rule",
+    keywords:
+      "settings access passwords connections security money finances audit website words about limits plans growth earnings partners travel essentials insurance esim amazon gear trello move files",
     children: [
-      { href: "/admin/settings", label: "Overview", blurb: "All settings in one place." },
-      { href: "/admin/settings/growth", label: "Itinerary growth", blurb: "Traffic, templates and customer activity.", keywords: "conversion analytics views visitors installs referrals" },
-      { href: "/admin/settings/words", label: "Words", blurb: "Headline, contact line and footer.", keywords: "headline contact line footer wording copy" },
-      { href: "/admin/settings/about", label: "About", blurb: "Optional About page fields." },
-      { href: "/admin/settings/limits", label: "Limits", blurb: "Trip and print limits.", keywords: "trip print limit free" },
-      { href: "/admin/settings/plans", label: "Pro upgrades", blurb: "Manage Pro availability and pricing.", keywords: "plan membership paid subscription" },
-      { href: "/admin/history", label: "Audit log", blurb: "Edits, and how to undo them.", keywords: "history audit change undo revision" },
-      { href: "/admin/team", label: "Team", blurb: "Who else can get in.", keywords: "team staff colleague access" },
-      { href: "/admin/settings/website", label: "Website access", blurb: "Open or close the site.", keywords: "open closed lock site access password" },
-      { href: "/admin/settings/passwords", label: "Passwords", blurb: "Change the codes.", keywords: "password code admin login" },
-      { href: "/admin/settings/security", label: "Security policy", blurb: "The load rule, and what it blocks.", keywords: "csp content policy report only block allow load rule" },
-      { href: "/admin/settings/move-files", label: "Move uploaded files", blurb: "Copy files off the old hosts.", keywords: "netlify railway move migrate media photos uploads blobs" },
-      { href: "/admin/settings/trello", label: "Trello", blurb: "Pictures, listings and reports." },
-      { href: "/admin/accounts", label: "Customers", blurb: "Regular and Pro accounts, itinerary counts.", keywords: "user account customer signed up" },
-      { href: "/admin/accounts/support", label: "Itinerary support", blurb: "Open a customer’s read-only support code." },
-      { href: "/admin/messages", label: "Messages", blurb: "What people wrote from the site." },
-      {
-        href: "/admin/settings/travel-gear",
-        label: "Travel gear",
-        blurb: "The Amazon shelf.",
-        keywords: "amazon gear blech hotplate shelf products",
-      },
-      // TRAVEL ESSENTIALS IS NOT LISTED HERE, and that is the finished half of
-      // a move somebody left half-done. The cards — insurance, eSIM, transfers,
-      // tours — are a section of "What the site earns" now, because two screens
-      // answering "is this site earning, and where" meant whichever one you
-      // opened looked complete on its own. The old address still exists and
-      // redirects to that section, for a bookmark or the admin's own history;
-      // a menu entry pointing at a redirect is a different thing, and it was
-      // still here, sending anybody who used it bouncing.
-      { href: "/admin/travel", label: "Travel providers", blurb: "Who supplies flights, hotels and cars.", keywords: "provider routestack stay22 travelpayouts car rental hire compare partners" },
-      {
-        href: "/admin/settings/earnings",
-        label: "Earnings",
-        blurb: "Searches, partners and placements.",
-        // Travel essentials live here now — insurance, eSIM, transfers, tours —
-        // see the note above about the screen that used to hold them.
-        keywords: "travel essentials insurance esim transfer tours partners placements referral",
-      },
-      { href: "/admin/finances", label: "Finances", blurb: "Money in and out.", keywords: "finance finances payment refund money" },
-      { href: "/admin/settings/connections", label: "Connections", blurb: "Email, maps and the assistant.", keywords: "email integration maps ai" },
-      { href: "/admin/duffel", label: "Duffel", blurb: "Book flights here. Not public." },
-      { href: "/admin/flight-itineraries", label: "Itineraries & bookings", blurb: "Record bookings, share flight itineraries, and schedule reminders." },
+      { href: "/admin/settings/website", label: "Website access", blurb: "Open or close the site.", keywords: "website access lock open closed" },
+      { href: "/admin/settings/passwords", label: "Passwords", blurb: "Change the codes.", keywords: "passwords codes" },
+      { href: "/admin/settings/connections", label: "Connections", blurb: "Email, maps and the assistant.", keywords: "connections email maps assistant" },
+      { href: "/admin/settings/security", label: "Security policy", blurb: "What the load rule blocks.", keywords: "security policy csp" },
+      { href: "/admin/finances", label: "Money", blurb: "Expenses and totals.", keywords: "money finances expenses" },
+      { href: "/admin/history", label: "Audit log", blurb: "Edits, and how to undo them.", keywords: "audit log history undo" },
     ],
+    catalog: SETTINGS_CATALOG,
+  },
+  {
+    href: "/admin/kosher-travel",
+    label: "Archive",
+    blurb: "The closed Kosher Travel catalog.",
+    icon: "▤",
+    keywords: "archive kosher travel directory pages kevarim shuls mikvaos listings",
+    children: [
+      { href: "/admin/imports/needs-review", label: "Needs review", blurb: "One candidate at a time.", keywords: "needs review queue" },
+      { href: "/admin/pages", label: "Pages", blurb: "Words and pictures.", keywords: "pages" },
+      { href: "/admin/directory", label: "Directory", blurb: "Places and listings.", keywords: "directory" },
+    ],
+    catalog: ARCHIVE_CATALOG,
   },
 ];
 
-/** Which of the five you are currently inside. */
+/** Path without a query or hash, for area checks and folder matching. */
+export function adminPathOnly(href: string): string {
+  return href.split("#")[0]?.split("?")[0] || href;
+}
+
 /**
  * The path as this file writes it, whichever hostname you are on.
  *
  * On the admin hostname the bare path IS the screen — admin.…/settings is
  * Settings — so `usePathname()` gives "/settings" while every href in this
- * file reads "/admin/settings". Without this the two never match, and the
- * navigation highlight sits on Home no matter where you are.
- *
- * The same transform the middleware does, in the other direction.
+ * file reads "/admin/settings".
  */
 export function toAdminPath(pathname: string): string {
   return toCanonicalAdminPath(pathname);
@@ -194,144 +229,160 @@ export function toAdminPath(pathname: string): string {
 /**
  * A link, written for the hostname you are on.
  *
- * On the admin hostname the whole point is that `/admin` is not needed, so
- * carrying it in every link undoes that — you sign in at admin.…/ and every
- * click puts you back on admin.…/admin/settings.
- *
- * Which hostname you are on is read off the current path rather than from a
- * variable: if the path you are already on does not start with /admin, you are
- * being served bare paths, so the links should be bare too. That needs nothing
- * configured in the browser and cannot disagree with the middleware.
+ * On the admin hostname `/admin` is not needed. A query or hash stays.
  */
 export function adminHref(href: string, pathname: string): string {
   if (pathname.startsWith("/admin")) return href;
-  return href.replace(/^\/admin/, "") || "/";
+  return href.replace(/^\/admin(?=\/|$|\?|#)/, "") || "/";
 }
 
-/** Which dashboard a screen belongs to. */
-export function sideOf(pathname: string): AdminSide {
-  return activeSection(pathname).side;
+function sectionByLabel(label: string): AdminSection {
+  const found = ADMIN_SECTIONS.find((section) => section.label === label);
+  if (!found) return ADMIN_SECTIONS[0];
+  return found;
 }
 
-export function activeSection(pathname: string): AdminSection {
-  // Longest match first, so /admin/settings/passwords lands on Settings rather
-  // than Home, and /admin alone still lands on Home.
-  const byLength = [...ADMIN_SECTIONS].sort((a, b) => b.href.length - a.href.length);
-  return (
-    byLength.find((s) => s.href !== "/admin" && (pathname === s.href || pathname.startsWith(`${s.href}/`))) ??
-    byLength.find((s) => s.children?.some((c) => pathname === c.href || pathname.startsWith(`${c.href}/`))) ??
-    ADMIN_SECTIONS[0]
-  );
+function pathAndQuery(pathname: string, search = ""): { here: string; query: string } {
+  const withQuery = pathname.includes("?") ? pathname : search ? `${pathname}?${search.replace(/^\?/, "")}` : pathname;
+  const noHash = withQuery.split("#")[0] || withQuery;
+  const [path, query = ""] = noHash.split("?");
+  return { here: path || "/admin", query };
+}
+
+export function activeSection(pathname: string, search = ""): AdminSection {
+  const { here, query } = pathAndQuery(pathname, search);
+  const view = new URLSearchParams(query).get("view");
+
+  if (here === "/admin/duffel" || here.startsWith("/admin/duffel/")) return sectionByLabel("Bookings");
+  if (here === "/admin/flight-itineraries" || here.startsWith("/admin/flight-itineraries/")) {
+    return sectionByLabel(view === "bookings" ? "Bookings" : "Itineraries");
+  }
+
+  let best: { section: AdminSection; length: number } | null = null;
+  for (const section of ADMIN_SECTIONS) {
+    const places = [section.href, ...(section.children ?? []).map((child) => child.href), ...(section.catalog ?? []).map((item) => item.href)];
+    for (const href of places) {
+      const base = adminPathOnly(href);
+      if (base === "/admin") continue;
+      if ((here === base || here.startsWith(`${base}/`)) && (!best || base.length > best.length)) {
+        best = { section, length: base.length };
+      }
+    }
+  }
+  return best?.section ?? ADMIN_SECTIONS[0];
 }
 
 /** Screens inside a section, not including the section’s own front page. */
-export function sectionScreens(sectionHref: string): Array<{ href: string; label: string; blurb: string; keywords?: string }> {
-  const section = ADMIN_SECTIONS.find((item) => item.href === sectionHref);
-  return (section?.children ?? []).filter((child) => child.href !== sectionHref);
+export function sectionScreens(sectionHref: string): AdminLink[] {
+  const section = ADMIN_SECTIONS.find((item) => adminPathOnly(item.href) === adminPathOnly(sectionHref));
+  if (!section?.children) return [];
+  return section.children.filter((child) => child.href !== section.href);
 }
 
-/** Everything the "go to" box can jump to. */
-export function allAdminDestinations(): Array<{ href: string; label: string; blurb: string; section: string; keywords: string }> {
-  const out: Array<{ href: string; label: string; blurb: string; section: string; keywords: string }> = [];
+export function sectionCatalog(sectionHref: string): AdminLink[] {
+  const section = ADMIN_SECTIONS.find((item) => adminPathOnly(item.href) === adminPathOnly(sectionHref));
+  return section?.catalog ?? [];
+}
+
+type Destination = { href: string; label: string; blurb: string; section: string; keywords: string };
+
+function remember(out: Destination[], seen: Set<string>, section: AdminSection, item: { href: string; label: string; blurb: string; keywords?: string }) {
+  if (seen.has(item.href)) return;
+  seen.add(item.href);
+  out.push({
+    href: item.href,
+    label: item.label,
+    blurb: item.blurb,
+    section: section.label,
+    keywords: item.keywords ?? "",
+  });
+}
+
+/** Sidebar destinations only. Hidden screens are not in this list. */
+export function allAdminDestinations(): Destination[] {
+  const out: Destination[] = [];
   const seen = new Set<string>();
   for (const section of ADMIN_SECTIONS) {
     if (!seen.has(section.href)) {
       seen.add(section.href);
-      out.push({ href: section.href, label: section.label, blurb: section.blurb, section: section.label, keywords: section.keywords ?? "" });
+      out.push({
+        href: section.href,
+        label: section.label,
+        blurb: section.blurb,
+        section: section.label,
+        keywords: section.keywords ?? "",
+      });
     }
     for (const child of sectionScreens(section.href)) {
       if (seen.has(child.href)) continue;
       seen.add(child.href);
-      /**
-       * A CHILD DOES NOT INHERIT ITS SECTION'S KEYWORDS, AND USED TO.
-       *
-       * A section's keyword list is the union of what all of its screens are
-       * about — Settings carries ninety words covering Duffel, Trello, eSIM,
-       * Amazon, insurance, voting and the rest. Handing that same list to
-       * every child made all fifteen Settings screens an equally good match
-       * for every one of those words, and equally good means alphabetical:
-       *
-       *   "esim"   → About, Case studies, Collaboration, Connections, Duffel…
-       *   "voting" → About, Case studies, Collaboration, Connections, Duffel…
-       *
-       * The right screen was not in the first eight for either. The owner
-       * searching for a thing got a list of everything except it.
-       *
-       * The blob stays on the SECTION's own row, which is what makes a broad
-       * word find the section. A child is found by its own label and blurb,
-       * which is what the words on it actually say.
-       */
-      out.push({ href: child.href, label: child.label, blurb: child.blurb, section: section.label, keywords: child.keywords ?? "" });
+      out.push({
+        href: child.href,
+        label: child.label,
+        blurb: child.blurb,
+        section: section.label,
+        keywords: child.keywords ?? "",
+      });
     }
   }
   return out;
 }
 
 /**
- * Where you are, as a trail.
+ * Sidebar destinations plus screens kept off the menu.
  *
- * The admin has five sections and about twenty screens, and several of them
- * look alike once you are two clicks in — "Everything", "Towns" and "Kevarim"
- * are all lists of places. A trail says which list you are looking at without
- * having to recognise it.
- *
- * The last crumb is the page itself and carries no link: a link to where you
- * already are is a dead control.
+ * Search uses this. The sidebar does not.
  */
+export function adminSearchDestinations(): Destination[] {
+  const out = allAdminDestinations();
+  const seen = new Set(out.map((item) => item.href));
+  for (const section of ADMIN_SECTIONS) {
+    for (const entry of section.catalog ?? []) {
+      remember(out, seen, section, entry);
+    }
+  }
+  return out;
+}
+
 export type Crumb = { label: string; href?: string };
 
-export function adminBreadcrumbs(pathname: string): Crumb[] {
-  const here = toAdminPath(pathname);
-  const home: Crumb = here === "/admin" ? { label: "Dashboard" } : { label: "Dashboard", href: "/admin" };
+export function adminBreadcrumbs(pathname: string, search = ""): Crumb[] {
+  const canonical = toAdminPath(pathname);
+  const { here } = pathAndQuery(canonical, search);
+  const section = activeSection(canonical, search);
+  const home: Crumb = here === "/admin" ? { label: "Home" } : { label: "Home", href: "/admin" };
   if (here === "/admin") return [home];
 
-  const section = activeSection(here);
-  const child = [...(section.children ?? [])]
-    .filter((c) => here === c.href || here.startsWith(`${c.href}/`))
-    .sort((a, b) => b.href.length - a.href.length)[0];
-
   const trail: Crumb[] = [home];
-  if (section.href !== "/admin") {
-    // The section itself is only a link when it is not where we have ended up.
-    trail.push(section.href === here ? { label: section.label } : { label: section.label, href: section.href });
-  }
-  if (child && child.href !== section.href) {
-    trail.push(child.href === here ? { label: child.label } : { label: child.label, href: child.href });
+  const sectionBase = adminPathOnly(section.href);
+  if (sectionBase !== "/admin") {
+    trail.push(sectionBase === here ? { label: section.label } : { label: section.label, href: section.href });
   }
 
-  // A screen the nav does not list — /admin/settings/passwords, say, when it
-  // is not a child anywhere. Name it from its own path rather than leaving the
-  // trail claiming you are on the section's front page.
+  const places = [...(section.children ?? []), ...(section.catalog ?? [])].map((item) => ({
+    ...item,
+    base: adminPathOnly(item.href),
+  }));
+  const child = places
+    .filter((item) => item.base !== sectionBase && (here === item.base || here.startsWith(`${item.base}/`)))
+    .sort((a, b) => b.base.length - a.base.length)[0];
+
+  if (child) {
+    trail.push(child.base === here ? { label: child.label } : { label: child.label, href: child.href });
+  }
+
   const last = trail[trail.length - 1];
   if (last.href !== undefined || trail.length === 1) {
     const tail = here.split("/").filter(Boolean).pop();
     if (tail && tail !== "admin") {
-      trail.push({ label: tail.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase()) });
+      trail.push({ label: tail.replace(/-/g, " ").replace(/^./, (letter) => letter.toUpperCase()) });
     }
   }
   return trail;
 }
 
-/**
- * The things worth being one click from anywhere.
- *
- * Not everything that can be added — the ones somebody actually reaches for
- * mid-task, when they have just been given a phone number or told about a
- * place. A long menu here would be a second navigation.
- */
-export const ADMIN_QUICK_ADD: Array<{ href: string; label: string }> = [
-  { href: "/admin/add", label: "Add" },
-  { href: "/admin/kevarim", label: "Kever" },
-  { href: "/admin/destinations", label: "Heritage town" },
-  { href: "/admin/shomrim", label: "Shomer" },
-  { href: "/admin/directory/businesses", label: "Business" },
-  { href: "/admin/advertisements", label: "Advert" },
-  { href: "/admin/pages", label: "Page" },
-];
-
-/** The label for a path, for the recently-visited list. */
-export function adminLabelFor(pathname: string): string {
-  const here = toAdminPath(pathname);
-  const crumbs = adminBreadcrumbs(here);
-  return crumbs[crumbs.length - 1]?.label ?? here;
+/** The label for a path. */
+export function adminLabelFor(pathname: string, search = ""): string {
+  const crumbs = adminBreadcrumbs(pathname, search);
+  return crumbs[crumbs.length - 1]?.label ?? pathname;
 }

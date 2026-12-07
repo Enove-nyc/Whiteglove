@@ -10,8 +10,8 @@ const labels = (path: string) => adminBreadcrumbs(path).map((c) => c.label);
 const links = (path: string) => adminBreadcrumbs(path).map((c) => c.href ?? null);
 
 describe("the admin trail", () => {
-  it("is just the dashboard on the dashboard", () => {
-    assert.deepEqual(labels("/admin"), ["Dashboard"]);
+  it("is just Home on the home screen", () => {
+    assert.deepEqual(labels("/admin"), ["Home"]);
   });
 
   it("never links to the page you are already on", () => {
@@ -22,19 +22,19 @@ describe("the admin trail", () => {
     }
   });
 
-  it("names a nested directory catalog, not the hub", () => {
-    assert.deepEqual(labels("/admin/directory/attractions"), ["Dashboard", "Directory", "Things to do"]);
-    assert.deepEqual(labels("/admin/directory/stays"), ["Dashboard", "Directory", "Where to stay"]);
-    assert.deepEqual(labels("/admin/directory/food"), ["Dashboard", "Directory", "Kosher food"]);
+  it("names a nested directory catalog under Archive", () => {
+    assert.deepEqual(labels("/admin/directory/attractions"), ["Home", "Archive", "Things to do"]);
+    assert.deepEqual(labels("/admin/directory/stays"), ["Home", "Archive", "Where to stay"]);
+    assert.deepEqual(labels("/admin/directory/food"), ["Home", "Archive", "Kosher food"]);
   });
 
   it("links every crumb except the last", () => {
-    assert.deepEqual(links("/admin/kevarim"), ["/admin", "/admin/directory", null]);
+    assert.deepEqual(links("/admin/kevarim"), ["/admin", "/admin/kosher-travel", null]);
   });
 
   it("names a screen the nav does not list, rather than pretending you are on the section front page", () => {
     const trail = labels("/admin/settings/passwords");
-    assert.equal(trail[0], "Dashboard");
+    assert.equal(trail[0], "Home");
     assert.equal(trail[trail.length - 1], "Passwords");
     assert.ok(trail.length >= 3);
   });
@@ -43,13 +43,13 @@ describe("the admin trail", () => {
     // Signing in at admin.…/ serves bare paths; the trail has to read them the
     // same way the middleware does.
     assert.deepEqual(labels("/kevarim"), labels("/admin/kevarim"));
-    assert.deepEqual(labels("/"), ["Dashboard"]);
+    assert.deepEqual(labels("/"), ["Home"]);
   });
 });
 
 describe("naming a screen", () => {
   it("gives the screen's own name, not the section's", () => {
     assert.equal(adminLabelFor("/admin/shomrim"), "Shomrim");
-    assert.equal(adminLabelFor("/admin"), "Dashboard");
+    assert.equal(adminLabelFor("/admin"), "Home");
   });
 });

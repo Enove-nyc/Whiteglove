@@ -1,194 +1,66 @@
 import AdminNavLink from "@/components/AdminNavLink";
-import { passwordStorageAvailable } from "@/lib/access-passwords";
-import { teamStorageAvailable } from "@/lib/admin-roles";
-import { getDashboardStats } from "@/lib/site-analytics";
+import { CANONICAL_ORIGIN } from "@/lib/canonical-origin";
+import { ADMIN_SECTIONS } from "@/lib/admin-nav";
 import { PageHeader } from "@/components/ui/PageHeader";
 
 export const dynamic = "force-dynamic";
 
-// Settings is a menu, not a wall. Each card says what it is for in the words
-// the owner would use, and how it stands right now, so you can tell at a glance
-// whether anything needs doing without opening every one.
-
-function Card({ href, title, detail, state }: { href: string; title: string; detail: string; state?: string }) {
+function Card({ href, title, detail }: { href: string; title: string; detail: string }) {
   return (
     <AdminNavLink
       href={href}
-      className="group flex flex-col border border-[var(--gold-light)] bg-[#FAF8F3] p-6 transition hover:border-[var(--gold)] hover:bg-[var(--cream-deep)]"
+      className="group flex flex-col rounded-xl border border-[var(--gold-light)] bg-[#FFFDFC] p-5 transition hover:border-[var(--gold)]"
     >
       <span className="font-[family-name:var(--font-display)] text-2xl leading-tight text-[var(--navy)]">{title}</span>
       <span className="mt-2 text-sm leading-6 text-stone-600">{detail}</span>
-      {state && <span className="mt-3 text-xs font-bold uppercase tracking-[0.12em] text-[var(--gold-ink)]">{state}</span>}
     </AdminNavLink>
   );
 }
 
-export default async function AdminSettingsPage() {
-  const stats = await getDashboardStats();
+export default function AdminSettingsPage() {
+  const section = ADMIN_SECTIONS.find((item) => item.href === "/admin/settings");
+  const children = section?.children ?? [];
+  const catalog = section?.catalog ?? [];
+  const groups = ["Partners", "Website text", "More"];
 
   return (
     <>
       <header>
-        <PageHeader eyebrow="White Glove admin" title="Settings" />
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-stone-600">
-          Access, money, and the services the site depends on.
-        </p>
+        <PageHeader eyebrow="White Glove admin" title="Settings" description="Access, connections, passwords, and money." />
       </header>
 
       <section className="mt-8">
-        <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--navy)]">The website itself</h2>
-        <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          <Card href="/admin/history" title="Audit log" detail="Review changes and restore earlier versions." />
-          <Card
-            href="/admin/settings/words"
-            title="Words"
-            detail="Headline, contact line and footer."
-            state={stats.configured ? undefined : "Needs the private store"}
-          />
-          <Card
-            href="/admin/settings/about"
-            title="About"
-            detail="Optional fields. Blank stays hidden."
-            state={stats.configured ? undefined : "Needs the private store"}
-          />
-          <Card
-            href="/admin/settings/limits"
-            title="Limits"
-            detail="Two saved itineraries per account."
-            state={stats.configured ? undefined : "Needs the private store"}
-          />
-          <Card
-            href="/admin/settings/plans"
-            title="Pro upgrades"
-            detail="Manage Pro availability and pricing."
-            state={stats.configured ? undefined : "Needs the private store"}
-          />
-          <Card
-            href="/admin/settings/earnings"
-            title="Earnings"
-            detail="Partners, extras and destination placements."
-            state={stats.configured ? undefined : "Needs the private store"}
-          />
-          <Card
-            href="/admin/travel"
-            title="Travel providers"
-            detail="Who supplies flights, hotels and cars — and who sees them."
-          />
-          {/* The cards live inside "What the site earns" — see lib/admin-nav.ts.
-              Pointed straight at the section rather than at the old address,
-              which only redirects there. */}
-          <Card
-            href="/admin/settings/earnings#travel-essentials"
-            title="Travel Essentials"
-            detail="Insurance, eSIM, transfers and tours."
-            state={stats.configured ? undefined : "Needs the private store"}
-          />
-          <Card
-            href="/admin/settings/travel-gear"
-            title="Travel gear"
-            detail="The Amazon shelf."
-            state={stats.configured ? undefined : "Needs the private store"}
-          />
-        </div>
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {children.map((item) => (
+            <li key={item.href}>
+              <Card href={item.href} title={item.label} detail={item.blurb} />
+            </li>
+          ))}
+        </ul>
       </section>
 
-      <section className="mt-8">
-        <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--navy)]">Growth programmes</h2>
-        <p className="mt-1 max-w-2xl text-sm leading-6 text-stone-600">
-          Off until you turn them on.
-        </p>
-        <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          <Card
-            href="/admin/alerts"
-            title="Alerts"
-            detail="Destination and seasonal signups."
-            state={stats.configured ? undefined : "Needs the private store"}
-          />
-          <Card
-            href="/admin/growth"
-            title="Growth"
-            detail="Searches, empty results and clicks."
-            state={stats.configured ? "Open the dashboard" : "Needs the private store"}
-          />
-        </div>
-      </section>
+      {groups.map((group) => {
+        const items = catalog.filter((item) => item.group === group);
+        if (items.length === 0) return null;
+        return (
+          <section key={group} className="mt-10">
+            <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--navy)]">{group}</h2>
+            <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {items.map((item) => (
+                <li key={item.href}>
+                  <Card href={item.href} title={item.label} detail={item.blurb} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
 
-      <section className="mt-8">
-        <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--navy)]">Access</h2>
-        <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          <Card
-            href="/admin/settings/website"
-            title="Website access"
-            detail="Open the website to everyone, close it, or close only certain parts."
-            state={stats.siteLocked ? "Closed to the public" : "Open to everyone"}
-          />
-          <Card
-            href="/admin/team"
-            title="Team"
-            detail="Who else can get in."
-            state={teamStorageAvailable() ? undefined : "Needs the private store"}
-          />
-          <Card
-            href="/admin/settings/passwords"
-            title="Passwords"
-            detail="Change the code for the admin area and the code visitors use when the site is closed."
-            state={passwordStorageAvailable() ? undefined : "Set in the host for now"}
-          />
-          <Card
-            href="/admin/settings/security"
-            title="Security policy"
-            detail="The rule that says which outside services a page may load — maps, the booking search, the card form. Enforcing, and reporting anything it blocks."
-            state="On"
-          />
-          <Card
-            href="/admin/settings/move-files"
-            title="Move uploaded files"
-            detail="Copy photos, documents, voice notes and videos from the two old Railway hosts into this site's file store. Once, after the move."
-          />
-          <Card
-            href="/admin/settings/trello"
-            title="Trello"
-            detail="Pictures, listings and reports."
-            state={stats.configured ? undefined : "Needs the private store"}
-          />
-          <Card href="/admin/settings/growth" title="Itinerary growth" detail="Traffic, template use and customer activity." />
-          <Card href="/admin/accounts" title="Customers" detail="Regular and Pro accounts, itinerary counts." />
-          <Card href="/admin/accounts/support" title="Itinerary support" detail="Open a customer’s one-time support code." />
-          <Card href="/admin/messages" title="Messages" detail="What people wrote from the site." />
-        </div>
-      </section>
-
-      <section className="mt-10">
-        <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--navy)]">The business</h2>
-        <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          <Card href="/admin/finances" title="Finances" detail="Money in and out, and what each trip cost." />
-        </div>
-      </section>
-
-      <section className="mt-10">
-        <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--navy)]">Advanced</h2>
-        <p className="mt-1 max-w-2xl text-sm leading-6 text-stone-600">
-          Email, maps and the assistant.
-        </p>
-        <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          <Card
-            href="/admin/settings/connections"
-            title="Connections"
-            detail="Whether email, driving times and the travel assistant are actually working."
-            state={stats.configured ? undefined : "Private store not connected"}
-          />
-          <Card
-            href="/admin/duffel"
-            title="Duffel"
-            detail="Search and book flights in the admin. Not on the public site."
-          />
-          <Card
-            href="/admin/flight-itineraries"
-            title="Flight itineraries"
-            detail="Write up flights you sell privately as one page to send a customer."
-          />
-        </div>
-      </section>
+      <p className="mt-10 text-sm text-stone-500">
+        <a href={CANONICAL_ORIGIN} className="underline decoration-[var(--gold)] underline-offset-4">
+          View site
+        </a>
+      </p>
     </>
   );
 }

@@ -5,7 +5,7 @@
  * with admin edit links. NEEDS_REVIEW pack rows are read (never rewritten).
  */
 
-import { allAdminDestinations } from "@/lib/admin-nav";
+import { adminSearchDestinations } from "@/lib/admin-nav";
 import { listStagedCandidatesForAdminSearch } from "@/lib/content-imports";
 import { listSourcePackSearchRows } from "@/lib/import-review-queue";
 import { loadImportPacks } from "@/lib/import-packs";
@@ -85,7 +85,7 @@ export async function buildAdminSearchIndex(): Promise<AdminSearchDocument[]> {
 }
 
 function pushScreens(docs: AdminSearchDocument[]) {
-  for (const dest of allAdminDestinations()) {
+  for (const dest of adminSearchDestinations()) {
     docs.push(
       finalize({
         id: `screen:${dest.href}:${dest.label}`,
