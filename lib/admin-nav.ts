@@ -94,6 +94,7 @@ const SETTINGS_CATALOG: AdminLink[] = [
 ];
 
 const ARCHIVE_CATALOG: AdminLink[] = [
+  ...SETTINGS_CATALOG,
   { href: "/admin/imports/needs-review", label: "Needs review", blurb: "One candidate at a time.", keywords: "needs review queue candidate import", group: "Review" },
   { href: "/admin/imports", label: "Bulk imports", blurb: "Source-backed listing candidates.", keywords: "bulk import batch source", group: "Review" },
   { href: "/admin/imports/trello", label: "Trello cards", blurb: "Editorial candidates on the board.", keywords: "trello cards editorial", group: "Review" },
@@ -193,7 +194,6 @@ export const ADMIN_SECTIONS: AdminSection[] = [
       { href: "/admin/finances", label: "Money", blurb: "Expenses and totals.", keywords: "money finances expenses" },
       { href: "/admin/history", label: "Audit log", blurb: "Edits, and how to undo them.", keywords: "audit log history undo" },
     ],
-    catalog: SETTINGS_CATALOG,
   },
   {
     href: "/admin/kosher-travel",

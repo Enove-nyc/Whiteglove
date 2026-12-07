@@ -7,7 +7,7 @@ import { KOSHER_SITE_PREFIX } from "@/lib/kosher-site-archive";
 
 export const dynamic = "force-dynamic";
 
-const GROUPS = ["Review", "Pages", "Directory", "Promotions"];
+const GROUPS = ["Review", "Pages", "Directory", "Promotions", "Partners", "Website text", "More"];
 
 /**
  * The closed Kosher Travel catalog, one door. The routes and the data stay.

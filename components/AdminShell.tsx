@@ -4,22 +4,17 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import AdminSearch from "@/components/AdminSearch";
-import AdminTrail from "@/components/AdminTrail";
 import { ADMIN_SECTIONS, activeSection, adminHref, adminPathOnly, toAdminPath } from "@/lib/admin-nav";
 import { type AdminArea, canOpen } from "@/lib/admin-permissions";
 
 /**
- * The frame every admin screen sits in.
- *
- * Seven items down the left. A section shows its own few links only while
- * you are inside it. Area gates still decide what a person may open; this
- * only hides a door that would refuse them.
+ * One header. The seven items are the menu. A section's own links show in
+ * that same header only while you are inside it.
  */
 export default function AdminShell({ areas = null, children }: { areas?: AdminArea[] | null; children: React.ReactNode }) {
   const pathname = usePathname();
   const [navOpen, setNavOpen] = useState(false);
   const here = adminPathOnly(toAdminPath(pathname));
-  const to = (href: string) => adminHref(href, pathname);
 
   if (here === "/admin/login") return <>{children}</>;
 
@@ -36,7 +31,7 @@ export default function AdminShell({ areas = null, children }: { areas?: AdminAr
         className="sticky top-0 z-30 border-b border-[var(--gold-light)] bg-[#FAF8F3]"
         style={{ paddingTop: "env(safe-area-inset-top)" }}
       >
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:px-6">
           <button
             type="button"
             onClick={() => setNavOpen((open) => !open)}
@@ -46,44 +41,30 @@ export default function AdminShell({ areas = null, children }: { areas?: AdminAr
           >
             {navOpen ? "Close" : "Menu"}
           </button>
-
-          <Link href={to("/admin")} className="inline-flex min-h-11 items-center text-xs font-bold uppercase tracking-[0.18em] text-[var(--navy)]">
+          <Link href={adminHref("/admin", pathname)} className="inline-flex min-h-11 items-center text-xs font-bold uppercase tracking-[0.18em] text-[var(--navy)]">
             White Glove
           </Link>
-          <span aria-hidden="true" className="hidden text-[var(--gold-light)] sm:inline">
-            /
-          </span>
-          <Suspense fallback={<span className="hidden text-xs font-bold uppercase tracking-[0.14em] text-[var(--gold-ink)] sm:inline">Home</span>}>
-            <SectionCrumb pathname={pathname} />
+          <Suspense fallback={null}>
+            <AdminMenuSearch
+              areas={areas}
+              pathname={pathname}
+              open={navOpen}
+              onNavigate={() => setNavOpen(false)}
+            />
           </Suspense>
           <AdminSearch areas={areas} pathname={pathname} />
         </div>
       </header>
 
-      <Suspense fallback={null}>
-        <AdminTrail areas={areas} />
-      </Suspense>
-
-      <div className="mx-auto flex w-full max-w-6xl flex-1 gap-8 px-4 py-6 sm:px-6">
-        <aside
-          id="admin-nav"
-          className={`${navOpen ? "block" : "hidden"} w-full shrink-0 lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-6rem)] lg:w-52 lg:overflow-y-auto`}
-        >
-          <Suspense fallback={<AdminMenu areas={areas} pathname={pathname} search="" onNavigate={() => setNavOpen(false)} />}>
-            <AdminMenuSearch areas={areas} pathname={pathname} onNavigate={() => setNavOpen(false)} />
-          </Suspense>
-        </aside>
-
-        <main id="admin-main" className={`min-w-0 flex-1 ${navOpen ? "hidden lg:block" : "block"}`}>
-          {children}
-        </main>
-      </div>
+      <main id="admin-main" className={`mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 ${navOpen ? "hidden lg:block" : "block"}`}>
+        {children}
+      </main>
 
       <footer
         className="mt-auto border-t border-[var(--gold-light)] bg-[#FAF8F3]"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
-        <div className="mx-auto flex w-full max-w-6xl items-center px-4 py-4 text-xs sm:px-6">
+        <div className="mx-auto flex w-full max-w-7xl items-center px-4 py-4 text-xs sm:px-6">
           <span className="font-semibold uppercase tracking-[0.12em] text-[var(--gold-ink)]">White Glove admin</span>
         </div>
       </footer>
@@ -91,35 +72,32 @@ export default function AdminShell({ areas = null, children }: { areas?: AdminAr
   );
 }
 
-function SectionCrumb({ pathname }: { pathname: string }) {
-  const search = useSearchParams();
-  const here = adminPathOnly(toAdminPath(pathname));
-  const section = activeSection(here, search.toString());
-  return <span className="hidden text-xs font-bold uppercase tracking-[0.14em] text-[var(--gold-ink)] sm:inline">{section.label}</span>;
-}
-
 function AdminMenuSearch({
   areas,
   pathname,
+  open,
   onNavigate,
 }: {
   areas: AdminArea[] | null;
   pathname: string;
+  open: boolean;
   onNavigate: () => void;
 }) {
   const search = useSearchParams();
-  return <AdminMenu areas={areas} pathname={pathname} search={search.toString()} onNavigate={onNavigate} />;
+  return <AdminMenu areas={areas} pathname={pathname} search={search.toString()} open={open} onNavigate={onNavigate} />;
 }
 
 function AdminMenu({
   areas,
   pathname,
   search,
+  open,
   onNavigate,
 }: {
   areas: AdminArea[] | null;
   pathname: string;
   search: string;
+  open: boolean;
   onNavigate: () => void;
 }) {
   const here = adminPathOnly(toAdminPath(pathname));
@@ -131,49 +109,47 @@ function AdminMenu({
     if (!own && children.length === 0) return null;
     return { ...item, target: own ? item.href : children[0].href, children };
   }).filter((item) => item !== null);
+  const current = sections.find((item) => item.label === section.label);
 
   return (
-    <nav aria-label="Admin" className="space-y-1">
+    <nav id="admin-nav" aria-label="Admin" className={`${open ? "flex" : "hidden"} w-full flex-col gap-1 lg:flex lg:w-auto lg:flex-row lg:items-center`}>
       {sections.map((item) => {
-        const current = item.label === section.label;
+        const active = item.label === section.label;
         return (
-          <div key={item.label}>
-            <Link
-              href={to(item.target)}
-              onClick={onNavigate}
-              aria-current={current ? "page" : undefined}
-              className={`block rounded-md px-3 py-2.5 text-sm font-semibold transition ${
-                current ? "bg-[var(--navy)] text-white" : "text-[var(--navy)] hover:bg-[var(--cream-deep)]"
-              }`}
-            >
-              {item.label}
-            </Link>
-            {current && item.children.length > 0 && (
-              <ul className="mb-2 ml-3 mt-1 space-y-0.5 border-l border-[var(--gold-light)] pl-3">
-                {item.children.map((child) => {
-                  const currentChild = isCurrentChild(child.href, here, search);
-                  return (
-                    <li key={child.href}>
-                      <Link
-                        href={to(child.href)}
-                        onClick={onNavigate}
-                        aria-current={currentChild ? "page" : undefined}
-                        className={`block rounded px-2 py-1.5 text-sm transition ${
-                          currentChild
-                            ? "font-semibold text-[var(--navy)] underline decoration-[var(--gold)] underline-offset-4"
-                            : "text-stone-600 hover:text-[var(--navy)]"
-                        }`}
-                      >
-                        {child.label}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
+          <Link
+            key={item.label}
+            href={to(item.target)}
+            onClick={onNavigate}
+            aria-current={active ? "page" : undefined}
+            className={`inline-flex min-h-11 items-center rounded-md px-3 text-sm font-semibold transition ${
+              active ? "bg-[var(--navy)] text-white" : "text-[var(--navy)] hover:bg-[var(--cream-deep)]"
+            }`}
+          >
+            {item.label}
+          </Link>
         );
       })}
+      {current && current.children.length > 0 && (
+        <ul className="flex flex-col gap-1 border-t border-[var(--gold-light)] pt-1 lg:ml-1 lg:flex-row lg:border-l lg:border-t-0 lg:pl-2 lg:pt-0">
+          {current.children.map((child) => {
+            const currentChild = isCurrentChild(child.href, here, search);
+            return (
+              <li key={child.href}>
+                <Link
+                  href={to(child.href)}
+                  onClick={onNavigate}
+                  aria-current={currentChild ? "page" : undefined}
+                  className={`inline-flex min-h-11 items-center rounded px-2 text-sm ${
+                    currentChild ? "font-semibold text-[var(--navy)] underline decoration-[var(--gold)] underline-offset-4" : "text-stone-600 hover:text-[var(--navy)]"
+                  }`}
+                >
+                  {child.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </nav>
   );
 }

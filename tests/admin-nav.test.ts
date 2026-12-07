@@ -139,7 +139,7 @@ describe("every static admin page is reachable from nav or a hub", () => {
     const archivePage = readFileSync(join(process.cwd(), "app", "admin", "kosher-travel", "page.tsx"), "utf8");
     const home = hrefsIn(readFileSync(join(process.cwd(), "app", "admin", "page.tsx"), "utf8"));
     const accounts = hrefsIn(readFileSync(join(process.cwd(), "app", "admin", "accounts", "page.tsx"), "utf8"));
-    assert.match(settingsPage, /catalog/);
+    assert.doesNotMatch(settingsPage, /Partners|Website text|Travel gear|Move files/);
     assert.match(archivePage, /catalog/);
 
     // Flow steps: only useful after the parent screen; parent must link them.
@@ -220,13 +220,18 @@ describe("every static admin page is reachable from nav or a hub", () => {
     assert.match(readFileSync(join(process.cwd(), "app", "admin", "kosher-travel", "page.tsx"), "utf8"), /catalog/);
   });
 
-  test("Settings renders its few links and the screens kept one click further down", () => {
+  test("Settings keeps its own links and View site, and the hidden screens live in Archive", () => {
     const settings = readFileSync(join(process.cwd(), "app", "admin", "settings", "page.tsx"), "utf8");
     assert.match(settings, /children/);
-    assert.match(settings, /catalog/);
     assert.match(settings, /View site/);
+    assert.doesNotMatch(settings, /catalog/);
+    assert.equal(sectionCatalog("/admin/settings").length, 0);
     assert.ok(sectionScreens("/admin/settings").length > 0);
     assert.ok(sectionScreens("/admin/settings").length < 12);
+    const archive = new Set(sectionCatalog("/admin/kosher-travel").map((item) => item.href));
+    for (const href of ["/admin/settings/words", "/admin/settings/about", "/admin/travel", "/admin/settings/limits", "/admin/settings/plans", "/admin/settings/move-files"]) {
+      assert.ok(archive.has(href), `${href} is not on Archive`);
+    }
   });
 
   test("home is the four blocks and does not call Duffel", () => {
@@ -253,7 +258,9 @@ describe("every static admin page is reachable from nav or a hub", () => {
 
   test("a section shows its own links only while it is the current one", () => {
     const shell = readFileSync(join(process.cwd(), "components", "AdminShell.tsx"), "utf8");
-    assert.match(shell, /current && item\.children\.length > 0/);
+    assert.match(shell, /current && current\.children\.length > 0/);
+    assert.equal((shell.match(/<header/g) ?? []).length, 1);
+    assert.doesNotMatch(shell, /AdminTrail/);
     assert.doesNotMatch(shell, /ADMIN_SIDES/);
     assert.doesNotMatch(shell, /Kosher Travel site/);
     assert.doesNotMatch(shell, /View site/);
