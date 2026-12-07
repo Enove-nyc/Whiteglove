@@ -239,6 +239,13 @@ export const CONNECTIONS: Connection[] = [
     where: "Set only on a preview version, with wrangler versions upload --var. Never on production.",
   },
   {
+    vars: ["WGI_DUFFEL_PUBLIC_BOOKING"],
+    what: "Lets guest passes (and a booking host opened to everyone) use Duffel flight and hotel booking. Off by default.",
+    without: "Duffel stays closed to the public, which is the rule today. Only an admin session, or the owner's own booking password on the booking site, can use it. Public flight searches go to Kayak and Travelpayouts.",
+    weight: "nicety",
+    where: "Leave unset. Set to 1 in Cloudflare only when Avraham says Duffel public booking is going live.",
+  },
+  {
     vars: ["DUFFEL_ASSISTANT_LIVE"],
     what: "Turns on Duffel's Assistant on the booking confirmation page with a live token.",
     without: "With a live token the Assistant stays off; with a test token it is on.",
