@@ -33,7 +33,7 @@ export default function AppCodeEntry() {
         autoCapitalize="none"
         spellCheck={false}
         placeholder="Paste your invitation link or trip code"
-        className="min-h-[52px] w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-[#15204A] outline-none focus:border-[#15204A]"
+        className="min-h-[52px] w-full rounded-xl border border-slate-300 bg-[#FFFDFC] px-3 text-base text-[#15204A] outline-none focus:border-[#15204A]"
       />
       <button
         type="submit"

@@ -14,7 +14,7 @@ export const metadata = pageMetadata({
 
 export default function AndroidBetaPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-[#faf9f6] text-[#15204A]">
+    <div className="flex min-h-screen flex-col bg-[#F7F4EE] text-[#15204A]">
       <Navbar brand="itineraries" />
       <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-14 sm:px-8 sm:py-20">
         <h1 className="font-[family-name:var(--font-display)] text-4xl font-semibold leading-tight sm:text-5xl">Try the Android beta</h1>

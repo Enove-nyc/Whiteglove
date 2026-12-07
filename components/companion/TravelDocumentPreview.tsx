@@ -48,8 +48,8 @@ function PdfPage({ blob, pageNumber, zoomed, onPages }: { blob: Blob; pageNumber
   }, [blob, pageNumber, onPages, zoomed]);
   return <div className="flex min-h-0 flex-1 flex-col items-center gap-3 overflow-auto bg-stone-200 p-4">
     {loading ? <p role="status" className="text-sm">Opening your document…</p> : null}
-    {error ? <p role="alert" className="rounded-xl bg-white p-4 text-sm text-red-800">{error}</p> : null}
-    <canvas ref={canvas} aria-label={`Document page ${pageNumber}`} className={zoomed ? "self-start max-w-none bg-white shadow" : "max-w-full bg-white shadow"} />
+    {error ? <p role="alert" className="rounded-xl bg-[#FFFDFC] p-4 text-sm text-red-800">{error}</p> : null}
+    <canvas ref={canvas} aria-label={`Document page ${pageNumber}`} className={zoomed ? "self-start max-w-none bg-[#FFFDFC] shadow" : "max-w-full bg-[#FFFDFC] shadow"} />
   </div>;
 }
 
@@ -67,9 +67,9 @@ export default function TravelDocumentPreview({ document, onClose }: { document:
     void Promise.resolve().then(() => { if (active) { objectUrl = URL.createObjectURL(document.blob); setUrl(objectUrl); } });
     return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); element?.close(); };
   }, [document.blob]);
-  return <dialog aria-label={document.name} ref={dialog} onCancel={onClose} className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none border-0 bg-[#FAF8F3] p-0 text-[#15204A] backdrop:bg-black/70">
+  return <dialog aria-label={document.name} ref={dialog} onCancel={onClose} className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none border-0 bg-[#F7F4EE] p-0 text-[#15204A] backdrop:bg-black/70">
     <div className="flex h-full flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-stone-200 bg-white px-4 py-2"><h2 className="min-w-0 truncate text-sm font-semibold">{document.name}</h2><button type="button" autoFocus onClick={onClose} className="min-h-11 shrink-0 rounded-xl px-4 font-semibold">Close document</button></header>
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-stone-200 bg-[#FFFDFC] px-4 py-2"><h2 className="min-w-0 truncate text-sm font-semibold">{document.name}</h2><button type="button" autoFocus onClick={onClose} className="min-h-11 shrink-0 rounded-xl px-4 font-semibold">Close document</button></header>
       {document.blob.type === "application/pdf" ? (
         <PdfPage blob={document.blob} pageNumber={page} zoomed={zoomed} onPages={setPages} />
       ) : (
@@ -81,7 +81,7 @@ export default function TravelDocumentPreview({ document, onClose }: { document:
           )}
         </div>
       )}
-      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-stone-200 bg-white px-4 py-2">
+      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-stone-200 bg-[#FFFDFC] px-4 py-2">
         {document.blob.type === "application/pdf" ? <div className="flex items-center gap-3"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className="min-h-11 px-2 text-sm disabled:opacity-40">Previous</button><span className="text-xs">Page {page} of {pages}</span><button type="button" disabled={page >= pages} onClick={() => setPage((value) => value + 1)} className="min-h-11 px-2 text-sm disabled:opacity-40">Next</button></div> : <span className="text-xs">Original image</span>}
         <button type="button" aria-pressed={zoomed} onClick={() => setZoomed((value) => !value)} className="min-h-11 px-2 text-sm font-semibold underline">{zoomed ? "Fit to screen" : "View larger"}</button>
         {url ? <a href={url} download={document.name} className="inline-flex min-h-11 items-center px-2 text-sm font-semibold underline">Save a copy</a> : null}

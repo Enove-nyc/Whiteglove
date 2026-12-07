@@ -118,14 +118,14 @@ export default function PersonalTravelWallet({ tripKey }: { tripKey: string }) {
     catch { setError("The file could not be removed. Please try again."); }
     finally { setBusy(false); }
   }
-  return <section aria-labelledby={`${inputId}-heading`} className="rounded-2xl border border-stone-200 bg-white p-4 text-[#15204A]">
+  return <section aria-labelledby={`${inputId}-heading`} className="rounded-2xl border border-stone-200 bg-[#FFFDFC] p-4 text-[#15204A]">
     <div className="flex flex-wrap items-center justify-between gap-2"><h2 id={`${inputId}-heading`} className="text-lg font-semibold">Your personal wallet</h2>{!sample && <button type="button" disabled={busy || syncing || !ready} onClick={() => { setSyncing(true); setReload((value) => value + 1); }} className="min-h-11 text-sm font-semibold underline">Refresh</button>}</div>
     <p className="mt-2 text-sm leading-6 text-stone-600">{mode === "account"
       ? "Boarding passes, confirmations and tickets. Private to you. Files are kept offline on this device and can sync to your account."
       : "Boarding passes, confirmations and tickets. Private to you, kept on this device."}</p>
     {mode === "signed-out" ? <p className="mt-2 text-sm leading-6 text-stone-600"><a href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/app" : window.location.pathname)}`} className="font-semibold underline underline-offset-4">Log in</a> to save them to your account.</p> : null}
     <label htmlFor={`${inputId}-kind`} className="mt-4 block text-sm font-semibold">Document type</label>
-    <select id={`${inputId}-kind`} value={kind} onChange={(event) => setKind(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-stone-300 bg-white px-3">
+    <select id={`${inputId}-kind`} value={kind} onChange={(event) => setKind(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-stone-300 bg-[#FFFDFC] px-3">
       {["Boarding pass", "Hotel confirmation", "Entry ticket", "Other travel document"].map((label) => <option key={label}>{label}</option>)}
     </select>
     <label htmlFor={inputId} className="mt-3 block text-sm font-semibold">Add a PDF or photo · up to 15 MB</label>
