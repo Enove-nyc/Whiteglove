@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, it } from "node:test";
 import { COMPANION_DEMO_TRIP } from "@/data/companion-demo";
 import { SAMPLE_ITINERARY, SAMPLE_NOTICE, WHAT_IS_IN_IT } from "@/data/sample-itinerary";
+import { SAMPLE_ITINERARIES } from "@/data/sample-itineraries";
+import { DEFAULT_SETTINGS } from "@/lib/seed-data";
+import { isObsoleteWording, wordsFor } from "@/lib/site-words";
 
 /**
  * NOTHING THIS DOMAIN SHOWS MAY READ AS A KOSHER OR JEWISH PRODUCT.
@@ -96,5 +99,62 @@ describe("the client app demo is a neutral trip", () => {
     assert.ok((COMPANION_DEMO_TRIP.messages?.length ?? 0) >= 2, "the demo lost its chat");
     assert.ok(COMPANION_DEMO_TRIP.guideSections.length >= 2, "the demo lost its guide");
     assert.ok(COMPANION_DEMO_TRIP.prefs.length >= 4);
+  });
+});
+
+/** Extra terms that showed up in leftover sample marketing, not in the model. */
+const SAMPLE_FORBIDDEN =
+  /\b(kosher|kashrus|kashrut|hechsher|hechsherim|teudah|cholov|glatt|jewish|shabbos|shabbat|shul|shuls|minyan|minyanim|mikvah|mikvaos|kever|kevarim|tzadik|tzaddik|beis hachaim|batei hachaim|synagogue|menorah|candle-lighting|erev|ghetto|tefillos|yaakov)\b/i;
+
+describe("the public itinerary templates are neutral trips", () => {
+  it("says nothing brand-specific in any published sample", () => {
+    const guilty = strings(SAMPLE_ITINERARIES).filter((line) => SAMPLE_FORBIDDEN.test(line));
+    assert.deepEqual(guilty, [], "a public sample itinerary still carries kosher or Jewish-specific content");
+  });
+
+  it("still offers a full set of real city trips", () => {
+    assert.ok(SAMPLE_ITINERARIES.length >= 6, "the template list shrank");
+    for (const sample of SAMPLE_ITINERARIES) {
+      assert.ok(sample.itinerary.activities.length >= 3, `${sample.slug} lost its days`);
+      assert.ok(sample.itinerary.lodging.length >= 1, `${sample.slug} has no stay`);
+    }
+  });
+});
+
+describe("the sample wallet documents are neutral", () => {
+  const samplesDir = "public/samples";
+  const files = readdirSync(samplesDir).filter((name) => name.endsWith(".svg"));
+
+  it("ships the boarding pass, hotel confirmation and tickets", () => {
+    assert.ok(files.includes("boarding-pass.svg"));
+    assert.ok(files.includes("hotel-confirmation.svg"));
+    assert.ok(files.includes("lake-como-boarding-pass.svg"));
+  });
+
+  it("says nothing brand-specific in any sample document", () => {
+    const guilty: string[] = [];
+    for (const name of files) {
+      const text = readFileSync(`${samplesDir}/${name}`, "utf8");
+      if (SAMPLE_FORBIDDEN.test(text)) guilty.push(name);
+    }
+    assert.deepEqual(guilty, [], "a public sample document still carries kosher or Jewish-specific content");
+  });
+});
+
+describe("the kosher SiteSetting seed cannot appear on the itineraries brand", () => {
+  it("is still the kosher directory's default, not deleted", () => {
+    assert.match(DEFAULT_SETTINGS.heroSubtitle, /tefillos|minyanim|mikvaos|kosher food/);
+    assert.match(DEFAULT_SETTINGS.searchPlaceholder, /tzaddik/);
+  });
+
+  it("is treated as obsolete and replaced for itineraries visitors", () => {
+    assert.equal(isObsoleteWording("searchPlaceholder", DEFAULT_SETTINGS.searchPlaceholder), true);
+    assert.notEqual(wordsFor("itineraries").searchPlaceholder, DEFAULT_SETTINGS.searchPlaceholder);
+    assert.doesNotMatch(wordsFor("itineraries").searchPlaceholder, SAMPLE_FORBIDDEN);
+  });
+
+  it("is not read by the itineraries home page", () => {
+    const home = readFileSync("components/ItinerariesHome.tsx", "utf8");
+    assert.doesNotMatch(home, /heroSubtitle|heroTitle|tefillos|minyanim|mikvaos|tzaddik/);
   });
 });

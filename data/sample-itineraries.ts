@@ -59,7 +59,7 @@ export const SAMPLE_ITINERARIES: SampleItinerary[] = [
     title: "Three days in Rome",
     summary: "Ancient Rome, the Vatican and the old centre on foot, with a slower last morning.",
     intro:
-      "Three full days, grouped so each one stays in one part of the city: the ancient centre, the Vatican, then the piazzas, Trastevere and the Jewish Quarter. Most of it is walkable from a stay near Piazza Navona or the Pantheon.",
+      "Three full days, grouped so each one stays in one part of the city: the ancient centre, the Vatican, then the piazzas, Trastevere and the Tiber. Most of it is walkable from a stay near Piazza Navona or the Pantheon.",
     stayArea: "Rome historic centre",
     airport: "Rome (FCO)",
     itinerary: {
@@ -91,7 +91,7 @@ export const SAMPLE_ITINERARIES: SampleItinerary[] = [
         ["2027-05-06", "09:00", 45, "The Pantheon", "Piazza della Rotonda, Rome", "41.8986, 12.4769", "Ticketed entry; it opens early and is quietest first thing."],
         ["2027-05-06", "10:00", 45, "The Trevi Fountain", "Piazza di Trevi, Rome", "41.9009, 12.4833", "Busy all day; earlier is calmer."],
         ["2027-05-06", "11:00", 45, "The Spanish Steps", "Piazza di Spagna, Rome", "41.9060, 12.4828", "Sitting on the steps is not allowed; the view from the top is the point."],
-        ["2027-05-06", "14:00", 120, "The Jewish Quarter and the Great Synagogue", "Via Catalana, Rome", "41.8919, 12.4776", "The synagogue and the Jewish Museum of Rome are visited together by guided tour; closed on Saturdays and Jewish holidays."],
+        ["2027-05-06", "14:00", 120, "Campo de' Fiori", "Campo de' Fiori, Rome", "41.8956, 12.4722", "The market square, then the side streets toward the river. Nothing to book."],
         ["2027-05-06", "17:00", 120, "Trastevere and Santa Maria in Trastevere", "Piazza di Santa Maria in Trastevere, Rome", "41.8894, 12.4700", "Across the river on foot: narrow lanes and one of Rome's oldest churches."],
         ["2027-05-07", "09:30", 90, "Piazza Navona, and a last walk", "Piazza Navona, Rome", "41.8992, 12.4731", "A slow morning before checking out and heading to the airport."],
       ]),
@@ -298,7 +298,7 @@ SAMPLE_ITINERARIES.push({
   ], activities: stops("italy-week", [
     ["2027-06-01", "14:00", 90, "Piazza Navona and the Pantheon area", "Piazza Navona, Rome", "41.8992, 12.4731", "An easy first afternoon after arrival."],
     ["2027-06-02", "09:00", 180, "Colosseum and Roman Forum", "Piazza del Colosseo, Rome", "41.8902, 12.4922", "Choose a timed ticket and allow time to walk the archaeological area."],
-    ["2027-06-02", "15:00", 120, "Jewish Quarter and the Tiber", "Via Catalana, Rome", "41.8919, 12.4776", "Walk through the historic neighborhood. Check museum and synagogue visit arrangements separately."],
+    ["2027-06-02", "15:00", 120, "Trastevere and the Tiber", "Ponte Sisto, Rome", "41.8925, 12.4707", "Walk across to Trastevere and along the river. Nothing to book."],
     ["2027-06-03", "09:00", 180, "Travel to Florence", "Rome Termini station", "41.9010, 12.5018", "Allow time for checkout, a train you choose and the transfer to your hotel."],
     ["2027-06-03", "15:00", 120, "Piazza del Duomo", "Piazza del Duomo, Florence", "43.7731, 11.2560", "Explore the cathedral square and nearby historic streets."],
     ["2027-06-04", "09:30", 150, "Uffizi Gallery", "Piazzale degli Uffizi, Florence", "43.7677, 11.2553", "Choose a timed reservation or swap for a relaxed walk."],
@@ -306,7 +306,7 @@ SAMPLE_ITINERARIES.push({
     ["2027-06-05", "09:00", 240, "Travel to Venice", "Florence Santa Maria Novella station", "43.7765, 11.2470", "Plan a train to Venezia Santa Lucia, then travel to your accommodation."],
     ["2027-06-05", "15:30", 120, "Rialto Bridge and Grand Canal", "Ponte di Rialto, Venice", "45.4380, 12.3359", "Explore the canal-side streets on foot."],
     ["2027-06-06", "09:30", 150, "St Mark’s Square", "Piazza San Marco, Venice", "45.4340, 12.3385", "Choose the Doge’s Palace or basilica if you wish to reserve a visit."],
-    ["2027-06-06", "15:00", 120, "Cannaregio and the historic Jewish Ghetto", "Campo del Ghetto Nuovo, Venice", "45.4454, 12.3265", "A quieter neighborhood walk. Check individual museum opening days."],
+    ["2027-06-06", "15:00", 120, "Cannaregio and the quieter canals", "Fondamenta della Misericordia, Venice", "45.4446, 12.3340", "A quieter neighborhood walk along the canals, away from the main squares."],
     ["2027-06-07", "09:00", 90, "Last canal walk", "Fondamenta di Cannaregio, Venice", "45.4439, 12.3226", "Leave ample time for checkout and the onward airport or rail connection."],
   ]) },
 });
