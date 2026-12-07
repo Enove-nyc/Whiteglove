@@ -1241,7 +1241,11 @@ export default function CompanionApp({
 
   const advisor = trip.advisorName;
   const firstName = advisor.split(" ")[0];
-  // The place, for the guide card — "The Cohens · Rome" → "Rome".
+  const familyLabel = trip.family?.trim() || "the family";
+  const familyAsObject = /^the\s/i.test(familyLabel)
+    ? familyLabel.charAt(0).toLowerCase() + familyLabel.slice(1)
+    : familyLabel;
+  // The place, for the guide card — "The Harpers · Rome" → "Rome".
   const placeName = trip.homeTitle.includes("·")
     ? trip.homeTitle.split("·").pop()!.trim()
     : trip.homeTitle;
@@ -2216,7 +2220,7 @@ export default function CompanionApp({
           );
         })}
         {st.typing && (
-          <div style={{ alignSelf: "flex-start", background: "#ffffff", borderRadius: "14px 14px 14px 4px", padding: "14px 18px", font: "400 12px/1 ui-monospace,Menlo,monospace", color: MUTED, animation: "wgPulse 1.2s ease-in-out infinite" }}>{(st.role === "advisor" ? "The Cohens are" : `${firstName} is`)} typing…</div>
+          <div style={{ alignSelf: "flex-start", background: "#ffffff", borderRadius: "14px 14px 14px 4px", padding: "14px 18px", font: "400 12px/1 ui-monospace,Menlo,monospace", color: MUTED, animation: "wgPulse 1.2s ease-in-out infinite" }}>{(st.role === "advisor" ? `${familyLabel} is` : `${firstName} is`)} typing…</div>
         )}
       </div>
       <div style={{ flexShrink: 0, position: "sticky", bottom: 0, background: CREAM, borderTop: "1px solid rgba(21,32,74,.08)", padding: "12px 14px 16px", display: "flex", flexDirection: "column", gap: 10 }}>
@@ -2240,7 +2244,7 @@ export default function CompanionApp({
               value={st.draft}
               onChange={(e) => setSt((s) => ({ ...s, draft: e.target.value }))}
               onKeyDown={(e) => { if (e.key === "Enter") send(); }}
-              placeholder={st.role === "advisor" ? "Reply to the Cohens…" : `Message ${firstName}…`}
+              placeholder={st.role === "advisor" ? `Reply to ${familyAsObject}…` : `Message ${firstName}…`}
               /* 16px, not 14: iOS Safari zooms the whole page into any input
                  under 16px the moment it is focused. */
               style={{ flex: 1, minWidth: 0, border: 0, background: "none", padding: "11px 6px 11px 8px", fontFamily: "Inter,sans-serif", fontSize: 16, lineHeight: 1.4, color: INK, outline: "none" }}
@@ -5202,7 +5206,7 @@ export function AdvisorInbox({
   }
 
   // The advisor's OWN name for a conversation. Kept on the device, like the pin
-  // — it is the advisor's private label ("The Cohens — honeymoon"), never sent
+  // — it is the advisor's private label ("The Harpers — honeymoon"), never sent
   // anywhere, so the client always sees the advisor's own name on their side,
   // never whatever the advisor filed them under. Empty falls back to the
   // client's name, then the trip name.

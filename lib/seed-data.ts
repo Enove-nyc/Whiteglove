@@ -288,6 +288,16 @@ export function buildSeedRows(): SeedRows {
   };
 }
 
+/**
+ * Defaults for the shared SiteSetting row written on first database setup.
+ *
+ * This seed belongs to the Kosher Travel directory that buildSeedRows() also
+ * fills (tzaddikim, kevarim, kosher stays). Leave the copy as it is — it is
+ * the kosher brand line. Itineraries must never display it: the itineraries
+ * front page no longer reads heroTitle or heroSubtitle, and
+ * "Search a city, tzaddik, or country..." is listed in OBSOLETE_WORDINGS and
+ * replaced for the itineraries brand by wordsFor() in lib/site-words.ts.
+ */
 export const DEFAULT_SETTINGS = {
   id: "site",
   heroTitle: "Every Journey Begins with Purpose.",

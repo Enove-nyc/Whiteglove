@@ -261,7 +261,7 @@ export default function LoginForm({
 
       {mode === "signup" && (
         <label className="block text-sm font-semibold text-[var(--navy)]">Your name
-          <input value={name} onChange={(event) => setName(event.target.value)} type="text" required autoComplete="off" name="new-account-name" placeholder="e.g. Yaakov Cohen" className="mt-2 w-full border border-[var(--gold-light)] bg-white px-4 py-3 outline-none focus:border-[var(--gold)]" />
+          <input value={name} onChange={(event) => setName(event.target.value)} type="text" required autoComplete="off" name="new-account-name" placeholder="e.g. Jordan Ellis" className="mt-2 w-full border border-[var(--gold-light)] bg-white px-4 py-3 outline-none focus:border-[var(--gold)]" />
         </label>
       )}
 
