@@ -43,9 +43,10 @@ describe("the admin menu", () => {
     assert.ok(archive.has("/admin/kevarim"));
     assert.ok(archive.has("/admin/advertisements"));
     assert.ok(archive.has("/admin/settings/trello"));
-    assert.equal(sectionCatalog("/admin/settings").length, 0);
-    for (const href of ["/admin/settings/words", "/admin/settings/about", "/admin/travel", "/admin/settings/travel-gear", "/admin/settings/earnings", "/admin/settings/move-files", "/admin/settings/limits", "/admin/settings/plans"]) {
-      assert.ok(archive.has(href), `${href} is not listed on Archive`);
+    const settings = new Set(sectionCatalog("/admin/settings").map((item) => item.href));
+    for (const href of ["/admin/settings/words", "/admin/settings/about", "/admin/travel", "/admin/settings/travel-gear", "/admin/settings/earnings", "/admin/settings/move-files", "/admin/settings/limits", "/admin/settings/plans", "/admin/settings/growth"]) {
+      assert.ok(settings.has(href), `${href} is not one click inside Settings`);
+      assert.equal(archive.has(href), false, `${href} is still in Archive`);
     }
   });
 

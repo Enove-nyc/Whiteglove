@@ -139,7 +139,7 @@ describe("every static admin page is reachable from nav or a hub", () => {
     const archivePage = readFileSync(join(process.cwd(), "app", "admin", "kosher-travel", "page.tsx"), "utf8");
     const home = hrefsIn(readFileSync(join(process.cwd(), "app", "admin", "page.tsx"), "utf8"));
     const accounts = hrefsIn(readFileSync(join(process.cwd(), "app", "admin", "accounts", "page.tsx"), "utf8"));
-    assert.doesNotMatch(settingsPage, /Partners|Website text|Travel gear|Move files/);
+    assert.match(settingsPage, /Partners/);
     assert.match(archivePage, /catalog/);
 
     // Flow steps: only useful after the parent screen; parent must link them.
@@ -220,18 +220,22 @@ describe("every static admin page is reachable from nav or a hub", () => {
     assert.match(readFileSync(join(process.cwd(), "app", "admin", "kosher-travel", "page.tsx"), "utf8"), /catalog/);
   });
 
-  test("Settings keeps its own links and View site, and the hidden screens live in Archive", () => {
+  test("Settings keeps its own links, View site, and the three groups one click down", () => {
     const settings = readFileSync(join(process.cwd(), "app", "admin", "settings", "page.tsx"), "utf8");
     assert.match(settings, /children/);
     assert.match(settings, /View site/);
-    assert.doesNotMatch(settings, /catalog/);
-    assert.equal(sectionCatalog("/admin/settings").length, 0);
+    assert.match(settings, /Partners/);
+    assert.match(settings, /Website text/);
+    assert.match(settings, /More/);
     assert.ok(sectionScreens("/admin/settings").length > 0);
     assert.ok(sectionScreens("/admin/settings").length < 12);
-    const archive = new Set(sectionCatalog("/admin/kosher-travel").map((item) => item.href));
-    for (const href of ["/admin/settings/words", "/admin/settings/about", "/admin/travel", "/admin/settings/limits", "/admin/settings/plans", "/admin/settings/move-files"]) {
-      assert.ok(archive.has(href), `${href} is not on Archive`);
+    const kept = new Set(sectionCatalog("/admin/settings").map((item) => item.href));
+    for (const href of ["/admin/settings/words", "/admin/settings/about", "/admin/travel", "/admin/settings/limits", "/admin/settings/plans", "/admin/settings/move-files", "/admin/settings/earnings", "/admin/settings/travel-gear", "/admin/settings/growth"]) {
+      assert.ok(kept.has(href), `${href} is not in Settings`);
     }
+    const archive = new Set(sectionCatalog("/admin/kosher-travel").map((item) => item.href));
+    assert.equal(archive.has("/admin/settings/words"), false);
+    assert.equal(archive.has("/admin/travel"), false);
   });
 
   test("home is the four blocks and does not call Duffel", () => {
@@ -278,6 +282,8 @@ test("seven menu items, with bookings and clients renamed in the menu", () => {
   assert.equal(activeSection("/admin/team").label, "Agents");
   assert.equal(activeSection("/admin/finances").label, "Settings");
   assert.equal(activeSection("/admin/history").label, "Settings");
+  assert.equal(activeSection("/admin/settings/words").label, "Settings");
+  assert.equal(activeSection("/admin/travel").label, "Settings");
   assert.equal(activeSection("/admin/kevarim").label, "Archive");
   assert.equal(activeSection("/admin/imports").label, "Archive");
 });

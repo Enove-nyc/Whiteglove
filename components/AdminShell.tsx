@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import AdminSearch from "@/components/AdminSearch";
-import { ADMIN_SECTIONS, activeSection, adminHref, adminPathOnly, toAdminPath } from "@/lib/admin-nav";
+import { ADMIN_SECTIONS, activeSection, adminHref, adminPathOnly, toAdminPath, visibleAdminBreadcrumbs } from "@/lib/admin-nav";
 import { type AdminArea, canOpen } from "@/lib/admin-permissions";
 
 /**
@@ -53,6 +53,9 @@ export default function AdminShell({ areas = null, children }: { areas?: AdminAr
             />
           </Suspense>
           <AdminSearch areas={areas} pathname={pathname} />
+          <Suspense fallback={null}>
+            <AdminCrumb pathname={pathname} areas={areas} />
+          </Suspense>
         </div>
       </header>
 
@@ -69,6 +72,36 @@ export default function AdminShell({ areas = null, children }: { areas?: AdminAr
         </div>
       </footer>
     </div>
+  );
+}
+
+function AdminCrumb({ pathname, areas }: { pathname: string; areas: AdminArea[] | null }) {
+  const search = useSearchParams();
+  const crumbs = visibleAdminBreadcrumbs(pathname, search.toString());
+  if (!crumbs) return null;
+  const to = (href: string) => adminHref(href, pathname);
+  return (
+    <nav aria-label="Breadcrumb" className="w-full px-0 pb-1 text-xs text-stone-500">
+      <ol className="flex flex-wrap items-center gap-x-1.5">
+        {crumbs.map((crumb, index) => {
+          const href = crumb.href && canOpen(areas, adminPathOnly(crumb.href)) ? crumb.href : undefined;
+          return (
+            <li key={`${crumb.label}-${index}`} className="flex items-center gap-1.5">
+              {index > 0 && <span aria-hidden="true">/</span>}
+              {href ? (
+                <Link href={to(href)} className="hover:text-[var(--navy)] hover:underline">
+                  {crumb.label}
+                </Link>
+              ) : (
+                <span aria-current={index === crumbs.length - 1 ? "page" : undefined} className={index === crumbs.length - 1 ? "font-semibold text-[var(--navy)]" : undefined}>
+                  {crumb.label}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
   );
 }
 

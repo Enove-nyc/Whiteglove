@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { adminBreadcrumbs, adminLabelFor } from "@/lib/admin-nav";
+import { adminBreadcrumbs, adminLabelFor, visibleAdminBreadcrumbs } from "@/lib/admin-nav";
 
 // The admin has about twenty screens and several look alike two clicks in —
 // "Everything", "Towns" and "Kevarim" are all lists of places. The trail says
@@ -44,6 +44,29 @@ describe("the admin trail", () => {
     // same way the middleware does.
     assert.deepEqual(labels("/kevarim"), labels("/admin/kevarim"));
     assert.deepEqual(labels("/"), ["Home"]);
+  });
+});
+
+describe("the line under the header", () => {
+  it("stays off the seven section fronts", () => {
+    assert.equal(visibleAdminBreadcrumbs("/admin"), null);
+    assert.equal(visibleAdminBreadcrumbs("/admin/accounts"), null);
+    assert.equal(visibleAdminBreadcrumbs("/admin/team"), null);
+    assert.equal(visibleAdminBreadcrumbs("/admin/settings"), null);
+    assert.equal(visibleAdminBreadcrumbs("/admin/kosher-travel"), null);
+    assert.equal(visibleAdminBreadcrumbs("/admin/flight-itineraries"), null);
+    assert.equal(visibleAdminBreadcrumbs("/admin/flight-itineraries", "view=bookings"), null);
+  });
+
+  it("names a screen below its section", () => {
+    assert.deepEqual(
+      visibleAdminBreadcrumbs("/admin/settings/words")?.map((crumb) => crumb.label),
+      ["Home", "Settings", "Words"],
+    );
+    assert.deepEqual(
+      visibleAdminBreadcrumbs("/admin/travel")?.map((crumb) => crumb.label),
+      ["Home", "Settings", "Travel providers"],
+    );
   });
 });
 
