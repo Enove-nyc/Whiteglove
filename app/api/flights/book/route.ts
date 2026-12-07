@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
       customerUserId = details?.data?.id;
     }
   }
-  const claim = await claimFlightBooking(offer.id);
+  const claim = await claimFlightBooking(offer.id, { headers: request.headers, tokenKind: access.kind });
   if (claim === "unavailable") return NextResponse.json({ status: "not_submitted", message: "Secure booking storage is unavailable. No booking was submitted. Try again later." }, { status: 503 });
   const pendingMessage = "The booking outcome needs confirmation. Do not book again or pay again. Please contact contact@whitegloveitineraries.com with your offer reference.";
   if (claim === "duplicate") return NextResponse.json({ status: "pending", message: pendingMessage, offerId: offer.id }, { status: 202 });

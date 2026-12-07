@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
     const quote = mapStayReview(raw);
     if (quote.id !== quoteId || quote.guestCount !== guests.length || !quote.total || quote.total !== total || !quote.rates.some(rate => rate.balanceAllowed && rate.paymentType === "pay_now")) return NextResponse.json({ message:"This test quote cannot be paid from the Duffel balance. Check a new quote." },{status:409});
   } catch { return NextResponse.json({message:"The quote could not be verified."},{status:502}); }
-  const claim = await claimFlightBooking(quoteId);
+  const claim = await claimFlightBooking(quoteId, { headers: request.headers, tokenKind: access.kind });
   if (claim !== "claimed") return NextResponse.json({status:claim === "duplicate" ? "pending" : "unavailable",message:claim === "duplicate" ? "This test quote has already been submitted. Check Duffel's test dashboard." : "Booking storage is unavailable."},{status:claim === "duplicate" ? 202 : 503});
   try {
     const payment = stayBookingPayment(access.kind, null);
