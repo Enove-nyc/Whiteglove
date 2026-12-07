@@ -135,11 +135,11 @@ describe("the app routes wire it in", () => {
     // Every go("pay") call sits behind one of those guards.
     assert.equal((c.match(/go\("pay"\)/g) ?? []).length, 3);
   });
-  it("Manage your account, Edit shared plans and the planner link on /account are hidden in the shell; Complete traveler details goes to the bare domain", () => {
+  it("Manage your account, Edit shared plans and the planner link on /account are hidden in the shell; Complete traveler details stays in the app (it needs the app's sign-in)", () => {
     const c = read("components/companion/CompanionApp.tsx");
     assert.match(c, /travelerInvite && !nativeShell && <Link[^>]*href="\/account"/);
     assert.match(c, /coOrganizerEditHref&&!nativeShell&&<Link/);
-    assert.match(c, /detailsHref&&\(nativeShell\?<a href=\{`\$\{NATIVE_SHELL_SITE_URL/);
+    assert.match(c, /detailsHref&&<Link href=\{detailsHref\}/); // assigned traveler form needs the signed-in session, which only the WebView has
     assert.match(read("app/account/page.tsx"), /<HideInNativeShell>\s*<p[^>]*>\s*To hand a client their own trip[\s\S]*?<\/HideInNativeShell>/);
   });
   it("the in-trip utilities are untouched: find, maps, calendar, chat, wallet", () => {
