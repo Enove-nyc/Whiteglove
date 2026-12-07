@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
   if (!access.ok) return NextResponse.json({ message: "Booking support is unavailable." }, { status: 503 });
   const response = await fetch(`${DUFFEL_API_ORIGIN}/identity/component_client_keys`, {
     method: "POST",
-    headers: { ...duffelApiHeaders(access.token), "Duffel-Version": "v1" },
+    headers: duffelApiHeaders(access.token),
     body: JSON.stringify({ data: { user_id: userId } }),
     cache: "no-store",
   });
