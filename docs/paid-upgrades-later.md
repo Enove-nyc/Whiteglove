@@ -10,6 +10,17 @@ Nothing on this list is approved. Each item needs Avraham's OK before anyone buy
 | 2026-12-07 | Cloudflare Workers Paid | $5 a month and up | It lifts the 10 ms CPU limit per request that caused the error 1102 outage, and adds more requests and cron headroom. | Prerendered public pages, edge caching with stale-while-revalidate, a smaller sitemap, and Cloudflare's free zone settings. |
 | 2026-12-07 | Workers AI past the free daily allowance | Pay as you go | AI parsing of forwarded confirmation emails at volume. | Rule-based parsing of the structured data inside confirmation emails, plus the free Gemini tier. |
 | 2026-12-07 | Resend paid plan | Paid tiers | More than 3,000 emails a month (sent plus received) and more than 100 a day. | Resend Free. It stops at the cap and doesn't bill. |
+| 2026-12-07 | Duffel public booking (selling flights and hotels on our own site) | Duffel's per-order and search-to-book fees, plus the cost of being the seller: card payments, refunds, chargebacks and customer support | Travelers book and pay on our site, with fare conditions, seats and baggage, and bookings land in the itinerary automatically. | Avraham's choice for now: stay affiliate-only. Flight searches open Kayak or Travelpayouts, hotels open Stay22, and the partner takes the booking and payment. Duffel stays built but closed. Only an admin session, or the owner's own booking password on the booking site, can use it. The server setting `WGI_DUFFEL_PUBLIC_BOOKING` (default off) is the switch. |
+
+## What waits on Duffel public booking
+
+Do not build these until Duffel goes public (Avraham's OK needed first).
+
+- F-025, passport name check against the booking.
+- Duffel fare conditions inside the honest total-price panel (F-002). Use partner-provided data only until then.
+- Auto-filling the itinerary from Duffel bookings (F-006). Bookings arrive by forwarded email or import instead.
+- In-site flight checkout, seat and baggage selection, and the "Manage my booking" self-service for new orders.
+- Duffel Stays (hotel) booking on the public site.
 
 ## Monetization later
 

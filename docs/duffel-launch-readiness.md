@@ -1,5 +1,7 @@
 # Duffel launch readiness — December 2, 2026
 
+> **On hold (Avraham, December 7, 2026).** Public booking goes only through the free affiliate partners: Kayak, Stay22 and Travelpayouts. Duffel must not be used for public bookings yet. Duffel flight and hotel booking stays available only to an admin session and to the owner's own booking password on the booking site. Guest passes are refused unless the server setting `WGI_DUFFEL_PUBLIC_BOOKING` is switched on, which it is not. Nothing below is a task until Avraham lifts this. See "Duffel public booking" in `paid-upgrades-later.md`.
+
 The booking subdomain remains password-protected. Do not enable live hotel checkout or advertise a complete booking service until the remaining provider and operational checks are complete.
 
 ## Sources reviewed

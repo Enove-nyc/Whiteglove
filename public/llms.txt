@@ -33,3 +33,7 @@ The planner can be used without an account. Guest drafts stay in the current bro
 Public information pages are readable without an account or JavaScript. The public sample is fictional. Customer itineraries, trip-code links, travel documents, group conversations, invitations, accounts and administration are private access flows and are excluded from crawler discovery. A shared-trip link grants access to that trip; it is not a public listing.
 
 The site's robots.txt describes crawler exclusions. Those exclusions do not replace server-side access controls. Crawlers have the same access requirements as people; a crawler user-agent does not bypass authentication or trip-code checks.
+
+## Booking
+
+White Glove Itineraries does not sell flight tickets or take payment for flights on its own website. Flight, hotel and car searches open independent booking partners (Kayak, Stay22 and Travelpayouts), who complete the reservation and payment on their own sites under their own terms. White Glove Itineraries may earn a commission from a partner at no extra cost to the traveller.
