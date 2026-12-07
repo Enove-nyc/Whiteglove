@@ -13,6 +13,8 @@ import {
   isAndroidAppHeaders,
   itinerariesPlayStoreIsLive,
   itinerariesPlayUrl,
+  isAndroidUserAgent,
+  isNativeFamilyBetaShell,
 } from "@/lib/android-app";
 
 /** Build a header accessor from a plain object, case-insensitive like Headers. */
@@ -100,4 +102,22 @@ test("the public Play link is the open-testing join page unless the store listin
     itinerariesPlayUrl(),
     itinerariesPlayStoreIsLive() ? ANDROID_PLAY_STORE_URL : ANDROID_PLAY_TESTING_URL,
   );
+});
+
+test("Android user agents are distinguished from iPhone and desktop browsers", () => {
+  assert.equal(isAndroidUserAgent("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36"), true);
+  assert.equal(isAndroidUserAgent("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)"), false);
+  assert.equal(isAndroidUserAgent("Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)"), false);
+  assert.equal(isAndroidUserAgent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"), false);
+  assert.equal(isAndroidUserAgent(""), false);
+  assert.equal(isAndroidUserAgent(null), false);
+});
+
+test("the native family beta shell is recognized from its user-agent token", () => {
+  assert.equal(isNativeFamilyBetaShell("WhiteGloveItineraries/1.0.2 (beta; family)"), true);
+  assert.equal(isNativeFamilyBetaShell("Mozilla/5.0 WhiteGloveItineraries/1.0.1 family"), true);
+  assert.equal(isNativeFamilyBetaShell("Mozilla/5.0 WhiteGloveItineraries/1.0.1 beta"), true);
+  assert.equal(isNativeFamilyBetaShell("Mozilla/5.0 WhiteGloveItineraries/1.0.1"), false);
+  assert.equal(isNativeFamilyBetaShell("Mozilla/5.0 (Linux; Android 14) family beta"), false);
+  assert.equal(isNativeFamilyBetaShell(""), false);
 });

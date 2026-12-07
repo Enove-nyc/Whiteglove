@@ -59,6 +59,31 @@ export function itinerariesPlayUrl(): string {
   return itinerariesPlayStoreIsLive() ? ANDROID_PLAY_STORE_URL : ANDROID_PLAY_TESTING_URL;
 }
 
+/** True for Android phones and tablets. Used only on the client so cached HTML can stay identical. */
+export function isAndroidUserAgent(userAgent: string | null | undefined): boolean {
+  return /Android/i.test(userAgent ?? "");
+}
+
+/**
+ * The native traveler shell identifies itself with the token WhiteGloveItineraries/
+ * plus "beta" and/or "family". In that case the shell draws its own Beta mark,
+ * so the website must not add another.
+ */
+export function isNativeFamilyBetaShell(userAgent: string | null | undefined): boolean {
+  const ua = userAgent ?? "";
+  return ua.includes("WhiteGloveItineraries/") && /beta|family/i.test(ua);
+}
+
+/**
+ * Runs in every page's HTML (same bytes for every visitor) and sets
+ * data-wg-android / data-wg-native-beta-shell on <html> so CSS can show the
+ * Android opt-in path or hide a web Beta badge without a per-user prerender.
+ * Keep the checks in step with isAndroidUserAgent and isNativeFamilyBetaShell.
+ */
+export const ANDROID_PLATFORM_SCRIPT =
+  'document.documentElement.dataset.wgAndroid=/Android/i.test(navigator.userAgent)?"1":"0";' +
+  'document.documentElement.dataset.wgNativeBetaShell=navigator.userAgent.includes("WhiteGloveItineraries/")&&/beta|family/i.test(navigator.userAgent)?"1":"0";';
+
 /**
  * True when these request headers belong to one of the Android apps' WebViews.
  *
