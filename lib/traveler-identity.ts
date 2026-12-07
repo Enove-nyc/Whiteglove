@@ -653,3 +653,10 @@ export async function organizerRoster(ownerEmail: string, tripId: string): Promi
   }
   return rows;
 }
+
+/** The participant card (name, trip title, dates) for an identity already verified. */
+export async function participantForTraveler(t: NativeTraveler, share: string): Promise<NativeParticipant> {
+  const trip = await getTripForIdentity(t.ownerEmail, t.tripId);
+  const member: TripMember = { id: t.participantId, travelerId: t.travelerId, role: t.role, name: t.name, cv: 0, status: "active", createdAt: "", updatedAt: "" };
+  return participantFrom(member, trip, share, t.travelerShareId);
+}

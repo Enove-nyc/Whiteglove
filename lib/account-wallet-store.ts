@@ -106,3 +106,38 @@ export async function deleteWalletFile(email: string, scope: string, id: string)
   await store.delete(key(email, scope, id));
   return true;
 }
+
+/**
+ * The wallet owner for a traveler who came in with a personal code and has
+ * no account: their trip participant. Files then follow the code to every
+ * device (owner, 7 Dec 2026), private to that participant. Same layout as an
+ * account: wallet/<sha256 of this string>/<scope>/<id>.
+ */
+export function memberWalletOwner(group: string, memberId: string): string {
+  return `member:${group}:${memberId}`;
+}
+
+/** Copy one owner's wallet files to another (a merge). Returns the keys created, for undo. */
+export async function copyWalletOwner(fromOwner: string, toOwner: string): Promise<string[]> {
+  const store = await bucket();
+  if (!store) return [];
+  const from = accountPrefix(fromOwner);
+  const to = accountPrefix(toOwner);
+  const existing = new Set((await listPrefix(store, to)).map((o) => o.key));
+  const created: string[] = [];
+  for (const object of await listPrefix(store, from)) {
+    const target = to + object.key.slice(from.length);
+    if (existing.has(target) || existing.size + created.length >= MAX_WALLET_FILES) continue;
+    const body = await store.get(object.key);
+    if (!body) continue;
+    const meta = body.customMetadata ?? {};
+    await store.put(target, await body.arrayBuffer(), { httpMetadata: { contentType: body.httpMetadata?.contentType || meta.type || "application/pdf" }, customMetadata: meta });
+    created.push(target);
+  }
+  return created;
+}
+export async function deleteWalletKeys(keys: string[]): Promise<void> {
+  const store = await bucket();
+  if (!store) return;
+  for (const key of keys) if (key.startsWith("wallet/")) await store.delete(key);
+}
