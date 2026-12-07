@@ -38,7 +38,7 @@ import { Fragment, type CSSProperties, type MouseEvent as ReactMouseEvent, type 
 import { useOnValueChange } from "@/components/useOnValueChange";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import NativeShellSiteLink, { useIsNativeShell } from "@/components/NativeShell";
+import NativeShellSiteLink, { HideInNativeShell, NativeShellTripAlertsCard, useIsNativeShell } from "@/components/NativeShell";
 import { isNativeShellUserAgent } from "@/lib/native-shell";
 import PersonalTravelWallet from "@/components/companion/PersonalTravelWallet";
 import TripGroupChat from "@/components/companion/TripGroupChat";
@@ -2090,14 +2090,17 @@ export default function CompanionApp({
 
   const alertsScreen = (
     <div style={{ padding: "16px 16px 28px", display: "flex", flexDirection: "column", gap: 14, animation: familyNavigation ? "none" : "wgIn .28s ease both" }}>
+      <NativeShellTripAlertsCard />
       {travelerPreview && <section className="rounded-2xl border border-slate-200 bg-white p-6 text-center"><span className="mx-auto grid size-12 place-items-center rounded-full bg-[#e9edf7]"><Icon name="check" className="size-6" /></span><h2 className="mt-3 text-lg font-bold">You’re all caught up</h2><p className="mt-1 text-sm text-slate-600">On a real trip, changes and reminders appear here. This sample does not send notifications.</p></section>}
       {/* Only where a client is looking at their own trip through a real
           share link — the subscription is keyed by that token (see
           savePushSubscription in lib/account-store.ts), and neither the
           advisor's own view nor the scripted demo has one. */}
+      <HideInNativeShell>
       {isClientViewer && liveChat?.shareId && (!travelerInvite || liveChat.side === "client") && <NotifyControl shareId={liveChat.shareId} privateInvite={travelerInvite} pushPublicKey={pushPublicKey} />}
+      </HideInNativeShell>
       {familyNavigation && !travelerPreview && <>
-        {!liveChat?.shareId && <p className="text-sm leading-6 text-stone-600">Open Updates to see changes when connected. Push notifications are available on supported individual invitations.</p>}
+        {!liveChat?.shareId && <HideInNativeShell><p className="text-sm leading-6 text-stone-600">Open Updates to see changes when connected. Push notifications are available on supported individual invitations.</p></HideInNativeShell>}
         <button type="button" disabled={offline} className="min-h-11 self-start text-sm font-semibold underline disabled:opacity-50" onClick={() => router.refresh()}>Refresh itinerary</button>
         {syncedAt && <p className="text-sm">Last synced <time dateTime={syncedAt}>{syncedAt.replace("T", " ").slice(0, 16)} UTC</time></p>}
         {unread && <button type="button" className="min-h-11 self-start text-sm font-semibold underline" onClick={() => go("messages")}>Read your new message</button>}
