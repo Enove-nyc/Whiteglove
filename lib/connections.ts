@@ -288,6 +288,13 @@ export const CONNECTIONS: Connection[] = [
     where: "The verified business address, as plain text. It is shown to someone who has opened the booking site.",
   },
   {
+    vars: ["WGI_DUFFEL_PUBLIC_BOOKING"],
+    what: "Lets a booking host opened to everyone (PRIVATE_BOOKING_PUBLIC) use Duffel without a signed-in session. Off by default.",
+    without: "Duffel on the booking host stays limited to an admin session, the owner's booking password, and guest-pass sessions (those are password-gated, so they are not public). A host opened to anyone with no session is refused. Public flight searches go to Kayak and Travelpayouts.",
+    weight: "nicety",
+    where: "Leave unset. Set to 1 in Cloudflare only when Avraham says Duffel public booking is going live.",
+  },
+  {
     vars: ["DUFFEL_ASSISTANT_LIVE"],
     what: "Turns on Duffel's Assistant on the booking confirmation page with a live token.",
     without: "With a live token the Assistant stays off; with a test token it is on.",

@@ -3,7 +3,7 @@
  * message text, no token, no traveler details. Live responses do not use this.
  */
 
-export type TestBookingCause = "duplicate-claim" | "duffel-error" | "network" | "missing-reference" | "awaiting-payment";
+export type TestBookingCause = "duplicate-claim" | "duffel-error" | "network" | "missing-reference" | "awaiting-payment" | "offer_expired";
 
 export type TestBookingDiagnostic = {
   cause: TestBookingCause;

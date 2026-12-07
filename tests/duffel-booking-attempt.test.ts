@@ -278,3 +278,43 @@ test("a test stay 4xx is not booked and carries only the Duffel codes", async (t
   assert.deepEqual(body.diagnostic, { cause: "duffel-error", duffelStatus: 422, duffelError: { code: "insufficient_balance", type: "validation_error" } });
   assert.equal(JSON.stringify(body).includes("hidden balance"), false);
 });
+
+test("an expired offer is a test diagnostic and a live response has none", async (t) => {
+  const previous = {
+    token: process.env.DUFFEL_ACCESS_TOKEN,
+    secret: process.env.PRIVATE_BOOKING_SIGNING_SECRET,
+  };
+  process.env.PRIVATE_BOOKING_SIGNING_SECRET = "test-only-private-booking-signing-key";
+  t.after(() => {
+    if (previous.token === undefined) delete process.env.DUFFEL_ACCESS_TOKEN;
+    else process.env.DUFFEL_ACCESS_TOKEN = previous.token;
+    if (previous.secret === undefined) delete process.env.PRIVATE_BOOKING_SIGNING_SECRET;
+    else process.env.PRIVATE_BOOKING_SIGNING_SECRET = previous.secret;
+  });
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    if (String(url).includes("/air/offers/")) return new Response("gone", { status: 404 });
+    return new Response("ok");
+  });
+  const origin = "https://admin.whitegloveitineraries.com";
+  const traveler = { firstName: "Test", lastName: "Guest", email: "test@example.com", bornOn: "1980-01-01", title: "mr", gender: "m", phone: "+15555550100" };
+  const headers = { origin, host: "admin.whitegloveitineraries.com", cookie: `white_glove_admin=${accessToken("admin")}`, "content-type": "application/json" };
+  process.env.DUFFEL_ACCESS_TOKEN = "duffel_test_fixture";
+  const testResponse = await bookFlight(new NextRequest(origin + "/api/flights/book", {
+    method: "POST", headers, body: JSON.stringify({ offerId: "off_gone", travelers: [traveler] }),
+  }));
+  const testBody = await testResponse.json();
+  assert.equal(testResponse.status, 409);
+  assert.deepEqual(testBody.diagnostic, { cause: "offer_expired", duffelStatus: 404 });
+  process.env.DUFFEL_ACCESS_TOKEN = "duffel_live_fixture";
+  const priceToken = await signCheckoutPrice({
+    offerId: "off_gone", amount: "45.00", currency: "GBP", baseAmount: "45.00", baseCurrency: "GBP",
+    expires: Date.now() + 60_000, paymentCardId: "tcd_fixture",
+  });
+  const liveResponse = await bookFlight(new NextRequest(origin + "/api/flights/book", {
+    method: "POST", headers, body: JSON.stringify({ offerId: "off_gone", travelers: [traveler], threeDSecureSessionId: "3ds_fixture", priceToken }),
+  }));
+  const liveBody = await liveResponse.json();
+  assert.equal(liveResponse.status, 409);
+  assert.equal(Object.hasOwn(liveBody, "diagnostic"), false);
+  assert.equal(JSON.stringify(liveBody), JSON.stringify({ message: "This flight is no longer available. Please search again for a current price." }));
+});

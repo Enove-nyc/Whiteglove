@@ -191,13 +191,34 @@ test("the indicator is on the unlocked booking pages and the admin Duffel screen
 
 /** Any occurrence of the live-token name, including a computed or destructured key. */
 function readsLiveDuffelToken(code: string): boolean {
-  const decoded = code.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)));
+  const decoded = code
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
+    .replace(/\\x([0-9a-fA-F]{2})/g, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)));
   if (decoded.includes("DUFFEL_ACCESS_TOKEN")) return true;
-  const collapsed = decoded.replace(/["'`]\s*\+\s*["'`]/g, "");
+  for (const match of decoded.matchAll(/String\.fromCharCode\(\s*([^)]*)\)/g)) {
+    const spelled = match[1].split(",").map((part) => {
+      const trimmed = part.trim();
+      if (!trimmed) return "";
+      const value = /^0x/i.test(trimmed) ? Number.parseInt(trimmed, 16) : Number(trimmed);
+      return Number.isFinite(value) ? String.fromCharCode(value) : "";
+    }).join("");
+    if (spelled.includes("DUFFEL_ACCESS_TOKEN")) return true;
+  }
+  let collapsed = decoded;
+  for (let pass = 0; pass < 4; pass += 1) {
+    const next = collapsed
+      .replace(/["'`]\s*\+\s*["'`]/g, "")
+      .replace(/["'`]\s*\.concat\(\s*["'`]/g, "")
+      .replace(/\$\{["'`]([^"'`]*)["'`]\}/g, "$1");
+    if (next === collapsed) break;
+    collapsed = next;
+  }
   if (collapsed.includes("DUFFEL_ACCESS_TOKEN")) return true;
-  for (const match of decoded.matchAll(/\[[\s\S]*?\]\.join\(\s*["']_["']\s*\)/g)) {
-    const pieces = [...match[0].matchAll(/["']([^"']*)["']/g)].map((part) => part[1]).filter((part) => part !== "_");
-    if (pieces.join("_") === "DUFFEL_ACCESS_TOKEN") return true;
+  for (const line of collapsed.split("\n")) {
+    for (const match of line.matchAll(/\[[^\[\]]*\]\.join\(\s*["']_["']\s*\)/g)) {
+      const pieces = [...match[0].matchAll(/["']([^"']*)["']/g)].map((part) => part[1]).filter((part) => part !== "_");
+      if (pieces.join("_") === "DUFFEL_ACCESS_TOKEN") return true;
+    }
   }
   return false;
 }
@@ -216,7 +237,12 @@ test("nothing outside the token module reads the live Duffel token", async () =>
   assert.equal(readsLiveDuffelToken("const K = \"DUFFEL_ACCESS_TOKEN\"; env[K]"), true);
   assert.equal(readsLiveDuffelToken("\"DUFFEL_\" + \"ACCESS_TOKEN\""), true);
   assert.equal(readsLiveDuffelToken("[\"DUFFEL\", \"ACCESS\", \"TOKEN\"].join(\"_\")"), true);
+  assert.equal(readsLiveDuffelToken("const prior = [\"no\"]; [\"DUFFEL\", \"ACCESS\", \"TOKEN\"].join(\"_\")"), true);
   assert.equal(readsLiveDuffelToken("\\u0044UFFEL_ACCESS_TOKEN"), true);
+  assert.equal(readsLiveDuffelToken("\\x44UFFEL_ACCESS_TOKEN"), true);
+  assert.equal(readsLiveDuffelToken("\"DUFFEL_\".concat(\"ACCESS_TOKEN\")"), true);
+  assert.equal(readsLiveDuffelToken("`DUFFEL_${\"ACCESS_TOKEN\"}`"), true);
+  assert.equal(readsLiveDuffelToken("String.fromCharCode(68,85,70,70,69,76,95,65,67,67,69,83,83,95,84,79,75,69,78)"), true);
   // A name built only from runtime variables is not visible in the source.
   assert.equal(readsLiveDuffelToken("env[parts.join(sep)]"), false);
   assert.equal(readsLiveDuffelToken("Check DUFFEL_ACCESS_TOKEN in the dashboard"), true);
@@ -225,7 +251,9 @@ test("nothing outside the token module reads the live Duffel token", async () =>
   const { readdirSync, statSync } = await import("node:fs");
   const { join } = await import("node:path");
   const found: string[] = [];
+  const scanned: string[] = [];
   const scan = (path: string) => {
+    scanned.push(path);
     const code = readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
     if (path === "lib/duffel-token.ts") return;
     if (path === "app/admin/settings/connections/page.tsx") {
@@ -275,6 +303,7 @@ test("nothing outside the token module reads the live Duffel token", async () =>
   const catalog = readFileSync("lib/connections.ts", "utf8");
   assert.equal(catalog.match(/DUFFEL_ACCESS_TOKEN/g)?.length, 1);
   assert.match(catalog, /vars: \["DUFFEL_ACCESS_TOKEN"\]/);
-  assert.ok(readdirSync(".").includes("middleware.ts"));
-  assert.ok(readdirSync(".").includes("cloudflare-worker.ts"));
+  for (const required of ["middleware.ts", "cloudflare-worker.ts", "next.config.ts"]) {
+    assert.ok(scanned.includes(required), required);
+  }
 });

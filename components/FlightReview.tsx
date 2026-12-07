@@ -19,10 +19,10 @@ const countryCode = (value: string) => value.match(/\(([A-Z]{2})\)$/)?.[1] ?? va
 const TRAVELER_DRAFT = "whiteGloveTravelerDraft";
 function travelerTyped(traveler?: Partial<Traveler> | null) {
   if (!traveler) return false;
-  return [traveler.firstName, traveler.lastName, traveler.email, traveler.phone, traveler.passportCountry, traveler.passportExpires].some((value) => Boolean(value && value.trim()));
+  return [traveler.firstName, traveler.lastName, traveler.email, traveler.passportCountry, traveler.passportExpires].some((value) => Boolean(value && value.trim()));
 }
 function draftRows(rows: Traveler[]) {
-  return rows.map(({ passportNumber: _passport, bornOn: _born, ...rest }) => rest);
+  return rows.map(({ passportNumber: _passport, bornOn: _born, phone: _phone, ...rest }) => rest);
 }
 function clearTravelerDraft() {
   try { sessionStorage.removeItem(TRAVELER_DRAFT); } catch { /* storage can be blocked */ }
@@ -33,7 +33,7 @@ function readTravelerDraft(offerId: string): Traveler[] | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { offerId?: string; travelers?: Array<Partial<Traveler>> };
     if (parsed?.offerId !== offerId || !Array.isArray(parsed.travelers)) { clearTravelerDraft(); return null; }
-    return parsed.travelers.map((row) => ({ ...emptyTraveler, ...row, passportNumber: "", bornOn: "" }));
+    return parsed.travelers.map((row) => ({ ...emptyTraveler, ...row, passportNumber: "", bornOn: "", phone: "" }));
   } catch { return null; }
 }
 function writeTravelerDraft(offerId: string | undefined, rows: Traveler[]) {

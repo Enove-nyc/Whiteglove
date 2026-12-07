@@ -53,11 +53,16 @@ export async function POST(request: NextRequest) {
   if (!testBooking && !price) return NextResponse.json({ message: "Refresh the final card price and approve it before paying." }, { status: 409 });
 
   const offerResponse = await fetch(`https://api.duffel.com/air/offers/${encodeURIComponent(offerId)}`, { headers: duffelHeaders(token), cache: "no-store" });
-  if (!offerResponse.ok) return NextResponse.json({ message: "This flight is no longer available. Please search again for a current price." }, { status: 409 });
+  const offerGone = (status: number) => {
+    const message = "This flight is no longer available. Please search again for a current price.";
+    if (!testBooking) return NextResponse.json({ message }, { status: 409 });
+    return NextResponse.json({ message, ...testDiagnosticFields("test", { cause: "offer_expired", duffelStatus: status }) }, { status: 409 });
+  };
+  if (!offerResponse.ok) return offerGone(offerResponse.status);
   const offer = (await offerResponse.json().catch(() => ({}))).data;
   // An offer response missing its data would otherwise throw on the next line
   // and 500 — read it as the flight no longer being available.
-  if (!offer) return NextResponse.json({ message: "This flight is no longer available. Please search again for a current price." }, { status: 409 });
+  if (!offer) return offerGone(offerResponse.status);
   if (!testBooking && (offer.total_currency !== price!.baseCurrency || Number(offer.total_amount) !== Number(price!.baseAmount))) {
     return NextResponse.json({ message: "The airline changed the fare. Request a new final price before paying." }, { status: 409 });
   }
