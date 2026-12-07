@@ -9,7 +9,7 @@ import { inspectDuffelToken } from "@/lib/duffel-token";
  * Who runs a search on /book.
  *
  * HAVING A TOKEN IS NOT A DECISION, and neither is DUFFEL_FLIGHTS=1. Duffel
- * takes a card and issues a ticket. The flow is restricted to admin and invited guests. These tests hold
+ * takes a card and issues a ticket. The flow is restricted to the admin and the owner (Avraham, 7 December 2026). These tests hold
  * that no configuration can put it on the public site.
  */
 
