@@ -102,3 +102,13 @@ describe("what a shared cache is told", () => {
     assert.match(source, /keepNothingInSharedCaches\(request, await openNextWorker\.fetch\(request, env, ctx\)\)/);
   });
 });
+
+describe("a page that is already built is answered before Next starts", () => {
+  it("the Worker's cache interception and regional cache are on, and the isolated preview is left alone", () => {
+    const source = readFileSync("open-next.config.ts", "utf8");
+    assert.match(source, /enableCacheInterception: true/);
+    assert.match(source, /withRegionalCache\(r2IncrementalCache, \{ mode: "long-lived" \}\)/);
+    assert.match(source, /process\.env\.WG_ISOLATED_PREVIEW === "1" \? \{\} : \{/, "the preview without storage is unchanged");
+    assert.match(source, /tagCache: d1NextTagCache/, "a save in the admin still refreshes a page: the tag cache is still asked");
+  });
+});
