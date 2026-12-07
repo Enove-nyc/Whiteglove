@@ -3,9 +3,11 @@ import AppUtilityHeader from "@/components/companion/AppUtilityHeader";
 import WhoAreYou from "@/components/identity/WhoAreYou";
 import { travelerCodesEnabled } from "@/lib/traveler-identity";
 import { pageMetadata } from "@/lib/seo";
+import { currentBrand } from "@/lib/site-brand";
 
 export async function generateMetadata() {
-  return { ...pageMetadata({ title: "Who are you?", description: "Open your trip with your personal code.", path: "/who", noIndex: true }), referrer: "no-referrer" as const };
+  const brand = await currentBrand();
+  return { ...pageMetadata({ title: brand === "itineraries" ? "Who are you? — White Glove Itineraries" : "Who are you?", description: "Open your trip with your personal code.", path: "/who", noIndex: true }), referrer: "no-referrer" as const };
 }
 export const dynamic = "force-dynamic";
 

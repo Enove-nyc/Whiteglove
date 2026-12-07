@@ -2547,6 +2547,14 @@ export async function changeTravelerShare(email: string, tripId: string, travele
 }
 
 /**
+ * A traveler identity proven by a personal code (lib/traveler-identity.ts):
+ * the owner, trip and traveler the code was issued for. Passing one to
+ * getSharedTraveler is the code-holder's equivalent of signing in with the
+ * invited email — the same traveler, the same full access.
+ */
+export type TravelerGrant = { ownerEmail: string; tripId: string; travelerId: string };
+
+/**
  * Who a traveler-scoped link belongs to, and everything its own app page
  * needs: the trip's itinerary (attachments stripped — see
  * getSharedItineraryByShareId, the same rule applies to every client link,
@@ -2562,14 +2570,6 @@ export async function changeTravelerShare(email: string, tripId: string, travele
  * their own unredacted trip. Use resolveCompanionShare, not this field
  * directly, for anything chat-related.
  */
-/**
- * A traveler identity proven by a personal code (lib/traveler-identity.ts):
- * the owner, trip and traveler the code was issued for. Passing one to
- * getSharedTraveler is the code-holder's equivalent of signing in with the
- * invited email — the same traveler, the same full access.
- */
-export type TravelerGrant = { ownerEmail: string; tripId: string; travelerId: string };
-
 export async function getSharedTraveler(shareId: string, viewerEmail?: string | null, grant?: TravelerGrant | null) {
   const rec = await readJson<{ ownerEmail: string; tripId: string; travelerId: string; invitedEmail?: string; personal?: boolean }>(travelerShareKey(shareId));
   if (!rec) return null;

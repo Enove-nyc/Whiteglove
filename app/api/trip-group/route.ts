@@ -63,10 +63,9 @@ export async function POST(request: NextRequest) {
       senderEmail = t.accountEmail ?? "";
     }
   }
-  if (!family || !member) {
-    if (!account) return reply({ error: "Sign in with the email that received your personal trip invitation, or enter your personal code." }, 401);
-    return reply({ error: "Your personal trip invitation is not active. Ask the organizer for your own invitation." }, 404);
-  }
+  if (!family && !account) return reply({ error: "Sign in with the email that received your personal trip invitation, or enter your personal code." }, 401);
+  if (!family) return reply({ error: "Your personal trip invitation is not active. Ask the organizer for your own invitation." }, 404);
+  if (!member) return reply({ error: "Your personal trip invitation is not active. Ask the organizer for your own invitation." }, 404);
   // Names follow the trip's roster, so a rename shows everywhere at once.
   const names = travelerCodesEnabled() ? await readRosterNames(member.group).catch(() => ({} as Record<string, { name: string }>)) : {};
   if (names[member.id]) member = { ...member, name: names[member.id].name };

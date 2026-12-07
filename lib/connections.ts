@@ -114,6 +114,20 @@ export const CONNECTIONS: Connection[] = [
     weight: "essential",
   },
   {
+    vars: ["WGI_TRAVELER_CODES"],
+    what: "Turns on personal traveler codes and app sign-in (set to 1): each traveler gets their own code, and the app gets its own sign-in tokens.",
+    without:
+      "Off: travelers open the trip and its chat exactly as before — the email invitation only — and the /api/native/v1/identity and /api/trip-identity routes answer 404.",
+    weight: "feature",
+  },
+  {
+    vars: ["WGI_IDENTITY_SECRET"],
+    what: "What signs traveler sign-in tokens and protects personal codes at rest. Changing it signs every code and app sign-in out.",
+    without:
+      "The session secret (or the admin password) is used instead, so changing either of those also signs every traveler out of the app.",
+    weight: "feature",
+  },
+  {
     vars: ["WHITE_GLOVE_SESSION_SECRET"],
     what: "What signs the session cookies.",
     without:
