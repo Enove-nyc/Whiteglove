@@ -105,10 +105,10 @@ describe("what a failed search tells you", () => {
   const body = (code: string, title: string, message: string) =>
     JSON.stringify({ errors: [{ code, title, message, type: "authentication_error" }] });
 
-  test("a rejected token names the variable and the two Duffel modes", () => {
+  test("a rejected token names the two Duffel modes", () => {
     const out = explainDuffelError(401, body("invalid_api_token", "Invalid token", "The token is not valid"));
     assert.match(out.message, /did not accept the access token/);
-    assert.match(out.detail!, /DUFFEL_ACCESS_TOKEN/);
+    assert.match(out.detail!, /Duffel access token/);
     assert.match(out.detail!, /duffel_test_/);
     assert.match(out.detail!, /redeploy/);
   });

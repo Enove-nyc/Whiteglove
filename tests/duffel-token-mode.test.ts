@@ -189,18 +189,9 @@ test("the indicator is on the unlocked booking pages and the admin Duffel screen
   assert.doesNotMatch(readFileSync("lib/booking-partners.ts", "utf8"), /DUFFEL_MODE|DUFFEL_TEST_ACCESS_TOKEN/);
 });
 
-/** A read of the live token, including the forms a Worker binding uses. */
+/** Any occurrence of the live-token name, including a computed or destructured key. */
 function readsLiveDuffelToken(code: string): boolean {
-  const patterns = [
-    /process\.env\.DUFFEL_ACCESS_TOKEN\b/,
-    /process\.env\[\s*["']DUFFEL_ACCESS_TOKEN["']\s*\]/,
-    /\{\s*[\s\S]*?\bDUFFEL_ACCESS_TOKEN\b[\s\S]*?\}\s*=\s*process\.env\b/,
-    /(?<![.\w])env\.DUFFEL_ACCESS_TOKEN\b/,
-    /\.env\.DUFFEL_ACCESS_TOKEN\b/,
-    /(?<![.\w])env\[\s*["']DUFFEL_ACCESS_TOKEN["']\s*\]/,
-    /readApiKey\(\s*["']DUFFEL_ACCESS_TOKEN["']\s*\)/,
-  ];
-  return patterns.some((pattern) => pattern.test(code));
+  return code.includes("DUFFEL_ACCESS_TOKEN");
 }
 
 test("nothing outside the token module reads the live Duffel token", async () => {
@@ -212,16 +203,35 @@ test("nothing outside the token module reads the live Duffel token", async () =>
   assert.equal(readsLiveDuffelToken("env.DUFFEL_ACCESS_TOKEN"), true);
   assert.equal(readsLiveDuffelToken("c.env.DUFFEL_ACCESS_TOKEN"), true);
   assert.equal(readsLiveDuffelToken("env[\"DUFFEL_ACCESS_TOKEN\"]"), true);
-  assert.equal(readsLiveDuffelToken("Check DUFFEL_ACCESS_TOKEN in the dashboard"), false);
+  assert.equal(readsLiveDuffelToken("const { DUFFEL_ACCESS_TOKEN } = env"), true);
+  assert.equal(readsLiveDuffelToken("env[`DUFFEL_ACCESS_TOKEN`]"), true);
+  assert.equal(readsLiveDuffelToken("const K = \"DUFFEL_ACCESS_TOKEN\"; env[K]"), true);
+  assert.equal(readsLiveDuffelToken("Check DUFFEL_ACCESS_TOKEN in the dashboard"), true);
+  assert.equal(readsLiveDuffelToken("the Duffel access token"), false);
 
   const { readdirSync, statSync } = await import("node:fs");
   const { join } = await import("node:path");
   const found: string[] = [];
   const scan = (path: string) => {
     const code = readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+    if (path === "lib/duffel-token.ts") return;
     if (path === "app/admin/settings/connections/page.tsx") {
       const withoutPresence = code.replace(/DUFFEL_ACCESS_TOKEN:\s*process\.env\.DUFFEL_ACCESS_TOKEN\s*,?/, "");
       if (readsLiveDuffelToken(withoutPresence)) found.push(path);
+      return;
+    }
+    // Unused parameter types on flightsVia and hotelsVia. Those functions are
+    // left as they are; duffelReady no longer names the token. A read fails.
+    if (path === "lib/booking-partners.ts") {
+      const withoutTypes = code.replace(/DUFFEL_ACCESS_TOKEN\?:/g, "");
+      if (readsLiveDuffelToken(withoutTypes)) found.push(path);
+      return;
+    }
+    // The settings catalog names the variable. lib/connections.ts is not edited
+    // here. A second occurrence, or any other spelling, fails.
+    if (path === "lib/connections.ts") {
+      const withoutCatalog = code.replace(/"DUFFEL_ACCESS_TOKEN"/, "");
+      if (readsLiveDuffelToken(withoutCatalog)) found.push(path);
       return;
     }
     if (readsLiveDuffelToken(code)) found.push(path);
@@ -242,11 +252,16 @@ test("nothing outside the token module reads the live Duffel token", async () =>
     if (!/\.(ts|tsx|mjs|js)$/.test(entry) || statSync(entry).isDirectory()) continue;
     scan(entry);
   }
-  // lib/duffel-token.ts is the one module allowed to read the value.
-  assert.deepEqual(found.filter((path) => path !== "lib/duffel-token.ts"), []);
+  assert.deepEqual(found, []);
   const connections = readFileSync("app/admin/settings/connections/page.tsx", "utf8");
   assert.equal(connections.match(/process\.env\.DUFFEL_ACCESS_TOKEN/g)?.length, 1);
   assert.match(connections, /DUFFEL_ACCESS_TOKEN: process\.env\.DUFFEL_ACCESS_TOKEN/);
+  const partners = readFileSync("lib/booking-partners.ts", "utf8");
+  assert.equal(partners.match(/DUFFEL_ACCESS_TOKEN/g)?.length, 2);
+  assert.match(partners, /export function duffelReady\(token\?: string\)/);
+  const catalog = readFileSync("lib/connections.ts", "utf8");
+  assert.equal(catalog.match(/DUFFEL_ACCESS_TOKEN/g)?.length, 1);
+  assert.match(catalog, /vars: \["DUFFEL_ACCESS_TOKEN"\]/);
   assert.ok(readdirSync(".").includes("middleware.ts"));
   assert.ok(readdirSync(".").includes("cloudflare-worker.ts"));
 });

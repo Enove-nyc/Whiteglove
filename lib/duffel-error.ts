@@ -13,7 +13,7 @@ export function explainDuffelError(status: number, body: string): { message: str
     return {
       message: "Duffel did not accept the access token.",
       detail:
-        "Check DUFFEL_ACCESS_TOKEN in Vercel. Duffel issues separate tokens for test and live — a test token starts duffel_test_ and only returns made-up flights, a live one starts duffel_live_. Environment variables are read at build time, so redeploy after changing it.",
+        "Check the Duffel access token in the host settings. Duffel issues separate tokens for test and live — a test token starts duffel_test_ and only returns made-up flights, a live one starts duffel_live_. Environment variables are read at build time, so redeploy after changing it.",
     };
   }
   if (status === 403) {

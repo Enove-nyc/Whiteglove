@@ -3,6 +3,7 @@ import { duffelRefusal } from "@/lib/duffel-guard";
 import { readCheckoutPrice } from "@/lib/duffel-checkout-price";
 import { claimFlightBooking } from "@/lib/duffel-booking-attempt";
 import { sendFlightBookingConfirmation, sendPendingFlightAlert } from "@/lib/email";
+import { flightOrderPayment } from "@/lib/duffel-order-payment";
 import { duffelBearer, duffelLiveBookingAllowed } from "@/lib/duffel-token";
 
 import { DUFFEL_API_ORIGIN, duffelApiHeaders } from "@/lib/duffel-api";
@@ -42,12 +43,13 @@ export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => null)) as { offerId?: string; threeDSecureSessionId?: string; traveler?: Traveler; travelers?: Traveler[]; priceToken?: string } | null;
   const { offerId, threeDSecureSessionId } = body ?? {};
   const travelers = Array.isArray(body?.travelers) ? body.travelers : body?.traveler ? [body.traveler] : [];
-  if (!offerId || !threeDSecureSessionId || !travelers.length || travelers.length > 9 || travelers.some(traveler => !traveler || ![traveler.firstName, traveler.lastName, traveler.email, traveler.bornOn, traveler.title, traveler.gender, traveler.phone].every(value => typeof value === "string" && value.trim()))) {
+  const testBooking = access.kind === "test";
+  if (!offerId || (!testBooking && !threeDSecureSessionId) || !travelers.length || travelers.length > 9 || travelers.some(traveler => !traveler || ![traveler.firstName, traveler.lastName, traveler.email, traveler.bornOn, traveler.title, traveler.gender, traveler.phone].every(value => typeof value === "string" && value.trim()))) {
     return NextResponse.json({ message: "Please complete every traveler detail before booking." }, { status: 400 });
   }
 
-  const price = await readCheckoutPrice(body?.priceToken, offerId);
-  if (!price) return NextResponse.json({ message: "Refresh the final card price and approve it before paying." }, { status: 409 });
+  const price = testBooking ? null : await readCheckoutPrice(body?.priceToken, offerId);
+  if (!testBooking && !price) return NextResponse.json({ message: "Refresh the final card price and approve it before paying." }, { status: 409 });
 
   const offerResponse = await fetch(`https://api.duffel.com/air/offers/${encodeURIComponent(offerId)}`, { headers: duffelHeaders(token), cache: "no-store" });
   if (!offerResponse.ok) return NextResponse.json({ message: "This flight is no longer available. Please search again for a current price." }, { status: 409 });
@@ -55,9 +57,15 @@ export async function POST(request: NextRequest) {
   // An offer response missing its data would otherwise throw on the next line
   // and 500 — read it as the flight no longer being available.
   if (!offer) return NextResponse.json({ message: "This flight is no longer available. Please search again for a current price." }, { status: 409 });
-  if (offer.total_currency !== price.baseCurrency || Number(offer.total_amount) !== Number(price.baseAmount)) {
+  if (!testBooking && (offer.total_currency !== price!.baseCurrency || Number(offer.total_amount) !== Number(price!.baseAmount))) {
     return NextResponse.json({ message: "The airline changed the fare. Request a new final price before paying." }, { status: 409 });
   }
+  const payment = flightOrderPayment(
+    access.kind,
+    offer,
+    testBooking || !price || !threeDSecureSessionId ? null : { currency: price.currency, amount: price.amount, threeDSecureSessionId },
+  );
+  if (!payment) return NextResponse.json({ message: "The fare could not be paid. Please search again." }, { status: 409 });
   if (!Array.isArray(offer.passengers) || offer.passengers.length !== travelers.length || offer.passengers.some((passenger: { id?: string }) => !passenger.id)) {
     return NextResponse.json({ message: "The number of travelers must match the selected fare. Please search again." }, { status: 400 });
   }
@@ -99,7 +107,7 @@ export async function POST(request: NextRequest) {
       body: JSON.stringify({ data: {
         type: "instant", selected_offers: [offer.id], passengers,
         ...(customerUserId ? { users: [customerUserId] } : {}),
-        payments: [{ type: "card", currency: price.currency, amount: price.amount, three_d_secure_session_id: threeDSecureSessionId }],
+        payments: [payment],
       } }),
       signal: AbortSignal.timeout(45000),
     });
@@ -125,7 +133,8 @@ export async function POST(request: NextRequest) {
     (slice.segments ?? []).map(segment => [segment.marketing_carrier?.name, segment.marketing_carrier_flight_number, `${segment.origin?.iata_code ?? ""} → ${segment.destination?.iata_code ?? ""}`, `${segment.departing_at ?? ""} – ${segment.arriving_at ?? ""}`].filter(Boolean).join(" ")));
   const origin = getBookingOrigin(request.headers);
   const manageUrl = origin ? await createFlightManageLink(origin, order.id, access.kind).catch(() => undefined) : undefined;
-  const receipt = { manageUrl, reference: order.booking_reference, orderId: order.id, total: `${price.currency} ${price.amount}`, itinerary, names: passengers.map(passenger => `${passenger.given_name} ${passenger.family_name}`) };
+  const charged = testBooking ? { currency: offer.total_currency, amount: offer.total_amount } : price!;
+  const receipt = { manageUrl, reference: order.booking_reference, orderId: order.id, total: `${charged.currency} ${charged.amount}`, itinerary, names: passengers.map(passenger => `${passenger.given_name} ${passenger.family_name}`) };
   const email = access.kind === "live" ? await sendFlightBookingConfirmation(passengers[0].email, receipt).catch(() => ({ ok: false })) : { ok: false };
-  return NextResponse.json({ status: "confirmed", assistantReceipt, manageUrl, bookingReference: order.booking_reference, orderId: order.id, airline: order.owner?.name, totalAmount: price.amount, totalCurrency: price.currency, emailSent: email.ok, testMode: access.kind === "test", itinerary });
+  return NextResponse.json({ status: "confirmed", assistantReceipt, manageUrl, bookingReference: order.booking_reference, orderId: order.id, airline: order.owner?.name, totalAmount: charged.amount, totalCurrency: charged.currency, emailSent: email.ok, testMode: access.kind === "test", itinerary });
 }

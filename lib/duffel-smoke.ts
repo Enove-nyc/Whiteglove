@@ -2,8 +2,8 @@
  * One Duffel test-mode order: search, confirm the price, book with balance.
  *
  * The guard runs before any network call. A live token, a missing token, or
- * anything that is not duffel_test_ stops the run. DUFFEL_ACCESS_TOKEN is
- * never read here.
+ * anything that is not duffel_test_ stops the run. The live token is never
+ * read here.
  */
 
 import { DUFFEL_API_ORIGIN, duffelApiHeaders } from "@/lib/duffel-api";
@@ -28,7 +28,7 @@ type Offer = {
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
 const REFUSED_LIVE = "Refusing to run. The token is a live Duffel token. This smoke test does not call Duffel with a live token.";
-const REFUSED_OTHER = "Refusing to run. Set DUFFEL_TEST_ACCESS_TOKEN to a token that starts with duffel_test_. This script does not read DUFFEL_ACCESS_TOKEN.";
+const REFUSED_OTHER = "Refusing to run. Set DUFFEL_TEST_ACCESS_TOKEN to a token that starts with duffel_test_. This script does not read the live token.";
 
 export function redactDuffelSecrets(text: string): string {
   return text.replace(/duffel_(?:live|test)_[0-9A-Za-z_-]+/g, "[redacted]");

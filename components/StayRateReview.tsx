@@ -55,7 +55,7 @@ export default function StayRateReview({ resultId, guests, rooms, checkIn, check
       <p className="mt-3 text-sm">Review the <a href="/private-booking/booking-terms" className="underline" target="_blank" rel="noreferrer">booking terms</a> and, where your rate is supplied by Booking.com, <a href="https://www.booking.com/content/terms.html" className="underline" target="_blank" rel="noreferrer">Booking.com terms</a>.</p>
       {quote.keyCollection && <p>Key collection: {quote.keyCollection}</p>}
       <p className="mt-4 text-sm">White Glove Itineraries · {testMode ? "Duffel test mode. No real hotel reservations." : "Hotel booking is awaiting Duffel go-live approval. This quote cannot be paid or reserved here yet."}</p>
-      {testMode && quote.guestCount && quote.total && quote.rates.some(rate => rate.cardAllowed && rate.paymentType === "pay_now") && <StayTestCheckout key={quote.id} quote={quote} />}
+      {testMode && quote.guestCount && quote.total && quote.rates.some(rate => rate.balanceAllowed && rate.paymentType === "pay_now") && <StayTestCheckout key={quote.id} quote={quote} />}
       <button type="button" onClick={() => setQuote(null)} className="min-h-11 underline">Back to room rates</button>
     </section>}
     {busy && <p role="status" className="mt-2">Checking availability…</p>}

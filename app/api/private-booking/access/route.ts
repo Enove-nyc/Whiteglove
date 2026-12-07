@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
     await recordFailedAttempt(request, "booking");
     return accessRedirect("invalid");
   }
-  const response = NextResponse.redirect(managePath ? new URL(managePath, origin) : origin, 303);
+  const response = NextResponse.redirect(managePath ? new URL(managePath, origin) : new URL("/private-booking", origin), 303);
   response.cookies.set(BOOKING_COOKIE, session.value, {
     httpOnly: true, secure: true, sameSite: "strict", path: "/", maxAge: session.maxAge,
   });

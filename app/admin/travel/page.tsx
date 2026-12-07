@@ -40,7 +40,8 @@ export const dynamic = "force-dynamic";
  * "Present" was not enough.
  */
 const PROVIDER_VARS: Record<ProviderId, string[]> = {
-  duffel: ["DUFFEL_ACCESS_TOKEN"],
+  // The Duffel token is read only in lib/duffel-token.ts. This row states the mode.
+  duffel: [],
   stay22: ["STAY22_API_KEY"],
   travelpayouts: ["TRAVELPAYOUTS_TOKEN"],
   routestack: ["ROUTESTACK_API_KEY", "ROUTESTACK_API_SECRET", "ROUTESTACK_API_BASE"],

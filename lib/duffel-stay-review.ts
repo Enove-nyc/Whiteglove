@@ -43,6 +43,7 @@ export function mapStayReview(raw: RawStay) {
       conditions: (rate.conditions ?? []).map(item => [item.title,item.description].filter(Boolean).join(": ")),
       benefits: (rate.benefits ?? []).map(item => [item.title,item.description].filter(Boolean).join(": ")),
       cardAllowed: (rate.available_payment_methods ?? []).some(method => Array.isArray(method) && method.includes("card")),
+      balanceAllowed: (rate.available_payment_methods ?? []).some(method => Array.isArray(method) && method.includes("balance")),
     }))),
   };
 }

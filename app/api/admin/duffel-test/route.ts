@@ -120,7 +120,7 @@ export async function GET(request: NextRequest) {
     const message = redact(error instanceof Error ? error.message : String(error));
     let advice = "The request to Duffel could not be completed.";
     if (/invalid header|Headers\.append|ByteString/i.test(message)) {
-      advice = "The request was never sent: the stored token cannot go in an HTTP header. Delete DUFFEL_ACCESS_TOKEN in Vercel, paste it again, and redeploy.";
+      advice = "The request was never sent: the stored token cannot go in an HTTP header. Delete the Duffel access token in the host settings, paste it again, and redeploy.";
     } else if (/aborted|timeout|timed out/i.test(message)) {
       advice = "Duffel did not answer within twenty-five seconds. Flight searches are slow — try once more before assuming anything is wrong.";
     } else if (/ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(message)) {

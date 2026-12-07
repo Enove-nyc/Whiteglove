@@ -32,7 +32,9 @@ test("search and checkout propagate three distinct travelers and reject a mismat
     if (url.endsWith("/air/orders")) {
       const data = JSON.parse(String(init?.body)).data;
       ordered = data.passengers;
-      assert.equal(data.payments[0].amount,"903.25");
+      assert.equal(data.payments[0].type,"balance");
+      assert.equal(data.payments[0].amount,"900");
+      assert.equal(data.payments[0].currency,"USD");
       return Response.json({data:{id:"ord_fixture",booking_reference:"ABC123"}});
     }
     throw Error("Unexpected test request");

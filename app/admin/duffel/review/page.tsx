@@ -17,7 +17,7 @@ export default async function AdminDuffelReviewPage() {
           ? "Admin only. Paying here charges a card through Duffel as merchant of record and issues a ticket. This is not on the public site."
           : "Admin only. The banner above is the token actually selected for this page. This is not on the public site."}
       </p>
-      <FlightReview backHref="/admin/duffel" />
+      <FlightReview backHref="/admin/duffel" testMode={token.kind === "test"} />
     </div>
   );
 }
