@@ -68,10 +68,10 @@ export const DEPLOYMENT_SETTINGS: Connection[] = [
   },
   {
     vars: ["NEXT_PUBLIC_ITINERARIES_PLAY_STORE_AVAILABLE"],
-    what: "Show the Google Play link for White Glove Itineraries.",
-    without: "Travelers can open their trips in the browser. The Google Play button appears once the listing is available.",
+    what: "Point the in-app Google Play link at the public store listing, once that listing is open to everyone.",
+    without: "The home page, /android-beta, and /app still offer the public beta: travelers join the test on Google Play, then install the app from Play. Set this to 1 only when the regular Play Store listing is available, so /app can switch from the testing join link to the store listing.",
     weight: "nicety",
-    where: "Set to 1 in the Cloudflare build settings once the Google Play listing is accessible to travelers.",
+    where: "Set to 1 in the Cloudflare build settings once the Google Play listing is accessible to travelers outside open testing.",
   },
   {
     vars: ["MEDIA_STORE", "NETLIFY_BLOBS_CONTEXT"],

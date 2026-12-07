@@ -11,6 +11,8 @@ import ClientCodeMemory from "@/components/companion/ClientCodeMemory";
 import TripCompanionCode from "@/components/companion/TripCompanionCode";
 import { accountCookieName, getCurrentAccountSummary, getSharedItineraryByShareId, getSharedTraveler, getTrips, listTravelerInvites } from "@/lib/account-store";
 import { pageMetadata } from "@/lib/seo";
+import GooglePlayBadge from "@/components/GooglePlayBadge";
+import { itinerariesPlayStoreIsLive, itinerariesPlayUrl } from "@/lib/android-app";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata() {
@@ -67,7 +69,10 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
         </section>
         {itineraries && <Link href={`/i/${SAMPLE_TRIP_CODE}/app`} className="flex min-h-[58px] items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 font-semibold"><span className="flex items-center gap-3"><Icon name="map-pin" className="size-5" /> Explore a sample trip</span><span aria-hidden="true">›</span></Link>}
         {account && <AppSignOut />}
-        {itineraries && process.env.NEXT_PUBLIC_ITINERARIES_PLAY_STORE_AVAILABLE === "1" && <a href="https://play.google.com/store/apps/details?id=com.whitegloveitineraries.family" className="inline-flex min-h-11 items-center text-sm font-semibold">Get it on Google Play</a>}
+        {itineraries && <div className="space-y-2">
+          <GooglePlayBadge href={itinerariesPlayUrl()} />
+          {!itinerariesPlayStoreIsLive() && <p className="text-sm text-slate-600">This is a public beta. Anyone with an Android phone can join the test, then install the app from Google Play.</p>}
+        </div>}
         <details className="rounded-xl bg-white px-4 text-sm text-slate-600"><summary className="min-h-12 cursor-pointer py-3 font-semibold">Help and about</summary><div className="divide-y divide-slate-100">{[["Contact support", "/contact?app=1"], ["Suggest an improvement", "/contact?app=1&reason=app-feedback"], ["Privacy policy", "/privacy?app=1"], ["Terms of use", "/terms?app=1"]].map(([label, href]) => <Link key={href} href={href} className="flex min-h-12 items-center justify-between">{label}<span aria-hidden="true">›</span></Link>)}</div></details>
       </div>
     </main>
