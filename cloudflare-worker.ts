@@ -13,7 +13,7 @@
 
 // Built by `opennextjs-cloudflare build` before Wrangler bundles this file.
 import openNextWorker from "./.open-next/worker.js";
-import { EDGE_CACHE_SECONDS, edgeCacheKey, edgeCacheable } from "./lib/edge-page-cache";
+import { EDGE_CACHE_REFRESH_HEADER, edgeCacheFreshness, edgeCacheKey, edgeCacheable, parseEdgeCacheStoredAt, storedEdgeResponse, visitorEdgeHeaders } from "./lib/edge-page-cache";
 export { AccountPasswordDerivation } from "./lib/account-password-derivation";
 
 type Env = {
@@ -26,11 +26,35 @@ type Env = {
 type ScheduledContext = { waitUntil(promise: Promise<unknown>): void };
 type EdgeCache = { match(key: string): Promise<Response | undefined>; put(key: string, response: Response): Promise<void> };
 
+/**
+ * Ask the app for a new copy on a separate invocation, so the visitor who
+ * received the stale page does not share that render's 10 ms CPU budget.
+ * A failed refresh leaves the stale copy in place.
+ */
+async function refreshEdgeCache(
+  env: Env,
+  cache: EdgeCache,
+  key: string,
+  request: Request,
+): Promise<void> {
+  const headers = new Headers(request.headers);
+  headers.set(EDGE_CACHE_REFRESH_HEADER, "1");
+  try {
+    const response = await env.WORKER_SELF_REFERENCE.fetch(request.url, { method: "GET", headers });
+    if (edgeCacheable(response)) {
+      await cache.put(key, storedEdgeResponse(response, Date.now()));
+    }
+  } catch {
+    /* keep the stale copy */
+  }
+}
+
 const worker = {
   /**
    * The pages that are the same for every signed-out visitor come from a
-   * five-minute copy at the edge (lib/edge-page-cache.ts); everything else,
-   * and anybody signed in, goes to the app exactly as before.
+   * copy at the edge (lib/edge-page-cache.ts): fresh for five minutes,
+   * then stale-while-revalidate for up to 24 hours. Everything else, and
+   * anybody signed in, goes to the app exactly as before.
    */
   async fetch(request: Request, env: Env, ctx: ScheduledContext): Promise<Response> {
     const key = edgeCacheKey(request, env.CF_VERSION_METADATA?.id ?? "");
@@ -39,21 +63,27 @@ const worker = {
     try {
       const hit = await cache.match(key);
       if (hit) {
-        const served = new Response(hit.body, hit);
-        served.headers.set("x-edge-cache", "hit");
-        // The browser keeps nothing: somebody who signs in a minute later must
-        // get their own page from the app, not this copy from their own cache.
-        served.headers.set("cache-control", "private, no-cache");
-        return served;
+        const storedAt = parseEdgeCacheStoredAt(hit.headers);
+        const freshness = storedAt == null ? "expired" : edgeCacheFreshness(storedAt, Date.now());
+        if (freshness === "fresh" || freshness === "stale") {
+          if (freshness === "stale") {
+            ctx.waitUntil(refreshEdgeCache(env, cache, key, request));
+          }
+          const served = new Response(hit.body, hit);
+          const headers = visitorEdgeHeaders(freshness);
+          served.headers.set("x-edge-cache", headers.cacheStatus);
+          // The browser keeps nothing: somebody who signs in a minute later must
+          // get their own page from the app, not this copy from their own cache.
+          served.headers.set("cache-control", headers.cacheControl);
+          return served;
+        }
       }
     } catch {
       /* a cache that cannot be read is simply a miss */
     }
     const response: Response = await openNextWorker.fetch(request, env, ctx);
     if (edgeCacheable(response)) {
-      const copy = new Response(response.clone().body, response);
-      copy.headers.set("cache-control", `public, max-age=${EDGE_CACHE_SECONDS}`);
-      ctx.waitUntil(cache.put(key, copy).catch(() => undefined));
+      ctx.waitUntil(cache.put(key, storedEdgeResponse(response, Date.now())).catch(() => undefined));
     }
     return response;
   },
