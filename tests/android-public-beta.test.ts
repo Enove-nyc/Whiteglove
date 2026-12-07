@@ -98,9 +98,9 @@ describe("footer and Digital Asset Links", () => {
   it("points the footer at /android-beta and registers the family app with both Play certificates", () => {
     assert.match(FOOTER, /href: "\/android-beta"/);
     assert.match(FOOTER, /Join the Android beta/);
-    const links = JSON.parse(ASSETLINKS);
-    const family = links.find((entry) => entry.target?.package_name === "com.whitegloveitineraries.family");
-    const legacy = links.find((entry) => entry.target?.package_name === "com.whitegloveitineraries.app");
+    const links = JSON.parse(ASSETLINKS) as Array<{ target: { package_name: string; sha256_cert_fingerprints: string[] } }>;
+    const family = links.find((entry) => entry.target.package_name === "com.whitegloveitineraries.family");
+    const legacy = links.find((entry) => entry.target.package_name === "com.whitegloveitineraries.app");
     assert.ok(family, "the family package must be in Digital Asset Links");
     assert.ok(legacy, "the earlier .app package must be kept");
     assert.deepEqual(family.target.sha256_cert_fingerprints, [
