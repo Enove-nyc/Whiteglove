@@ -25,7 +25,7 @@ export default function PersonalPackingChecklist({ scope, preview }: { scope: st
     setChecked(next);
     if (!preview) try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { setError(true); }
   }
-  return <details className="rounded-xl border border-slate-200 bg-white">
+  return <details className="rounded-xl border border-slate-200 bg-[#FFFDFC]">
     <summary className="cursor-pointer px-4 py-4 font-semibold">My packing checklist · {checked.length}/{PACKING_BASICS.length}</summary>
     <div className="space-y-4 border-t border-slate-100 p-4">
       <p className="text-sm text-slate-600">{preview ? "Try this sample checklist." : "Personal checklist saved on this device. It is not shared or synced to other devices."}</p>
