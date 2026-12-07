@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Proposed admin home — White Glove</title>
+  <style>
+    :root {
+      --navy: #1F2E5C;
+      --navy-deep: #15204A;
+      --gold: #C6A15B;
+      --gold-ink: #6B4A1C;
+      --gold-light: #D8BC7A;
+      --cream: #F7F4EE;
+      --cream-deep: #EFE9DF;
+      --card: #FFFDFC;
+      --ink: #1c1917;
+      --muted: #57534e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--cream);
+      color: var(--ink);
+      font: 16px/1.5 Arial, Helvetica, sans-serif;
+    }
+    a { color: inherit; text-decoration: none; }
+    header.top {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #FAF8F3;
+      border-bottom: 1px solid var(--gold-light);
+    }
+    .top-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .brand {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--navy);
+    }
+    .crumb {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold-ink);
+    }
+    .sample {
+      margin-left: auto;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .shell {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 24px 64px;
+      display: grid;
+      grid-template-columns: 196px 1fr;
+      gap: 36px;
+    }
+    nav.side { display: flex; flex-direction: column; gap: 4px; }
+    nav.side a {
+      display: block;
+      padding: 10px 12px;
+      border-radius: 6px;
+      color: var(--navy);
+      font-size: 15px;
+      font-weight: 600;
+    }
+    nav.side a.current { background: var(--navy); color: #fff; }
+    nav.side a:not(.current):hover { background: var(--cream-deep); }
+    .eyebrow {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--gold-ink);
+    }
+    h1 {
+      margin: 8px 0 0;
+      font: 40px/1.15 Georgia, "Times New Roman", serif;
+      font-weight: 500;
+      color: var(--navy);
+    }
+    .lede { margin: 10px 0 0; max-width: 38rem; color: var(--muted); font-size: 15px; }
+    .alert {
+      margin-top: 22px;
+      padding: 16px 18px;
+      border: 1px solid #fcd34d;
+      background: #fffbeb;
+      border-radius: 12px;
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: center;
+    }
+    .alert p { margin: 0; color: #451a03; font-size: 14px; }
+    .alert span { font-weight: 700; color: #451a03; font-size: 14px; white-space: nowrap; }
+    section.block { margin-top: 28px; }
+    h2 {
+      margin: 0 0 10px;
+      font: 22px/1.2 Georgia, "Times New Roman", serif;
+      font-weight: 500;
+      color: var(--navy);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--gold-light);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th {
+      text-align: left;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--gold-ink);
+      font-weight: 700;
+      padding: 12px 16px;
+      background: #FAF8F3;
+    }
+    td { padding: 12px 16px; border-top: 1px solid var(--cream-deep); vertical-align: middle; }
+    .who { font-weight: 700; color: var(--navy); }
+    .quiet { color: var(--muted); }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--cream-deep);
+      color: var(--navy);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    footer.note {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 24px 32px;
+      font-size: 12px;
+      color: #a8a29e;
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <div class="brand">White Glove</div>
+      <div class="crumb">Home</div>
+      <div class="sample">Proposal · sample records</div>
+    </div>
+  </header>
+  <div class="shell">
+    <nav class="side" aria-label="Admin">
+      <a class="current" href="#home">Home</a>
+      <a href="#bookings">Bookings</a>
+      <a href="#clients">Clients</a>
+      <a href="#itineraries">Itineraries</a>
+      <a href="#agents">Agents</a>
+      <a href="#settings">Settings</a>
+      <a href="#archive">Archive</a>
+    </nav>
+    <main id="home">
+      <p class="eyebrow">White Glove Itineraries</p>
+      <h1>Good afternoon, Avraham</h1>
+      <p class="lede">Departures, reminders, and bookings. The old directory stays under Archive.</p>
+
+      <div class="alert">
+        <p>One message has not been answered.</p>
+        <span>Open messages</span>
+      </div>
+
+      <section class="block" aria-labelledby="departures">
+        <h2 id="departures">Upcoming departures</h2>
+        <div class="card">
+          <table>
+            <thead>
+              <tr><th>When</th><th>Client</th><th>Trip</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Wed 9 Dec</td>
+                <td class="who">Sample · Hale</td>
+                <td>JFK → MXP</td>
+                <td><span class="pill">Check-in tomorrow</span></td>
+              </tr>
+              <tr>
+                <td>Sat 12 Dec</td>
+                <td class="who">Sample · Adler</td>
+                <td>EWR → TLV</td>
+                <td><span class="pill">Itinerary emailed</span></td>
+              </tr>
+              <tr>
+                <td>Fri 18 Dec</td>
+                <td class="who">Sample · Berg</td>
+                <td>MIA → FCO</td>
+                <td><span class="pill">Balance noted</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="grid2">
+        <section class="block" aria-labelledby="reminders">
+          <h2 id="reminders">Today’s reminders</h2>
+          <div class="card">
+            <table>
+              <thead><tr><th>Type</th><th>Client</th><th>Send</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td>Flight check-in</td>
+                  <td class="who">Hale</td>
+                  <td class="quiet">4:00 PM ET</td>
+                </tr>
+                <tr>
+                  <td>Follow-up</td>
+                  <td class="who">Adler</td>
+                  <td class="quiet">9:30 AM ET</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section class="block" aria-labelledby="bookings">
+          <h2 id="bookings">Recent bookings</h2>
+          <div class="card">
+            <table>
+              <thead><tr><th>Recorded</th><th>Client</th><th>What</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td class="quiet">2 Dec</td>
+                  <td class="who">Hale</td>
+                  <td>JFK–MXP flights</td>
+                </tr>
+                <tr>
+                  <td class="quiet">28 Nov</td>
+                  <td class="who">Adler</td>
+                  <td>EWR–TLV flights</td>
+                </tr>
+                <tr>
+                  <td class="quiet">21 Nov</td>
+                  <td class="who">Berg</td>
+                  <td>MIA–FCO, hotel note</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <footer class="note">Static mock for review. Sample names only. Not connected to Duffel, Redis, or the database.</footer>
+</body>
+</html>
