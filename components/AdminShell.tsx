@@ -31,7 +31,7 @@ export default function AdminShell({ areas = null, children }: { areas?: AdminAr
         className="sticky top-0 z-30 border-b border-[var(--gold-light)] bg-[#FAF8F3]"
         style={{ paddingTop: "env(safe-area-inset-top)" }}
       >
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:px-6">
+        <div className="mx-auto flex max-w-7xl items-center gap-x-3 px-4 py-2 sm:px-6">
           <button
             type="button"
             onClick={() => setNavOpen((open) => !open)}
@@ -53,10 +53,13 @@ export default function AdminShell({ areas = null, children }: { areas?: AdminAr
             />
           </Suspense>
           <AdminSearch areas={areas} pathname={pathname} />
-          <Suspense fallback={null}>
-            <AdminCrumb pathname={pathname} areas={areas} />
-          </Suspense>
         </div>
+        <Suspense fallback={null}>
+          <AdminChildLinks areas={areas} pathname={pathname} open={navOpen} onNavigate={() => setNavOpen(false)} />
+        </Suspense>
+        <Suspense fallback={null}>
+          <AdminCrumb pathname={pathname} areas={areas} />
+        </Suspense>
       </header>
 
       <main id="admin-main" className={`mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 ${navOpen ? "hidden lg:block" : "block"}`}>
@@ -142,7 +145,6 @@ function AdminMenu({
     if (!own && children.length === 0) return null;
     return { ...item, target: own ? item.href : children[0].href, children };
   }).filter((item) => item !== null);
-  const current = sections.find((item) => item.label === section.label);
 
   return (
     <nav id="admin-nav" aria-label="Admin" className={`${open ? "flex" : "hidden"} w-full flex-col gap-1 lg:flex lg:w-auto lg:flex-row lg:items-center`}>
@@ -162,28 +164,48 @@ function AdminMenu({
           </Link>
         );
       })}
-      {current && current.children.length > 0 && (
-        <ul className="flex flex-col gap-1 border-t border-[var(--gold-light)] pt-1 lg:ml-1 lg:flex-row lg:border-l lg:border-t-0 lg:pl-2 lg:pt-0">
-          {current.children.map((child) => {
-            const currentChild = isCurrentChild(child.href, here, search);
-            return (
-              <li key={child.href}>
-                <Link
-                  href={to(child.href)}
-                  onClick={onNavigate}
-                  aria-current={currentChild ? "page" : undefined}
-                  className={`inline-flex min-h-11 items-center rounded px-2 text-sm ${
-                    currentChild ? "font-semibold text-[var(--navy)] underline decoration-[var(--gold)] underline-offset-4" : "text-stone-600 hover:text-[var(--navy)]"
-                  }`}
-                >
-                  {child.label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
     </nav>
+  );
+}
+
+function AdminChildLinks({
+  areas,
+  pathname,
+  open,
+  onNavigate,
+}: {
+  areas: AdminArea[] | null;
+  pathname: string;
+  open: boolean;
+  onNavigate: () => void;
+}) {
+  const search = useSearchParams().toString();
+  const here = adminPathOnly(toAdminPath(pathname));
+  const section = activeSection(here, search);
+  const to = (href: string) => adminHref(href, pathname);
+  const current = ADMIN_SECTIONS.find((item) => item.label === section.label);
+  const children = (current?.children ?? []).filter((child) => canOpen(areas, adminPathOnly(child.href)));
+  if (!current?.children?.length || children.length === 0) return null;
+  return (
+    <ul className={`${open ? "flex" : "hidden"} mx-auto max-w-7xl flex-wrap gap-x-1 px-4 pb-1 sm:px-6 lg:flex`}>
+      {children.map((child) => {
+        const currentChild = isCurrentChild(child.href, here, search);
+        return (
+          <li key={child.href}>
+            <Link
+              href={to(child.href)}
+              onClick={onNavigate}
+              aria-current={currentChild ? "page" : undefined}
+              className={`inline-flex min-h-11 items-center rounded px-2 text-sm ${
+                currentChild ? "font-semibold text-[var(--navy)] underline decoration-[var(--gold)] underline-offset-4" : "text-stone-600 hover:text-[var(--navy)]"
+              }`}
+            >
+              {child.label}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

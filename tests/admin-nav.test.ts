@@ -262,7 +262,7 @@ describe("every static admin page is reachable from nav or a hub", () => {
 
   test("a section shows its own links only while it is the current one", () => {
     const shell = readFileSync(join(process.cwd(), "components", "AdminShell.tsx"), "utf8");
-    assert.match(shell, /current && current\.children\.length > 0/);
+    assert.match(shell, /current\?\.children\?\.length/);
     assert.equal((shell.match(/<header/g) ?? []).length, 1);
     assert.doesNotMatch(shell, /AdminTrail/);
     assert.doesNotMatch(shell, /ADMIN_SIDES/);
