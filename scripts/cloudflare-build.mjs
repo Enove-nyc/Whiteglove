@@ -26,10 +26,17 @@ import { pathToFileURL } from "node:url";
 export const PRODUCTION_BRANCH = "ccr-91e8849e-yfbij3";
 
 /**
+ * @typedef {Record<string, string | undefined>} BuildEnv
+ */
+
+/**
  * True only when Workers Builds itself says this is a non-production branch.
  * A local build, and a build with no branch name, keeps the production steps:
  * guessing "preview" and skipping the migration is how a real deploy would
  * ship without it.
+ *
+ * @param {BuildEnv} [env]
+ * @returns {boolean}
  */
 export function isIsolatedPreviewBuild(env = process.env) {
   if (env.WORKERS_CI !== "1") return false;
@@ -37,7 +44,12 @@ export function isIsolatedPreviewBuild(env = process.env) {
   return branch.length > 0 && branch !== PRODUCTION_BRANCH;
 }
 
-/** The commands to run, and the environment they may see. */
+/**
+ * The commands to run, and the environment they may see.
+ *
+ * @param {BuildEnv} [env]
+ * @returns {{ isolated: boolean, env: BuildEnv, commands: [string, string[]][] }}
+ */
 export function commandsFor(env = process.env) {
   if (!isIsolatedPreviewBuild(env)) {
     return {
