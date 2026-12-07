@@ -6,6 +6,7 @@ import { currentBrand } from "@/lib/site-brand";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import NativeShellSiteLink, { HideInNativeShell } from "@/components/NativeShell";
 import AppCodeEntry from "@/components/companion/AppCodeEntry";
 import ClientCodeMemory from "@/components/companion/ClientCodeMemory";
 import TripCompanionCode from "@/components/companion/TripCompanionCode";
@@ -59,7 +60,7 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
           {(invitePage > 0 || hasMore) && <nav aria-label="Shared trip pages" className="mt-3 flex justify-between text-sm font-semibold">{invitePage > 0 ? <Link href={`/app?enter=1&invitePage=${invitePage-1}`} className="inline-flex min-h-11 items-center underline">Newer trips</Link> : <span/>}{hasMore && <Link href={`/app?enter=1&invitePage=${invitePage+1}`} className="inline-flex min-h-11 items-center underline">Older trips</Link>}</nav>}
         </section>}
         {account && trips.length > 0 && <section aria-label="Saved trips"><h2 className="mb-2 text-sm font-bold text-slate-600">Created by you</h2><ul className="space-y-2">{trips.map(trip => <li key={trip.id} className="rounded-xl border border-slate-200 bg-white p-4"><div className="flex items-center gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#e9edf7]"><Icon name="suitcase" className="size-5"/></span><div className="min-w-0"><h3 className="font-semibold">{trip.name}</h3>{trip.startDate && <p className="mt-1 text-xs text-slate-600">{tripBarDates({startDate:trip.startDate,endDate:trip.endDate})}</p>}</div></div><TripCompanionCode tripId={trip.id} openDirectly /></li>)}</ul></section>}
-        {account && !trips.length && !invites.length && !hasMore && invitePage === 0 && <section className="rounded-xl border border-slate-200 bg-white p-4"><h2 className="font-semibold">No trips yet</h2><p className="mt-1 text-sm text-slate-600">Open an invitation below, or build a trip on the White Glove website.</p><Link href="/itinerary" className="mt-2 inline-flex min-h-11 items-center font-semibold">Start an itinerary ›</Link></section>}
+        {account && !trips.length && !invites.length && !hasMore && invitePage === 0 && <section className="rounded-xl border border-slate-200 bg-white p-4"><h2 className="font-semibold">No trips yet</h2><p className="mt-1 text-sm text-slate-600">Open an invitation below<HideInNativeShell>, or build a trip on the White Glove website</HideInNativeShell>.</p><HideInNativeShell><Link href="/itinerary" className="mt-2 inline-flex min-h-11 items-center font-semibold">Start an itinerary ›</Link></HideInNativeShell></section>}
         <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
           <h2 className="text-lg font-bold">Have an invitation?</h2>
           <p className="text-sm text-slate-600">Paste the invitation sent to your own email, or enter your personal trip code.</p>
@@ -67,8 +68,9 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
         </section>
         {itineraries && <Link href={`/i/${SAMPLE_TRIP_CODE}/app`} className="flex min-h-[58px] items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 font-semibold"><span className="flex items-center gap-3"><Icon name="map-pin" className="size-5" /> Explore a sample trip</span><span aria-hidden="true">›</span></Link>}
         {account && <AppSignOut />}
-        {itineraries && process.env.NEXT_PUBLIC_ITINERARIES_PLAY_STORE_AVAILABLE === "1" && <a href="https://play.google.com/store/apps/details?id=com.whitegloveitineraries.family" className="inline-flex min-h-11 items-center text-sm font-semibold">Get it on Google Play</a>}
+        {itineraries && process.env.NEXT_PUBLIC_ITINERARIES_PLAY_STORE_AVAILABLE === "1" && <HideInNativeShell><a href="https://play.google.com/store/apps/details?id=com.whitegloveitineraries.family" className="inline-flex min-h-11 items-center text-sm font-semibold">Get it on Google Play</a></HideInNativeShell>}
         <details className="rounded-xl bg-white px-4 text-sm text-slate-600"><summary className="min-h-12 cursor-pointer py-3 font-semibold">Help and about</summary><div className="divide-y divide-slate-100">{[["Contact support", "/contact?app=1"], ["Suggest an improvement", "/contact?app=1&reason=app-feedback"], ["Privacy policy", "/privacy?app=1"], ["Terms of use", "/terms?app=1"]].map(([label, href]) => <Link key={href} href={href} className="flex min-h-12 items-center justify-between">{label}<span aria-hidden="true">›</span></Link>)}</div></details>
+        <NativeShellSiteLink />
       </div>
     </main>
   );

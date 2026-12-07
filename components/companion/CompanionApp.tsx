@@ -38,6 +38,8 @@ import { Fragment, type CSSProperties, type MouseEvent as ReactMouseEvent, type 
 import { useOnValueChange } from "@/components/useOnValueChange";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import NativeShellSiteLink, { useIsNativeShell } from "@/components/NativeShell";
+import { isNativeShellUserAgent } from "@/lib/native-shell";
 import PersonalTravelWallet from "@/components/companion/PersonalTravelWallet";
 import TripGroupChat from "@/components/companion/TripGroupChat";
 import { FamilyTripShell, FamilySchedule, FamilyAccount } from "@/components/companion/FamilyTripShell";
@@ -1047,6 +1049,10 @@ export default function CompanionApp({
   const [pendingShare, setPendingShare] = useState(sharedDraft ?? null);
   const [showDays, setShowDays] = useState(familyNavigation);
   const [plansChannel, setPlansChannel] = useState(false);
+  // Inside the Android app (user agent WhiteGloveItineraries/) the trip is
+  // itinerary-only: no payment or checkout, no planner links. Same HTML for
+  // everyone; this flips after hydration (server snapshot is false).
+  const nativeShell = useIsNativeShell();
   const [st, setSt] = useState<State>({
     // A shared-in place has nowhere to go but the Messages/Advisor tab, so
     // that's where a shared draft opens straight to — otherwise it would sit
@@ -1099,7 +1105,7 @@ export default function CompanionApp({
     // traveler's place in their wallet or conversation.
     const restore = window.setTimeout(() => {
       const screen = window.history.state?.wgScreen;
-      if (["home", "day", "activity", "chat", "messages", "alerts", "wallet", "profile", "pay"].includes(screen)) {
+      if (["home", "day", "activity", "chat", "messages", "alerts", "wallet", "profile", "pay"].includes(screen) && !(screen === "pay" && isNativeShellUserAgent(navigator.userAgent))) {
         setSt((state) => ({ ...state, screen, prev: null }));
       }
     }, 0);
@@ -1800,7 +1806,7 @@ export default function CompanionApp({
           its own — see the file note at the top. It disappears the moment
           nothing is owed, so a paid-up traveler never sees it dominate the
           app again. */}
-      {trip.payment && trip.payment.remainingCents > 0 && (
+      {trip.payment && trip.payment.remainingCents > 0 && !nativeShell && (
         <div style={{ margin: "14px 14px 0", padding: "17px 18px", borderRadius: 20, background: "#FAF8F3", border: "1px solid rgba(198, 161, 91,.28)", display: "flex", flexDirection: "column", gap: 8 }}>
           <span style={kicker("#6B4A1C")}>Balance due</span>
           <div style={{ font: `400 22px/1.15 ${serif}`, color: "#6B4A1C" }}>
@@ -2074,10 +2080,11 @@ export default function CompanionApp({
     <section className="rounded-2xl border border-stone-200 bg-white px-4" aria-labelledby="trip-support-heading">
       <h2 id="trip-support-heading" className="pt-4 text-sm font-semibold">Help and legal</h2>
       <ul className="divide-y divide-stone-100 text-sm">
-        <li><Link className="flex min-h-11 items-center underline underline-offset-4" href="/contact">Contact</Link></li>
-        <li><Link className="flex min-h-11 items-center underline underline-offset-4" href="/terms">Terms</Link></li>
-        <li><Link className="flex min-h-11 items-center underline underline-offset-4" href="/privacy">Privacy</Link></li>
+        <li><Link className="flex min-h-11 items-center underline underline-offset-4" href={nativeShell ? "/contact?app=1" : "/contact"}>Contact</Link></li>
+        <li><Link className="flex min-h-11 items-center underline underline-offset-4" href={nativeShell ? "/terms?app=1" : "/terms"}>Terms</Link></li>
+        <li><Link className="flex min-h-11 items-center underline underline-offset-4" href={nativeShell ? "/privacy?app=1" : "/privacy"}>Privacy</Link></li>
       </ul>
+      <NativeShellSiteLink />
     </section>
   );
 
@@ -2305,7 +2312,7 @@ export default function CompanionApp({
           </div>
         );
       })()}
-      {trip.payment && (
+      {trip.payment && !nativeShell && (
         <button
           onClick={() => go("pay")}
           className="wg-fade"
@@ -2409,7 +2416,7 @@ export default function CompanionApp({
     </div>
   );
 
-  const payScreen = trip.payment ? <PayScreen shareId={trip.payment.shareId} /> : null;
+  const payScreen = trip.payment && !nativeShell ? <PayScreen shareId={trip.payment.shareId} /> : null;
 
   // A REAL trip's Guide — the advisor's own per-day practical notes, and,
   // only when the account has turned the kosher-and-Shabbos layer on
@@ -2518,7 +2525,7 @@ export default function CompanionApp({
           </div>
         )}
       </div>
-      {travelerInvite && <Link className="inline-flex min-h-11 items-center self-start text-sm font-semibold underline" href="/account" prefetch={false}>Manage your account or sign out</Link>}
+      {travelerInvite && !nativeShell && <Link className="inline-flex min-h-11 items-center self-start text-sm font-semibold underline" href="/account" prefetch={false}>Manage your account or sign out</Link>}
       {travelerInvite && <details className="rounded-xl border border-stone-200 bg-white p-3 text-sm">
         <summary className="min-h-8 cursor-pointer font-semibold">Offline tickets</summary>
         <p className="pt-2 text-stone-600">Signing out clears copies held by this app. Revoking an invite blocks future downloads. Copies exported to your device stay there.</p>
@@ -2588,10 +2595,10 @@ export default function CompanionApp({
         const url = file.sampleUrl || (isClientViewer ? share && `/api/trip-file/${encodeURIComponent(share)}?id=${encodeURIComponent(file.id)}` : `/api/account/attachments?id=${encodeURIComponent(file.id)}`);
         return url ? <WalletDocLink url={url} fileId={walletScope ? `${walletScope}:${file.id}` : file.id} name={file.name} explicitDownload offlineCapable={!file.sampleUrl} /> : null;
       }}
-      extras={<>{coOrganizerEditHref&&<Link href={coOrganizerEditHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">Edit shared plans</Link>}{detailsHref&&<Link href={detailsHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">Complete traveler details</Link>}{(accountFamilyChat || travelerPreview) && <button type="button" onClick={() => {setPlansChannel(true);go("messages");}} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 font-semibold">Suggest an activity in Trip plans</button>}{trip.budget?.length ? <TripBudget rows={trip.budget} /> : null}{trip.payment && trip.payment.remainingCents > 0 ? <button type="button" onClick={() => go("pay")} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white font-semibold">View trip balance</button> : null}</>} />;
+      extras={<>{coOrganizerEditHref&&!nativeShell&&<Link href={coOrganizerEditHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">Edit shared plans</Link>}{detailsHref&&<Link href={detailsHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">Complete traveler details</Link>}{(accountFamilyChat || travelerPreview) && <button type="button" onClick={() => {setPlansChannel(true);go("messages");}} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 font-semibold">Suggest an activity in Trip plans</button>}{trip.budget?.length ? <TripBudget rows={trip.budget} /> : null}{trip.payment && !nativeShell && trip.payment.remainingCents > 0 ? <button type="button" onClick={() => go("pay")} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white font-semibold">View trip balance</button> : null}</>} />;
     const account = <FamilyAccount name={travelerName} preview={travelerPreview} signedIn={travelerInvite || accountSignedIn}
       onWallet={() => go("wallet")} onUpdates={() => go("alerts")} calendarHref={calendarHref} packingScope={accountFamilyChat ? personalWalletKey : undefined} personalCode={travelerInvite && liveChat?.side === "client" ? groupCode : undefined} />;
-    const familyBody = st.screen === "home" || st.screen === "day" ? schedule : st.screen === "profile" ? account : body;
+    const familyBody = st.screen === "home" || st.screen === "day" || (st.screen === "pay" && nativeShell) ? schedule : st.screen === "profile" ? account : body;
     return <><style>{COMPANION_CSS}</style><FamilyTripShell screen={st.screen} title={titles[st.screen]} tripTitle={trip.tripTitle}
       preview={travelerPreview} offline={offline} unread={unread} updates={unreadAlerts.length > 0} go={go} back={back}
       scrollRef={screenScroll} hideTabs={composerUp && st.screen === "messages"} notice={topNotice}> {familyBody}</FamilyTripShell></>;

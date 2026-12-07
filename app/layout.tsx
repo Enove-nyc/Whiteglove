@@ -11,6 +11,7 @@ import { readBookingLink } from "@/lib/booking-access-store";
 import RequiredFields from "@/components/RequiredFields";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import AppShellFlag from "@/components/AppShellFlag";
+import { NATIVE_SHELL_SCRIPT } from "@/lib/native-shell";
 import KosherSearchShell from "@/components/KosherSearchShell";
 import SiteTracker from "@/components/SiteTracker";
 import TravelpayoutsScript from "@/components/TravelpayoutsScript";
@@ -94,10 +95,18 @@ export default async function RootLayout({
     <html
       lang="en"
       className="h-full antialiased"
+      // NATIVE_SHELL_SCRIPT sets data-wg-native-shell on <html> before React
+      // hydrates, inside the Android app only. Tell React that one attribute
+      // may differ from the server HTML (only this element's own attributes).
+      suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">
         {/* First thing in the tab order, on every page. */}
         <a href="#main-content" className="wg-skip-link">Skip to content</a>
+        {/* Same inline script on every page for every visitor: inside the Android
+            app's web view it sets <html data-wg-native-shell> before first paint so
+            CSS can hide booking and search entry points. Never varies the HTML. */}
+        <script dangerouslySetInnerHTML={{ __html: NATIVE_SHELL_SCRIPT }} />
         {/* The "Before you travel" popup came off at the owner's word
             (20 November 2026). */}
         <SiteTracker />
