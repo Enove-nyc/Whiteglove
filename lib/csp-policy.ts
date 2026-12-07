@@ -63,6 +63,15 @@ const TRAVELPAYOUTS = [
 ];
 
 /**
+ * Cloudflare's own free Web Analytics. Cloudflare adds the beacon script to
+ * every page by itself (dashboard, Web Analytics, automatic setup) and the
+ * beacon reports to cloudflareinsights.com, so the policy has to name both or
+ * every page logs two console errors and the analytics lose their data.
+ */
+const CLOUDFLARE_ANALYTICS_SCRIPT = ["https://static.cloudflareinsights.com"];
+const CLOUDFLARE_ANALYTICS_CONNECT = ["https://cloudflareinsights.com"];
+
+/**
  * What the Report-Only pass caught the Travelpayouts widget actually doing.
  *
  * These were not in the source and could only be watched: the Emerald
@@ -77,6 +86,10 @@ const TRAVELPAYOUTS = [
 const WIDGET_RUNTIME = [
   "https://emrldco.com",
   "https://sentry.avs.io",
+  // The same widget's Sentry traffic now goes through this relay (the console
+  // showed "Connecting to https://sentry-relay.avs.io/api/20/envelope/ violates
+  // connect-src" on every page, WGI Website Tester B-06).
+  "https://sentry-relay.avs.io",
   "https://*.doubleclick.net",
   "https://*.googlesyndication.com",
 ];
@@ -128,6 +141,7 @@ export function contentSecurityPolicy(reportPath: string): string {
       "https://emrldco.com",
       "https://tp.media",
       "https://maps.googleapis.com",
+      ...CLOUDFLARE_ANALYTICS_SCRIPT,
       ...GOOGLE_STATIC,
       ...DUFFEL_CARD,
     ]),
@@ -154,6 +168,7 @@ export function contentSecurityPolicy(reportPath: string): string {
       ...GOOGLE_STATIC,
       ...TRAVELPAYOUTS,
       ...WIDGET_RUNTIME,
+      ...CLOUDFLARE_ANALYTICS_CONNECT,
       ...DUFFEL_CARD,
     ]),
     "frame-src": dedupe([
