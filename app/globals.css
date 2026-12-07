@@ -1010,3 +1010,20 @@ main.min-h-screen:has(> footer:last-child) {
 main.min-h-screen:has(> footer:last-child) > footer:last-child {
   margin-top: auto;
 }
+
+
+/* Android vs other-device beta CTAs, and the web /app Beta badge.
+   data-wg-android and data-wg-native-beta-shell are set in the browser by
+   AndroidPlatformScript, so prerendered HTML stays the same for every visitor.
+   Until the script runs, hide the Play-only path (so iPhone never sees a
+   Get/Join the beta button) and hide the web Beta badge (so the native shell
+   never flashes a second mark). */
+html:not([data-wg-android="1"]) .wg-android-only {
+  display: none;
+}
+html[data-wg-android="1"] .wg-non-android {
+  display: none;
+}
+html:not([data-wg-native-beta-shell="0"]) .wg-web-beta-badge {
+  display: none;
+}

@@ -11,6 +11,7 @@ import { readBookingLink } from "@/lib/booking-access-store";
 import RequiredFields from "@/components/RequiredFields";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import AppShellFlag from "@/components/AppShellFlag";
+import AndroidPlatformScript from "@/components/AndroidPlatformScript";
 import KosherSearchShell from "@/components/KosherSearchShell";
 import SiteTracker from "@/components/SiteTracker";
 import TravelpayoutsScript from "@/components/TravelpayoutsScript";
@@ -96,6 +97,9 @@ export default async function RootLayout({
       className="h-full antialiased"
     >
       <body className="min-h-full flex flex-col">
+        {/* Sets data-wg-android and data-wg-native-beta-shell from the browser
+            so cached pages can show the right beta CTA without a per-user render. */}
+        <AndroidPlatformScript />
         {/* First thing in the tab order, on every page. */}
         <a href="#main-content" className="wg-skip-link">Skip to content</a>
         {/* The "Before you travel" popup came off at the owner's word

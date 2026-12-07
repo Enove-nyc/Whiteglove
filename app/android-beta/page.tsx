@@ -1,30 +1,51 @@
 import Link from "next/link";
+import AndroidBetaCta from "@/components/AndroidBetaCta";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
+import { ANDROID_PLAY_STORE_URL, ANDROID_PLAY_TESTING_URL } from "@/lib/android-app";
 import { pageMetadata } from "@/lib/seo";
 
-const betaUrl = "https://play.google.com/apps/testing/com.whitegloveitineraries.family";
-
 export const metadata = pageMetadata({
-  title: "Android beta | White Glove Itineraries",
-  description: "Join the White Glove Itineraries Android beta through Google Play and try the traveler app with your family.",
+  title: "Join the Android beta | White Glove Itineraries",
+  description:
+    "Open testing for the White Glove Itineraries Android app is opening soon. Join the test on Google Play; the app appears in the Play Store when the beta is released.",
   path: "/android-beta",
   brand: "itineraries",
 });
 
 export default function AndroidBetaPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-[#faf9f6] text-[#15204A]">
+    <div className="flex min-h-screen flex-col bg-[#F7F4EE] text-[#15204A]">
       <Navbar brand="itineraries" />
       <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-14 sm:px-8 sm:py-20">
-        <h1 className="font-[family-name:var(--font-display)] text-4xl font-semibold leading-tight sm:text-5xl">Try the Android beta</h1>
+        <p className="text-xs font-bold uppercase tracking-widest text-[#795a26]">Open testing is opening soon</p>
+        <h1 className="mt-3 font-[family-name:var(--font-display)] text-4xl font-semibold leading-tight sm:text-5xl">
+          Join the Android beta
+        </h1>
         <p className="mt-4 max-w-xl text-lg leading-relaxed text-slate-700">
-          Take your itinerary, trip chat, tickets, and updates with you in the White Glove Itineraries app.
+          Anyone with an Android phone can join the White Glove Itineraries beta and take the itinerary, trip chat, tickets, and updates along. Open testing is opening soon: join the test now, and the app will appear in Google Play when the beta is released. This is a beta, so a few things may still change.
         </p>
-        <div className="mt-7 flex flex-wrap gap-3">
-          <a href={betaUrl} className="inline-flex min-h-12 items-center rounded-xl bg-[#15204A] px-5 font-semibold text-white">
-            Join the beta on Google Play
-          </a>
+        <ol className="mt-6 max-w-xl list-decimal space-y-2 pl-5 text-base leading-relaxed text-slate-700">
+          <li>Sign in to Google Play with the same Google account you will use on the phone.</li>
+          <li>
+            Open the{" "}
+            <a href={ANDROID_PLAY_TESTING_URL} target="_blank" rel="noopener noreferrer" className="font-semibold underline">
+              opt-in link
+            </a>{" "}
+            and accept the test.
+          </li>
+          <li>
+            Install or update the app from the{" "}
+            <a href={ANDROID_PLAY_STORE_URL} target="_blank" rel="noopener noreferrer" className="font-semibold underline">
+              Play Store
+            </a>{" "}
+            (not a sideloaded APK) once the beta is available. That listing works only after you opt in.
+          </li>
+        </ol>
+        <div className="mt-7">
+          <AndroidBetaCta />
+        </div>
+        <div className="mt-6 flex flex-wrap gap-3">
           <Link href="/i/12345678/app" className="inline-flex min-h-12 items-center rounded-xl border border-slate-300 bg-white px-5 font-semibold">
             Try the sample trip
           </Link>

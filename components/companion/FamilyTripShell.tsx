@@ -11,6 +11,7 @@ import type { CompanionDay, CompanionItem, CompanionWalletGroup, CompanionWallet
 import PersonalPackingChecklist from "./PersonalPackingChecklist";
 import { forgetOfflineData } from "@/lib/offline-forget";
 import { forgetSignedIn } from "@/lib/use-signed-in";
+import WebBetaBadge from "@/components/WebBetaBadge";
 
 export type FamilyScreen = "home" | "day" | "activity" | "chat" | "messages" | "alerts" | "wallet" | "profile" | "pay";
 
@@ -32,7 +33,7 @@ export function FamilyTripShell({ screen, title, tripTitle, preview, offline, un
       <div className="mx-auto flex min-h-16 w-full max-w-3xl items-center gap-2 px-3">
         {nested ? <button type="button" onClick={back} aria-label="Back" className="flex min-h-12 shrink-0 items-center gap-1 rounded-xl px-2 text-sm font-semibold hover:bg-slate-100"><span aria-hidden="true" className="text-2xl leading-none">‹</span> Back</button> : <Link href="/app?enter=1" prefetch={false} aria-label="All trips" className="flex min-h-12 shrink-0 items-center gap-1 rounded-xl px-2 text-sm font-semibold hover:bg-slate-100"><span aria-hidden="true" className="text-2xl leading-none">‹</span> Trips</Link>}
         <div className="min-w-0 flex-1 text-center">
-          <h1 className="truncate text-lg font-bold leading-tight">{screen === "home" ? "Itinerary" : screen === "wallet" ? "Wallet" : screen === "messages" ? "Family chat" : screen === "profile" ? "Account" : screen === "alerts" ? "Updates" : title}</h1>
+          <h1 className="flex items-center justify-center gap-2 truncate text-lg font-bold leading-tight"><span className="truncate">{screen === "home" ? "Itinerary" : screen === "wallet" ? "Wallet" : screen === "messages" ? "Family chat" : screen === "profile" ? "Account" : screen === "alerts" ? "Updates" : title}</span><WebBetaBadge /></h1>
           {screen !== "home" && screen !== "profile" && <p className="block truncate text-xs text-slate-600">{tripTitle}</p>}
         </div>
         {screen !== "profile" ? <button type="button" onClick={() => go("profile")} aria-label="Account and settings" className="grid size-12 shrink-0 place-items-center rounded-full hover:bg-slate-100"><span className="grid size-9 place-items-center rounded-full bg-[#e9edf7]"><Icon name="account" className="size-5" /></span></button> : <span className="size-12 shrink-0" />}

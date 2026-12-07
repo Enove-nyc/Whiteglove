@@ -11,6 +11,8 @@ import ClientCodeMemory from "@/components/companion/ClientCodeMemory";
 import TripCompanionCode from "@/components/companion/TripCompanionCode";
 import { accountCookieName, getCurrentAccountSummary, getSharedItineraryByShareId, getSharedTraveler, getTrips, listTravelerInvites } from "@/lib/account-store";
 import { pageMetadata } from "@/lib/seo";
+import AndroidBetaCta from "@/components/AndroidBetaCta";
+import WebBetaBadge from "@/components/WebBetaBadge";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata() {
@@ -38,7 +40,7 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
         <div className="mx-auto flex min-h-16 max-w-lg items-center gap-3 px-5">
           {/* App icon, not the marketing navigation. */}
           <div className="grid size-10 place-items-center rounded-xl bg-[#15204A] text-[#e8c985]"><Icon name="suitcase" className="size-6" /></div>
-          <span className="min-w-0 flex-1 text-base font-bold">White Glove Itineraries</span>
+          <span className="flex min-w-0 flex-1 items-center gap-2 text-base font-bold">White Glove Itineraries <WebBetaBadge /></span>
           {account && <Link href="/app/settings" aria-label="Manage account" className="grid size-11 place-items-center rounded-full bg-slate-100"><Icon name="account" className="size-5" /></Link>}
         </div>
       </header>
@@ -67,7 +69,10 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
         </section>
         {itineraries && <Link href={`/i/${SAMPLE_TRIP_CODE}/app`} className="flex min-h-[58px] items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 font-semibold"><span className="flex items-center gap-3"><Icon name="map-pin" className="size-5" /> Explore a sample trip</span><span aria-hidden="true">›</span></Link>}
         {account && <AppSignOut />}
-        {itineraries && process.env.NEXT_PUBLIC_ITINERARIES_PLAY_STORE_AVAILABLE === "1" && <a href="https://play.google.com/store/apps/details?id=com.whitegloveitineraries.family" className="inline-flex min-h-11 items-center text-sm font-semibold">Get it on Google Play</a>}
+        {itineraries && <div className="space-y-2">
+          <p className="wg-android-only text-sm text-slate-600">Open testing is opening soon. Join the test on Google Play; the app appears in the Play Store when the beta is released.</p>
+          <AndroidBetaCta compact inApp />
+        </div>}
         <details className="rounded-xl bg-white px-4 text-sm text-slate-600"><summary className="min-h-12 cursor-pointer py-3 font-semibold">Help and about</summary><div className="divide-y divide-slate-100">{[["Contact support", "/contact?app=1"], ["Suggest an improvement", "/contact?app=1&reason=app-feedback"], ["Privacy policy", "/privacy?app=1"], ["Terms of use", "/terms?app=1"]].map(([label, href]) => <Link key={href} href={href} className="flex min-h-12 items-center justify-between">{label}<span aria-hidden="true">›</span></Link>)}</div></details>
       </div>
     </main>
