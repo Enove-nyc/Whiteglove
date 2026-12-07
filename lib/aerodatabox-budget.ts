@@ -1,8 +1,13 @@
 // The monthly budget for the free AeroDataBox plan.
 //
-// The plan is RapidAPI "Basic": $0, no card, and two HARD monthly caps — 400
-// API units and 1,600 requests. A flight-number call is a Tier 2 operation, so
-// it costs 2 units and the units cap is the one that binds (about 200 calls).
+// The plan is RapidAPI "Basic (Deprecated)": $0, no card, and a HARD monthly
+// cap of 600 API units (confirmed on the dashboard 7 December 2026). The
+// current public Basic listing is 400 units; this account was subscribed on
+// 27 July and was grandfathered at 600. A flight-number call is a Tier 2
+// operation, so it costs 2 units and the units cap is the one that binds
+// (about 300 calls). The request cap is kept at 1,600 (env-configurable);
+// the dashboard did not show a request number, and 300 calls sit well under
+// 1,600 either way.
 // Past a hard cap the provider refuses calls (HTTP 429); it does not bill. So
 // the job here is not to avoid a charge but to avoid running dry halfway
 // through the month, and to be honest with the traveler when we have.
@@ -48,13 +53,13 @@ export type BudgetConfig = {
 };
 
 export const BUDGET_DEFAULTS: BudgetConfig = {
-  monthlyUnits: 400,
+  monthlyUnits: 600,
   monthlyRequests: 1600,
   unitsPerCall: 2,
   guardFraction: 0.85,
   warnFraction: 0.7,
   lookupShare: 0.35,
-  cycleStartDay: 1,
+  cycleStartDay: 27,
   cooldownMinutes: 15,
   lookupCacheHours: 24,
 };
@@ -175,11 +180,40 @@ export function upstashKv(env: Env, fetchImpl: typeof fetch = fetch): Kv | null 
 const PREFIX = "white-glove:adb:";
 const COUNTER_TTL_SECONDS = 45 * 24 * 3600;
 
+export type CycleWindow = { startDay: number; cycle: string };
+
+/**
+ * The billing windows a call is counted against.
+ *
+ * RapidAPI renews on the subscription date (this account: 27 July, so the
+ * 27th), but the dashboard did not show a reset date, and a cycle that
+ * actually starts on the 1st would be missed if we only counted from the 27th.
+ * So we always count BOTH the configured start day (default 27) and the
+ * calendar month, and the guard enforces whichever window is higher. A call
+ * that would push either window past 85% of 600 is refused, so usage stays
+ * under the cap no matter which alignment RapidAPI uses.
+ *
+ * When the configured start day is the 1st, the two windows are the same and
+ * only one counter is kept.
+ */
+export function cycleWindows(now: number, startDay: number): CycleWindow[] {
+  const primary = { startDay, cycle: cycleKey(now, startDay) };
+  if (startDay === 1) return [primary];
+  return [primary, { startDay: 1, cycle: cycleKey(now, 1) }];
+}
+
+/** The later of the two window ends — used to stand down after a monthly-quota 429, so we do not resume while either alignment could still be exhausted. */
+export function laterCycleEnd(now: number, startDay: number): number {
+  return Math.max(...cycleWindows(now, startDay).map((w) => cycleEnd(now, w.startDay)));
+}
+
 export const budgetKeys = {
-  units: (cycle: string) => `${PREFIX}usage:${cycle}:units`,
-  requests: (cycle: string) => `${PREFIX}usage:${cycle}:requests`,
-  lookupUnits: (cycle: string) => `${PREFIX}usage:${cycle}:lookup-units`,
-  guardLogged: (cycle: string) => `${PREFIX}usage:${cycle}:guard-logged`,
+  // The start day is in the key so a "2026-12" cycle starting on the 27th
+  // (27 Dec–26 Jan) is never mixed with the calendar month of the same name.
+  units: (cycle: string, startDay: number) => `${PREFIX}usage:d${startDay}:${cycle}:units`,
+  requests: (cycle: string, startDay: number) => `${PREFIX}usage:d${startDay}:${cycle}:requests`,
+  lookupUnits: (cycle: string, startDay: number) => `${PREFIX}usage:d${startDay}:${cycle}:lookup-units`,
+  guardLogged: (cycle: string, startDay: number) => `${PREFIX}usage:d${startDay}:${cycle}:guard-logged`,
   cooldown: `${PREFIX}cooldown`,
 };
 
@@ -207,8 +241,8 @@ export function decideReservation(
 }
 
 export type Reservation =
-  | { allowed: true; cycle: string; units: number; requests: number }
-  | { allowed: false; reason: DenyReason | "budget-unavailable"; cycle: string };
+  | { allowed: true; cycle: string; windows: CycleWindow[]; units: number; requests: number }
+  | { allowed: false; reason: DenyReason | "budget-unavailable"; cycle: string; windows: CycleWindow[] };
 
 function asNumber(value: unknown): number {
   const n = typeof value === "number" ? value : Number(value);
@@ -221,60 +255,81 @@ export async function reserveCall(
   cfg: BudgetConfig,
   options: { purpose: AdbPurpose; priority: FlightCheckPriority; now: number; log?: (message: string) => void },
 ): Promise<Reservation> {
-  const cycle = cycleKey(options.now, cfg.cycleStartDay);
+  const windows = cycleWindows(options.now, cfg.cycleStartDay);
+  const cycle = windows[0].cycle;
   const log = options.log ?? ((message: string) => console.warn(message));
-  if (!kv) return { allowed: false, reason: "budget-unavailable", cycle };
+  if (!kv) return { allowed: false, reason: "budget-unavailable", cycle, windows };
 
   const cost = cfg.unitsPerCall;
   const lookupCost = options.purpose === "lookup" ? cost : 0;
-  const keys = [budgetKeys.units(cycle), budgetKeys.requests(cycle), budgetKeys.lookupUnits(cycle)];
+  const incr = windows.flatMap((w) => [
+    ["INCRBY", budgetKeys.units(w.cycle, w.startDay), cost],
+    ["INCRBY", budgetKeys.requests(w.cycle, w.startDay), 1],
+    ["INCRBY", budgetKeys.lookupUnits(w.cycle, w.startDay), lookupCost],
+  ]);
+  const expire = windows.flatMap((w) => [
+    ["EXPIRE", budgetKeys.units(w.cycle, w.startDay), COUNTER_TTL_SECONDS],
+    ["EXPIRE", budgetKeys.requests(w.cycle, w.startDay), COUNTER_TTL_SECONDS],
+    ["EXPIRE", budgetKeys.lookupUnits(w.cycle, w.startDay), COUNTER_TTL_SECONDS],
+  ]);
   let rows: unknown[];
   try {
-    rows = await kv.pipeline([
-      ["INCRBY", keys[0], cost],
-      ["INCRBY", keys[1], 1],
-      ["INCRBY", keys[2], lookupCost],
-      ["EXPIRE", keys[0], COUNTER_TTL_SECONDS],
-      ["EXPIRE", keys[1], COUNTER_TTL_SECONDS],
-      ["EXPIRE", keys[2], COUNTER_TTL_SECONDS],
-    ]);
+    rows = await kv.pipeline([...incr, ...expire]);
   } catch (error) {
     console.error("[aerodatabox-budget] counter unavailable, making no live call:", error instanceof Error ? error.message : error);
-    return { allowed: false, reason: "budget-unavailable", cycle };
-  }
-  const after = { units: asNumber(rows[0]), requests: asNumber(rows[1]), lookupUnits: asNumber(rows[2]) };
-  const verdict = decideReservation(after, cfg, options.purpose, options.priority);
-
-  if (!verdict.allowed) {
-    await kv
-      .pipeline([
-        ["DECRBY", keys[0], cost],
-        ["DECRBY", keys[1], 1],
-        ["DECRBY", keys[2], lookupCost],
-      ])
-      .catch(() => undefined);
-    if (verdict.reason === "budget") await logGuardOnce(kv, cfg, cycle, after, log);
-    return { allowed: false, reason: verdict.reason, cycle };
+    return { allowed: false, reason: "budget-unavailable", cycle, windows };
   }
 
-  // INCRBY is atomic, so exactly one call sees the counter step across the line.
+  const afterByWindow = windows.map((w, i) => ({
+    window: w,
+    after: { units: asNumber(rows[i * 3]), requests: asNumber(rows[i * 3 + 1]), lookupUnits: asNumber(rows[i * 3 + 2]) },
+  }));
+  const verdicts = afterByWindow.map((row) => ({ ...row, verdict: decideReservation(row.after, cfg, options.purpose, options.priority) }));
+  const denied = verdicts.find((row) => !row.verdict.allowed);
+
+  if (denied && !denied.verdict.allowed) {
+    await kv.pipeline(decrementCommands(windows, cost, lookupCost)).catch(() => undefined);
+    if (denied.verdict.reason === "budget") {
+      for (const row of verdicts) {
+        if (!row.verdict.allowed && row.verdict.reason === "budget") {
+          await logGuardOnce(kv, cfg, row.window, row.after, log);
+        }
+      }
+    }
+    return { allowed: false, reason: denied.verdict.reason, cycle, windows };
+  }
+
+  // INCRBY is atomic, so exactly one call sees a given window step across the line.
   const limits = budgetLimits(cfg);
-  const before = { units: after.units - cost, requests: after.requests - 1 };
-  if ((before.units < limits.warnUnits && after.units >= limits.warnUnits) || (before.requests < limits.warnRequests && after.requests >= limits.warnRequests)) {
+  const binding = afterByWindow.reduce((a, b) => (b.after.units > a.after.units || b.after.requests > a.after.requests ? b : a));
+  const crossedWarn = afterByWindow.some((row) => {
+    const beforeUnits = row.after.units - cost;
+    const beforeRequests = row.after.requests - 1;
+    return (beforeUnits < limits.warnUnits && row.after.units >= limits.warnUnits) || (beforeRequests < limits.warnRequests && row.after.requests >= limits.warnRequests);
+  });
+  if (crossedWarn) {
     log(
-      `[aerodatabox-budget] WARNING: ${after.units}/${cfg.monthlyUnits} units and ${after.requests}/${cfg.monthlyRequests} requests of the free AeroDataBox plan are used this cycle (${cycle}). ` +
+      `[aerodatabox-budget] WARNING: ${binding.after.units}/${cfg.monthlyUnits} units and ${binding.after.requests}/${cfg.monthlyRequests} requests of the free AeroDataBox plan are used this cycle (${binding.window.cycle}, start day ${binding.window.startDay}). ` +
         `Past ${Math.round(cfg.warnFraction * 100)}% only flights within 6 hours of departure are checked live; live calls stop at ${Math.round(cfg.guardFraction * 100)}%. Tell Maneger.`,
     );
   }
-  return { allowed: true, cycle, units: after.units, requests: after.requests };
+  return { allowed: true, cycle, windows, units: binding.after.units, requests: binding.after.requests };
 }
 
-async function logGuardOnce(kv: Kv, cfg: BudgetConfig, cycle: string, after: { units: number; requests: number }, log: (m: string) => void): Promise<void> {
+function decrementCommands(windows: CycleWindow[], cost: number, lookupCost: number): Array<Array<string | number>> {
+  return windows.flatMap((w) => [
+    ["DECRBY", budgetKeys.units(w.cycle, w.startDay), cost],
+    ["DECRBY", budgetKeys.requests(w.cycle, w.startDay), 1],
+    ["DECRBY", budgetKeys.lookupUnits(w.cycle, w.startDay), lookupCost],
+  ]);
+}
+
+async function logGuardOnce(kv: Kv, cfg: BudgetConfig, window: CycleWindow, after: { units: number; requests: number }, log: (m: string) => void): Promise<void> {
   try {
-    const [set] = await kv.pipeline([["SET", budgetKeys.guardLogged(cycle), "1", "NX", "EX", COUNTER_TTL_SECONDS]]);
+    const [set] = await kv.pipeline([["SET", budgetKeys.guardLogged(window.cycle, window.startDay), "1", "NX", "EX", COUNTER_TTL_SECONDS]]);
     if (set === "OK") {
       log(
-        `[aerodatabox-budget] GUARD REACHED: ${Math.round(cfg.guardFraction * 100)}% of the free AeroDataBox quota is used for cycle ${cycle} (${Math.max(0, after.units - cfg.unitsPerCall)}/${cfg.monthlyUnits} units). ` +
+        `[aerodatabox-budget] GUARD REACHED: ${Math.round(cfg.guardFraction * 100)}% of the free AeroDataBox quota is used for cycle ${window.cycle} (start day ${window.startDay}, ${Math.max(0, after.units - cfg.unitsPerCall)}/${cfg.monthlyUnits} units). ` +
           "Live flight status is off until the quota renews; travelers see scheduled times labeled \"live status unavailable\". Tell Maneger.",
       );
     }
@@ -284,19 +339,25 @@ async function logGuardOnce(kv: Kv, cfg: BudgetConfig, cycle: string, after: { u
 }
 
 /** Gives a reservation back — for an answer that was refused, so the provider did not count it. */
-export async function releaseCall(kv: Kv | null, cfg: BudgetConfig, options: { purpose: AdbPurpose; cycle: string }): Promise<void> {
+export async function releaseCall(kv: Kv | null, cfg: BudgetConfig, options: { purpose: AdbPurpose; windows: CycleWindow[] }): Promise<void> {
   if (!kv) return;
   const cost = cfg.unitsPerCall;
-  await kv
-    .pipeline([
-      ["DECRBY", budgetKeys.units(options.cycle), cost],
-      ["DECRBY", budgetKeys.requests(options.cycle), 1],
-      ["DECRBY", budgetKeys.lookupUnits(options.cycle), options.purpose === "lookup" ? cost : 0],
-    ])
-    .catch(() => undefined);
+  const lookupCost = options.purpose === "lookup" ? cost : 0;
+  await kv.pipeline(decrementCommands(options.windows, cost, lookupCost)).catch(() => undefined);
 }
 
 /* ---- reading usage -------------------------------------------------------- */
+
+export type BudgetWindowUsage = {
+  startDay: number;
+  cycle: string;
+  renewsAt: string;
+  units: number;
+  requests: number;
+  lookupUnits: number;
+  fractionUsed: number;
+  state: "ok" | "warn" | "guard";
+};
 
 export type BudgetUsage = {
   cycle: string;
@@ -309,28 +370,74 @@ export type BudgetUsage = {
   guardUnits: number;
   fractionUsed: number;
   state: "ok" | "warn" | "guard" | "unavailable";
+  /** Both alignments, when the start day is not the 1st. The top-level counts are the higher of the two. */
+  windows: BudgetWindowUsage[];
 };
 
-export async function readBudgetUsage(kv: Kv | null, cfg: BudgetConfig, now: number): Promise<BudgetUsage> {
-  const cycle = cycleKey(now, cfg.cycleStartDay);
+function stateFor(units: number, requests: number, cfg: BudgetConfig): "ok" | "warn" | "guard" {
   const limits = budgetLimits(cfg);
+  if (units >= limits.guardUnits || requests >= limits.guardRequests) return "guard";
+  if (units >= limits.warnUnits || requests >= limits.warnRequests) return "warn";
+  return "ok";
+}
+
+export async function readBudgetUsage(kv: Kv | null, cfg: BudgetConfig, now: number): Promise<BudgetUsage> {
+  const windows = cycleWindows(now, cfg.cycleStartDay);
+  const limits = budgetLimits(cfg);
+  const emptyWindows: BudgetWindowUsage[] = windows.map((w) => ({
+    startDay: w.startDay,
+    cycle: w.cycle,
+    renewsAt: new Date(cycleEnd(now, w.startDay)).toISOString(),
+    units: 0,
+    requests: 0,
+    lookupUnits: 0,
+    fractionUsed: 0,
+    state: "ok",
+  }));
   const base = {
-    cycle,
-    renewsAt: new Date(cycleEnd(now, cfg.cycleStartDay)).toISOString(),
+    cycle: windows[0].cycle,
+    renewsAt: new Date(laterCycleEnd(now, cfg.cycleStartDay)).toISOString(),
     monthlyUnits: cfg.monthlyUnits,
     monthlyRequests: cfg.monthlyRequests,
     guardUnits: limits.guardUnits,
   };
-  if (!kv) return { ...base, units: 0, requests: 0, lookupUnits: 0, fractionUsed: 0, state: "unavailable" };
+  if (!kv) return { ...base, units: 0, requests: 0, lookupUnits: 0, fractionUsed: 0, state: "unavailable", windows: emptyWindows };
   try {
-    const rows = await kv.pipeline([["GET", budgetKeys.units(cycle)], ["GET", budgetKeys.requests(cycle)], ["GET", budgetKeys.lookupUnits(cycle)]]);
-    const units = asNumber(rows[0]);
-    const requests = asNumber(rows[1]);
-    const lookupUnits = asNumber(rows[2]);
-    const fractionUsed = Math.max(units / cfg.monthlyUnits, requests / cfg.monthlyRequests);
-    const state = units >= limits.guardUnits || requests >= limits.guardRequests ? "guard" : units >= limits.warnUnits || requests >= limits.warnRequests ? "warn" : "ok";
-    return { ...base, units, requests, lookupUnits, fractionUsed: Math.round(fractionUsed * 1000) / 1000, state };
+    const rows = await kv.pipeline(
+      windows.flatMap((w) => [
+        ["GET", budgetKeys.units(w.cycle, w.startDay)],
+        ["GET", budgetKeys.requests(w.cycle, w.startDay)],
+        ["GET", budgetKeys.lookupUnits(w.cycle, w.startDay)],
+      ]),
+    );
+    const detailed: BudgetWindowUsage[] = windows.map((w, i) => {
+      const units = asNumber(rows[i * 3]);
+      const requests = asNumber(rows[i * 3 + 1]);
+      const lookupUnits = asNumber(rows[i * 3 + 2]);
+      const fractionUsed = Math.round(Math.max(units / cfg.monthlyUnits, requests / cfg.monthlyRequests) * 1000) / 1000;
+      return {
+        startDay: w.startDay,
+        cycle: w.cycle,
+        renewsAt: new Date(cycleEnd(now, w.startDay)).toISOString(),
+        units,
+        requests,
+        lookupUnits,
+        fractionUsed,
+        state: stateFor(units, requests, cfg),
+      };
+    });
+    const binding = detailed.reduce((a, b) => (b.fractionUsed > a.fractionUsed ? b : a));
+    return {
+      ...base,
+      renewsAt: binding.renewsAt,
+      units: binding.units,
+      requests: binding.requests,
+      lookupUnits: binding.lookupUnits,
+      fractionUsed: binding.fractionUsed,
+      state: binding.state,
+      windows: detailed,
+    };
   } catch {
-    return { ...base, units: 0, requests: 0, lookupUnits: 0, fractionUsed: 0, state: "unavailable" };
+    return { ...base, units: 0, requests: 0, lookupUnits: 0, fractionUsed: 0, state: "unavailable", windows: emptyWindows };
   }
 }

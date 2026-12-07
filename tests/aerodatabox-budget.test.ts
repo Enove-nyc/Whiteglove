@@ -10,6 +10,8 @@ import {
   budgetLimits,
   cycleEnd,
   cycleKey,
+  cycleWindows,
+  laterCycleEnd,
   decideReservation,
   readBudgetConfig,
   readBudgetUsage,
@@ -110,10 +112,13 @@ beforeEach(() => resetAdbProcessMemory());
 /* ---- configuration -------------------------------------------------------- */
 
 describe("the budget configuration", () => {
-  it("defaults to the free plan: 400 units, 1,600 requests, guard at 85%, warning at 70%", () => {
+  it("defaults to the grandfathered Basic plan: 600 units, 1,600 requests, start day 27, guard at 85%, warning at 70%", () => {
     const cfg = readBudgetConfig({});
     assert.deepEqual(cfg, BUDGET_DEFAULTS);
-    assert.deepEqual(budgetLimits(cfg), { guardUnits: 340, guardRequests: 1360, warnUnits: 280, warnRequests: 1120, lookupUnits: 140 });
+    assert.equal(cfg.monthlyUnits, 600);
+    assert.equal(cfg.monthlyRequests, 1600);
+    assert.equal(cfg.cycleStartDay, 27);
+    assert.deepEqual(budgetLimits(cfg), { guardUnits: 510, guardRequests: 1360, warnUnits: 420, warnRequests: 1120, lookupUnits: 210 });
   });
 
   it("reads overrides from the environment", () => {
@@ -124,8 +129,8 @@ describe("the budget configuration", () => {
   });
 
   it("falls back to the default on nonsense, and never lets the guard be removed", () => {
-    assert.equal(readBudgetConfig({ AERODATABOX_MONTHLY_UNITS: "lots" }).monthlyUnits, 400);
-    assert.equal(readBudgetConfig({ AERODATABOX_MONTHLY_UNITS: "" }).monthlyUnits, 400);
+    assert.equal(readBudgetConfig({ AERODATABOX_MONTHLY_UNITS: "lots" }).monthlyUnits, 600);
+    assert.equal(readBudgetConfig({ AERODATABOX_MONTHLY_UNITS: "" }).monthlyUnits, 600);
     assert.equal(readBudgetConfig({ AERODATABOX_GUARD_FRACTION: "1.85" }).guardFraction, 0.95);
     assert.equal(readBudgetConfig({ AERODATABOX_GUARD_FRACTION: "0.5", AERODATABOX_WARN_FRACTION: "0.9" }).warnFraction, 0.5);
     assert.equal(readBudgetConfig({ AERODATABOX_LOOKUP_CACHE_HOURS: "9999" }).lookupCacheHours, 168, "the plan allows seven days at most");
@@ -140,6 +145,22 @@ describe("the budget configuration", () => {
     assert.equal(new Date(cycleEnd(Date.parse("2026-12-07T00:00:00Z"), 15)).toISOString(), "2026-12-15T00:00:00.000Z");
     assert.equal(new Date(cycleEnd(Date.parse("2026-12-20T00:00:00Z"), 15)).toISOString(), "2027-01-15T00:00:00.000Z");
   });
+
+  it("by default counts both the 27th-based cycle and the calendar month", () => {
+    const mid = Date.parse("2026-12-10T12:00:00Z");
+    assert.deepEqual(cycleWindows(mid, 27), [
+      { startDay: 27, cycle: "2026-11" },
+      { startDay: 1, cycle: "2026-12" },
+    ]);
+    const late = Date.parse("2026-12-28T12:00:00Z");
+    assert.deepEqual(cycleWindows(late, 27), [
+      { startDay: 27, cycle: "2026-12" },
+      { startDay: 1, cycle: "2026-12" },
+    ]);
+    assert.equal(cycleWindows(mid, 1).length, 1, "a start day of the 1st does not keep a second counter");
+    assert.equal(new Date(laterCycleEnd(mid, 27)).toISOString(), "2027-01-01T00:00:00.000Z", "on the 10th the later end is 1 January, not 27 December");
+    assert.equal(new Date(laterCycleEnd(late, 27)).toISOString(), "2027-01-27T00:00:00.000Z");
+  });
 });
 
 /* ---- the counter and the cutoff ------------------------------------------- */
@@ -148,73 +169,90 @@ describe("the counter and the cutoff", () => {
   const cfg = readBudgetConfig({});
 
   it("stops live calls above 85% of the cap, and only there", () => {
-    assert.deepEqual(decideReservation({ units: 340, requests: 170, lookupUnits: 0 }, cfg, "status", "high"), { allowed: true });
-    assert.deepEqual(decideReservation({ units: 342, requests: 171, lookupUnits: 0 }, cfg, "status", "high"), { allowed: false, reason: "budget" });
+    assert.deepEqual(decideReservation({ units: 510, requests: 255, lookupUnits: 0 }, cfg, "status", "high"), { allowed: true });
+    assert.deepEqual(decideReservation({ units: 512, requests: 256, lookupUnits: 0 }, cfg, "status", "high"), { allowed: false, reason: "budget" });
     assert.deepEqual(decideReservation({ units: 10, requests: 1361, lookupUnits: 0 }, cfg, "status", "high"), { allowed: false, reason: "budget" }, "the request cap guards too");
   });
 
   it("past 70% only high-priority status checks go through; normal ones wait", () => {
-    assert.deepEqual(decideReservation({ units: 280, requests: 140, lookupUnits: 0 }, cfg, "status", "normal"), { allowed: true });
-    assert.deepEqual(decideReservation({ units: 282, requests: 141, lookupUnits: 0 }, cfg, "status", "normal"), { allowed: false, reason: "budget-priority" });
-    assert.deepEqual(decideReservation({ units: 282, requests: 141, lookupUnits: 0 }, cfg, "status", "high"), { allowed: true });
+    assert.deepEqual(decideReservation({ units: 420, requests: 210, lookupUnits: 0 }, cfg, "status", "normal"), { allowed: true });
+    assert.deepEqual(decideReservation({ units: 422, requests: 211, lookupUnits: 0 }, cfg, "status", "normal"), { allowed: false, reason: "budget-priority" });
+    assert.deepEqual(decideReservation({ units: 422, requests: 211, lookupUnits: 0 }, cfg, "status", "high"), { allowed: true });
   });
 
   it("keeps planner lookups to their share so they cannot starve status checks", () => {
-    assert.deepEqual(decideReservation({ units: 140, requests: 70, lookupUnits: 140 }, cfg, "lookup", "normal"), { allowed: true });
-    assert.deepEqual(decideReservation({ units: 142, requests: 71, lookupUnits: 142 }, cfg, "lookup", "normal"), { allowed: false, reason: "budget-lookup" });
+    assert.deepEqual(decideReservation({ units: 210, requests: 105, lookupUnits: 210 }, cfg, "lookup", "normal"), { allowed: true });
+    assert.deepEqual(decideReservation({ units: 212, requests: 106, lookupUnits: 212 }, cfg, "lookup", "normal"), { allowed: false, reason: "budget-lookup" });
   });
 
-  it("allows exactly 170 calls a month by default, and the 171st never leaves the building", async () => {
+  it("allows exactly 255 calls a month by default, and the 256th never leaves the building", async () => {
     const kv = fakeKv();
     const logs: string[] = [];
     let allowed = 0;
-    for (let i = 0; i < 175; i += 1) {
+    for (let i = 0; i < 260; i += 1) {
       const r = await reserveCall(kv, cfg, { purpose: "status", priority: "high", now: T0, log: (m) => logs.push(m) });
       if (r.allowed) allowed += 1;
     }
-    assert.equal(allowed, 170);
-    assert.equal(kv.data.get(budgetKeys.units("2026-12")), "340", "refused calls are refunded, so the counter rests at the guard");
-    assert.equal(kv.data.get(budgetKeys.requests("2026-12")), "170");
+    assert.equal(allowed, 255);
+    // 10 December sits in the 27 Nov–26 Dec window and the December calendar month.
+    assert.equal(kv.data.get(budgetKeys.units("2026-11", 27)), "510", "refused calls are refunded, so the 27th-based counter rests at the guard");
+    assert.equal(kv.data.get(budgetKeys.units("2026-12", 1)), "510", "the calendar-month counter is kept in step");
+    assert.equal(kv.data.get(budgetKeys.requests("2026-11", 27)), "255");
   });
 
-  it("holds under concurrency: 300 simultaneous callers still get exactly 170 through", async () => {
+  it("holds under concurrency: 400 simultaneous callers still get exactly 255 through", async () => {
     const kv = fakeKv();
-    const results = await Promise.all(Array.from({ length: 300 }, () => reserveCall(kv, cfg, { purpose: "status", priority: "high", now: T0, log: () => undefined })));
-    assert.equal(results.filter((r) => r.allowed).length, 170);
+    const results = await Promise.all(Array.from({ length: 400 }, () => reserveCall(kv, cfg, { purpose: "status", priority: "high", now: T0, log: () => undefined })));
+    assert.equal(results.filter((r) => r.allowed).length, 255);
   });
 
-  it("logs ONE warning when use crosses 70%, and ONE notice when the guard is reached", async () => {
+  it("logs one warning when use crosses 70%, and a guard notice when the cap is reached", async () => {
     const kv = fakeKv();
     const logs: string[] = [];
-    for (let i = 0; i < 200; i += 1) await reserveCall(kv, cfg, { purpose: "status", priority: "high", now: T0, log: (m) => logs.push(m) });
+    for (let i = 0; i < 260; i += 1) await reserveCall(kv, cfg, { purpose: "status", priority: "high", now: T0, log: (m) => logs.push(m) });
     const warnings = logs.filter((m) => m.includes("WARNING"));
     const guards = logs.filter((m) => m.includes("GUARD REACHED"));
     assert.equal(warnings.length, 1);
-    assert.match(warnings[0], /280\/400 units/);
+    assert.match(warnings[0], /420\/600 units/);
     assert.match(warnings[0], /Tell Maneger/);
-    assert.equal(guards.length, 1);
+    assert.ok(guards.length >= 1 && guards.length <= 2, `got ${guards.length} guard notices`);
   });
 
-  it("starts the count over in a new cycle", async () => {
+  it("starts the count over once both windows have renewed", async () => {
     const kv = fakeKv();
-    for (let i = 0; i < 175; i += 1) await reserveCall(kv, cfg, { purpose: "status", priority: "high", now: T0, log: () => undefined });
-    const next = await reserveCall(kv, cfg, { purpose: "status", priority: "high", now: Date.parse("2027-01-02T00:00:00Z"), log: () => undefined });
-    assert.equal(next.allowed, true);
+    for (let i = 0; i < 260; i += 1) await reserveCall(kv, cfg, { purpose: "status", priority: "high", now: T0, log: () => undefined });
+    const midJanuary = await reserveCall(kv, cfg, { purpose: "status", priority: "high", now: Date.parse("2027-01-02T00:00:00Z"), log: () => undefined });
+    assert.equal(midJanuary.allowed, true, "the 27 Nov–26 Dec window and the December calendar month have both ended");
+  });
+
+  it("stays conservative when only one alignment has renewed", async () => {
+    const kv = fakeKv();
+    // Fill both windows on 10 December, then move to 28 December: the 27th-based
+    // cycle has renewed, but the calendar month has not. The higher of the two
+    // still blocks, so a cycle that actually starts on the 1st cannot be overrun.
+    for (let i = 0; i < 260; i += 1) await reserveCall(kv, cfg, { purpose: "status", priority: "high", now: T0, log: () => undefined });
+    const afterTwentySeventh = await reserveCall(kv, cfg, { purpose: "status", priority: "high", now: Date.parse("2026-12-28T00:00:00Z"), log: () => undefined });
+    assert.equal(afterTwentySeventh.allowed, false);
+    assert.equal(afterTwentySeventh.reason, "budget");
   });
 
   it("FAILS CLOSED: no counter, or a counter that errors, means no live call", async () => {
-    assert.deepEqual(await reserveCall(null, cfg, { purpose: "status", priority: "high", now: T0 }), { allowed: false, reason: "budget-unavailable", cycle: "2026-12" });
+    const none = await reserveCall(null, cfg, { purpose: "status", priority: "high", now: T0 });
+    assert.equal(none.allowed, false);
+    assert.equal(none.reason, "budget-unavailable");
+    assert.equal(none.cycle, "2026-11");
     const broken = await reserveCall(fakeKv({ failAfter: 0 }), cfg, { purpose: "status", priority: "high", now: T0 });
     assert.equal(broken.allowed, false);
   });
 
   it("reports usage with a state the cron answer can show", async () => {
     const kv = fakeKv();
-    for (let i = 0; i < 145; i += 1) await reserveCall(kv, cfg, { purpose: "status", priority: "high", now: T0, log: () => undefined });
+    for (let i = 0; i < 215; i += 1) await reserveCall(kv, cfg, { purpose: "status", priority: "high", now: T0, log: () => undefined });
     const usage = await readBudgetUsage(kv, cfg, T0);
-    assert.equal(usage.units, 290);
+    assert.equal(usage.units, 430);
     assert.equal(usage.state, "warn");
-    assert.equal(usage.cycle, "2026-12");
+    assert.equal(usage.cycle, "2026-11");
+    assert.equal(usage.windows.length, 2);
     assert.equal((await readBudgetUsage(null, cfg, T0)).state, "unavailable");
   });
 });
@@ -324,7 +362,7 @@ describe("a 429 and the other ways a call fails", () => {
     const first = await getFlightByNumber(request, d);
     assert.deepEqual(first.ok, false);
     assert.equal(!first.ok && first.reason, "rate-limited");
-    assert.equal(kv.data.get(budgetKeys.units("2026-12")), "0", "a refused call is not counted against the month");
+    assert.equal(kv.data.get(budgetKeys.units("2026-11", 27)), "0", "a refused call is not counted against the month");
     const second = await getFlightByNumber({ ...request, flightNumber: "BA180" }, d);
     assert.equal(!second.ok && second.reason, "rate-limited");
     assert.equal(p.calls.length, 1, "the second flight did not even try");
@@ -358,12 +396,12 @@ describe("a 429 and the other ways a call fails", () => {
 
   it("makes no call at all past the guard, and says why", async () => {
     const kv = fakeKv();
-    kv.data.set(budgetKeys.units("2026-12"), "340");
+    kv.data.set(budgetKeys.units("2026-11", 27), "510");
     const p = provider(() => ok());
     const r = await getFlightByNumber(request, deps({ kv, fetchImpl: p.fetchImpl }));
     assert.equal(p.calls.length, 0);
     assert.equal(!r.ok && r.reason, "budget");
-    assert.equal(kv.data.get(budgetKeys.units("2026-12")), "340", "the refused reservation was handed back");
+    assert.equal(kv.data.get(budgetKeys.units("2026-11", 27)), "510", "the refused reservation was handed back");
   });
 
   it("makes no call when Redis is not configured or is down", async () => {
@@ -388,7 +426,7 @@ describe("a 429 and the other ways a call fails", () => {
     const d = deps({ kv, fetchImpl: p.fetchImpl });
     const r = await getFlightByNumber(request, d);
     assert.equal(!r.ok && r.reason, "rejected");
-    assert.equal(kv.data.get(budgetKeys.units("2026-12")), "0");
+    assert.equal(kv.data.get(budgetKeys.units("2026-11", 27)), "0");
     await getFlightByNumber({ ...request, flightNumber: "BA182" }, d);
     assert.equal(p.calls.length, 1);
   });
@@ -400,7 +438,7 @@ describe("a 429 and the other ways a call fails", () => {
     });
     const r = await getFlightByNumber(request, deps({ kv, fetchImpl: p.fetchImpl }));
     assert.equal(!r.ok && r.reason, "error");
-    assert.equal(kv.data.get(budgetKeys.units("2026-12")), "2");
+    assert.equal(kv.data.get(budgetKeys.units("2026-11", 27)), "2");
   });
 
   it("never retries inside one request", async () => {
@@ -490,7 +528,21 @@ describe("the recheck ladder", () => {
       if (!r.allowed) refused += 1;
     }
     assert.equal(refused, 0);
-    assert.ok(Number(kv.data.get(budgetKeys.units("2026-12"))) <= budgetLimits(cfg).guardUnits);
+    assert.ok(Number(kv.data.get(budgetKeys.units("2026-11", 27))) <= budgetLimits(cfg).guardUnits);
+    assert.ok(Number(kv.data.get(budgetKeys.units("2026-12", 1))) <= budgetLimits(cfg).guardUnits);
+  });
+
+  it("a month of eight fully followed round trips still fits under the 600-unit guard", async () => {
+    const cfg = readBudgetConfig({});
+    const kv = fakeKv();
+    let refused = 0;
+    const calls = simulateLiveCheckTimes(flight).length * 16 + 24;
+    for (let i = 0; i < calls; i += 1) {
+      const r = await reserveCall(kv, cfg, { purpose: i < 24 ? "lookup" : "status", priority: "high", now: T0, log: () => undefined });
+      if (!r.allowed) refused += 1;
+    }
+    assert.equal(refused, 0);
+    assert.ok(Number(kv.data.get(budgetKeys.units("2026-11", 27))) <= budgetLimits(cfg).guardUnits);
   });
 
   it("and a month of twelve round trips is held at the guard instead of running through the cap", async () => {
@@ -498,7 +550,8 @@ describe("the recheck ladder", () => {
     const kv = fakeKv();
     const calls = simulateLiveCheckTimes(flight).length * 24 + 36;
     for (let i = 0; i < calls; i += 1) await reserveCall(kv, cfg, { purpose: "status", priority: "high", now: T0, log: () => undefined });
-    assert.equal(kv.data.get(budgetKeys.units("2026-12")), String(budgetLimits(cfg).guardUnits));
+    assert.equal(kv.data.get(budgetKeys.units("2026-11", 27)), String(budgetLimits(cfg).guardUnits));
+    assert.equal(kv.data.get(budgetKeys.units("2026-12", 1)), String(budgetLimits(cfg).guardUnits));
     assert.ok(budgetLimits(cfg).guardUnits < cfg.monthlyUnits);
   });
 });
@@ -566,7 +619,7 @@ describe("a status reading through the one door", () => {
 
   it("returns the reason instead of a guess when the budget is spent", async () => {
     const kv = fakeKv();
-    kv.data.set(budgetKeys.units("2026-12"), "340");
+    kv.data.set(budgetKeys.units("2026-11", 27), "510");
     const p = provider(() => ok());
     const r = await readFlightStatus("f1", "BA178", "2026-12-10", { deps: deps({ kv, fetchImpl: p.fetchImpl }), priority: "high" });
     assert.deepEqual(r, { ok: false, reason: "budget" });
@@ -575,7 +628,7 @@ describe("a status reading through the one door", () => {
 
   it("drops normal-priority status checks once 70% is used, but still checks a flight about to leave", async () => {
     const kv = fakeKv();
-    kv.data.set(budgetKeys.units("2026-12"), "280");
+    kv.data.set(budgetKeys.units("2026-11", 27), "420");
     const p = provider(() => ok());
     const d = deps({ kv, fetchImpl: p.fetchImpl });
     const normal = await readFlightStatus("f1", "BA178", "2026-12-10", { deps: d, priority: "normal" });

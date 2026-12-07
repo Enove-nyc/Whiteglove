@@ -21,7 +21,7 @@
 
 import {
   budgetKeys,
-  cycleEnd,
+  laterCycleEnd,
   MAX_CACHE_HOURS,
   readBudgetConfig,
   releaseCall,
@@ -247,19 +247,19 @@ async function run(request: AdbRequest & { flightNumber: string }, deps: AdbDeps
   }
 
   if (response.status === 429) {
-    await releaseCall(deps.kv, cfg, { purpose: request.purpose, cycle: reservation.cycle });
+    await releaseCall(deps.kv, cfg, { purpose: request.purpose, windows: reservation.windows });
     const text = await response.text().catch(() => "");
     const quotaGone = /month|quota|exceeded|units/i.test(text);
     const header = Number(response.headers.get("retry-after"));
     const until = quotaGone
-      ? cycleEnd(now, cfg.cycleStartDay)
+      ? laterCycleEnd(now, cfg.cycleStartDay)
       : now + (Number.isFinite(header) && header > 0 ? Math.min(header, 24 * 3600) * 1000 : cfg.cooldownMinutes * 60_000);
     await setStandDown(deps, until);
     console.warn(`[aerodatabox] 429 from the provider (${quotaGone ? "quota" : "rate limit"}); standing down until ${new Date(until).toISOString()}.`);
     return { ok: false, reason: "rate-limited", stale, retryAfterSeconds: Math.ceil((until - now) / 1000) };
   }
   if (response.status === 401 || response.status === 403) {
-    await releaseCall(deps.kv, cfg, { purpose: request.purpose, cycle: reservation.cycle });
+    await releaseCall(deps.kv, cfg, { purpose: request.purpose, windows: reservation.windows });
     await setStandDown(deps, now + 60 * 60_000);
     console.error("[aerodatabox] the key was refused; standing down for an hour.");
     return { ok: false, reason: "rejected", stale };
