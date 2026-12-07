@@ -4,10 +4,19 @@
  * redis-server is installed. Nothing here touches production.
  */
 import assert from "node:assert/strict";
+import Module from "node:module";
+import path from "node:path";
 import { pbkdf2Sync, randomUUID, createHash } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { NextRequest } from "next/server";
 import { redisServerAvailable, startLoopback, type Loopback } from "./helpers/upstash-loopback";
+
+// Next resolves "server-only" itself; under plain node it is an empty marker.
+const loader = Module as unknown as { _resolveFilename: (request: string, ...rest: unknown[]) => string };
+const resolveOriginal = loader._resolveFilename;
+loader._resolveFilename = function (request: string, ...rest: unknown[]) {
+  return request === "server-only" ? path.join(__dirname, "helpers", "empty-module.cjs") : resolveOriginal.call(this, request, ...rest);
+};
 
 const available = redisServerAvailable();
 const OWNER = "org@example.com";
