@@ -18,11 +18,12 @@ import { suggestItineraryOptimizations } from "@/lib/itinerary-optimization-ai";
 import { emptyTranslation, type TranslatedItinerary } from "@/data/itinerary-translation";
 import { translateFields, type TranslationField } from "@/lib/itinerary-translation-ai";
 import type { AdvisorWelcome } from "@/data/advisor-welcome";
-import { alertsFromStatusChange, flightRecheckMs, type FlightStatusSnapshot, type TripAlert } from "@/data/trip-alerts";
+import { alertsFromStatusChange, type FlightStatusSnapshot, type TripAlert } from "@/data/trip-alerts";
+import { flightCheckPlan } from "@/data/flight-check-schedule";
 import { summarizeItineraryChange, type ItineraryChange } from "@/data/trip-changes";
 import { accepting, openStatus, withOpen, withRevoked, type OpenStatus, type ShareOpens } from "@/lib/share-opens";
 import { tripTimeZone } from "@/lib/trip-timezone";
-import { checkFlightStatus } from "@/lib/flight-status";
+import { readFlightStatus } from "@/lib/flight-status";
 import type { LibraryItem, LibraryPack } from "@/data/library";
 import { detailsProgress, TRAVELER_DETAILS_FIELDS, missingRequiredFields, type ClientFormResponse, type ClientFormTemplate } from "@/data/client-form";
 import { limitsFor } from "@/lib/account-limits";
@@ -2191,19 +2192,19 @@ export async function removeAdvisorWelcome(email: string, tripId: string): Promi
 
 // ---- Live travel information ----------------------------------------------
 //
-// A flight's real status, checked on demand (no cron in this deployment —
-// see lib/flight-status.ts) whenever somebody opens the app on a trip with a
-// flight coming up soon, throttled so the same flight isn't re-queried every
-// time the page loads.
+// A flight's real status, checked whenever somebody opens the app on a trip
+// with a flight coming up, and by the 30-minute background sweep for followed
+// trips. WHEN a flight is worth a live call is decided in one place,
+// data/flight-check-schedule.ts (nothing earlier than 24 hours out, sparse
+// until the last hours); WHETHER the call is made at all is decided by the
+// monthly budget in lib/aerodatabox-budget.ts. This file does neither itself.
 
 function tripAlertId() {
   return randomBytes(6).toString("base64url");
 }
 
-/** Re-check status if the last real reading is older than this. */
-
-/** Only bother checking a flight departing this soon — no use querying a flight six months out. */
-const FLIGHT_CHECK_WINDOW_DAYS = 3;
+/** Flights further out than this are never within the 24-hour live-check window. */
+const FLIGHT_CHECK_HORIZON_DAYS = 2;
 
 /**
  * Check every upcoming flight on this trip that is due for a re-check, and
@@ -2219,9 +2220,11 @@ export async function checkTripFlightStatus(email: string, tripId: string): Prom
   const trip = trips.find((t) => t.id === tripId);
   if (!trip) return [];
 
-  const today = new Date().toISOString().slice(0, 10);
-  const cutoff = new Date(Date.now() + FLIGHT_CHECK_WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10);
-  const candidates = trip.itinerary.flights.filter((f) => f.flightNo?.trim() && f.date && f.date >= today && f.date <= cutoff);
+  // A cheap date filter before the exact schedule: a flight that left yesterday
+  // may still be in the air, one more than two days out is never within 24 hours.
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  const horizon = new Date(Date.now() + FLIGHT_CHECK_HORIZON_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const candidates = trip.itinerary.flights.filter((f) => f.flightNo?.trim() && f.date && f.date >= yesterday && f.date <= horizon);
   if (candidates.length === 0) return [];
 
   // Only the flights actually re-read this run — merged onto the freshest copy
@@ -2233,9 +2236,20 @@ export async function checkTripFlightStatus(email: string, tripId: string): Prom
 
   for (const flight of candidates) {
     const previous = trip.flightStatus?.[flight.id];
-    if (previous && Date.now() - Date.parse(previous.checkedAt) < flightRecheckMs(flight.date, Date.now())) continue;
-    const next = await checkFlightStatus(flight.id, flight.flightNo!.trim(), flight.date);
-    if (!next) continue;
+    const plan = flightCheckPlan(flight, previous, Date.now());
+    if (!plan.due) continue;
+    const outcome = await readFlightStatus(flight.id, flight.flightNo!.trim(), flight.date, { priority: plan.priority, maxAgeMs: plan.cacheMaxAgeMs });
+    if (!outcome.ok) {
+      // No live reading: the budget is spent, the provider said slow down, or it
+      // could not be reached. Nothing is stored — the booked times are what the
+      // traveler sees, labeled "live status unavailable"
+      // (data/flight-status-view.ts). Not a break: another flight on this trip may
+      // be close enough to departure to still be allowed through.
+      continue;
+    }
+    const next = outcome.snapshot;
+    // A shared reading another trip already took is not news to this one.
+    if (previous && next.checkedAt === previous.checkedAt) continue;
     checkedAny = true;
     const label = [flight.airline, flight.flightNo].filter(Boolean).join(" ") || `${flight.from} → ${flight.to}`;
     newAlerts.push(...alertsFromStatusChange(label, previous, next, tripAlertId));

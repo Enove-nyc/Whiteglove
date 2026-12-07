@@ -250,7 +250,8 @@ export const CONNECTIONS: Connection[] = [
     what: "Live flight schedules — looking a flight up by its number.",
     without: "A traveller typing a flight number gets nothing back and has to enter the times by hand.",
     weight: "nicety",
-    where: "AeroDataBox, through RapidAPI. The free tier is small, so a busy minute can hit its limit.",
+    where:
+      "AeroDataBox, through RapidAPI, on the RapidAPI Basic (Deprecated) plan (600 units a month; the guard also counts the calendar month). Results are cached and live status is checked only near departure; a monthly budget guard (lib/aerodatabox-budget.ts, tuned with the optional AERODATABOX_* variables in docs/settings.md) stops live calls at 85% of the cap and falls back to booked times.",
   },
   {
     vars: ["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "NEXT_PUBLIC_VAPID_PUBLIC_KEY"],

@@ -1,31 +1,29 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { flightRecheckMs } from "@/data/trip-alerts";
+import { flightCheckPlan } from "@/data/flight-check-schedule";
 
 // The notification basics: a flight is re-read more often as it nears
 // departure, the background cron is locked to Vercel, and a hand-sent advisor
 // alert is the signed-in owner's alone.
 
-describe("flightRecheckMs", () => {
-  const now = Date.parse("2026-10-05T12:00:00Z");
-  const IMMINENT = 20 * 60 * 1000;
-  const RELAXED = 3 * 60 * 60 * 1000;
+describe("flightCheckPlan (replaces the old 3-hour / 20-minute cadence)", () => {
+  // The full ladder and the budget are tested in tests/aerodatabox-budget.test.ts.
+  const flight = { from: "JFK", to: "LHR", date: "2026-10-05", departTime: "19:00", arriveTime: "07:00", arriveDate: "2026-10-06" };
+  const now = Date.parse("2026-10-05T12:00:00Z"); // 08:00 in New York, 11 hours before departure
 
-  it("checks a flight leaving today every twenty minutes", () => {
-    assert.equal(flightRecheckMs("2026-10-05", now), IMMINENT);
+  it("checks a flight leaving later today only on the sparse day ladder, not every twenty minutes", () => {
+    const plan = flightCheckPlan(flight, undefined, now);
+    assert.equal(plan.phase, "day");
+    assert.equal(plan.intervalMs, 6 * 60 * 60 * 1000);
   });
 
-  it("still counts a flight within a day as imminent", () => {
-    assert.equal(flightRecheckMs("2026-10-06", now), IMMINENT);
+  it("leaves a flight days out alone entirely", () => {
+    assert.equal(flightCheckPlan({ ...flight, date: "2026-10-08" }, undefined, now).due, false);
   });
 
-  it("leaves a flight days out on the relaxed cadence", () => {
-    assert.equal(flightRecheckMs("2026-10-08", now), RELAXED);
-  });
-
-  it("falls back to the relaxed cadence for an unparseable date", () => {
-    assert.equal(flightRecheckMs("whenever", now), RELAXED);
+  it("places nothing on the ladder when the date cannot be read", () => {
+    assert.equal(flightCheckPlan({ ...flight, date: "whenever" }, undefined, now).due, false);
   });
 });
 

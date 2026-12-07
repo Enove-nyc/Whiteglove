@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { rateLimit, requesterKey, tooManyMessage } from "@/lib/rate-limit";
 import { parseLocal, type LookupFlight } from "@/lib/flight-lookup";
+import { getFlightByNumber, type AdbAirport, type AdbUnavailableReason } from "@/lib/aerodatabox";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 20;
@@ -10,7 +11,8 @@ export const maxDuration = 20;
 // details: without a configured provider, or when the flight is not found,
 // we say so and return nothing to fill.
 //
-// One provider: AeroDataBox via RapidAPI (AERODATABOX_API_KEY).
+// One provider: AeroDataBox via RapidAPI (AERODATABOX_API_KEY), on the free
+// plan, so every call goes through lib/aerodatabox.ts (cache + monthly budget).
 //
 // Amadeus was supported here too, and picked FIRST whenever its keys were
 // present — not as a fallback, despite being described as one. So adding
@@ -19,26 +21,37 @@ export const maxDuration = 20;
 // can ever run is not redundancy, it is a trap for whoever adds the second
 // key. Removed rather than made into a real fallback: nothing was using it.
 
-type LookupResult = { flight?: LookupFlight; reason?: string; moreResults?: number };
+type LookupResult = {
+  flight?: LookupFlight;
+  reason?: string;
+  moreResults?: number;
+  /** Why there is no live answer, when that is the reason. Absent for "no such flight". */
+  unavailable?: AdbUnavailableReason;
+  /** When the schedule was read from the provider, and whether this answer came from the shared cache. */
+  checkedAt?: string;
+  fromCache?: boolean;
+};
 
-type AdbAirport = { iata?: string; icao?: string; name?: string; shortName?: string };
-type AdbEndpoint = { airport?: AdbAirport; scheduledTime?: { local?: string } };
-type AdbFlight = { number?: string; airline?: { name?: string }; departure?: AdbEndpoint; arrival?: AdbEndpoint };
+const UNAVAILABLE_COPY: Record<AdbUnavailableReason, string> = {
+  unconfigured: "unconfigured",
+  budget: "Live flight lookup is unavailable right now — enter the flight details by hand.",
+  "budget-unavailable": "Live flight lookup is unavailable right now — enter the flight details by hand.",
+  "rate-limited": "Flight lookups are rate-limited right now — try again shortly, or enter the details by hand.",
+  rejected: "The flight-lookup key was rejected. Check AERODATABOX_API_KEY.",
+  error: "Could not reach the flight-lookup service.",
+};
 
+// The call itself lives in lib/aerodatabox.ts: one cache keyed by flight number
+// and date (this lookup and the status checks share it), the monthly budget for
+// the free plan, and the 429 stand-down. This route only reads the answer.
 async function lookupAeroDataBox(flightNumber: string, date: string): Promise<LookupResult> {
-  const key = process.env.AERODATABOX_API_KEY?.trim();
-  if (!key) return { reason: "unconfigured" };
-  const res = await fetch(
-    `https://aerodatabox.p.rapidapi.com/flights/number/${encodeURIComponent(flightNumber)}/${encodeURIComponent(date)}?withAircraftImage=false&withLocation=false`,
-    { headers: { "X-RapidAPI-Key": key, "X-RapidAPI-Host": "aerodatabox.p.rapidapi.com" }, cache: "no-store" },
-  );
-  if (res.status === 204 || res.status === 404) return { reason: `No flight ${flightNumber} found on ${date}. Check the number and date.` };
-  if (res.status === 401 || res.status === 403) return { reason: "The flight-lookup key was rejected. Check AERODATABOX_API_KEY." };
-  if (res.status === 429) return { reason: "Flight lookups are rate-limited right now — try again shortly, or enter the details by hand." };
-  if (!res.ok) return { reason: `Flight lookup returned HTTP ${res.status}.` };
-
-  const raw = (await res.json().catch(() => null)) as AdbFlight[] | AdbFlight | null;
-  const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  const result = await getFlightByNumber({ flightNumber, date, purpose: "lookup", priority: "normal" });
+  // A schedule a few days old is still a schedule: when the live call is not
+  // possible, an older cached copy (kept up to seven days) beats nothing, and
+  // says when it was read.
+  if (!result.ok && !result.stale) return { reason: UNAVAILABLE_COPY[result.reason], unavailable: result.reason };
+  const answer = result.ok ? result : { flights: result.stale!.flights, fetchedAt: result.stale!.fetchedAt, fromCache: true };
+  const list = answer.flights;
   const chosen = list.find((f) => parseLocal(f.departure?.scheduledTime?.local)?.date === date) ?? list[0];
   if (!chosen) return { reason: `No flight ${flightNumber} found on ${date}. Check the number and date.` };
   const dep = parseLocal(chosen.departure?.scheduledTime?.local);
@@ -59,6 +72,8 @@ async function lookupAeroDataBox(flightNumber: string, date: string): Promise<Lo
       stops: [],
     },
     moreResults: Math.max(0, list.length - 1),
+    checkedAt: answer.fetchedAt,
+    fromCache: answer.fromCache,
   };
 }
 
@@ -89,10 +104,21 @@ export async function POST(request: Request) {
   try {
     const result = await lookupAeroDataBox(flightNumber, date);
     if (result.flight) {
-      return NextResponse.json({ available: true, flight: result.flight, moreResults: result.moreResults ?? 0 });
+      return NextResponse.json({
+        available: true,
+        flight: result.flight,
+        moreResults: result.moreResults ?? 0,
+        // Where this came from and when, so a cached schedule is never passed off as a fresh reading.
+        source: result.fromCache ? "cache" : "aerodatabox",
+        checkedAt: result.checkedAt,
+      });
     }
-    return NextResponse.json({ available: false, reason: result.reason && result.reason !== "unconfigured" ? result.reason : `No flight ${flightNumber} found on ${date}.` });
+    return NextResponse.json({
+      available: false,
+      reason: result.reason && result.reason !== "unconfigured" ? result.reason : `No flight ${flightNumber} found on ${date}.`,
+      ...(result.unavailable ? { liveLookup: "unavailable", unavailableReason: result.unavailable } : {}),
+    });
   } catch {
-    return NextResponse.json({ available: false, reason: "Could not reach the flight-lookup service." });
+    return NextResponse.json({ available: false, liveLookup: "unavailable", unavailableReason: "error", reason: "Could not reach the flight-lookup service." });
   }
 }

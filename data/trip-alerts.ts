@@ -19,7 +19,12 @@ export type FlightStatusSnapshot = {
   arrivalTerminal?: string;
   /** Minutes late against the scheduled departure; absent/0 means on time. */
   delayMinutes?: number;
-  checkedAt: string; // ISO timestamp
+  /** When the provider was actually asked (ISO). For a shared cached reading, earlier than when this trip looked. */
+  checkedAt: string;
+  /** Where the reading came from. Absent on readings stored before the budget guard existed. */
+  source?: "aerodatabox";
+  /** True when another trip's (or the planner's) recent call answered this one. */
+  fromCache?: boolean;
 };
 
 export type TripAlertKind =
@@ -54,24 +59,7 @@ export type TripAlert = {
 /** Below this, a delay is not worth an alert — see the file note above. */
 const SIGNIFICANT_DELAY_MINUTES = 30;
 
-const RECHECK_RELAXED_MS = 3 * 60 * 60 * 1000;
-const RECHECK_IMMINENT_MS = 20 * 60 * 1000;
-/** Within a day of departure, a flight earns the tighter cadence. */
-const IMMINENT_WINDOW_MS = 24 * 60 * 60 * 1000;
-
-/**
- * How long to leave a flight's status alone before reading it again, given how
- * close it is to departure. A flight leaving within a day is worth a fresh look
- * every twenty minutes — that is the window an airline actually moves a gate or
- * calls a delay in. One still days out does not need more than a few times a
- * day, which keeps the paid status lookups down to what matters. `flightDate`
- * is a YYYY-MM-DD departure date; `now` is epoch ms.
- */
-export function flightRecheckMs(flightDate: string, now: number): number {
-  const depart = Date.parse(`${flightDate}T00:00:00Z`);
-  if (Number.isNaN(depart)) return RECHECK_RELAXED_MS;
-  return depart - now <= IMMINENT_WINDOW_MS ? RECHECK_IMMINENT_MS : RECHECK_RELAXED_MS;
-}
+// How often a flight is re-read lives in data/flight-check-schedule.ts.
 
 /**
  * What changed between two readings of the same flight's status, worth

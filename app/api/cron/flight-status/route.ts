@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { runTravelerDepartureReminders } from "@/lib/account-store";
 import { runBookingReminders } from "@/lib/booking-reminder-store";
 import { runFlightStatusSweep } from "@/lib/cron-tasks";
+import { readBudgetConfig, readBudgetUsage, upstashKv } from "@/lib/aerodatabox-budget";
 
 export const dynamic = "force-dynamic";
 // Fans out across every followed trip; give it room past the default budget.
@@ -27,7 +28,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Not authorized." }, { status: 401 });
   }
 
-  const [result, bookingReminders, travelerReminders] = await Promise.all([
+  const env = process.env as Record<string, string | undefined>;
+  const [result, bookingReminders, travelerReminders, flightBudget] = await Promise.all([
     runFlightStatusSweep(),
     runBookingReminders().catch(() => {
       console.error("[cron] Could not process booking email reminders.");
@@ -37,6 +39,8 @@ export async function GET(request: NextRequest) {
       console.error("[cron] Could not process family trip reminders.", error instanceof Error ? error.message : "Unknown error");
       return 0;
     }),
+    // Read alongside the sweep, so it may lag one sweep behind. Counts only; no secrets.
+    readBudgetUsage(upstashKv(env), readBudgetConfig(env), Date.now()),
   ]);
-  return NextResponse.json({ ok: true, ...result, travelerReminders, bookingReminders });
+  return NextResponse.json({ ok: true, ...result, travelerReminders, bookingReminders, flightBudget });
 }
