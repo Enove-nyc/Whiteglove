@@ -5,6 +5,7 @@ import { ITINERARIES_ABOUT_BLOCKS } from "@/data/about-itineraries";
 import { BUILT_IN_WORDS } from "@/data/site-words";
 import { TRIP_KINDS } from "@/lib/trip-plan";
 import { wordsFor } from "@/lib/site-words";
+import { pageSource } from "./page-source";
 
 /**
  * This site sells general travel, and had the other one's vocabulary on it.
@@ -94,7 +95,7 @@ describe("the About page introduces this company, not the other one", () => {
   });
 
   it("is used only when he has not written the page himself", () => {
-    const about = readFileSync("app/about/page.tsx", "utf8");
+    const about = pageSource("app/about/page.tsx");
     assert.match(about, /siteBrand === "itineraries" && !page\?\.edited/);
   });
 });

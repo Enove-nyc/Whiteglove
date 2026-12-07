@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import { pageSource } from "./page-source";
 
 /**
  * The planner is open to everyone (AGENTS.md, 18 November 2026). A visitor who
@@ -37,6 +38,6 @@ describe("the planner without an account", () => {
   });
 
   it("says where a guest's trip is kept, in Terms (the planner itself stays wordless)", () => {
-    assert.match(readFileSync("app/terms/page.tsx", "utf8"), /kept only in your own\s+browser on that device/);
+    assert.match(pageSource("app/terms/page.tsx"), /kept only in your own\s+browser on that device/);
   });
 });

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import { pageSource } from "./page-source";
 
 /**
  * /book is gone; the booking search lives on the home page (owner,
@@ -9,7 +10,7 @@ import { describe, it } from "node:test";
  * right search, and the home page shows it to anybody who asked for it.
  */
 const BOOK = readFileSync("app/book/page.tsx", "utf8");
-const HOME = readFileSync("app/page.tsx", "utf8");
+const HOME = pageSource("app/page.tsx");
 const HOME_VIEW = readFileSync("components/ItinerariesHome.tsx", "utf8");
 
 describe("/book only redirects", () => {
@@ -24,7 +25,7 @@ describe("/book only redirects", () => {
 describe("the home page carries the search", () => {
   it("opens the asked-for tab, prefilled, and does not send a searcher to their trips", () => {
     assert.match(HOME, /askingForSearch/);
-    assert.match(HOME, /<ItinerariesHome initialTab=\{initialTab\} prefill=\{prefill\} \/>/);
+    assert.match(HOME, /<ItinerariesHomeView initialTab=\{initialTab\} prefill=\{prefill\} \/>/);
     assert.match(HOME_VIEW, /id="search"/);
   });
   it("keeps the pointer to Smart Import under the search", () => {

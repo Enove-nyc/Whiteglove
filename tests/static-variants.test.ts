@@ -1,0 +1,104 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { describe, it } from "node:test";
+import { isStaticVariantPath, staticVariantFor } from "@/lib/static-variants";
+
+/**
+ * The prerendered twins of the public pages (the 10 ms free-plan limit,
+ * AGENTS.md). Each case is a way somebody could be handed a page that was not
+ * built for them, or a way the twin could be reached by address.
+ */
+const req = (url: string, headers: Record<string, string> = {}, method = "GET") => ({
+  method,
+  url,
+  headers: { get: (n: string) => (headers as Record<string, string>)[n.toLowerCase()] ?? null },
+});
+const HOST = "https://www.whitegloveitineraries.com";
+
+describe("who is sent to a twin", () => {
+  it("signed-out visitors to the six public pages and the four Find pages", () => {
+    assert.equal(staticVariantFor(req(`${HOST}/`)), "/static-variant");
+    for (const path of ["/about", "/contact", "/privacy", "/terms", "/assistant"]) {
+      assert.equal(staticVariantFor(req(`${HOST}${path}`)), `/static-variant${path}`, path);
+    }
+    for (const slug of ["flights", "hotels", "car-rentals", "things-to-do"]) {
+      assert.equal(staticVariantFor(req(`${HOST}/find/${slug}`)), `/static-variant/find/${slug}`, slug);
+    }
+    assert.equal(staticVariantFor(req(`${HOST}/about/`)), "/static-variant/about", "a trailing slash is the same page");
+  });
+  it("the browser's own page-data request (?_rsc=) is still the same page for everybody", () => {
+    assert.equal(staticVariantFor(req(`${HOST}/about?_rsc=abc123`, { rsc: "1" })), "/static-variant/about");
+  });
+  it("never with a query string that is the visitor's own: a search, a feedback link, ?app=1, a preview token", () => {
+    for (const url of [`${HOST}/?to=Paris`, `${HOST}/contact?reason=app-feedback`, `${HOST}/terms?app=1`, `${HOST}/assistant?ask=hi`, `${HOST}/?preview=abcdefghijkl`, `${HOST}/find/hotels?destination=Rome`, `${HOST}/about?_rsc=a&x=1`]) {
+      assert.equal(staticVariantFor(req(url)), null, url);
+    }
+  });
+  it("never for anybody carrying one of the site's cookies — signed in, admin, or past the password gate", () => {
+    for (const cookie of ["white_glove_account=x", "a=1; white_glove_site_access=y", "white_glove_admin=z", "white_glove_google=q"]) {
+      assert.equal(staticVariantFor(req(`${HOST}/`, { cookie })), null, cookie);
+    }
+    assert.equal(staticVariantFor(req(`${HOST}/`, { cookie: "_ga=1" })), "/static-variant", "a cookie that is not the site's changes nothing");
+  });
+  it("never for a page without a twin, an unknown Find page, or a method that changes something", () => {
+    for (const path of ["/app", "/login", "/itinerary", "/book", "/admin", "/find/unknown", "/find", "/i/12345678/app", "/api/health", "/command-center"]) {
+      assert.equal(staticVariantFor(req(`${HOST}${path}`)), null, path);
+    }
+    assert.equal(staticVariantFor(req(`${HOST}/contact`, {}, "POST")), null);
+    assert.equal(staticVariantFor(req(`${HOST}/about`, {}, "DELETE")), null);
+  });
+});
+
+describe("the twin cannot be reached by address", () => {
+  it("is recognized as the twin", () => {
+    assert.ok(isStaticVariantPath("/static-variant"));
+    assert.ok(isStaticVariantPath("/static-variant/about"));
+    assert.ok(!isStaticVariantPath("/static-variants"));
+    assert.ok(!isStaticVariantPath("/about"));
+  });
+  it("middleware answers 404 to it first, and rewrites only after the lock and redirects", () => {
+    const source = readFileSync("middleware.ts", "utf8");
+    const guard = source.indexOf("isStaticVariantPath(pathname)");
+    const lock = source.indexOf("const lockRedirect = await siteLockRedirect(request, pathname);\n  if (lockRedirect) return lockRedirect;\n  // Negotiate");
+    const rewrite = source.indexOf("staticVariantFor(request)");
+    assert.ok(guard > 0 && guard < source.indexOf("app.whitegloveitineraries.com"), "the 404 comes before anything else");
+    assert.ok(lock > 0 && rewrite > lock, "the rewrite is after the site lock");
+    assert.match(source, /isStaticVariantPath\(pathname\)\) return new NextResponse\("Not found", \{ status: 404 \}\)/);
+  });
+});
+
+describe("the twins are built for signed-out visitors only", () => {
+  const pages = ["", "/about", "/contact", "/privacy", "/terms", "/assistant", "/find/[slug]"];
+  it("exist, and read nothing from the request, so Next can prerender them", () => {
+    for (const path of pages) {
+      const file = `app/static-variant${path}/page.tsx`;
+      assert.ok(existsSync(file), file);
+      const source = readFileSync(file, "utf8");
+      assert.doesNotMatch(source, /next\/headers|searchParams|currentBrand|force-dynamic|cookies\(|headers\(/, file);
+      assert.match(source, /itineraries|ItinerariesHomeView|FindView/, `${file} is built for the itineraries brand`);
+    }
+  });
+  it("the shared views read nothing from the request either", () => {
+    for (const view of ["AboutView", "ContactView", "PrivacyView", "TermsView", "AssistantView", "FindView", "ItinerariesHomeView"]) {
+      const source = readFileSync(`components/page-views/${view}.tsx`, "utf8");
+      assert.doesNotMatch(source, /next\/headers|currentBrand|force-dynamic|cookies\(|headers\(/, view);
+    }
+  });
+});
+
+describe("what a shared cache is told", () => {
+  it("a twin's answer goes out private, not 'keep it for a year', and nothing else is touched", async () => {
+    const { keepNothingInSharedCaches } = await import("@/lib/static-variants");
+    const page = () => new Response("<html></html>", { status: 200, headers: { "cache-control": "s-maxage=31536000", "content-type": "text/html" } });
+    const twin = keepNothingInSharedCaches(req(`${HOST}/about`), page());
+    assert.equal(twin.headers.get("cache-control"), "private, no-cache, max-age=0, must-revalidate");
+    assert.equal(await twin.text(), "<html></html>");
+    assert.equal(keepNothingInSharedCaches(req(`${HOST}/android-beta`), page()).headers.get("cache-control"), "s-maxage=31536000", "a page with no twin is left alone");
+    assert.equal(keepNothingInSharedCaches(req(`${HOST}/about`), new Response(null, { status: 307, headers: { location: "/login" } })).headers.get("location"), "/login");
+  });
+  it("the Worker applies it to everything the app answers", () => {
+    const source = readFileSync("cloudflare-worker.ts", "utf8");
+    assert.equal((source.match(/openNextWorker\.fetch\(/g) ?? []).length, 1, "one call, wrapped");
+    assert.match(source, /keepNothingInSharedCaches\(request, await openNextWorker\.fetch\(request, env, ctx\)\)/);
+  });
+});

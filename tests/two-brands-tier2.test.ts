@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import { pageSource } from "./page-source";
 
 /**
  * A batch of smaller pages that each hand-wrote "White Glove Kosher Travel"
@@ -18,7 +19,7 @@ import { describe, it } from "node:test";
  */
 
 function reads(path: string) {
-  return readFileSync(path, "utf8");
+  return pageSource(path);
 }
 
 describe("pages that now read the brand before naming it", () => {
