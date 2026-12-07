@@ -1,5 +1,6 @@
 import DevelopmentNotice from "@/components/DevelopmentNotice";
 import Link from "next/link";
+import { HideInNativeShell } from "@/components/NativeShell";
 import TravelPreferencesPanel from "@/components/TravelPreferencesPanel";
 import RecentPlaces from "@/components/RecentPlaces";
 import TripUpdates from "@/components/TripUpdates";
@@ -278,11 +279,13 @@ export default async function AccountPage() {
                       </li>
                     ))}
                   </ul>
+                  <HideInNativeShell>
                   <p className="mt-3 text-sm leading-6 text-stone-600">
                     To hand a client their own trip, open it in the{" "}
                     <Link href="/itinerary" className="font-semibold text-[var(--navy)] underline decoration-[var(--gold)] underline-offset-2">planner</Link>{" "}
                     and use <span className="font-semibold text-[var(--navy)]">Create a client app link</span> — it opens only that one itinerary on the client&apos;s phone.
                   </p>
+                  </HideInNativeShell>
                   {!isTeamMember && (
                     <div className="mt-6 border-t border-[var(--gold-light)] pt-4">
                       <TeamMembersPanel />

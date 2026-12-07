@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import { Icon, type IconName } from "@/components/icons/Icon";
 import type { CompanionDay, CompanionItem, CompanionWalletGroup, CompanionWalletRow } from "@/data/companion-demo";
 import PersonalPackingChecklist from "./PersonalPackingChecklist";
+import NativeShellSiteLink from "@/components/NativeShell";
 import { forgetOfflineData } from "@/lib/offline-forget";
 import { forgetSignedIn } from "@/lib/use-signed-in";
 
@@ -175,6 +176,7 @@ export function FamilyAccount({ name, preview, signedIn, onWallet, onUpdates, on
       <Link href="/terms?app=1" className={row}>Terms of use <span aria-hidden="true">›</span></Link>
       {signedIn && <Link href="/app/settings" className={row}>Manage account <span aria-hidden="true">›</span></Link>}
     </div></div>
+    <NativeShellSiteLink />
     {signedIn ? <AppSignOut /> : <Link href="/login?next=%2Fapp%3Fenter%3D1" className="flex min-h-12 items-center justify-center rounded-xl bg-[#15204A] font-semibold text-white">Sign in</Link>}
     <p className="text-xs leading-relaxed text-slate-600">Saved tickets are cleared when you sign out. Exported files remain on your device.</p>
   </div>;

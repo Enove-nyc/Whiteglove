@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { isNativeShellUserAgent } from "@/lib/native-shell";
 
 /**
  * Mark the document as running inside the installed app.
@@ -35,6 +36,7 @@ export default function AppShellFlag() {
     const inCapacitor = cap != null && (cap.isNativePlatform?.() ?? true);
     const inApp =
       inCapacitor ||
+      isNativeShellUserAgent(nav.userAgent) ||
       window.matchMedia?.("(display-mode: standalone)")?.matches === true ||
       nav.standalone === true ||
       document.referrer.startsWith("android-app://");

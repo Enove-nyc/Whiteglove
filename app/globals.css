@@ -1010,3 +1010,16 @@ main.min-h-screen:has(> footer:last-child) {
 main.min-h-screen:has(> footer:last-child) > footer:last-child {
   margin-top: auto;
 }
+
+
+/* Inside the Android app's web view (user agent token WhiteGloveItineraries/,
+   flagged on <html> by the inline script in app/layout.tsx before first paint)
+   booking and search belong to the website: hide those entry points, and the
+   website's own header and footer. Components in components/NativeShell.tsx then
+   drop them from the DOM after hydration. The server HTML is identical for every
+   visitor. */
+html[data-wg-native-shell] .wg-shell-hide,
+html[data-wg-native-shell] .wg-web-chrome,
+html[data-wg-native-shell] footer#contact {
+  display: none !important;
+}
