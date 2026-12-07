@@ -12,12 +12,16 @@ Duffel tokens identify themselves. A test token starts with `duffel_test_`. A li
 
 `DUFFEL_MODE` chooses the mode for a deployment:
 
-- Unset, or any value other than `test`: the booking hostname and the admin Duffel screens use `DUFFEL_ACCESS_TOKEN`. This is the production default, so real bookings keep working.
-- `test` (any capitalization): every Duffel call on that deployment uses `DUFFEL_TEST_ACCESS_TOKEN` only. If that variable is missing, or if it holds a live token, Duffel is not called. The code does not fall back to `DUFFEL_ACCESS_TOKEN`.
+- Unset, or any value other than `test`: only three hosts may use `DUFFEL_ACCESS_TOKEN`. They are `book.whitegloveitineraries.com`, `www.whitegloveitineraries.com`, and `admin.whitegloveitineraries.com`. This is the production default, so real bookings on the booking site keep working.
+- `test` (any capitalization): every Duffel call on that deployment uses `DUFFEL_TEST_ACCESS_TOKEN` only. If that variable is missing, or if it holds a live token (including odd case such as `DUFFEL_LIVE_…` or a trailing character), Duffel is not called. The screen says BLOCKED when the test variable looks like a live token, and UNAVAILABLE when it is missing. The code does not fall back to `DUFFEL_ACCESS_TOKEN`.
 
-A booking preview is test-only even when `DUFFEL_MODE` is unset. Set `PRIVATE_BOOKING_PREVIEW_HOST` to the exact `*.workers.dev` preview hostname. The preview uses `DUFFEL_TEST_ACCESS_TOKEN`. If that secret is empty and `DUFFEL_ACCESS_TOKEN` itself is a test token, the preview may use that test token. It never uses a live token. A live value in `DUFFEL_TEST_ACCESS_TOKEN` blocks the preview.
+Every other host is test-only even when `DUFFEL_MODE` is unset. That includes a workers.dev preview whose `PRIVATE_BOOKING_PREVIEW_HOST` was never set, localhost, and a call that has no request headers. A live token present in the environment is not sent. If `DUFFEL_ACCESS_TOKEN` itself is a test token and the test variable is empty, that test token may be used. A live value is not.
 
-The safe place to exercise the booking flow is a preview with `DUFFEL_TEST_ACCESS_TOKEN` set, or any deployment with `DUFFEL_MODE=test`. Leave `DUFFEL_MODE` unset on production while book.whitegloveitineraries.com should keep selling real tickets.
+Set `DUFFEL_MODE=test` on the preview, not on the production Worker. In the Cloudflare dashboard open Workers → whiteglove → Settings → Builds, then the preview for this branch, and add the variable there. A variable or secret saved on the Worker itself applies to production too, and `DUFFEL_MODE=test` in that place would lock book.whitegloveitineraries.com to sample fares. Do the same for `DUFFEL_TEST_ACCESS_TOKEN`: preview variable only. Do not copy `DUFFEL_ACCESS_TOKEN` onto a preview.
+
+`PRIVATE_BOOKING_PREVIEW_HOST` still has to be the exact preview hostname before the booking pages open on that host. It does not decide which token is sent. The token rule above already refuses the live token.
+
+The safe place to exercise the booking flow is a preview with `DUFFEL_TEST_ACCESS_TOKEN` and `DUFFEL_MODE=test`, plus the booking password and signing secret on that preview. Leave `DUFFEL_MODE` unset on production while book.whitegloveitineraries.com should keep selling real tickets.
 
 This change does not set or rotate any Cloudflare secret.
 
@@ -31,6 +35,18 @@ The private booking pages and the admin Duffel screens (`/admin/duffel` and the 
 - **UNAVAILABLE** — no usable token was selected. In test mode the sentence also says the live token is not used.
 
 If you meant to test and the banner says LIVE, stop. You are on the live token.
+
+The password page and the password-reset page do not show the banner. It appears after the gate, on the search, review, hotels, manage, and booking-terms pages, and on the admin Duffel screens.
+
+## Where Duffel is called
+
+Every one of these goes through the same selection. None of them reads the live token on its own.
+
+- Flight search, price, and book (`app/api/flights/search`, `price`, and `book`). The book route also refuses a live token unless the request is on one of the three production hosts and `DUFFEL_MODE` is not `test`.
+- Hotel search and the test-only hotel book route.
+- The admin diagnostic at `/api/admin/duffel-test`. It used to read the live token directly. It now uses the same selection as the booking pages.
+- The admin travel comparison (`/api/admin/travel/compare`), through `lib/travel/adapters/duffel-flights.ts`. It reads the request host. With no request it will not send a live token.
+- The Duffel component key, the private-booking assistant, and the manage-booking page.
 
 ## Smoke test
 
@@ -61,6 +77,12 @@ The same rule applies to a booking made in the browser. The confirmation page sa
 A failed result means Duffel refused the step and no later step ran. Search and price failures submit no order. A book failure with an HTTP 4xx means Duffel rejected the order.
 
 Read the HTTP status, the Duffel error code, and the request id in the output. Open that request in the Duffel test dashboard. Typical causes are an expired offer, a test balance currency that does not match the offer, or a route with no test fare. Fix that and run the script again. It will search for a new offer. Do not switch the token to the live one to “make it pass.”
+
+## Production build
+
+`npm run build:cloudflare` runs `scripts/cloudflare-build.mjs`. On the production branch `ccr-91e8849e-yfbij3` that still migrates the database, copies review packs that changed, and builds with the R2 and D1 cache. `prisma migrate deploy` only applies migrations that are not already recorded, so running it again on a database that is up to date does nothing. The pack sync writes a pack only when its hash changed. A preview branch skips both writes and does not receive the production database URL.
+
+The production path still needs one real Workers Builds run on `ccr-91e8849e-yfbij3` after this merges. That run is what confirms `tsx` and `opennextjs-cloudflare` are on the builder's path. It was not run from this pull request.
 
 ## Free tier
 

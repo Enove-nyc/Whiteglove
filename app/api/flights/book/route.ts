@@ -3,7 +3,7 @@ import { duffelRefusal } from "@/lib/duffel-guard";
 import { readCheckoutPrice } from "@/lib/duffel-checkout-price";
 import { claimFlightBooking } from "@/lib/duffel-booking-attempt";
 import { sendFlightBookingConfirmation, sendPendingFlightAlert } from "@/lib/email";
-import { duffelBearer } from "@/lib/duffel-token";
+import { duffelBearer, duffelLiveBookingAllowed } from "@/lib/duffel-token";
 
 import { DUFFEL_API_ORIGIN, duffelApiHeaders } from "@/lib/duffel-api";
 import { createFlightManageLink } from "@/lib/duffel-manage-link";
@@ -29,6 +29,12 @@ export async function POST(request: NextRequest) {
 
   const access = duffelBearer(request.headers);
   if (!access.ok) return NextResponse.json({ message: access.message, detail: access.detail }, { status: 503 });
+  // The resolver already refuses a live token off the production hosts. This
+  // second check is the booking itself: a live kind is sent only when this
+  // request is allowed to book live.
+  if (access.kind !== "test" && !duffelLiveBookingAllowed(request.headers)) {
+    return NextResponse.json({ message: "This booking will not use a live Duffel token." }, { status: 403 });
+  }
   const token = access.token;
 
   // A malformed body used to throw a raw SyntaxError here and 500 mid-booking;

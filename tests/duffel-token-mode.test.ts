@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { BOOKING_HOST } from "@/lib/private-booking";
-import { duffelBearer, duffelModeLabel, inspectConfiguredDuffelToken } from "@/lib/duffel-token";
+import { duffelBearer, duffelLiveBookingAllowed, duffelModeLabel, inspectConfiguredDuffelToken } from "@/lib/duffel-token";
 
 const PREVIEW = "preview-whiteglove.example.workers.dev";
 
@@ -43,7 +43,11 @@ test("test mode cannot select the live token", () => {
     assert.equal(duffelModeLabel(inspectConfiguredDuffelToken(production)), "LIVE");
     assert.deepEqual(duffelBearer(preview), { ok: true, token: "duffel_test_sample", kind: "test" });
     assert.equal(duffelModeLabel(inspectConfiguredDuffelToken(preview)), "TEST");
-    assert.equal(inspectConfiguredDuffelToken().kind, "live");
+    // No request headers is not the production admin. The test token is used.
+    assert.equal(duffelModeLabel(inspectConfiguredDuffelToken()), "TEST");
+    assert.equal(duffelLiveBookingAllowed(new Headers({ host: "www.whitegloveitineraries.com" })), true);
+    assert.equal(duffelLiveBookingAllowed(new Headers({ host: "admin.whitegloveitineraries.com" })), true);
+    assert.equal(duffelModeLabel(inspectConfiguredDuffelToken(new Headers({ host: "admin.whitegloveitineraries.com" }))), "LIVE");
   });
 
   withEnv({
@@ -120,16 +124,94 @@ test("test mode cannot select the live token", () => {
   });
 });
 
-test("the indicator is on the private booking pages and the admin Duffel screens", () => {
-  for (const file of ["app/private-booking/layout.tsx", "app/admin/duffel/layout.tsx"]) {
+test("a host that is not book, www, or admin cannot select the live token", () => {
+  const preview = "cursor-duffel-test-mode-safety-35d3-whiteglove.whitegloveitineraries.workers.dev";
+  withEnv({
+    DUFFEL_MODE: undefined,
+    PRIVATE_BOOKING_PREVIEW_HOST: undefined,
+    DUFFEL_ACCESS_TOKEN: "duffel_live_production",
+    DUFFEL_TEST_ACCESS_TOKEN: undefined,
+  }, () => {
+    for (const host of [preview, "localhost", "evil.example", undefined]) {
+      const headers = host ? new Headers({ host }) : undefined;
+      const view = inspectConfiguredDuffelToken(headers);
+      assert.equal(view.testOnly, true, host ?? "no headers");
+      assert.equal(view.ready, false, host ?? "no headers");
+      assert.equal(duffelModeLabel(view), "UNAVAILABLE", host ?? "no headers");
+      const access = duffelBearer(headers);
+      assert.equal(access.ok, false, host ?? "no headers");
+      if (!access.ok) assert.doesNotMatch(access.detail, /duffel_live_production/);
+    }
+    const booked = duffelBearer(new Headers({ host: "book.whitegloveitineraries.com:443" }));
+    assert.equal(booked.ok, true);
+    if (booked.ok) assert.equal(booked.kind, "live");
+  });
+
+  withEnv({
+    DUFFEL_MODE: "test",
+    DUFFEL_ACCESS_TOKEN: "duffel_test_fallback",
+    DUFFEL_TEST_ACCESS_TOKEN: "DUFFEL_LIVE_FAKE",
+  }, () => {
+    const view = inspectConfiguredDuffelToken(new Headers({ host: "book.whitegloveitineraries.com" }));
+    assert.equal(view.blockedLive, true);
+    assert.equal(duffelModeLabel(view), "BLOCKED");
+  });
+
+  withEnv({
+    DUFFEL_MODE: undefined,
+    DUFFEL_ACCESS_TOKEN: "duffel_live_production",
+    DUFFEL_TEST_ACCESS_TOKEN: "duffel_live_abc!",
+  }, () => {
+    const view = inspectConfiguredDuffelToken(new Headers({ host: preview }));
+    assert.equal(view.blockedLive, true);
+    assert.equal(duffelModeLabel(view), "BLOCKED");
+    assert.equal(duffelBearer(new Headers({ host: preview })).ok, false);
+  });
+});
+
+test("the indicator is on the unlocked booking pages and the admin Duffel screens", () => {
+  const booking = "app/private-booking/(booking)/layout.tsx";
+  for (const file of [booking, "app/admin/duffel/layout.tsx"]) {
     const source = readFileSync(file, "utf8");
     assert.match(source, /DuffelModeBanner/, file);
     assert.match(source, /inspectConfiguredDuffelToken\(await headers\(\)\)/, file);
   }
+  assert.doesNotMatch(readFileSync("app/private-booking/layout.tsx", "utf8"), /DuffelModeBanner/);
+  assert.match(readFileSync("app/api/flights/book/route.ts", "utf8"), /duffelLiveBookingAllowed\(request\.headers\)/);
+  assert.match(readFileSync("app/api/admin/duffel-test/route.ts", "utf8"), /duffelBearer\(request\.headers\)/);
+  assert.doesNotMatch(readFileSync("app/api/admin/duffel-test/route.ts", "utf8"), /readApiKey\(/);
+  assert.match(readFileSync("lib/travel/adapters/duffel-flights.ts", "utf8"), /duffelBearer\(await selectionHeaders\(\)\)/);
   assert.match(readFileSync("app/admin/duffel/layout.tsx", "utf8"), /area="money"/);
   const banner = readFileSync("components/DuffelModeBanner.tsx", "utf8");
   assert.doesNotMatch(banner, /process\.env/);
   assert.doesNotMatch(banner, /duffel_(live|test)_/);
   assert.doesNotMatch(readFileSync("app/book/page.tsx", "utf8"), /DuffelModeBanner|duffelBearer/);
   assert.doesNotMatch(readFileSync("lib/booking-partners.ts", "utf8"), /DUFFEL_MODE|DUFFEL_TEST_ACCESS_TOKEN/);
+});
+
+test("nothing outside the token module reads the live Duffel token", async () => {
+  const { readdirSync, statSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const found: string[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir)) {
+      if (entry === "node_modules" || entry === ".next") continue;
+      const path = join(dir, entry);
+      if (statSync(path).isDirectory()) {
+        walk(path);
+        continue;
+      }
+      if (!/\.(ts|tsx|mjs|js)$/.test(path)) continue;
+      const code = readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+      if (/process\.env\.DUFFEL_ACCESS_TOKEN|readApiKey\(\s*["']DUFFEL_ACCESS_TOKEN["']\s*\)/.test(code)) found.push(path);
+    }
+  };
+  for (const dir of ["app", "lib", "components", "scripts"]) walk(dir);
+  // The connections screen names the variable so Next can inline it and the
+  // settings page can say whether it is set. It never sends the value.
+  const allowed = new Set(["lib/duffel-token.ts", "app/admin/settings/connections/page.tsx"]);
+  assert.deepEqual(found.filter((path) => !allowed.has(path)), []);
+  const connections = readFileSync("app/admin/settings/connections/page.tsx", "utf8");
+  assert.equal(connections.match(/process\.env\.DUFFEL_ACCESS_TOKEN/g)?.length, 1);
+  assert.match(connections, /DUFFEL_ACCESS_TOKEN: process\.env\.DUFFEL_ACCESS_TOKEN/);
 });

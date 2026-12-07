@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { readApiKey } from "@/lib/api-key";
 import { explainDuffelError } from "@/lib/duffel-error";
-import { inspectDuffelToken, duffelTokenHelp } from "@/lib/duffel-token";
+import { duffelBearer, duffelLiveBookingAllowed, duffelModeLabel, inspectConfiguredDuffelToken } from "@/lib/duffel-token";
 import { redact } from "@/lib/redact";
 import { isValidAccessToken } from "@/lib/secure-access";
 
@@ -35,34 +34,21 @@ function departureDate(): string {
 export async function GET(request: NextRequest) {
   if (!admin(request)) return NextResponse.json({ error: "Please sign in as an administrator." }, { status: 401 });
 
-  // Read through the same cleaner as every other key — an invisible character
-  // pasted in with a token breaks it exactly the way it broke the Maps key.
-  const read = readApiKey("DUFFEL_ACCESS_TOKEN");
-  if (!read.key && !read.unusable) {
-    const help = duffelTokenHelp("missing");
+  // Same selection as every other Duffel call. A test-mode deployment and any
+  // host that is not book, www, or admin never send the live token.
+  const access = duffelBearer(request.headers);
+  const view = inspectConfiguredDuffelToken(request.headers);
+  if (!access.ok) {
     return NextResponse.json({
-      keySet: false,
+      keySet: view.kind !== "missing",
       ok: false,
-      advice: help.detail,
-    });
-  }
-  if (read.unusable || !read.key) {
-    return NextResponse.json({ keySet: true, ok: false, error: "The value in DUFFEL_ACCESS_TOKEN is not a usable token.", advice: read.problems.join(" ") });
-  }
-
-  const inspected = inspectDuffelToken(read.key);
-  if (inspected.kind !== "test" && inspected.kind !== "live") {
-    const help = duffelTokenHelp(inspected.kind);
-    return NextResponse.json({
-      keySet: true,
-      ok: false,
-      mode: inspected.kind,
-      error: help.message,
-      advice: help.detail,
+      mode: duffelModeLabel(view),
+      error: access.message,
+      advice: access.detail,
     });
   }
 
-  const mode: "test" | "live" = inspected.kind;
+  const mode = access.kind;
 
   try {
     const response = await fetch(DUFFEL_URL, {
@@ -73,7 +59,7 @@ export async function GET(request: NextRequest) {
         Accept: "application/json",
         "Content-Type": "application/json",
         "Duffel-Version": "v2",
-        Authorization: `Bearer ${read.key}`,
+        Authorization: `Bearer ${access.token}`,
       },
       body: JSON.stringify({
         data: {
@@ -125,10 +111,10 @@ export async function GET(request: NextRequest) {
       route: "London (all airports) → New York (all airports)",
       advice:
         mode === "test"
-          ? "The token works, but it is a TEST token: these flights are invented by Duffel and cannot be ticketed. Swap it for the live token when you are ready to issue a real ticket from the admin."
-          : "Working. The admin Duffel search can request real flights, and a city with several airports is searched as one." +
-            (read.cleaned ? ` One thing to fix anyway: ${read.problems.join(" ")}` : ""),
-      warning: read.cleaned ? read.problems.join(" ") : undefined,
+          ? duffelLiveBookingAllowed(request.headers)
+            ? "The token works, but it is a TEST token: these flights are invented by Duffel and cannot be ticketed. Swap it for the live token when you are ready to issue a real ticket from the admin."
+            : "The token works. This host is in test mode: these flights are samples and cannot be ticketed."
+          : "Working. The admin Duffel search can request real flights, and a city with several airports is searched as one.",
     });
   } catch (error) {
     const message = redact(error instanceof Error ? error.message : String(error));

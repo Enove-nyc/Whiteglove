@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { setProviderStage } from "@/app/admin/travel/actions";
 import ProviderComparison from "@/components/admin/ProviderComparison";
 import { routestackConfigured } from "@/lib/travel/adapters/routestack-cars";
@@ -56,9 +57,9 @@ const PROVIDER_VARS: Record<ProviderId, string[]> = {
  * every Duffel key on earth prints as "duffel…". So the row states the mode
  * outright, in both directions. Nothing else here has two modes.
  */
-function keyMode(provider: ProviderId): { text: string; invented: boolean } | null {
+function keyMode(provider: ProviderId, requestHeaders: Headers): { text: string; invented: boolean } | null {
   if (provider === "duffel") {
-    const kind = inspectConfiguredDuffelToken().kind;
+    const kind = inspectConfiguredDuffelToken(requestHeaders).kind;
     if (kind === "test") return { text: "Test key — these fares are invented", invented: true };
     if (kind === "live") return { text: "Live key — real fares, real account", invented: false };
     return null;
@@ -77,9 +78,9 @@ function keyMode(provider: ProviderId): { text: string; invented: boolean } | nu
 }
 
 /** Whether the environment has what this provider needs. Never the value. */
-function configuredFor(provider: ProviderId): boolean {
+function configuredFor(provider: ProviderId, requestHeaders: Headers): boolean {
   if (provider === "stay22") return stay22ApiConfigured();
-  if (provider === "duffel") return inspectConfiguredDuffelToken().ready;
+  if (provider === "duffel") return inspectConfiguredDuffelToken(requestHeaders).ready;
   if (provider === "travelpayouts") return travelpayoutsTokenConfigured();
   if (provider === "routestack") return routestackConfigured();
   return false;
@@ -98,6 +99,7 @@ function StageChip({ stage }: { stage: ProviderStage }) {
 }
 
 export default async function AdminTravelProvidersPage() {
+  const requestHeaders = await headers();
   const [stages, health] = await Promise.all([readProviderStages(), readTravelHealth()]);
   const rows = healthRows(health);
   const healthFor = (provider: ProviderId, category: TravelCategory) =>
@@ -140,7 +142,7 @@ export default async function AdminTravelProvidersPage() {
             <tbody>
               {KNOWN_PAIRS.map(({ provider, category }) => {
                 const stage = stageOf(stages, provider, category);
-                const configured = configuredFor(provider);
+                const configured = configuredFor(provider, requestHeaders);
                 const row = healthFor(provider, category);
                 const sells = weWouldBeTheSeller(provider, category);
                 return (
@@ -177,7 +179,7 @@ export default async function AdminTravelProvidersPage() {
                         );
                       })()}
                       {(() => {
-                        const mode = keyMode(provider);
+                        const mode = keyMode(provider, requestHeaders);
                         return mode ? (
                           <p
                             className={`mt-1.5 text-[11px] font-semibold leading-4 ${

@@ -7,13 +7,14 @@
  * when it could not run. Real tokens start `duffel_test_` or `duffel_live_`.
  */
 
-import { isBookingPreview } from "@/lib/private-booking";
 import { cleanKey } from "@/lib/api-key";
 import { DUFFEL_DASHBOARD } from "@/lib/duffel-api";
 
 export { DUFFEL_DASHBOARD };
 
 export type DuffelTokenKind = "missing" | "placeholder" | "unrecognised" | "test" | "live";
+
+type HeadersLike = { get(name: string): string | null };
 
 const PLACEHOLDERS = new Set([
   "DUFFEL_ACCESS_TOKEN",
@@ -43,11 +44,35 @@ function duffelTestEnvToken(): string | undefined {
 
 /**
  * `test` forces every Duffel call onto the test token. Any other value,
- * including empty, leaves the booking host and the admin on DUFFEL_ACCESS_TOKEN.
- * A preview host stays test-only either way.
+ * including empty, leaves the three production hosts on DUFFEL_ACCESS_TOKEN.
+ * Every other host, and any call with no request headers, stays test-only.
  */
 export function duffelTestModeRequested(): boolean {
   return (process.env.DUFFEL_MODE ?? "").trim().toLowerCase() === "test";
+}
+
+/**
+ * Hosts that may send the live token. A workers.dev preview, localhost, and
+ * any host that was not named here are test-only even when DUFFEL_MODE is unset.
+ */
+export const DUFFEL_PRODUCTION_HOSTS = [
+  "book.whitegloveitineraries.com",
+  "www.whitegloveitineraries.com",
+  "admin.whitegloveitineraries.com",
+] as const;
+
+export function requestHostname(headers?: HeadersLike): string {
+  const raw = headers?.get("host")?.toLowerCase().trim() ?? "";
+  const colon = raw.lastIndexOf(":");
+  if (colon > 0 && /^\d+$/.test(raw.slice(colon + 1))) return raw.slice(0, colon);
+  return raw;
+}
+
+/** True only on a production host, and only when test mode is not selected. */
+export function duffelLiveBookingAllowed(headers?: HeadersLike): boolean {
+  if (duffelTestModeRequested()) return false;
+  const host = requestHostname(headers);
+  return (DUFFEL_PRODUCTION_HOSTS as readonly string[]).includes(host);
 }
 
 export function inspectDuffelToken(raw?: string): { kind: DuffelTokenKind; ready: boolean } {
@@ -59,12 +84,10 @@ export function inspectDuffelToken(raw?: string): { kind: DuffelTokenKind; ready
   return { kind: "unrecognised", ready: false };
 }
 
-type HeadersLike = { get(name: string): string | null };
-
 export type DuffelTokenView = {
   kind: DuffelTokenKind;
   ready: boolean;
-  /** Preview host or DUFFEL_MODE=test. A live token is never selected. */
+  /** Test mode, a non-production host, or no request headers. A live token is never selected. */
   testOnly: boolean;
   /** The test variable itself holds a live token, so no call is made. */
   blockedLive: boolean;
@@ -88,8 +111,16 @@ function cleanedTestToken(): string | undefined {
   return cleanKey(duffelTestEnvToken()) ?? undefined;
 }
 
+/** A live token, including one with odd case or a trailing character that is not a real token. */
+function looksLikeLiveToken(raw?: string): boolean {
+  const cleaned = cleanKey(raw) ?? (raw ?? "").trim();
+  if (!cleaned) return false;
+  if (inspectDuffelToken(cleaned).kind === "live") return true;
+  return /^duffel[_-]?live[_-]/i.test(cleaned);
+}
+
 function liveTokenInTestSlot(): boolean {
-  return inspectDuffelToken(cleanedTestToken()).kind === "live";
+  return looksLikeLiveToken(duffelTestEnvToken());
 }
 
 function testTokenOnly(allowAccessTokenIfTest: boolean): string | undefined {
@@ -102,12 +133,12 @@ function testTokenOnly(allowAccessTokenIfTest: boolean): string | undefined {
 
 function duffelTokenFor(headers?: HeadersLike): string | undefined {
   if (duffelTestModeRequested()) return testTokenOnly(false);
-  if (headers && isBookingPreview(headers)) return testTokenOnly(true);
+  if (!duffelLiveBookingAllowed(headers)) return testTokenOnly(true);
   return configuredAccessToken();
 }
 
 export function inspectConfiguredDuffelToken(headers?: HeadersLike): DuffelTokenView {
-  const testOnly = duffelTestModeRequested() || Boolean(headers && isBookingPreview(headers));
+  const testOnly = !duffelLiveBookingAllowed(headers);
   const inspected = inspectDuffelToken(duffelTokenFor(headers));
   return {
     kind: inspected.kind,

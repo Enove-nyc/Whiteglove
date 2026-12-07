@@ -22,6 +22,7 @@
  * one.
  */
 
+import { headers } from "next/headers";
 import { duffelApiHeaders, DUFFEL_API_ORIGIN } from "@/lib/duffel-api";
 import { duffelBearer } from "@/lib/duffel-token";
 import { resolveEndpoint } from "@/lib/flight-endpoint";
@@ -47,8 +48,17 @@ type DuffelOffer = {
   slices?: Array<{ segments?: DuffelSegment[] }>;
 };
 
-export function duffelFlightsConfigured(): boolean {
-  return duffelBearer().ok;
+/** The current request's headers, or none when this runs outside a request. No headers is test-only. */
+async function selectionHeaders() {
+  try {
+    return await headers();
+  } catch {
+    return undefined;
+  }
+}
+
+export async function duffelFlightsConfigured(): Promise<boolean> {
+  return duffelBearer(await selectionHeaders()).ok;
 }
 
 export const duffelFlights: ProviderSearch = {
@@ -59,7 +69,7 @@ export const duffelFlights: ProviderSearch = {
   configured: duffelFlightsConfigured,
 
   async search(query: SearchQuery, signal: AbortSignal): Promise<TravelOffer[]> {
-    const access = duffelBearer();
+    const access = duffelBearer(await selectionHeaders());
     if (!access.ok) throw new Error("not configured");
     if (!query.origin?.trim()) return [];
 

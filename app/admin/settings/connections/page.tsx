@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import AiConnectionTest from "@/components/AiConnectionTest";
 import EmailDeliveryTest from "@/components/EmailDeliveryTest";
 import ContentExportPanel from "@/components/ContentExportPanel";
@@ -106,7 +107,7 @@ export default async function ConnectionSettings() {
     OSRM_ROUTER_URL: process.env.OSRM_ROUTER_URL,
   };
 
-  const duffel = inspectConfiguredDuffelToken();
+  const duffel = inspectConfiguredDuffelToken(await headers());
   const duffelHelp = duffelTokenHelp(duffel.kind);
 
   return (
