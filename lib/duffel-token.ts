@@ -36,6 +36,20 @@ export function duffelEnvToken(): string | undefined {
   return process.env.DUFFEL_ACCESS_TOKEN;
 }
 
+/** Named access so Next keeps the server env substitution. */
+function duffelTestEnvToken(): string | undefined {
+  return process.env.DUFFEL_TEST_ACCESS_TOKEN;
+}
+
+/**
+ * `test` forces every Duffel call onto the test token. Any other value,
+ * including empty, leaves the booking host and the admin on DUFFEL_ACCESS_TOKEN.
+ * A preview host stays test-only either way.
+ */
+export function duffelTestModeRequested(): boolean {
+  return (process.env.DUFFEL_MODE ?? "").trim().toLowerCase() === "test";
+}
+
 export function inspectDuffelToken(raw?: string): { kind: DuffelTokenKind; ready: boolean } {
   const value = (raw ?? "").trim();
   if (!value) return { kind: "missing", ready: false };
@@ -47,15 +61,60 @@ export function inspectDuffelToken(raw?: string): { kind: DuffelTokenKind; ready
 
 type HeadersLike = { get(name: string): string | null };
 
-function duffelTokenFor(headers?: HeadersLike): string | undefined {
-  const normalToken = cleanKey(duffelEnvToken());
-  if (!headers || !isBookingPreview(headers)) return normalToken ?? duffelEnvToken();
-  const previewToken = cleanKey(process.env.DUFFEL_TEST_ACCESS_TOKEN) ?? normalToken ?? undefined;
-  return inspectDuffelToken(previewToken).kind === "test" ? previewToken : undefined;
+export type DuffelTokenView = {
+  kind: DuffelTokenKind;
+  ready: boolean;
+  /** Preview host or DUFFEL_MODE=test. A live token is never selected. */
+  testOnly: boolean;
+  /** The test variable itself holds a live token, so no call is made. */
+  blockedLive: boolean;
+};
+
+export type DuffelModeLabel = "LIVE" | "TEST" | "BLOCKED" | "UNAVAILABLE";
+
+/** The word on the booking and admin screens. It follows the token that was selected. */
+export function duffelModeLabel(view: Pick<DuffelTokenView, "kind" | "blockedLive">): DuffelModeLabel {
+  if (view.blockedLive) return "BLOCKED";
+  if (view.kind === "live") return "LIVE";
+  if (view.kind === "test") return "TEST";
+  return "UNAVAILABLE";
 }
 
-export function inspectConfiguredDuffelToken(headers?: HeadersLike): { kind: DuffelTokenKind; ready: boolean } {
-  return inspectDuffelToken(duffelTokenFor(headers));
+function configuredAccessToken(): string | undefined {
+  return cleanKey(duffelEnvToken()) ?? duffelEnvToken();
+}
+
+function cleanedTestToken(): string | undefined {
+  return cleanKey(duffelTestEnvToken()) ?? undefined;
+}
+
+function liveTokenInTestSlot(): boolean {
+  return inspectDuffelToken(cleanedTestToken()).kind === "live";
+}
+
+function testTokenOnly(allowAccessTokenIfTest: boolean): string | undefined {
+  const testToken = cleanedTestToken();
+  if (testToken) return inspectDuffelToken(testToken).kind === "test" ? testToken : undefined;
+  if (!allowAccessTokenIfTest) return undefined;
+  const accessToken = configuredAccessToken();
+  return inspectDuffelToken(accessToken).kind === "test" ? accessToken : undefined;
+}
+
+function duffelTokenFor(headers?: HeadersLike): string | undefined {
+  if (duffelTestModeRequested()) return testTokenOnly(false);
+  if (headers && isBookingPreview(headers)) return testTokenOnly(true);
+  return configuredAccessToken();
+}
+
+export function inspectConfiguredDuffelToken(headers?: HeadersLike): DuffelTokenView {
+  const testOnly = duffelTestModeRequested() || Boolean(headers && isBookingPreview(headers));
+  const inspected = inspectDuffelToken(duffelTokenFor(headers));
+  return {
+    kind: inspected.kind,
+    ready: inspected.ready,
+    testOnly,
+    blockedLive: testOnly && !inspected.ready && liveTokenInTestSlot(),
+  };
 }
 
 export function duffelTokenHelp(kind: DuffelTokenKind): { message: string; detail: string } {
@@ -93,15 +152,26 @@ export function duffelTokenHelp(kind: DuffelTokenKind): { message: string; detai
 export function duffelBearer(headers?: HeadersLike):
   | { ok: true; token: string; kind: "test" | "live" }
   | { ok: false; message: string; detail: string } {
+  const view = inspectConfiguredDuffelToken(headers);
   const raw = duffelTokenFor(headers);
   const cleaned = cleanKey(raw);
-  const inspected = inspectDuffelToken(cleaned ?? raw);
-  if (!inspected.ready || (inspected.kind !== "test" && inspected.kind !== "live") || !cleaned) {
-    if (headers && isBookingPreview(headers)) {
-      return { ok: false, message: "Preview booking requires a Duffel test token.", detail: "Set DUFFEL_TEST_ACCESS_TOKEN on the Cloudflare preview." };
+  if (!view.ready || (view.kind !== "test" && view.kind !== "live") || !cleaned) {
+    if (view.blockedLive) {
+      return {
+        ok: false,
+        message: "Duffel test mode is blocked.",
+        detail: "DUFFEL_TEST_ACCESS_TOKEN is a live token. It will not be used. Replace it with a token that starts with duffel_test_.",
+      };
     }
-    const help = duffelTokenHelp(inspected.kind);
+    if (view.testOnly) {
+      return {
+        ok: false,
+        message: "Duffel test mode needs a test token.",
+        detail: "Set DUFFEL_TEST_ACCESS_TOKEN to a token that starts with duffel_test_. The live token is not used.",
+      };
+    }
+    const help = duffelTokenHelp(view.kind);
     return { ok: false, message: help.message, detail: help.detail };
   }
-  return { ok: true, token: cleaned, kind: inspected.kind };
+  return { ok: true, token: cleaned, kind: view.kind };
 }
