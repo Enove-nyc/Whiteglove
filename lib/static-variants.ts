@@ -50,9 +50,14 @@ export function staticVariantFor(request: RequestLike): string | null {
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   let url: URL;
   try { url = new URL(request.url); } catch { return null; }
-  for (const key of url.searchParams.keys()) if (key !== "_rsc") return null;
-  if (/(^|;\s*)white_glove_/.test(request.headers.get("cookie") ?? "")) return null;
   const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : url.pathname;
+  // /app's own ?enter=1 only means "do not jump to the remembered trip", and
+  // with no remembered trip (checked below) it changes nothing on the page.
+  const allowed = path === "/app" ? ["_rsc", "enter"] : ["_rsc"];
+  for (const [key, value] of url.searchParams) if (!allowed.includes(key) || (key === "enter" && value !== "1")) return null;
+  const cookie = request.headers.get("cookie") ?? "";
+  if (/(^|;\s*)white_glove_/.test(cookie)) return null;
+  if (path === "/app") return /(^|;\s*)wg-app-path=/.test(cookie) ? null : `${STATIC_VARIANT_PREFIX}/app`;
   if (path === "/") return STATIC_VARIANT_PREFIX;
   if (PLAIN_PATHS.has(path)) return `${STATIC_VARIANT_PREFIX}${path}`;
   const find = /^\/find\/([a-z-]+)$/.exec(path);

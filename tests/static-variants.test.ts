@@ -26,6 +26,16 @@ describe("who is sent to a twin", () => {
     }
     assert.equal(staticVariantFor(req(`${HOST}/about/`)), "/static-variant/about", "a trailing slash is the same page");
   });
+  it("/app: the Welcome screen for somebody signed out with no remembered trip, with or without ?enter=1", () => {
+    assert.equal(staticVariantFor(req(`${HOST}/app`)), "/static-variant/app");
+    assert.equal(staticVariantFor(req(`${HOST}/app?enter=1`)), "/static-variant/app");
+    assert.equal(staticVariantFor(req(`${HOST}/app?_rsc=x&enter=1`)), "/static-variant/app");
+    assert.equal(staticVariantFor(req(`${HOST}/app`, { cookie: "wg-app-path=/i/abc/app" })), null, "a remembered trip redirects there");
+    assert.equal(staticVariantFor(req(`${HOST}/app`, { cookie: "_ga=1; wg-app-path-other=1" })), "/static-variant/app");
+    for (const url of [`${HOST}/app?enter=0`, `${HOST}/app?invitePage=2`, `${HOST}/app?enter=1&invitePage=1`, `${HOST}/app/settings`]) assert.equal(staticVariantFor(req(url)), null, url);
+    assert.equal(staticVariantFor(req(`${HOST}/app`, { cookie: "white_glove_account=x" })), null, "signed in");
+    assert.equal(staticVariantFor(req(`${HOST}/about?enter=1`)), null, "?enter=1 is /app's alone");
+  });
   it("the browser's own page-data request (?_rsc=) is still the same page for everybody", () => {
     assert.equal(staticVariantFor(req(`${HOST}/about?_rsc=abc123`, { rsc: "1" })), "/static-variant/about");
   });
@@ -41,7 +51,7 @@ describe("who is sent to a twin", () => {
     assert.equal(staticVariantFor(req(`${HOST}/`, { cookie: "_ga=1" })), "/static-variant", "a cookie that is not the site's changes nothing");
   });
   it("never for a page without a twin, an unknown Find page, or a method that changes something", () => {
-    for (const path of ["/app", "/login", "/itinerary", "/book", "/admin", "/find/unknown", "/find", "/i/12345678/app", "/api/health", "/command-center"]) {
+    for (const path of ["/login", "/itinerary", "/book", "/admin", "/find/unknown", "/find", "/i/12345678/app", "/api/health", "/command-center"]) {
       assert.equal(staticVariantFor(req(`${HOST}${path}`)), null, path);
     }
     assert.equal(staticVariantFor(req(`${HOST}/contact`, {}, "POST")), null);
@@ -68,7 +78,7 @@ describe("the twin cannot be reached by address", () => {
 });
 
 describe("the twins are built for signed-out visitors only", () => {
-  const pages = ["", "/about", "/contact", "/privacy", "/terms", "/assistant", "/find/[slug]"];
+  const pages = ["", "/app", "/about", "/contact", "/privacy", "/terms", "/assistant", "/find/[slug]"];
   it("exist, and read nothing from the request, so Next can prerender them", () => {
     for (const path of pages) {
       const file = `app/static-variant${path}/page.tsx`;
@@ -79,7 +89,7 @@ describe("the twins are built for signed-out visitors only", () => {
     }
   });
   it("the shared views read nothing from the request either", () => {
-    for (const view of ["AboutView", "ContactView", "PrivacyView", "TermsView", "AssistantView", "FindView", "ItinerariesHomeView"]) {
+    for (const view of ["AppHomeView", "AboutView", "ContactView", "PrivacyView", "TermsView", "AssistantView", "FindView", "ItinerariesHomeView"]) {
       const source = readFileSync(`components/page-views/${view}.tsx`, "utf8");
       assert.doesNotMatch(source, /next\/headers|currentBrand|force-dynamic|cookies\(|headers\(/, view);
     }
