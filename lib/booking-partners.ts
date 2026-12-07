@@ -31,8 +31,8 @@ export function publicHotelsVia(): "booking" {
 }
 
 /** Whether the admin's Duffel tools have a real token (not a placeholder). */
-export function duffelReady(env: { DUFFEL_ACCESS_TOKEN?: string }): boolean {
-  return inspectDuffelToken(env.DUFFEL_ACCESS_TOKEN).ready;
+export function duffelReady(config: { DUFFEL_ACCESS_TOKEN?: string }): boolean {
+  return inspectDuffelToken(config.DUFFEL_ACCESS_TOKEN).ready;
 }
 
 /**

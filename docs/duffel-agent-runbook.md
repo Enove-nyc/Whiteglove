@@ -17,7 +17,29 @@ Duffel tokens identify themselves. A test token starts with `duffel_test_`. A li
 
 Every other host is test-only even when `DUFFEL_MODE` is unset. That includes a workers.dev preview whose `PRIVATE_BOOKING_PREVIEW_HOST` was never set, localhost, and a call that has no request headers. A live token present in the environment is not sent. If `DUFFEL_ACCESS_TOKEN` itself is a test token and the test variable is empty, that test token may be used. A live value is not.
 
-Set `DUFFEL_MODE=test` on the preview, not on the production Worker. In the Cloudflare dashboard open Workers → whiteglove → Settings → Builds, then the preview for this branch, and add the variable there. A variable or secret saved on the Worker itself applies to production too, and `DUFFEL_MODE=test` in that place would lock book.whitegloveitineraries.com to sample fares. Do the same for `DUFFEL_TEST_ACCESS_TOKEN`: preview variable only. Do not copy `DUFFEL_ACCESS_TOKEN` onto a preview.
+A preview does not inherit the production Worker's settings. `DUFFEL_MODE=test` saved on the Worker itself would lock book.whitegloveitineraries.com to sample fares. Put it only on previews.
+
+`DUFFEL_MODE` is not a secret. In Wrangler 4.164.0 it belongs under `previews.vars` in `wrangler.jsonc`, which applies to preview deployments and not to the production Worker:
+
+```
+"previews": {
+  "vars": {
+    "DUFFEL_MODE": "test"
+  }
+}
+```
+
+This file is not changed here. `wrangler.jsonc` is edited with the website build.
+
+`DUFFEL_TEST_ACCESS_TOKEN` is a secret, so it does not go in that file. Wrangler 4.164.0 (`npx wrangler preview secret --help`) takes the secret name as the key and the preview name as `--name`. `--name` defaults to the current git branch. From a checkout of this repository, on the preview's branch:
+
+```
+npx wrangler preview secret put DUFFEL_TEST_ACCESS_TOKEN --name <preview>
+```
+
+`<preview>` is the preview name, which is the git branch when you leave `--name` off. The command asks for the value. Do not put the token on the command line. It creates a new deployment of that preview only.
+
+Cloudflare can copy the production Worker's secrets into a new preview through the Preview base config (`npx wrangler preview base-config`). `DUFFEL_ACCESS_TOKEN` may therefore be present on a preview even when nobody set it there. The host check still refuses to send a live token from any host other than book, www, and admin. Do not remove that check on the belief that a preview never sees the live secret, and do not add the live token to a preview secret or to `previews.vars`.
 
 `PRIVATE_BOOKING_PREVIEW_HOST` still has to be the exact preview hostname before the booking pages open on that host. It does not decide which token is sent. The token rule above already refuses the live token.
 

@@ -189,10 +189,43 @@ test("the indicator is on the unlocked booking pages and the admin Duffel screen
   assert.doesNotMatch(readFileSync("lib/booking-partners.ts", "utf8"), /DUFFEL_MODE|DUFFEL_TEST_ACCESS_TOKEN/);
 });
 
+/** A read of the live token, including the forms a Worker binding uses. */
+function readsLiveDuffelToken(code: string): boolean {
+  const patterns = [
+    /process\.env\.DUFFEL_ACCESS_TOKEN\b/,
+    /process\.env\[\s*["']DUFFEL_ACCESS_TOKEN["']\s*\]/,
+    /\{\s*[\s\S]*?\bDUFFEL_ACCESS_TOKEN\b[\s\S]*?\}\s*=\s*process\.env\b/,
+    /(?<![.\w])env\.DUFFEL_ACCESS_TOKEN\b/,
+    /\.env\.DUFFEL_ACCESS_TOKEN\b/,
+    /(?<![.\w])env\[\s*["']DUFFEL_ACCESS_TOKEN["']\s*\]/,
+    /readApiKey\(\s*["']DUFFEL_ACCESS_TOKEN["']\s*\)/,
+  ];
+  return patterns.some((pattern) => pattern.test(code));
+}
+
 test("nothing outside the token module reads the live Duffel token", async () => {
+  assert.equal(readsLiveDuffelToken("process.env.DUFFEL_ACCESS_TOKEN"), true);
+  assert.equal(readsLiveDuffelToken("process.env[\"DUFFEL_ACCESS_TOKEN\"]"), true);
+  assert.equal(readsLiveDuffelToken("process.env['DUFFEL_ACCESS_TOKEN']"), true);
+  assert.equal(readsLiveDuffelToken("const { DUFFEL_ACCESS_TOKEN } = process.env"), true);
+  assert.equal(readsLiveDuffelToken("const { DUFFEL_ACCESS_TOKEN: token } = process.env"), true);
+  assert.equal(readsLiveDuffelToken("env.DUFFEL_ACCESS_TOKEN"), true);
+  assert.equal(readsLiveDuffelToken("c.env.DUFFEL_ACCESS_TOKEN"), true);
+  assert.equal(readsLiveDuffelToken("env[\"DUFFEL_ACCESS_TOKEN\"]"), true);
+  assert.equal(readsLiveDuffelToken("Check DUFFEL_ACCESS_TOKEN in the dashboard"), false);
+
   const { readdirSync, statSync } = await import("node:fs");
   const { join } = await import("node:path");
   const found: string[] = [];
+  const scan = (path: string) => {
+    const code = readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+    if (path === "app/admin/settings/connections/page.tsx") {
+      const withoutPresence = code.replace(/DUFFEL_ACCESS_TOKEN:\s*process\.env\.DUFFEL_ACCESS_TOKEN\s*,?/, "");
+      if (readsLiveDuffelToken(withoutPresence)) found.push(path);
+      return;
+    }
+    if (readsLiveDuffelToken(code)) found.push(path);
+  };
   const walk = (dir: string) => {
     for (const entry of readdirSync(dir)) {
       if (entry === "node_modules" || entry === ".next") continue;
@@ -201,17 +234,19 @@ test("nothing outside the token module reads the live Duffel token", async () =>
         walk(path);
         continue;
       }
-      if (!/\.(ts|tsx|mjs|js)$/.test(path)) continue;
-      const code = readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-      if (/process\.env\.DUFFEL_ACCESS_TOKEN|readApiKey\(\s*["']DUFFEL_ACCESS_TOKEN["']\s*\)/.test(code)) found.push(path);
+      if (/\.(ts|tsx|mjs|js)$/.test(path)) scan(path);
     }
   };
   for (const dir of ["app", "lib", "components", "scripts"]) walk(dir);
-  // The connections screen names the variable so Next can inline it and the
-  // settings page can say whether it is set. It never sends the value.
-  const allowed = new Set(["lib/duffel-token.ts", "app/admin/settings/connections/page.tsx"]);
-  assert.deepEqual(found.filter((path) => !allowed.has(path)), []);
+  for (const entry of readdirSync(".")) {
+    if (!/\.(ts|tsx|mjs|js)$/.test(entry) || statSync(entry).isDirectory()) continue;
+    scan(entry);
+  }
+  // lib/duffel-token.ts is the one module allowed to read the value.
+  assert.deepEqual(found.filter((path) => path !== "lib/duffel-token.ts"), []);
   const connections = readFileSync("app/admin/settings/connections/page.tsx", "utf8");
   assert.equal(connections.match(/process\.env\.DUFFEL_ACCESS_TOKEN/g)?.length, 1);
   assert.match(connections, /DUFFEL_ACCESS_TOKEN: process\.env\.DUFFEL_ACCESS_TOKEN/);
+  assert.ok(readdirSync(".").includes("middleware.ts"));
+  assert.ok(readdirSync(".").includes("cloudflare-worker.ts"));
 });
