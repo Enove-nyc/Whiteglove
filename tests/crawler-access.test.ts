@@ -78,6 +78,9 @@ describe("public discovery and private crawler boundaries", () => {
     for (const path of ["about", "sample-itinerary", "sample-itineraries", "contact", "privacy", "terms", "sitemap.xml"]) assert.ok(guide.includes(`https://www.whitegloveitineraries.com/${path}`));
     assert.match(guide, /fictional/);
     assert.match(guide, /Guest drafts stay in the current browser/);
+    assert.match(guide, /travel booking platform with a companion itinerary app/);
+    assert.match(guide, /commission/);
+    assert.doesNotMatch(guide, /planner/i);
     assert.doesNotMatch(guide, /whitegloveitineraries\.com\/pricing/);
     assert.doesNotMatch(guide, /https:\/\/[^\s)]+\/(?:i|t|f|p|form)\//);
   });
