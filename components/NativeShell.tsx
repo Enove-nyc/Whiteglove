@@ -4,6 +4,9 @@ import { useSyncExternalStore, type ReactNode } from "react";
 import {
   isNativeShellUserAgent,
   NATIVE_SHELL_SITE_URL,
+  NATIVE_SHELL_TRIP_ALERTS_BODY,
+  NATIVE_SHELL_TRIP_ALERTS_HEADING,
+  NATIVE_SHELL_TRIP_ALERTS_PILL,
 } from "@/lib/native-shell";
 
 /**
@@ -66,4 +69,42 @@ export function HideInNativeShell({ children }: { children: ReactNode }) {
 /** The single link back to the website. Renders only inside the app. */
 export default function NativeShellSiteLink() {
   return <NativeShellSiteLinkView shell={useIsNativeShell()} />;
+}
+
+/**
+ * Replaces the web-push opt-in on the Updates tab inside the Android app.
+ * Web push cannot work in an Android WebView, so this is a quiet "coming soon"
+ * card, not a control. The wording is pending Avraham's OK.
+ *
+ * Cache-safe like the rest of this file: the server snapshot is not the shell,
+ * so prerendered HTML never includes the card. After hydration the shell
+ * renders it and a normal browser keeps returning null.
+ */
+export function NativeShellTripAlertsCardView({ shell }: { shell: boolean }) {
+  if (!shell) return null;
+  return (
+    <section
+      className="wg-shell-trip-alerts rounded-2xl border border-slate-200 bg-white p-4"
+      aria-labelledby="wg-shell-trip-alerts-heading"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <h2 id="wg-shell-trip-alerts-heading" className="text-sm font-semibold text-[#15204A]">
+          {NATIVE_SHELL_TRIP_ALERTS_HEADING}
+        </h2>
+        {/* A label, not a button or toggle: it must not do anything. */}
+        <span
+          className="shrink-0 rounded-full border border-[#C6A15B]/60 bg-[#F7F4EE] px-2.5 py-0.5 text-[11px] font-semibold text-[#6B4A1C]"
+          aria-disabled="true"
+          aria-label="Phone alerts coming soon"
+        >
+          {NATIVE_SHELL_TRIP_ALERTS_PILL}
+        </span>
+      </div>
+      <p className="mt-1.5 text-xs leading-5 text-slate-600">{NATIVE_SHELL_TRIP_ALERTS_BODY}</p>
+    </section>
+  );
+}
+
+export function NativeShellTripAlertsCard() {
+  return <NativeShellTripAlertsCardView shell={useIsNativeShell()} />;
 }

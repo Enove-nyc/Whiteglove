@@ -41,3 +41,9 @@ export const NATIVE_SHELL_SITE_LINK_TEXT = "Need something else? Book on our sit
  */
 export const NATIVE_SHELL_SCRIPT =
   'if(navigator.userAgent.indexOf("WhiteGloveItineraries/")>-1)document.documentElement.setAttribute("data-wg-native-shell","1");';
+
+/** Updates-tab copy shown only inside the Android shell. Wording is pending Avraham's OK. */
+export const NATIVE_SHELL_TRIP_ALERTS_HEADING = "Trip alerts";
+export const NATIVE_SHELL_TRIP_ALERTS_BODY =
+  "Phone alerts for flight and schedule changes are coming soon in the next app update. Until then, check this Updates tab for the latest.";
+export const NATIVE_SHELL_TRIP_ALERTS_PILL = "Coming soon";
