@@ -6,12 +6,16 @@ import {
   EDGE_CACHE_SECONDS,
   EDGE_CACHE_STALE_SECONDS,
   EDGE_CACHE_STORED_AT_HEADER,
+  edgeCacheDebugHeaders,
+  edgeCacheDecision,
   edgeCacheFreshness,
   edgeCacheKey,
   edgeCacheable,
+  mustForcePrivate,
   parseEdgeCacheStoredAt,
   storedEdgeResponse,
   visitorEdgeHeaders,
+  wantsEdgeDebugHeaders,
 } from "@/lib/edge-page-cache";
 
 /**
@@ -115,5 +119,71 @@ describe("fresh, then stale, then the app", () => {
     assert.match(worker, /EDGE_CACHE_REFRESH_HEADER/);
     assert.match(worker, /refreshEdgeCache/);
     assert.match(worker, /freshness === "stale"/);
+  });
+});
+
+const PREVIEW = "https://polish-edge-cache-stale-while-revalidate-whiteglove.whitegloveitineraries.workers.dev";
+const hdrs = (h: Record<string, string>) => ({ get: (n: string) => h[n.toLowerCase()] ?? null });
+const res = (h: Record<string, string>) => ({ headers: hdrs(h) });
+
+describe("why a request is or is not served from the copy (debug headers)", () => {
+  it("a workers.dev preview never uses the copy, and says every other rule passed", () => {
+    for (const path of ["/", "/about", "/contact"]) {
+      const d = edgeCacheDecision(req(`${PREVIEW}${path}`), "v1");
+      assert.deepEqual(d, { key: null, reason: "host-not-public", eligible: true });
+    }
+  });
+  it("on the real host an eligible request has a key and reason eligible", () => {
+    const d = edgeCacheDecision(req("https://www.whitegloveitineraries.com/about"), "v1");
+    assert.equal(d.reason, "eligible");
+    assert.ok(d.key);
+  });
+  it("names the first rule that keeps a request out", () => {
+    const www = "https://www.whitegloveitineraries.com";
+    const reason = (r: ReturnType<typeof req>) => edgeCacheDecision(r, "v1");
+    assert.deepEqual(reason(req(`${www}/`, {}, "POST")), { key: null, reason: "method", eligible: false });
+    assert.equal(reason(req(`${www}/?x=1`)).reason, "query");
+    assert.equal(reason(req(`${www}/app`)).reason, "path");
+    assert.equal(reason(req(`${www}/`, { cookie: "white_glove_account=x" })).reason, "cookie");
+    assert.equal(reason(req(`${www}/`, { accept: "application/json" })).reason, "accept");
+    assert.equal(reason(req(`${www}/`, { [EDGE_CACHE_REFRESH_HEADER]: "1" })).reason, "refresh");
+    assert.equal(edgeCacheDecision(req(`${www}/`), "").reason, "no-version");
+  });
+  it("a preview request with a cookie or query is not reported as eligible", () => {
+    assert.deepEqual(edgeCacheDecision(req(`${PREVIEW}/`, { cookie: "white_glove_account=x" }), "v1"), { key: null, reason: "cookie", eligible: false });
+    assert.equal(edgeCacheDecision(req(`${PREVIEW}/?x=1`), "v1").eligible, false);
+  });
+  it("debug headers are fixed words and echo nothing from the request", () => {
+    assert.deepEqual(edgeCacheDebugHeaders("bypass", "host-not-public", true), { "x-edge-cache": "bypass", "x-edge-cache-reason": "host-not-public", "x-edge-cache-eligible": "yes" });
+    assert.deepEqual(edgeCacheDebugHeaders("hit", "fresh"), { "x-edge-cache": "hit", "x-edge-cache-reason": "fresh" });
+    assert.deepEqual(edgeCacheDebugHeaders("miss", "stored"), { "x-edge-cache": "miss", "x-edge-cache-reason": "stored" });
+  });
+  it("debug headers go on page answers, not API, static or socket answers", () => {
+    assert.equal(wantsEdgeDebugHeaders(req(`${PREVIEW}/`), { status: 200 }), true);
+    assert.equal(wantsEdgeDebugHeaders(req(`${PREVIEW}/api/health`), { status: 200 }), false);
+    assert.equal(wantsEdgeDebugHeaders(req(`${PREVIEW}/_next/static/a.js`), { status: 200 }), false);
+    assert.equal(wantsEdgeDebugHeaders(req(`${PREVIEW}/`), { status: 101 }), false);
+    assert.equal(wantsEdgeDebugHeaders(req(`${PREVIEW}/`, {}, "POST"), { status: 200 }), false);
+  });
+});
+
+describe("a personal page is never left cacheable", () => {
+  const html = { "content-type": "text/html; charset=utf-8" };
+  it("forces private when a signed-in page arrives with a public or missing cache-control", () => {
+    const signedIn = req("https://www.whitegloveitineraries.com/", { cookie: "white_glove_account=x" });
+    assert.equal(mustForcePrivate(signedIn, res(html)), true);
+    assert.equal(mustForcePrivate(signedIn, res({ ...html, "cache-control": "public, max-age=300" })), true);
+    assert.equal(mustForcePrivate(req("https://www.whitegloveitineraries.com/", { authorization: "Bearer t" }), res(html)), true);
+    assert.equal(mustForcePrivate(req("https://www.whitegloveitineraries.com/"), res({ ...html, "set-cookie": "a=b" })), true);
+  });
+  it("leaves alone what is already private or no-store, non-HTML answers, and signed-out pages", () => {
+    const signedIn = req("https://www.whitegloveitineraries.com/", { cookie: "white_glove_account=x" });
+    assert.equal(mustForcePrivate(signedIn, res({ ...html, "cache-control": "private, no-cache, no-store, max-age=0, must-revalidate" })), false);
+    assert.equal(mustForcePrivate(signedIn, res({ ...html, "cache-control": "no-store" })), false);
+    assert.equal(mustForcePrivate(signedIn, res({ "content-type": "image/png", "cache-control": "public, max-age=3600" })), false);
+    assert.equal(mustForcePrivate(req("https://www.whitegloveitineraries.com/"), res({ ...html, "cache-control": "public, max-age=60" })), false);
+  });
+  it("a signed-in page is never stored: the key is null for any site cookie", () => {
+    assert.equal(edgeCacheKey(req("https://www.whitegloveitineraries.com/", { cookie: "white_glove_admin=z" }), "v1"), null);
   });
 });

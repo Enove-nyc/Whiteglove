@@ -77,19 +77,98 @@ function pathIsCached(pathname: string): boolean {
   return EDGE_CACHED_PATHS.has(path) || EDGE_CACHED_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
 }
 
-/** The cache key for this request, or null when it must go to the app. */
-export function edgeCacheKey(request: RequestLike, version: string): string | null {
-  if (request.method !== "GET" || !version) return null;
-  if (request.headers.get(EDGE_CACHE_REFRESH_HEADER)) return null;
+export type EdgeCacheBypassReason =
+  | "method"
+  | "refresh"
+  | "bad-url"
+  | "query"
+  | "path"
+  | "cookie"
+  | "accept"
+  | "no-version"
+  | "host-not-public";
+
+/** What the cache decided for one request, and why. `reason` is a fixed word, never request data. */
+export type EdgeCacheDecision =
+  | { key: string; reason: "eligible"; eligible: true }
+  | { key: null; reason: EdgeCacheBypassReason; /** true when only the host (a preview or admin host) kept it out */ eligible: boolean };
+
+/**
+ * Decide whether this request may be served from, or stored in, the edge copy.
+ *
+ * The host is checked last on purpose. A *.workers.dev preview never uses the
+ * copy (the Cache API needs a real zone, and a preview's WORKER_SELF_REFERENCE
+ * points at production, so a refresh there would store the wrong build), but
+ * `eligible: true` with reason `host-not-public` tells a tester that every
+ * other rule passed, so on the real www host this request would be cached.
+ */
+export function edgeCacheDecision(request: RequestLike, version: string): EdgeCacheDecision {
+  const no = (reason: EdgeCacheBypassReason): EdgeCacheDecision => ({ key: null, reason, eligible: false });
+  if (request.method !== "GET") return no("method");
+  if (request.headers.get(EDGE_CACHE_REFRESH_HEADER)) return no("refresh");
   let url: URL;
-  try { url = new URL(request.url); } catch { return null; }
-  if (url.hostname !== EDGE_CACHE_HOST || url.search || !pathIsCached(url.pathname)) return null;
-  if (/(^|;\s*)white_glove_/.test(request.headers.get("cookie") ?? "")) return null;
+  try { url = new URL(request.url); } catch { return no("bad-url"); }
+  if (url.search) return no("query");
+  if (!pathIsCached(url.pathname)) return no("path");
+  if (/(^|;\s*)white_glove_/.test(request.headers.get("cookie") ?? "")) return no("cookie");
   const accept = request.headers.get("accept") ?? "";
-  if (!accept.includes("text/html")) return null;
+  if (!accept.includes("text/html")) return no("accept");
+  if (!version) return no("no-version");
+  if (url.hostname !== EDGE_CACHE_HOST) return { key: null, reason: "host-not-public", eligible: true };
   // Pages choose phone or desktop advertising by the browser's own word.
   const device = /Mobi|Android/i.test(request.headers.get("user-agent") ?? "") ? "m" : "d";
-  return `https://${EDGE_CACHE_HOST}${url.pathname}?__edge=${encodeURIComponent(version)}&__d=${device}`;
+  return { key: `https://${EDGE_CACHE_HOST}${url.pathname}?__edge=${encodeURIComponent(version)}&__d=${device}`, reason: "eligible", eligible: true };
+}
+
+/** The cache key for this request, or null when it must go to the app. */
+export function edgeCacheKey(request: RequestLike, version: string): string | null {
+  return edgeCacheDecision(request, version).key;
+}
+
+/**
+ * Debug headers added to a page answer so a tester can see what the cache did
+ * without logs. Values are fixed words; nothing from the request is echoed.
+ *   x-edge-cache:        hit | stale | miss | bypass
+ *   x-edge-cache-reason: fresh | stale | stored | expired | cache-error | no-cache-api
+ *                        | response-not-cacheable | <a bypass reason above>
+ *   x-edge-cache-eligible (bypass only): yes | no — would the real www host cache this request?
+ */
+export function edgeCacheDebugHeaders(
+  status: "hit" | "stale" | "miss" | "bypass",
+  reason: string,
+  eligible?: boolean,
+): Record<string, string> {
+  const headers: Record<string, string> = { "x-edge-cache": status, "x-edge-cache-reason": reason };
+  if (status === "bypass" && eligible !== undefined) headers["x-edge-cache-eligible"] = eligible ? "yes" : "no";
+  return headers;
+}
+
+/** The debug headers go on page answers only, never on API, static or socket answers. */
+export function wantsEdgeDebugHeaders(request: RequestLike, response: { status: number }): boolean {
+  if (request.method !== "GET" && request.method !== "HEAD") return false;
+  if (response.status === 101) return false;
+  let path: string;
+  try { path = new URL(request.url).pathname; } catch { return false; }
+  return !(path.startsWith("/api/") || path.startsWith("/_next/"));
+}
+
+/**
+ * A page answer to somebody signed in (a site cookie or Authorization header)
+ * or one that sets a cookie must never be stored by a shared cache. Next
+ * already sends "private, no-store" for these; this makes it a guarantee for
+ * any HTML answer that arrives without private or no-store.
+ */
+export function mustForcePrivate(
+  request: { headers: { get(name: string): string | null } },
+  response: { headers: { get(name: string): string | null } },
+): boolean {
+  const personal =
+    /(^|;\s*)white_glove_/.test(request.headers.get("cookie") ?? "") ||
+    !!request.headers.get("authorization") ||
+    !!response.headers.get("set-cookie");
+  if (!personal) return false;
+  if (!(response.headers.get("content-type") ?? "").includes("text/html")) return false;
+  return !/(^|,\s*)(private|no-store)\b/i.test(response.headers.get("cache-control") ?? "");
 }
 
 type ResponseLike = { status: number; headers: { get(name: string): string | null } };

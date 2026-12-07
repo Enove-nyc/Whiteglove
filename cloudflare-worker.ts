@@ -13,7 +13,7 @@
 
 // Built by `opennextjs-cloudflare build` before Wrangler bundles this file.
 import openNextWorker from "./.open-next/worker.js";
-import { EDGE_CACHE_REFRESH_HEADER, edgeCacheFreshness, edgeCacheKey, edgeCacheable, parseEdgeCacheStoredAt, storedEdgeResponse, visitorEdgeHeaders } from "./lib/edge-page-cache";
+import { EDGE_CACHE_REFRESH_HEADER, edgeCacheDebugHeaders, edgeCacheDecision, edgeCacheFreshness, edgeCacheable, mustForcePrivate, parseEdgeCacheStoredAt, storedEdgeResponse, visitorEdgeHeaders, wantsEdgeDebugHeaders } from "./lib/edge-page-cache";
 export { AccountPasswordDerivation } from "./lib/account-password-derivation";
 
 type Env = {
@@ -49,6 +49,21 @@ async function refreshEdgeCache(
   }
 }
 
+/**
+ * Add the cache debug headers to a page answer, and make sure a signed-in or
+ * cookie-setting page is marked private. Copies the response only when a
+ * header actually has to change.
+ */
+function annotate(request: Request, response: Response, debug: Record<string, string>): Response {
+  const debugOn = wantsEdgeDebugHeaders(request, response);
+  const forcePrivate = mustForcePrivate(request, response);
+  if (!debugOn && !forcePrivate) return response;
+  const out = new Response(response.body, response);
+  if (debugOn) for (const [name, value] of Object.entries(debug)) out.headers.set(name, value);
+  if (forcePrivate) out.headers.set("cache-control", "private, no-store");
+  return out;
+}
+
 const worker = {
   /**
    * The pages that are the same for every signed-out visitor come from a
@@ -57,9 +72,15 @@ const worker = {
    * anybody signed in, goes to the app exactly as before.
    */
   async fetch(request: Request, env: Env, ctx: ScheduledContext): Promise<Response> {
-    const key = edgeCacheKey(request, env.CF_VERSION_METADATA?.id ?? "");
+    const decision = edgeCacheDecision(request, env.CF_VERSION_METADATA?.id ?? "");
+    const key = decision.key;
     const cache = key ? (globalThis as unknown as { caches?: { default?: EdgeCache } }).caches?.default : undefined;
-    if (!key || !cache) return openNextWorker.fetch(request, env, ctx);
+    if (!key || !cache) {
+      const response: Response = await openNextWorker.fetch(request, env, ctx);
+      const reason = key ? "no-cache-api" : decision.reason;
+      return annotate(request, response, edgeCacheDebugHeaders("bypass", reason, decision.eligible));
+    }
+    let missReason = "stored";
     try {
       const hit = await cache.match(key);
       if (hit) {
@@ -71,21 +92,24 @@ const worker = {
           }
           const served = new Response(hit.body, hit);
           const headers = visitorEdgeHeaders(freshness);
-          served.headers.set("x-edge-cache", headers.cacheStatus);
+          for (const [name, value] of Object.entries(edgeCacheDebugHeaders(headers.cacheStatus, freshness))) served.headers.set(name, value);
           // The browser keeps nothing: somebody who signs in a minute later must
           // get their own page from the app, not this copy from their own cache.
           served.headers.set("cache-control", headers.cacheControl);
           return served;
         }
+        missReason = "expired";
       }
     } catch {
       /* a cache that cannot be read is simply a miss */
+      missReason = "cache-error";
     }
     const response: Response = await openNextWorker.fetch(request, env, ctx);
     if (edgeCacheable(response)) {
       ctx.waitUntil(cache.put(key, storedEdgeResponse(response, Date.now())).catch(() => undefined));
+      return annotate(request, response, edgeCacheDebugHeaders("miss", missReason));
     }
-    return response;
+    return annotate(request, response, edgeCacheDebugHeaders("bypass", "response-not-cacheable", true));
   },
 
   async scheduled(_controller: unknown, env: Env, ctx: ScheduledContext): Promise<void> {
