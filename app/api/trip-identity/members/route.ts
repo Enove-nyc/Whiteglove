@@ -8,7 +8,7 @@ export async function GET(request: NextRequest) {
   const off = disabledResponse(); if (off) return off;
   return guarded(async () => {
     const who = await organizerOf(request, request.nextUrl.searchParams.get("trip"));
-    if (!who.ok) return who.response as never;
+    if (!who.ok) return who.response;
     return identityJson({ members: await organizerRoster(who.ownerEmail, who.tripId) ?? [] });
   });
 }
@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
     const body = await readBody<{ tripId?: unknown; action?: unknown; travelerId?: unknown; memberId?: unknown; name?: unknown }>(request);
     if (!body) return identityError(400, "bad-request", "That request could not be read.");
     const who = await organizerOf(request, body.tripId);
-    if (!who.ok) return who.response as never;
+    if (!who.ok) return who.response;
     const travelerId = typeof body.travelerId === "string" && body.travelerId.length <= 80 ? body.travelerId : "";
     if (body.action === "issue") {
       const issued = travelerId ? await issuePersonalCode(who.ownerEmail, who.tripId, travelerId) : null;

@@ -8,7 +8,7 @@ export async function GET(request: NextRequest) {
   const off = disabledResponse(); if (off) return off;
   return guarded(async () => {
     const who = await organizerOf(request, request.nextUrl.searchParams.get("trip"));
-    if (!who.ok) return who.response as never;
+    if (!who.ok) return who.response;
     const found = await findDuplicates(who.ownerEmail, who.tripId);
     return found ? identityJson(found) : identityError(404, "code-not-recognized", "That trip was not found.");
   });

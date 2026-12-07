@@ -104,7 +104,9 @@ export async function POST(request: NextRequest) {
       const text = typeof body.text === "string" ? body.text.trim() : "";
       if (!text || text.length > 2000) return reply({ error: "Write a message of up to 2,000 characters." }, 400);
       const messages = await sendTripGroup(member, text, channel);
-      const notify = family; afterResponse(() => notifyFamilyChat(notify.ownerEmail, notify.tripId, senderEmail).catch(() => undefined));
+      const notify = family;
+      // A push failure (or no request scope, in tests) must never fail a sent message.
+      try { afterResponse(() => notifyFamilyChat(notify.ownerEmail, notify.tripId, senderEmail).catch(() => undefined)); } catch { /* no push this time */ }
       return reply({ messages, member: { id: member.id, name: member.name }, names: nameMap });
     }
     const messages = after ? await pollTripGroup(group, channel, after as string) : await readTripGroup(group, channel);
