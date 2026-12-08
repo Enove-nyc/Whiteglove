@@ -129,7 +129,7 @@ function SuggestionCard({ item, publicHref, readAt, current, currentConsent = fa
   // accepting writes the listing instead of the owner retyping the paragraph.
   const listing = item.draft;
   const changes = listing ? changedFields(current ?? {}, listing) : [];
-  // A place sent in from a traveller's itinerary. Accepting publishes it as a
+  // A place sent in from a traveler's itinerary. Accepting publishes it as a
   // real listing (see publishSubmittedPlace) rather than only filing the note.
   const newPlace = item.targetType === "new" ? item.place : undefined;
 
@@ -220,7 +220,7 @@ function SuggestionCard({ item, publicHref, readAt, current, currentConsent = fa
           )}
         </div>
       ) : item.place ? (
-        /* A place sent in from a traveller's itinerary. Shown as its own fields
+        /* A place sent in from a traveler's itinerary. Shown as its own fields
            — the "info doesn't get filled in" complaint was this arriving as one
            run-together paragraph. Accepting publishes these straight to the
            directory. */

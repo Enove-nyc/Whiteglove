@@ -120,7 +120,7 @@ export default function StopAttachments({
                     {a.contentType.startsWith("image/") ? (
                       /* eslint-disable-next-line @next/next/no-img-element -- an
                          account-scoped attachment served by our own route, not a
-                         fixed-size asset next/image can optimise. */
+                         fixed-size asset next/image can optimize. */
                       <img
                         src={`/api/account/attachments?id=${encodeURIComponent(a.id)}`}
                         alt={a.name}
