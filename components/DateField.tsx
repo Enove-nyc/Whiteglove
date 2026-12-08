@@ -16,7 +16,7 @@ import { anchoredStyle, measureAnchor, useAnchorTracking, type AnchorBox } from 
 // the same YYYY-MM-DD value going in and out — and adds nothing clever.
 //
 // Phones get this calendar too (owner, 22 November 2026: "our own calendar
-// design ... our own colours"). The native input stays underneath, invisible,
+// design ... our own colors"). The native input stays underneath, invisible,
 // so a form still validates and submits the value.
 
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;

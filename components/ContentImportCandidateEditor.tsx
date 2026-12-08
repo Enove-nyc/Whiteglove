@@ -261,7 +261,7 @@ export default function ContentImportCandidateEditor({ candidate, destinations =
             <input {...bind("attribution")} required className={fieldClass} />
           </label>
           <label className={labelClass}>
-            Licence
+            License
             <input {...bind("license")} className={fieldClass} />
           </label>
           <label className={`${labelClass} md:col-span-2`}>
