@@ -83,7 +83,7 @@ export default async function PrivacyView({ brand, inApp = false }: { brand: Sit
       <article className="wg-prose mx-auto max-w-3xl px-5 py-12 sm:px-8 sm:py-16">
         <p className="text-[15px] leading-7 text-stone-600">
           {siteName} (&ldquo;we,&rdquo; &ldquo;us&rdquo;), operated by White Glove Travel, LLC, provides{" "}
-          tools for planning and organising travel at{" "}
+          tools for planning and organizing travel at{" "}
           {siteDomain}. This policy explains what information we collect, how we use it, and the choices you have.
         </p>
 
@@ -152,7 +152,7 @@ export default async function PrivacyView({ brand, inApp = false }: { brand: Sit
         </Section>
 
         <Section title="Children">
-          <p>{siteName} is intended for adults planning travel and is not directed to children. We do not knowingly collect information from children. Travellers&rsquo; names added to a trip by the adult planning it are kept only as part of that trip.</p>
+          <p>{siteName} is intended for adults planning travel and is not directed to children. We do not knowingly collect information from children. Travelers&rsquo; names added to a trip by the adult planning it are kept only as part of that trip.</p>
         </Section>
 
         <Section title="Changes to this policy">

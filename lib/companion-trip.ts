@@ -266,7 +266,7 @@ function dayFor(
   const start = day.startTime;
   const end = day.endTime;
   const timeChip = start && end ? `${start}–${end}` : start ? `From ${start}` : "";
-  const travelChip = day.travelHours > 0 ? `≈${day.travelHours}h travelling` : "";
+  const travelChip = day.travelHours > 0 ? `≈${day.travelHours}h traveling` : "";
 
   const out: CompanionDay = {
     date: day.date,
@@ -467,7 +467,7 @@ export function itineraryToCompanionTrip(
       : `Day 1 of ${compDays.length}`;
 
   const prefs = [
-    who ? { label: "Travelling", value: who } : null,
+    who ? { label: "Traveling", value: who } : null,
     itin.dayStartTime ? { label: "Starts each day", value: itin.dayStartTime } : null,
   ].filter(Boolean) as { label: string; value: string }[];
 

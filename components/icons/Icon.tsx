@@ -179,7 +179,7 @@ const PATHS: Record<IconName, React.ReactNode> = {
     </>
   ),
   // Seasonal, for the "Planning now" chips. Stroke-only at the set's weight,
-  // like everything else here — no fill, no second colour.
+  // like everything else here — no fill, no second color.
   sun: (
     <>
       <circle cx="12" cy="12" r="4" />
