@@ -10,6 +10,7 @@ import {
   claimsWhiteGloveReview,
   stripFalseAttribution,
 } from "@/lib/assistant-disclosure";
+import { pageSource } from "./page-source";
 
 /**
  * THE ASSISTANT IS PUBLIC, AND IT IS NEVER MISTAKEN FOR THE SITE'S OWN WORD.
@@ -21,7 +22,7 @@ import {
  */
 
 const BOX = readFileSync("components/TravelAssistantBox.tsx", "utf8");
-const HOME = readFileSync("app/page.tsx", "utf8");
+const HOME = pageSource("app/page.tsx");
 const ROUTE = readFileSync("app/api/itinerary/ai/route.ts", "utf8");
 
 describe("the words, exactly as the owner set them", () => {
