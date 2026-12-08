@@ -57,6 +57,7 @@ const PaymentCheckout = dynamic(() => import("@/components/companion/PaymentChec
 import { useDeviceClock } from "@/components/TripProgressStrip";
 import { followAlong, type FollowStop } from "@/lib/trip-progress";
 import TravelDocumentPreview, { preparePdfViewer } from "@/components/companion/TravelDocumentPreview";
+import { warmTripForOffline } from "@/lib/offline-trip-warm";
 import { removeDocumentOffline, readDocumentOffline, saveDocumentOffline, readMessagesOffline, saveMessagesOffline } from "@/lib/offline-trip-store";
 
 /** The blue the app already uses for its own accents — map notes, the
@@ -697,8 +698,7 @@ function WalletDocLink({
         if (!response.ok) throw new Error("Could not download this file. Check your access and connection.");
         const blob = await response.blob();
         if (blob.type === "application/pdf") await preparePdfViewer();
-        await saveDocumentOffline(fileId, blob);
-        if (!await readDocumentOffline(fileId)) throw new Error("This device could not save the file.");
+        if (!await saveDocumentOffline(fileId, blob) || !await readDocumentOffline(fileId)) throw new Error("This device could not save the file.");
       }
       setSaved(!saved);
       window.dispatchEvent(new Event("wg-wallet-offline-change"));
@@ -1084,6 +1084,14 @@ export default function CompanionApp({
   // web app: a side rail of tabs and a wide content column. A phone, the
   // marketing demo, and the advisor-embedded view all keep the phone layout.
   const desktopWeb = useMediaQuery("(min-width: 768px)") && !embedded && !trip.concierge;
+  // A trip opened from inside the app (trip code, invitation, saved trip) came by
+  // client-side navigation, which the service worker never sees as a page; ask
+  // it to keep this trip page for an offline reload (BUG-006). No-op for a page
+  // loaded directly, which the worker already cached.
+  useEffect(() => {
+    if (embedded) return;
+    void warmTripForOffline();
+  }, [embedded]);
   // The OS/browser Back button steps back through the app's own screens (see
   // pushScreenHistory/go/back). A popstate restores the screen the popped entry
   // names, or the home screen at the base entry — at which point one more Back
