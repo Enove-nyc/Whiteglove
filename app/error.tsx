@@ -8,7 +8,7 @@ import { ACTION_BUTTON_CLASS } from "@/lib/action-button";
  * When a page fails.
  *
  * THERE WAS NO ERROR BOUNDARY, so a page that threw showed Next.js's own
- * screen: a grey box with a digest string on it. To a traveler that is
+ * screen: a gray box with a digest string on it. To a traveler that is
  * indistinguishable from the site being gone, and it offers nothing to do
  * next — which matters most for the people this site is for, who are often
  * looking something up the day before they fly.
