@@ -19,9 +19,7 @@ import { currentSpotlight } from "@/lib/seasonal-spotlight-view";
 import { planningNow } from "@/data/planning-now";
 import { readPlanningChips } from "@/lib/planning-now-store";
 import { website } from "@/lib/structured-data";
-import { ITINERARIES_DESCRIPTION, ITINERARIES_TITLE, itinerariesStructuredData } from "@/lib/itineraries-discovery";
-import ItinerariesHome from "@/components/ItinerariesHome";
-import StandaloneAppRedirect from "@/components/StandaloneAppRedirect";
+import ItinerariesHomeView, { itinerariesHomeMetadata } from "@/components/page-views/ItinerariesHomeView";
 import { brandFromRequestHeaders, currentBrand } from "@/lib/site-brand";
 import { accountCookieName, getCurrentAccountSummary, readSessionEmail } from "@/lib/account-store";
 import { getPlan } from "@/lib/account-plan-store";
@@ -36,11 +34,7 @@ import Link from "next/link";
 // origin so search does not fold the two into one.
 export async function generateMetadata() {
   if ((await currentBrand()) === "itineraries") {
-    return pageMetadata({
-      title: ITINERARIES_TITLE,
-      description: ITINERARIES_DESCRIPTION,
-      path: "/",
-    });
+    return itinerariesHomeMetadata();
   }
   return pageMetadata({
     title: "Jewish Travel Guide — Kosher Destinations & Trip Planning",
@@ -111,7 +105,7 @@ export default async function Home({
   const requestHeaders = await headers();
   // The itineraries domain gets its own front door; everything below is the
   // kosher site, unchanged. Read through the same helper generateMetadata uses,
-  // so the proxy's brand header and the Host are honoured the one same way.
+  // so the proxy's brand header and the Host are honored the one same way.
   if (brandFromRequestHeaders(requestHeaders) === "itineraries") {
     // SIGNED IN, THE FRONT DOOR IS THE DASHBOARD, NOT THE PITCH (AGENTS.md).
     // An adviser lands on the advisor dashboard; anyone else signed in lands
@@ -137,13 +131,7 @@ export default async function Home({
       const plan = await getPlan(who).catch(() => "free" as const);
       redirect(ADVISER_SCREENS_ARE_PUBLIC && mayServeCompanionClients(plan) ? "/advisor" : "/itinerary");
     }
-    return (
-      <>
-        <StandaloneAppRedirect />
-        <StructuredData data={itinerariesStructuredData()} />
-        <ItinerariesHome initialTab={initialTab} prefill={prefill} />
-      </>
-    );
+    return <ItinerariesHomeView initialTab={initialTab} prefill={prefill} />;
   }
   const userAgent = requestHeaders.get("user-agent") || "";
   const device = /Mobi|Android/i.test(userAgent) ? "mobile" : "desktop";
@@ -275,7 +263,7 @@ export default async function Home({
       </section>
 
       {/* ---- 4. The AI assistant ------------------------------------------
-          Public, and labelled as what it is. It sits below the three doors and
+          Public, and labeled as what it is. It sits below the three doors and
           well below the search box at the top, because the search returns
           pages this site checked and this returns prose a model wrote — the
           quieter of the two belongs lower. Everything it claims about itself
