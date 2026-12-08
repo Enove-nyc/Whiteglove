@@ -44,3 +44,16 @@ export function isAndroidAppHeaders(get: (name: string) => string | null): boole
   const referer = get("referer")?.trim() ?? "";
   return ANDROID_APP_PACKAGES.some((pkg) => referer.startsWith(`android-app://${pkg}`));
 }
+
+/**
+ * THE ONE SWITCH FOR THE ANDROID APP'S PUBLIC LISTING.
+ *
+ * `false` until the app is published: the site says "Android app coming soon"
+ * and shows no button, no beta link and nothing to opt in to. At launch, change
+ * this to `true` and the same spot shows a "Download the app" button that opens
+ * the Google Play listing below. Nothing else needs to change.
+ */
+export const ANDROID_APP_LIVE = false;
+
+/** The public Google Play listing of the traveler app. */
+export const ANDROID_PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.whitegloveitineraries.family";
