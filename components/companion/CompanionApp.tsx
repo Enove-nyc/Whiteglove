@@ -5,7 +5,7 @@
  *
  * A faithful build of the mobile design: a day at a time, a travel wallet kept
  * on the phone for when there is no signal, and an advisor thread. Two sides
- * to stand on, the traveller's and the advisor's.
+ * to stand on, the traveler's and the advisor's.
  *
  * ALL OF ITS CONTENT IS A PROP. It takes a CompanionTrip and renders it; the
  * demo Rome week is only the default. When a Business account's own itinerary
@@ -56,6 +56,7 @@ import dynamic from "next/dynamic";
 const PaymentCheckout = dynamic(() => import("@/components/companion/PaymentCheckout"), { ssr: false });
 import { useDeviceClock } from "@/components/TripProgressStrip";
 import { followAlong, type FollowStop } from "@/lib/trip-progress";
+import { chatMediaUrl } from "@/lib/chat-media";
 import TravelDocumentPreview, { preparePdfViewer } from "@/components/companion/TravelDocumentPreview";
 import { removeDocumentOffline, readDocumentOffline, saveDocumentOffline, readMessagesOffline, saveMessagesOffline } from "@/lib/offline-trip-store";
 
@@ -113,7 +114,7 @@ const CREAM = "var(--color-canvas)";
 const NAVY = "#15204A";
 
 /**
- * The colour the app writes in — every heading, every line of body text.
+ * The color the app writes in — every heading, every line of body text.
  *
  * IT WAS #15204A, WHICH IS A WARM CHARCOAL WITH ALMOST NO COLOUR IN IT. Forty-
  * six uses of it, on a cream page, beside a gold: three warm neutrals and
@@ -121,7 +122,7 @@ const NAVY = "#15204A";
  * you take it apart. The blue was in the palette all along and was only ever
  * reaching a message bubble and two small chips.
  *
- * Same weight, blue instead of grey: 13.62:1 on the cream against the old
+ * Same weight, blue instead of gray: 13.62:1 on the cream against the old
  * 12.05, so nothing became harder to read on the way.
  */
 const INK = "#15204A";
@@ -131,31 +132,31 @@ const INK = "#15204A";
  *
  * The gold itself is 5.13:1 there — legible, but these are 9.5px small caps
  * and it goes muddy at that size against a dark ground. This is the same hue
- * carried up to 6.99:1, so the band keeps the brand colour on it and the
+ * carried up to 6.99:1, so the band keeps the brand color on it and the
  * eyebrow above every screen title stays readable.
  */
 const GOLD_ON_DARK = "#D8BC7A";
 
 /**
- * The small grey the app writes its labels and times in.
+ * The small gray the app writes its labels and times in.
  *
  * IT WAS #78716c, AND THAT IS 4.40:1 ON THE CREAM — under the 4.5 every one of
  * these needs, since they are all below 18px. Measured on /app/preview: the
  * wallet's "Flights", "Where you are staying" and "Held for you" headings all
  * came out at 4.40, and the eyebrow above every screen title was written in a
- * lighter grey again at 2.31. Not a theoretical fail: a stop's time, a
+ * lighter gray again at 2.31. Not a theoretical fail: a stop's time, a
  * document's group and what screen you are on are what somebody reads this app
  * for, in daylight, on a phone.
  *
  * Two steps darker in the same warm family, and it clears everything it is
  * drawn on: 6.85 on the cream, 6.11 on the tab bar's band, 7.47 on white. Two
  * rather than one, because FAINT below had to move up to 4.5 as well and the
- * app reads by having two weights of grey, not one.
+ * app reads by having two weights of gray, not one.
  */
 const MUTED = "#5a544e";
 
 /**
- * The fainter grey again: a message time, a date divider, a walk of four
+ * The fainter gray again: a message time, a date divider, a walk of four
  * minutes, a vote count — the metadata that should recede behind the label.
  *
  * IT WAS #a8a29e, WHICH IS 2.06:1 ON THE CHAT'S OWN BAND and 2.52 on white.
@@ -179,7 +180,7 @@ const FAINT = "#6b625a";
  *
  * The gold is the brand and does not move. The navy already in this palette
  * takes it to 5.13:1 against exactly the same gold, so nothing on the screen
- * changes colour except the words, which become readable. A gold pill with
+ * changes color except the words, which become readable. A gold pill with
  * navy on it still reads as the selected one — the pill was always the signal,
  * not the shade of the text.
  */
@@ -210,7 +211,7 @@ function currencyFmt(currency: string): Intl.NumberFormat {
  * as Infinity until it is played, so the bar fills only once a finite duration
  * is known, and the readout leans on elapsed time, which is always reliable.
  */
-function ChatVoiceNote({ mediaId, mine }: { mediaId: string; mine: boolean }) {
+function ChatVoiceNote({ mediaId, mine, share }: { mediaId: string; mine: boolean; share?: string }) {
   const ref = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [cur, setCur] = useState(0);
@@ -258,7 +259,7 @@ function ChatVoiceNote({ mediaId, mine }: { mediaId: string; mine: boolean }) {
         onDurationChange={(e) => { const d = e.currentTarget.duration; if (Number.isFinite(d) && d > 0) setDur(d); }}
         style={{ display: "none" }}
       >
-        <source src={`/api/media?id=${encodeURIComponent(mediaId)}`} />
+        <source src={chatMediaUrl(mediaId, share)} />
       </audio>
     </div>
   );
@@ -817,11 +818,14 @@ function DownloadGlyph({ size = 18 }: { size?: number }) {
 function MediaViewer({
   item,
   onClose,
+  shareId,
 }: {
   item: { kind: "image" | "file"; mediaId: string; text?: string; name?: string };
   onClose: () => void;
+  /** The trip's share id — chat files are served only to the chat's members. */
+  shareId?: string;
 }) {
-  const url = `/api/media?id=${encodeURIComponent(item.mediaId)}`;
+  const url = chatMediaUrl(item.mediaId, shareId);
   const defaultName = item.name || item.text || (item.kind === "file" ? "document.pdf" : "photo.jpg");
   const [scale, setScale] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -1084,7 +1088,7 @@ export default function CompanionApp({
   // True while the message composer holds the keyboard open. The bottom tab bar
   // hides then rather than riding up squeezed between the composer and the
   // keyboard — the composer stays put on top of the keyboard, the tabs come
-  // back the moment the field is dismissed (WhatsApp's own behaviour).
+  // back the moment the field is dismissed (WhatsApp's own behavior).
   const [composerUp, setComposerUp] = useState(false);
   // On a computer a real (non-showcase) trip is not a phone in a frame but a
   // web app: a side rail of tabs and a wide content column. A phone, the
@@ -1206,7 +1210,7 @@ export default function CompanionApp({
   // tells the truth rather than promising "works with no signal" for a boarding
   // pass that never finished caching (a large PDF, a short online session, or a
   // device where IndexedDB is blocked). Re-checked whenever the connection
-  // flips or the traveller opens the wallet, by which point the background save
+  // flips or the traveler opens the wallet, by which point the background save
   // loop above has usually caught up.
   const walletScope = familyNavigation ? groupCode ?? liveChat?.shareId : undefined;
   const walletFileIds = trip.walletGroups
@@ -2056,7 +2060,7 @@ export default function CompanionApp({
             {/* The client asks; the advisor answers. So it reads "Comment on
                 this" on the advisor's side (their own inbox view, or the trip
                 embedded in the advisor app) and "Ask about this" everywhere the
-                viewer is the traveller — a client link, a Gold member's own
+                viewer is the traveler — a client link, a Gold member's own
                 trip, or the sample preview. */}
             {advisorInbox || embedded ? "Comment on this" : "Ask about this"}
           </button>
@@ -2299,7 +2303,7 @@ export default function CompanionApp({
       {!familyNavigation && offlineDocs.total > 0 && (() => {
         // Only promise "works with no signal" when every document is actually
         // on the device. Until then, say plainly how many are kept and what to
-        // do — never let a traveller reach the gate trusting a pass that was
+        // do — never let a traveler reach the gate trusting a pass that was
         // never saved.
         const allKept = offlineDocs.total === 0 || offlineDocs.kept >= offlineDocs.total;
         return (
@@ -2666,7 +2670,7 @@ export default function CompanionApp({
       {/* header */}
       {/* THE BAR AT THE TOP IS THE DARK ONE NOW.
           It was cream, on a cream page, above white cards — so every screen
-          but the first had no dark colour on it at all and nothing to sit
+          but the first had no dark color on it at all and nothing to sit
           against. Navy here gives all of them the anchor the trip screen got
           from its panel, and it is the same navy, so the app reads as one
           thing rather than one good screen and four pale ones.
@@ -2879,7 +2883,7 @@ const MIN_POLL_OPTIONS = 2;
 const MAX_POLL_OPTIONS = 5;
 
 /**
- * A stable, anonymous id for THIS device, so several travellers on the one
+ * A stable, anonymous id for THIS device, so several travelers on the one
  * shared trip link can each vote in a poll and be counted once. It says nothing
  * about who they are — it only separates one browser from another — and lives
  * only in this browser. The advisor never uses it (the server votes them as
@@ -3147,7 +3151,7 @@ type StagedMedia = { kind: "image" | "video" | "audio" | "file"; file: File | Bl
 
 /** A small document glyph — the media Icon set has no file icon, and a chat
  *  document should read as a document at a glance, in the composer and in the
- *  thread. Inline so it carries its own colour from the surrounding text. */
+ *  thread. Inline so it carries its own color from the surrounding text. */
 function DocGlyph({ size = 16 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -3377,7 +3381,7 @@ function LocationPicker({
           <button
             onClick={() => centreOnDevice(false)}
             title="My location"
-            aria-label="Centre on my location"
+            aria-label="Center on my location"
             className="wg-press"
             style={{ position: "absolute", right: 14, bottom: 16, width: 44, height: 44, borderRadius: "50%", border: 0, background: "#fff", color: ICON_BLUE, cursor: "pointer", boxShadow: "0 4px 14px rgba(15,20,25,.22)", display: "flex", alignItems: "center", justifyContent: "center", opacity: locating ? 0.6 : 1 }}
           >
@@ -3510,7 +3514,7 @@ function LiveChat({
   const { shareId, side, advisorName } = chat;
   const [messages, setMessages] = useState<LiveMsg[]>([]);
   // This viewer's own poll-vote key, told to us by the server (the advisor's is
-  // fixed; a named traveller's is their traveller id). A whole-trip client is
+  // fixed; a named traveler's is their traveler id). A whole-trip client is
   // not given one and falls back to its device id below.
   const [voterKey, setVoterKey] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -4506,7 +4510,7 @@ function LiveChat({
               <div style={bubble}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={`/api/media?id=${encodeURIComponent(m.mediaId)}`}
+                  src={chatMediaUrl(m.mediaId, chat.shareId)}
                   alt={m.text || "Shared photo"}
                   // Keyboard-operable, not mouse-only: opens the viewer on
                   // Enter/Space as well as click.
@@ -4526,7 +4530,7 @@ function LiveChat({
             content = (
               <div style={bubble}>
                 <video controls preload="metadata" onLoadedMetadata={pinToBottomIfNear} style={{ display: "block", width: "100%", maxWidth: 240, maxHeight: 280 }}>
-                  <source src={`/api/media?id=${encodeURIComponent(m.mediaId)}`} />
+                  <source src={chatMediaUrl(m.mediaId, chat.shareId)} />
                 </video>
                 {m.text && <div style={{ padding: "9px 13px", fontSize: 13.5, lineHeight: 1.45 }}>{m.text}</div>}
               </div>
@@ -4534,7 +4538,7 @@ function LiveChat({
           } else if (m.kind === "audio" && m.mediaId) {
             content = (
               <div style={{ ...bubble, padding: "8px 12px" }}>
-                <ChatVoiceNote mediaId={m.mediaId} mine={mine} />
+                <ChatVoiceNote mediaId={m.mediaId} mine={mine} share={chat.shareId} />
               </div>
             );
           } else if (m.kind === "file" && m.mediaId) {
@@ -4575,7 +4579,7 @@ function LiveChat({
             const votes = poll.votes ?? {};
             const voterNames = poll.voterNames ?? {};
             const total = Object.keys(votes).length;
-            // My own vote key: the server tells us (advisor, or a named traveller's
+            // My own vote key: the server tells us (advisor, or a named traveler's
             // id); a whole-trip client falls back to its device id, which is how it
             // votes too.
             const myKey = voterKey ?? (side === "advisor" ? "advisor" : `c:${deviceVoterId()}`);
@@ -4708,7 +4712,7 @@ function LiveChat({
                 }}
               >
               {itineraryTag}
-              {/* Who sent it — shown above the bubble for a named traveller's
+              {/* Who sent it — shown above the bubble for a named traveler's
                   message that isn't mine, so the advisor (and the rest of the
                   family) can tell one person's messages from another's. Your
                   own carry no label; an unnamed whole-trip client has none to
@@ -5104,7 +5108,7 @@ function LiveChat({
       {/* A photo opened full-size, over the whole chat panel — scoped to the
           phone frame (position: absolute against the relatively-positioned
           root above), not the whole browser viewport. */}
-      {viewerMedia && <MediaViewer item={viewerMedia} onClose={() => setViewerMedia(null)} />}
+      {viewerMedia && <MediaViewer item={viewerMedia} shareId={chat.shareId} onClose={() => setViewerMedia(null)} />}
     </div>
   );
 }
@@ -5122,7 +5126,7 @@ type InboxConvo = {
 
 // What the list shows when the last message carries no text of its own — a
 // photo, a voice note, a location. The glyph is the SAME one the paperclip
-// menu uses for that kind (Icon / DocGlyph / PollGlyph), never a coloured
+// menu uses for that kind (Icon / DocGlyph / PollGlyph), never a colored
 // emoji, so the two read as one app.
 const INBOX_KIND_META: Record<string, { glyph: ReactNode; label: string }> = {
   image: { glyph: <Icon name="image" className="h-3.5 w-3.5" />, label: "Photo" },
@@ -5422,7 +5426,7 @@ export function AdvisorInbox({
         // The last line, the way a messenger's list reads it: the text if there
         // is any, else what the last message WAS — a small glyph and a word for
         // a photo / voice note / location, drawn from the SAME icon set as the
-        // paperclip menu (not a coloured emoji), in the muted preview tone. Only
+        // paperclip menu (not a colored emoji), in the muted preview tone. Only
         // a truly empty thread says "No messages yet". "You: " when the advisor
         // sent it.
         const you = c.lastFrom === "advisor" ? "You: " : "";
@@ -5553,7 +5557,7 @@ function RenameConversation({ initial, fallback, onSave, onClose }: { initial: s
  * toggle, the day-note action, "Full day →", the chat's Cancel — as inline
  * underlined buttons with no padding and 11.5 to 12.5 pixel text. On a phone
  * those are roughly fifteen pixels tall. They are also some of the ones a
- * traveller uses most, and one of them decides whether a document is visible
+ * traveler uses most, and one of them decides whether a document is visible
  * to a client.
  *
  * Making them physically bigger was the wrong answer: they sit inline beside a
@@ -5626,7 +5630,7 @@ export const COMPANION_CSS = `
   .wg-hint { display: block; max-width: 620px; margin: 0; text-align: center; font-size: 13px; line-height: 1.6; color: #cdd6dd; text-wrap: pretty; }
 
   /* A real, opened trip on a computer: not a phone posed in a device frame on
-   * navy, but a proper web page — a clean, full-height app panel centred on a
+   * navy, but a proper web page — a clean, full-height app panel centered on a
    * soft neutral ground. It uses the height of the screen and reads as software
    * you sit down to, not a picture of a phone. The phone-width column is kept
    * (the client screens are laid out for it) but framed as a web app card. */
