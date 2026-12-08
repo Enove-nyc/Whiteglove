@@ -5,7 +5,7 @@ import type { SavedPlace } from "@/data/route-utils";
 import { useRequireSignIn } from "@/components/SignInGate";
 import { useSignedIn } from "@/lib/use-signed-in";
 
-// Adding a place to your route, or keeping it as a favourite.
+// Adding a place to your route, or keeping it as a favorite.
 //
 // Both need an account. They were writing to the browser's own storage and
 // then telling the account about it, which meant a signed-out visitor got a
