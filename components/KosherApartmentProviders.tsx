@@ -3,7 +3,7 @@ import { listAllApartmentProviders } from "@/lib/kosher-apartments";
 /**
  * Where to find a kosher short-term apartment — a section on Where to stay.
  *
- * These are the sites, agencies and hosts a traveller goes to in order to find
+ * These are the sites, agencies and hosts a traveler goes to in order to find
  * a kosher-equipped apartment or vacation flat, not apartments the site books
  * itself. Every action opens the provider in a new tab or dials them; nothing
  * here is a reservation.

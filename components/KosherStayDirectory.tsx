@@ -284,9 +284,9 @@ export default function KosherStayDirectory({ stays }: { stays: KosherStay[] }) 
               >
                 Check dates in {s.city} →
               </Link>
-              {/* A traveller could put a restaurant and a museum on their trip
+              {/* A traveler could put a restaurant and a museum on their trip
                   and not the hotel they were sleeping in. Same button, same
-                  words, same behaviour as everywhere else — the work is in
+                  words, same behavior as everywhere else — the work is in
                   components/useAddToItinerary.tsx. The stay has no coordinates
                   of its own — it carries the quarter it is anchored to, which
                   is what this site already measures its distances from, so
