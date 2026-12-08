@@ -8,6 +8,7 @@ import {
   isSafeAboutPhotoUrl,
   mergeAboutProfile,
 } from "@/lib/about-profile";
+import { pageSource } from "./page-source";
 
 describe("about profile", () => {
   it("hides everything when empty and keeps the fallback for the page", () => {
@@ -30,6 +31,6 @@ describe("about profile", () => {
 
   it("admin and public surfaces exist", () => {
     assert.match(readFileSync("app/admin/settings/about/page.tsx", "utf8"), /AboutProfileForm/);
-    assert.match(readFileSync("app/about/page.tsx", "utf8"), /AboutProfileSection/);
+    assert.match(pageSource("app/about/page.tsx"), /AboutProfileSection/);
   });
 });

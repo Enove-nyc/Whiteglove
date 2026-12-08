@@ -14,6 +14,7 @@ import {
 } from "@/lib/advertising-boundary";
 import { featuredDisclosure } from "@/lib/features";
 import { BUILT_IN_WORDS } from "@/data/site-words";
+import { pageSource } from "./page-source";
 
 /**
  * The promises made before there was an advertiser to break them for.
@@ -157,7 +158,7 @@ describe("a reader can always tell what is paid for", () => {
     // Beside dedicated partner search forms, and once in the Terms — not
     // repeated under the unified book panel.
     assert.match(readFileSync("components/PartnerSearchForm.tsx", "utf8"), /<AffiliateDisclosure/);
-    assert.match(readFileSync("app/terms/page.tsx", "utf8"), /affiliateDisclosure/);
+    assert.match(pageSource("app/terms/page.tsx"), /affiliateDisclosure/);
     assert.doesNotMatch(readFileSync("app/book/page.tsx", "utf8"), /disclosure=\{words\.affiliateDisclosure\}/);
   });
 });
