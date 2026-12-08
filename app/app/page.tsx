@@ -1,3 +1,4 @@
+import { travelerCodesEnabled } from "@/lib/traveler-identity";
 import { currentBrand } from "@/lib/site-brand";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -23,5 +24,5 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
   const invitePage = /^(0|[1-9][0-9]{0,6})$/.test(params.invitePage ?? "") ? Number(params.invitePage) : 0;
   const {invites,hasMore} = account && itineraries ? await listTravelerInvites(account.email,invitePage) : {invites:[],hasMore:false};
   const trips = account ? await getTrips(account.email) : [];
-  return <AppHomeView account={account} itineraries={itineraries} remembered={remembered} rememberedTrip={rememberedTrip} invitePage={invitePage} invites={invites} hasMore={hasMore} trips={trips} />;
+  return <AppHomeView account={account} itineraries={itineraries} remembered={remembered} rememberedTrip={rememberedTrip} invitePage={invitePage} invites={invites} hasMore={hasMore} trips={trips} personalCodes={travelerCodesEnabled()} />;
 }
