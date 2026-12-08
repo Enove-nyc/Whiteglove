@@ -547,7 +547,7 @@ export default function TripSwitcher({
                     {/* WHETHER THEY HAVE OPENED IT — the question every advisor
                         asks after sending a trip, and the one the panel could
                         not answer. One line per link: this trip's own, plus a
-                        traveller's own door where one was created, plus any
+                        traveler's own door where one was created, plus any
                         link that has been stopped, because "they opened it
                         twice before I turned it off" is still the answer. */}
                     {trip.links?.map((link) => (
