@@ -32,7 +32,7 @@ import { TRIAL_DAYS } from "@/lib/plan-billing";
  * nothing about any of them at all.
  *
  * EVERY PLAN READS OUT WHAT IT DOES, AND NONE OF IT IS INVENTED. Each card —
- * the one the traveller is on and each one offered — shows the same two true
+ * the one the traveler is on and each one offered — shows the same two true
  * things: its limits line (`limitsLine`, worked out on the server from the real
  * ceilings) and the extras it unlocks (`whatYouGet`, each with a gate behind it
  * in lib/account-limits.ts). Nothing here is a benefit nobody agreed to keep;
@@ -43,14 +43,14 @@ const inputClass =
   "mt-1.5 w-full rounded-md border border-[var(--gold-light)] bg-white px-3 py-2.5 text-sm text-[var(--navy)] transition focus:border-[var(--gold)] focus:outline-none focus:ring-2 focus:ring-[var(--gold-light)]";
 const captionClass = "text-[11px] font-bold uppercase tracking-[0.12em] text-stone-500";
 
-/** One plan the traveller could take up, already resolved on the server. */
+/** One plan the traveler could take up, already resolved on the server. */
 export type PlanOffer = {
   plan: AccountPlan;
   /** "$12 a month", or "" when there is nothing certain to say about money. */
   line: string;
   /** The renewal periods available. Empty when nothing is being charged. */
   periods: Array<{ period: "monthly" | "yearly"; line: string }>;
-  /** What this plan limits, in the traveller's words, so the card reads out everything it does. */
+  /** What this plan limits, in the traveler's words, so the card reads out everything it does. */
   limitsLine: string;
   /** A single fee, not a subscription — see lib/plan-billing.ts's ONE_TIME_PLANS. */
   oneTime: boolean;
