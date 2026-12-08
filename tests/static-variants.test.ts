@@ -103,7 +103,7 @@ describe("what a shared cache is told", () => {
     const twin = keepNothingInSharedCaches(req(`${HOST}/about`), page());
     assert.equal(twin.headers.get("cache-control"), "private, no-cache, max-age=0, must-revalidate");
     assert.equal(await twin.text(), "<html></html>");
-    assert.equal(keepNothingInSharedCaches(req(`${HOST}/android-beta`), page()).headers.get("cache-control"), "s-maxage=31536000", "a page with no twin is left alone");
+    assert.equal(keepNothingInSharedCaches(req(`${HOST}/packing`), page()).headers.get("cache-control"), "s-maxage=31536000", "a page with no twin is left alone");
     assert.equal(keepNothingInSharedCaches(req(`${HOST}/about`), new Response(null, { status: 307, headers: { location: "/login" } })).headers.get("location"), "/login");
   });
   it("the Worker applies it to everything the app answers", () => {
