@@ -8,7 +8,7 @@ import type { ZmanimDay } from "@/lib/zmanim-day";
  * Read standing up, on a phone, by somebody who wants one number: how long
  * until sof zman Shema, or what time to light. So the times are the largest
  * thing here and the labels are small, and the whole block stays quiet on an
- * ordinary Tuesday — an occasion, a fast, a Shabbos is what earns colour.
+ * ordinary Tuesday — an occasion, a fast, a Shabbos is what earns color.
  */
 
 function spanLabel(span: ZmanimDay["blocks"][number]["span"], placeName: string) {
