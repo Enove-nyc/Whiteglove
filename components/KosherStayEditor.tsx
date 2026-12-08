@@ -111,7 +111,7 @@ export default function KosherStayEditor({ stay }: { stay: KosherStay }) {
           </select>
         </label>
         <label className="block">
-          <span className={captionClass}>Season, if it is a programme rather than a place</span>
+          <span className={captionClass}>Season, if it is a program rather than a place</span>
           <input name="season" defaultValue={stay.season ?? ""} className={inputClass} placeholder="Pesach only; July–August" />
         </label>
       </div>

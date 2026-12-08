@@ -427,7 +427,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
               {!isItineraries && <IconLink icon="route" label="Route" href="/my-route" />}
               {/* THE AI, WHERE IT CAN BE SEEN (owner, 20 November 2026: "why can
                   I still not see the AI anywhere?"). It sat only inside the My
-                  itineraries menu; a labelled button says it is there. */}
+                  itineraries menu; a labeled button says it is there. */}
               {isItineraries && (
                 <Link
                   href="/assistant"
