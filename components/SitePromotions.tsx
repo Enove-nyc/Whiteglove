@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useFocusTrap } from "@/components/useFocusTrap";
-import { usePathname } from "next/navigation";
+import { usePublicPathname as usePathname } from "@/lib/use-public-pathname";
 import { Icon } from "@/components/icons/Icon";
 import { IconButton } from "@/components/icons/IconAction";
 import type { PublicPromotion } from "@/lib/admin-content";
