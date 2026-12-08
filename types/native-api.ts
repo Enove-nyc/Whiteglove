@@ -77,6 +77,106 @@ export type NativeTrip = {
   quickLinks?: NativeQuickLink[];
   /** F-014. Who to contact about each booked item. */
   support?: NativeSupport[];
+  /**
+   * F-039. IANA zone of the organizer's home, only when the trip or the
+   * organizer's profile holds one. Today neither does, so it is not sent yet.
+   */
+  homeTimeZone?: string;
+  /**
+   * F-035 / F-039. One entry per trip day that has something to say (a place,
+   * a zone, tonight's stay or a tomorrow hint). Days with nothing are left out;
+   * look a day up by `date`. Absent when no day has anything.
+   */
+  days?: NativeDay[];
+  /**
+   * F-035. The next timed flight or activity at the moment the payload was
+   * built (`syncedAt`). A snapshot: the app recomputes from `items` as its own
+   * clock moves and uses this when it has nothing fresher. Absent when nothing
+   * is upcoming, or when an item with no known zone could be the earlier one.
+   */
+  nextItem?: NativeNextItem;
+};
+
+export type NativeDay = {
+  date: NativeDate;
+  /** Where the traveler ends this day. Only from our airport table's city names; absent otherwise. */
+  city?: string;
+  country?: string;
+  /**
+   * IANA zone the traveler is in at the end of this day: the zone of the last
+   * located event (flight departure or arrival, activity, tonight's stay).
+   * Absent when we hold no zone for the day, or when two zones meet on the day
+   * and the order of events is not known.
+   */
+  timeZone?: string;
+  /** Present only on a day whose zone has a different UTC offset than the previous day's. */
+  timeZoneChange?: NativeTimeZoneChange;
+  /** The lodging that covers the night after this day (check-in <= day < check-out). */
+  tonightStay?: NativeTonightStay;
+  /** The first flight or activity of the next trip day. */
+  tomorrowPreview?: NativeTomorrowPreview;
+};
+
+export type NativeTimeZoneChange = {
+  /** The previous day's zone. */
+  from: string;
+  /** This day's zone. */
+  to: string;
+  /** Offset of `to` minus offset of `from`, in minutes, at midday UTC on this date. Never 0. */
+  offsetChangeMinutes: number;
+  /** The flight that lands this day in the new zone, when exactly one does. */
+  itemId?: string;
+};
+
+export type NativeTonightStay = {
+  /** NativeItem.id of the stay. */
+  itemId: string;
+  name: string;
+  address?: string;
+  checkIn: NativeDate;
+  checkOut: NativeDate;
+  confirmation?: string;
+  phone?: string;
+  /** Google Maps URL (free URL scheme, no key) from the saved coordinates, else from name + address. */
+  mapUrl?: string;
+  lat?: number;
+  lng?: number;
+  /** IANA zone of the property, when it has saved coordinates. */
+  timeZone?: string;
+};
+
+export type NativeTomorrowPreview = {
+  itemId: string;
+  kind: NativeItemKind;
+  title: string;
+  startTime?: NativeClock;
+  startLocal?: string;
+  timeZone?: string;
+};
+
+export type NativeNextItem = {
+  id: string;
+  kind: "flight" | "activity";
+  title: string;
+  /** Local start with the UTC offset, e.g. "2027-03-03T09:00:00+01:00". */
+  startLocal: string;
+  /** IANA zone `startLocal` is read in. */
+  timeZone: string;
+  endLocal?: string;
+  endTimeZone?: string;
+  address?: string;
+  lat?: number;
+  lng?: number;
+  /** Flights: IATA codes. */
+  from?: string;
+  to?: string;
+  /** Universal link that opens this trip in the app (https://www.whitegloveitineraries.com/{i|t}/{shareId}/app). */
+  deepLink: string;
+  /** Not populated yet: trip data holds no gate or terminal. Reserved so the app can show it the day it exists. */
+  gate?: string;
+  terminal?: string;
+  /** Not populated yet: no live flight-status source is attached. Reserved. */
+  lastChecked?: string;
 };
 
 export type NativeTraveler = {
@@ -112,6 +212,27 @@ export type NativeItem = {
   flightNo?: string;
   /** True when the item was booked through whitegloveitineraries.com. */
   bookedOnSite?: boolean;
+  /**
+   * F-039. IANA zone of the place the item STARTS: the departure airport for a
+   * flight, the property for a stay, the stop for an activity. Taken only from
+   * our airport table or the coordinates the planner saved; absent when we
+   * hold neither. Never guessed from an address or a city name.
+   */
+  timeZone?: string;
+  /** Flights only. IANA zone of the arrival airport. Absent means unknown, NOT "same as timeZone". Stays and activities end in `timeZone`. */
+  endTimeZone?: string;
+  /**
+   * F-039. Start as local wall time WITH the zone's UTC offset on that date,
+   * e.g. "2027-03-03T09:00:00+01:00". Present only when `startTime` and the
+   * zone are both known. `new Date(startLocal)` is the exact instant.
+   */
+  startLocal?: string;
+  /**
+   * Flights: the arrival (endDate/endTime in `endTimeZone`). Activities: start +
+   * durationMins, in `timeZone`. Same format as startLocal. Absent when any
+   * input is missing. Stays never have one (no check-in/out clock time held).
+   */
+  endLocal?: string;
 };
 
 export type NativeBudgetTotal = { currency: string; estimated: number; actual: number };

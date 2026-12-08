@@ -21,6 +21,9 @@ import { coordinatesToPoint } from "@/data/route-utils";
 import { budgetTotals, normalizeTripBudget } from "@/data/trip-budget";
 import { travelersOf, type Itinerary } from "@/data/itinerary";
 import { buildTripMap } from "@/lib/native-trip-map";
+import { CANONICAL_ORIGIN } from "@/lib/canonical-origin";
+import { buildDays, buildNextItem, withItemZones } from "@/lib/native-trip-days";
+import { isKnownZone } from "@/lib/native-trip-zones";
 import { buildBookingFacts, buildCheckIn, buildQuickLinks, buildSupport } from "@/lib/native-trip-facts";
 import {
   NATIVE_API_VERSION,
@@ -141,10 +144,22 @@ export type NativeTripOptions = {
   kind: "i" | "t";
   timeZone: string;
   syncedAt?: string;
+  /** The clock `nextItem` is chosen against. Injectable for tests; defaults to the real time. */
+  now?: Date;
+  /** The organizer's home IANA zone, when the trip or profile holds one. Not held today, so the route passes none. */
+  homeTimeZone?: string;
+};
+
+export type NativeTripContext = {
+  now?: Date;
+  /** Needed for `nextItem.deepLink`; without it there is no nextItem. */
+  shareId?: string;
+  kind?: "i" | "t";
+  homeTimeZone?: string;
 };
 
 /** The trip basics. Optional blocks are added by their own builders below. */
-export function buildNativeTrip(itin: Itinerary): NativeTrip | null {
+export function buildNativeTrip(itin: Itinerary, ctx: NativeTripContext = {}): NativeTrip | null {
   const startDate = date(itin.startDate);
   const endDate = date(itin.endDate);
   if (!startDate || !endDate) return null;
@@ -154,7 +169,7 @@ export function buildNativeTrip(itin: Itinerary): NativeTrip | null {
     endDate,
     timeZone: "UTC",
     travelers: nativeTravelers(itin),
-    items: nativeItems(itin),
+    items: withItemZones(nativeItems(itin)),
   };
   const budget = normalizeTripBudget(itin.budget);
   if (budget.length) trip.budgetTotals = budgetTotals(budget);
@@ -168,11 +183,18 @@ export function buildNativeTrip(itin: Itinerary): NativeTrip | null {
   if (quickLinks) trip.quickLinks = quickLinks;
   const support = buildSupport(itin);
   if (support) trip.support = support;
+  if (isKnownZone(ctx.homeTimeZone)) trip.homeTimeZone = ctx.homeTimeZone;
+  const days = buildDays(itin, trip.items);
+  if (days) trip.days = days;
+  if (ctx.shareId) {
+    const nextItem = buildNextItem(trip.items, ctx.now ?? new Date(), `${CANONICAL_ORIGIN}/${ctx.kind ?? "i"}/${encodeURIComponent(ctx.shareId)}/app`);
+    if (nextItem) trip.nextItem = nextItem;
+  }
   return trip;
 }
 
 export function buildNativeTripResponse(itin: Itinerary, opts: NativeTripOptions): NativeTripResponse | null {
-  const trip = buildNativeTrip(itin);
+  const trip = buildNativeTrip(itin, { now: opts.now, shareId: opts.shareId, kind: opts.kind, homeTimeZone: opts.homeTimeZone });
   if (!trip) return null;
   trip.timeZone = opts.timeZone || "UTC";
   return {
