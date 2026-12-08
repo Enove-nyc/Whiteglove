@@ -1,3 +1,4 @@
+import Link from "next/link";
 import AppUtilityHeader from "@/components/companion/AppUtilityHeader";
 import { readWords } from "@/lib/site-words-store";
 import { pageMetadata } from "@/lib/seo";
@@ -54,11 +55,18 @@ export default async function ContactView({ brand, query = {} }: { brand: SiteBr
       <section className="mx-auto grid max-w-7xl gap-8 px-5 pb-16 pt-8 sm:px-8 sm:pt-10 lg:grid-cols-[minmax(0,44rem)_20rem] lg:items-start lg:gap-12">
         <ContactForm reason={feedback ? "app-feedback" : "help"} words={{ ...words, contactEmail }} />
 
-        <p className="text-sm text-stone-700">
+        <div className="space-y-4 text-sm text-stone-700">
+        <p>
           <a href={`mailto:${contactEmail}`} className="break-words font-semibold text-[var(--navy)] underline decoration-[var(--gold)] decoration-2 underline-offset-4">
             {contactEmail}
           </a>
         </p>
+        <p>
+          <Link href="/contact/support" className="font-semibold text-[var(--navy)] underline decoration-[var(--gold)] decoration-2 underline-offset-4">
+            Report a problem or share an idea, with a photo
+          </Link>
+        </p>
+        </div>
       </section>
 
       {!inApp && <Footer />}

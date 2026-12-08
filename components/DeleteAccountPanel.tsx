@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 type Preview = {
-  willDelete: { chatMessages: number; photosAndVoiceNotes: number; trips?: number; pushTokens: boolean; tripSignIns: boolean; account: boolean };
+  willDelete: { chatMessages: number; photosAndVoiceNotes: number; trips?: number; pushTokens: boolean; tripSignIns: boolean; supportMessages?: number; account: boolean };
   confirmToken: string;
 };
 
@@ -57,6 +57,7 @@ export default function DeleteAccountPanel({ email }: { email: string }) {
             {preview.willDelete.chatMessages ? <li>{preview.willDelete.chatMessages} messages you sent on {preview.willDelete.trips ?? 1} trip(s), including {preview.willDelete.photosAndVoiceNotes} photos and voice notes</li> : null}
             {preview.willDelete.pushTokens ? <li>Your notification settings and phone push tokens</li> : null}
             {preview.willDelete.tripSignIns ? <li>Your sign-ins to these trips</li> : null}
+            {preview.willDelete.supportMessages ? <li>{preview.willDelete.supportMessages} message(s) you sent to support, with any photos</li> : null}
           </ul>
           <label htmlFor="delete-confirm" className="block text-sm font-semibold">Type DELETE to confirm</label>
           <input id="delete-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" className="min-h-11 w-full max-w-xs rounded-xl border border-stone-300 px-3" />

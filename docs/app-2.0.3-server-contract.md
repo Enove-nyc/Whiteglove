@@ -102,12 +102,12 @@ Stored: token, platform, locale (`en`/`he`), IANA timeZone (invalid → UTC), ap
 
 Two steps; nothing is deleted on step 1.
 
-1. `{"step":"preview", "scope"?: "chat"|"everything", "code"?: "<shareId>"}` → `200 {willDelete: {chatMessages, photosAndVoiceNotes, pushTokens, tripSignIns, account}, scope, confirmToken, expiresAt, confirmWith}`.
+1. `{"step":"preview", "scope"?: "chat"|"everything", "code"?: "<shareId>"}` → `200 {willDelete: {chatMessages, photosAndVoiceNotes, trips, pushTokens, tripSignIns, supportMessages, account}, scope, confirmToken, expiresAt, confirmWith}`.
 2. `{"step":"confirm", "confirm":"DELETE", "confirmToken":"…", same scope/code}` → `200 {ok: true, deleted: {…counts, account}}`. The token lasts 10 minutes and only for the same person, trip and scope.
 
 Auth: Bearer (one traveler on one trip; default scope `chat`) or the account cookie (same-origin; default scope `everything`). With the cookie, chat data covers every trip the account planned or was invited to by email; `code` adds a trip joined with a personal code. `willDelete` also has `trips` (how many trip chats are covered). There is no unauthenticated delete.
 
-Deletes: that person's messages in every channel of those trips, the photos and voice notes in them (R2 objects), their push tokens, every sign-in of theirs on those trips; with `everything`, also the website sign-in account and everything stored on it (a Bearer from an email sign-in reaches that account; a personal-code sign-in has none). Not deleted: other people's messages, and the organizer's itinerary (the organizer removes a traveler from it).
+Deletes: that person's messages in every channel of those trips, the photos and voice notes in them (R2 objects), their push tokens, every sign-in of theirs on those trips, and the support messages (§6) they sent from that sign-in or the account, with their photos; with `everything`, also the website sign-in account and everything stored on it (a Bearer from an email sign-in reaches that account; a personal-code sign-in has none). Not deleted: other people's messages, and the organizer's itinerary (the organizer removes a traveler from it).
 
 Errors: `400 bad_step | confirm_required | confirm_expired | no_trip`, `401`, `403` (cookie, cross-site), `429 rate_limited` (10/hour), `503 partial`.
 
@@ -127,3 +127,44 @@ The privacy page's `#account-deletion` section links to it.
 > **Notifications.** If you turn on notifications, we store your phone's push token (a device identifier from Google Firebase Cloud Messaging) together with your notification choices, only to deliver new chat messages and trip updates. We delete it when you turn notifications off, sign out, or delete your data. Google processes the delivery.
 >
 > **Photos and voice notes** you send in a trip chat are stored privately and shown only to the people on that trip.
+
+## 6. `POST /api/support` — Contact support (spec: docs/support-api-needs.md)
+
+For App Builder. The app's Settings → Contact support and the website's `/contact/support` form both post here.
+
+**Request:** `POST /api/support`, `Content-Type: application/json`, optional `Authorization: Bearer <accessToken>`, optional `X-WGI-Client: native/2.0.3`. Body up to 3 MB:
+
+```json
+{
+  "type": "broken" | "idea" | "opinion" | "other",
+  "message": "1–2,000 characters after trimming",
+  "photo": "data:image/jpeg;base64,…" | null,
+  "diagnostics": { "appVersion": "2.0.3", "versionCode": 203 | null, "deviceModel": "Pixel 8", "osVersion": "Android 15" } | null,
+  "clientMessageId": "<uuid>",
+  "locale": "en" | "he"
+}
+```
+
+- `photo`: JPEG only, at most 2 MB decoded (2,097,152 bytes). It is stored privately in R2 as the raw bytes; `GET /api/media` never serves it (only the admin screen does).
+- `diagnostics`: exactly those four fields, or `null`. Strings are trimmed to 120 characters; `versionCode` is an integer or `null`.
+- `locale` may be left out (it defaults to `en`).
+- Bearer is optional. A valid one attaches the trip sign-in (and its account for an email sign-in). An expired, revoked or forged token is **ignored**, and the message is accepted signed out. The route never answers 401 or 403 for a bad token, so the app's "resend without a token on 401/403" fallback is harmless but never needed. On the website, the account cookie is attached (same-origin only).
+
+**Responses (always JSON, `Cache-Control: private, no-store`):**
+
+| Status | Body | When |
+|---|---|---|
+| `201` | `{"ok": true, "id": "<uuid>"}` | Stored. A repeat of an already-stored `clientMessageId` returns the same `201` with the **same id** (checked before the rate limit, so a retry is never 429). |
+| `400` | `{"error": "bad_request" \| "bad_type" \| "bad_message" \| "bad_photo" \| "bad_diagnostics" \| "bad_client_message_id" \| "bad_locale", "message": "…"}` | Invalid JSON or field. `message` can be shown to the person. |
+| `403` | `{"error": "cross_site", "message"}` | A browser `Origin` from another site (the app sends no Origin). |
+| `413` | `{"error": "too_large", "message"}` | Photo over 2 MB decoded, or body over 3 MB. |
+| `429` | `{"error": "rate_limited", "message"}` + `Retry-After: <seconds>` | 10 per hour per IP address; 20 per day per account or trip sign-in. |
+| `503` | `{"error": "unavailable", "message"}` | Storage down; nothing was saved, so retry with the same `clientMessageId`. |
+| `405` | `{"error": "method_not_allowed"}` | GET or anything else. |
+
+**What happens:** the message is stored first. After the response, the Worker emails contact@whitegloveitineraries.com through the existing Resend setup (`after()`, kept alive by `waitUntil`), with the photo attached, the account or traveler name, and the diagnostics. The subject is `Support (<type>): <first 60 characters>`. If the email fails, the response is still `201`; the failure is recorded in `white-glove:email-log`, and the message is still on the admin **Messages** screen under "Contact support".
+
+**Retention (proposed):** each message and its photo are deleted automatically after **180 days**. They are also deleted by `POST /api/account/delete-data` (§4: `willDelete.supportMessages` / `deleted.supportMessages`) for the trip sign-in or account that sent them. A message sent signed out can't be tied to anyone, so it is deleted only at 180 days, or by request to contact@. No IP address is stored; the rate limiter keeps short-lived counters only.
+
+**Live flag:** tell App Builder `SUPPORT_LIVE` once this is on production. Until then it is on the preview only.
+
