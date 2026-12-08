@@ -20,7 +20,7 @@ import { guideAnswer, isGuidePath } from "@/lib/guide-paths";
 import { isDirectoryApi, isPublicPage, isKosherDiscoveryPage, isItineraryTemplateCatalogue } from "@/lib/public-access";
 import { BRAND_HEADER, BRAND_HOSTS, BRAND_ORIGIN, brandFromRequestHeaders } from "@/lib/site-brand-core";
 import { KOSHER_SITE_PREFIX, kosherSiteRoute, refererPath } from "@/lib/kosher-site-archive";
-import { isRetiredKosherSubdomain } from "@/lib/kosher-closure";
+import { CLOSURE_HTML, isClosedKosherHost, isRetiredKosherSubdomain } from "@/lib/kosher-closure";
 import { isAndroidAppHeaders } from "@/lib/android-app";
 import { isMainstreamPath } from "@/lib/mainstream-property-check";
 import { getBookingOrigin, hasBookingAccess } from "@/lib/private-booking";
@@ -315,8 +315,33 @@ export async function middleware(request: NextRequest) {
   }
 
 
-  // Both products are active; only their actual public hosts select discovery.
-  if (isRetiredKosherSubdomain(request.headers)) return new NextResponse("Not found", {status:404});
+  // WHITE GLOVE KOSHER TRAVEL HAS CLOSED. On whiteglovekoshertravel.com and www,
+  // every address is the one closing notice — no admin, no API, no forwarding
+  // (the owner's word, 18 November 2026, re-confirmed by Avraham on 7 December
+  // 2026). See lib/kosher-closure.ts.
+  //
+  // This block was removed on 1 December 2026 by 5a8312b7 ("Restore distinct
+  // travel products…"), which put the full kosher site back on the domain. It is
+  // restored here as the second layer: in front of this app, Cloudflare zone
+  // routes send both kosher hostnames to the small "kosher-closed" Worker, which
+  // answers with the same notice. If those routes are ever removed, this still
+  // closes the domain. Keep this check ahead of every kosherHost branch below.
+  if (isClosedKosherHost(request.headers)) {
+    // Every subdomain but www is gone (owner, 20 November 2026).
+    if (isRetiredKosherSubdomain(request.headers)) {
+      return new NextResponse("Not found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "x-robots-tag": "noindex" } });
+    }
+    return new NextResponse(CLOSURE_HTML, {
+      status: 200,
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=300",
+        "x-robots-tag": "noindex",
+      },
+    });
+  }
+
+  // On every other host, only the actual public hosts select discovery.
   const kosherHost = BRAND_HOSTS.kosher.includes((request.headers.get("host") ?? "").toLowerCase().split(":")[0]);
   if (kosherHost && (pathname === "/android-beta" || isItineraryTemplateCatalogue(pathname))) {
     return NextResponse.redirect(new URL(pathname + request.nextUrl.search, BRAND_ORIGIN.itineraries), 308);
