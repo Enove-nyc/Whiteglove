@@ -1,0 +1,6 @@
+# Browser caching for files Cloudflare serves straight from the assets store
+# (wrangler.jsonc "assets"; the Worker does not run for these).
+# Next's build files have their content hash in the name, so a new deploy
+# always uses new names and a year in the browser is safe.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
