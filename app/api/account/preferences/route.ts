@@ -13,13 +13,13 @@ import {
 export const dynamic = "force-dynamic";
 
 /**
- * The traveller's own preferences — theirs to read, change and delete.
+ * The traveler's own preferences — theirs to read, change and delete.
  *
  * OPEN TO ANY SIGNED-IN ACCOUNT, including the free one. This is the whole
  * point of having an account at all on this site, so it is not behind a plan.
  *
  * THE GET HANDS BACK `assistantSees` AS WELL AS THE VALUES. That string is the
- * exact text an assistant would be given, and it is shown to the traveller on
+ * exact text an assistant would be given, and it is shown to the traveler on
  * the same screen. Somebody who can read what the model is told has no reason
  * to wonder, which is the difference between a memory and a rumour.
  */
