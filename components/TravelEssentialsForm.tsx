@@ -356,7 +356,7 @@ export default function TravelEssentialsForm({
                           </label>
                           {!offer.label.trim() && offer.url.trim() && (
                             <p className="mt-2 text-xs leading-5 text-amber-800">
-                              Not shown — give it a name, or travellers cannot tell it from the first one.
+                              Not shown — give it a name, or travelers cannot tell it from the first one.
                             </p>
                           )}
                         </div>
