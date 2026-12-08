@@ -90,7 +90,7 @@ export default function KosherStayDirectory({ stays }: { stays: KosherStay[] }) 
         (!country || s.country === country) &&
         (!city || s.city === city) &&
         (!kind || s.kind === kind) &&
-        // A seasonal programme is a fortnight in August rather than a hotel,
+        // A seasonal program is a fortnight in August rather than a hotel,
         // and booking one for the wrong month is the single most expensive
         // mistake this directory can let somebody make. So it is a filter.
         (!when || (when === "seasonal" ? Boolean(s.season?.trim()) : !s.season?.trim())) &&
@@ -135,7 +135,7 @@ export default function KosherStayDirectory({ stays }: { stays: KosherStay[] }) 
             onChange: (value) => { setFilters({ when: value }); setLimit(PAGE); },
             options: [
               { value: "year-round", label: "Open year round" },
-              { value: "seasonal", label: "Seasonal programme only" },
+              { value: "seasonal", label: "Seasonal program only" },
             ],
             allLabel: "Any time",
           },
@@ -284,9 +284,9 @@ export default function KosherStayDirectory({ stays }: { stays: KosherStay[] }) 
               >
                 Check dates in {s.city} →
               </Link>
-              {/* A traveller could put a restaurant and a museum on their trip
+              {/* A traveler could put a restaurant and a museum on their trip
                   and not the hotel they were sleeping in. Same button, same
-                  words, same behaviour as everywhere else — the work is in
+                  words, same behavior as everywhere else — the work is in
                   components/useAddToItinerary.tsx. The stay has no coordinates
                   of its own — it carries the quarter it is anchored to, which
                   is what this site already measures its distances from, so
