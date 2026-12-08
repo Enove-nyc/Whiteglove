@@ -400,6 +400,105 @@ describe("trip chat media, push and deletion", { skip: !available && "redis-serv
     }
   });
 
+  let supportPhotoId = "";
+  test("POST /api/support: signed out or Bearer, JSON always, de-duped, photo private in R2", async () => {
+    const support = await import("../app/api/support/route");
+    const base = { type: "broken", message: "  QA TEST the map is blank  ", photo: null, diagnostics: null, locale: "en" };
+    // Signed out works.
+    const out = await support.POST(req("/api/support", { body: { ...base, clientMessageId: "11111111-1111-4111-8111-111111111111" } }));
+    assert.equal(out.status, 201);
+    const o = await out.json();
+    assert.equal(o.ok, true); assert.match(o.id, /^[0-9a-f-]{36}$/);
+    // Bearer, with a JPEG and diagnostics.
+    const cmid = "22222222-2222-4222-8222-222222222222";
+    const body = { ...base, type: "idea", photo: JPEG, diagnostics: { appVersion: "2.0.3", versionCode: 203, deviceModel: "Pixel 8", osVersion: "Android 15" }, clientMessageId: cmid };
+    const first = await support.POST(req("/api/support", { body, bearer: moshe.accessToken }));
+    assert.equal(first.status, 201);
+    const f = await first.json();
+    const again = await support.POST(req("/api/support", { body, bearer: moshe.accessToken }));
+    assert.equal(again.status, 201);
+    assert.deepEqual(await again.json(), f);
+    const { getSupportMessage } = await import("../lib/support-store");
+    const stored = await getSupportMessage(f.id);
+    assert.equal(stored?.message, "QA TEST the map is blank");
+    assert.equal(stored?.traveler?.participantId, moshe.participant.id);
+    assert.equal(stored?.via, "app");
+    assert.match(stored?.photoMediaId ?? "", /^m-/);
+    supportPhotoId = stored!.photoMediaId!;
+    // Members of no conversation: GET /api/media never serves a support photo.
+    assert.equal((await media.GET(req(`/api/media?id=${supportPhotoId}&share=${TRIP_SHARE}`, { bearer: moshe.accessToken }))).status, 403);
+    assert.equal((await media.GET(req(`/api/media?id=${supportPhotoId}`))).status, 401);
+    // An expired or forged Bearer is ignored, never a 401: support still arrives.
+    const stale = await support.POST(req("/api/support", { body: { ...base, clientMessageId: "33333333-3333-4333-8333-333333333333" }, bearer: "wgia1.forged.token" }));
+    assert.equal(stale.status, 201);
+    // Validation is JSON with {error, message}.
+    for (const [bad, error] of [
+      [{ ...base, type: "rant", clientMessageId: "44444444-4444-4444-8444-444444444444" }, "bad_type"],
+      [{ ...base, message: "   ", clientMessageId: "44444444-4444-4444-8444-444444444445" }, "bad_message"],
+      [{ ...base, message: "x".repeat(2001), clientMessageId: "44444444-4444-4444-8444-444444444446" }, "bad_message"],
+      [{ ...base, photo: "data:image/png;base64,iVBORw0KGgo=", clientMessageId: "44444444-4444-4444-8444-444444444447" }, "bad_photo"],
+      [{ ...base, diagnostics: { appVersion: "2.0.3" }, clientMessageId: "44444444-4444-4444-8444-444444444448" }, "bad_diagnostics"],
+      [{ ...base, clientMessageId: "not-a-uuid" }, "bad_client_message_id"],
+      [{ ...base, locale: "fr", clientMessageId: "44444444-4444-4444-8444-444444444449" }, "bad_locale"],
+    ] as const) {
+      const res = await support.POST(req("/api/support", { body: bad }));
+      assert.equal(res.status, 400, error);
+      const j = await res.json();
+      assert.equal(j.error, error); assert.equal(typeof j.message, "string");
+    }
+    const notJson = await support.POST(req("/api/support", { raw: "<html>" }));
+    assert.equal(notJson.status, 400);
+    assert.match(notJson.headers.get("content-type") ?? "", /json/);
+    const big = `data:image/jpeg;base64,${Buffer.alloc(2 * 1024 * 1024 + 3).toString("base64")}`;
+    const tooBig = await support.POST(req("/api/support", { body: { ...base, photo: big, clientMessageId: "55555555-5555-4555-8555-555555555555" } }));
+    assert.equal(tooBig.status, 413);
+    assert.equal((await support.GET()).status, 405);
+  });
+
+  test("POST /api/support is rate-limited per address with Retry-After", async () => {
+    const support = await import("../app/api/support/route");
+    const one = (i: number) => new NextRequest(new URL("/api/support", "https://whitegloveitineraries.com"), {
+      method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": "10.9.9.9" },
+      body: JSON.stringify({ type: "other", message: "QA TEST rate", photo: null, diagnostics: null, locale: "he", clientMessageId: `66666666-6666-4666-8666-${String(i).padStart(12, "0")}` }),
+    });
+    const statuses: number[] = [];
+    let retryAfter: string | null = null;
+    for (let i = 0; i < 11; i++) { const r = await support.POST(one(i)); statuses.push(r.status); if (r.status === 429) retryAfter = r.headers.get("retry-after"); }
+    assert.deepEqual(statuses, [...Array(10).fill(201), 429]);
+    assert.ok(Number(retryAfter) > 0);
+    // A retry of one already stored is still its success, even when limited.
+    assert.equal((await support.POST(one(0))).status, 201);
+  });
+
+  test("the support email goes to the contact inbox with the photo attached, and a failure is logged", async () => {
+    const { sendSupportMessage } = await import("../lib/email");
+    const realFetch = globalThis.fetch;
+    const sent: { body: string }[] = [];
+    let fail = false;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).startsWith("https://api.resend.com")) {
+        sent.push({ body: String(init?.body ?? "") });
+        return fail ? new Response(JSON.stringify({ message: "nope" }), { status: 500 }) : new Response(JSON.stringify({ id: "re_1" }), { status: 200 });
+      }
+      return realFetch(input, init);
+    }) as typeof fetch;
+    process.env.RESEND_API_KEY = "re_test_not_real";
+    try {
+      const msg = { id: "77777777-7777-4777-8777-777777777777", type: "broken", message: "QA TEST email", locale: "en", via: "app", diagnostics: null, photoBase64: "/9j/AA==" };
+      assert.equal(await sendSupportMessage(msg), true);
+      const payload = JSON.parse(sent[0].body);
+      assert.match(JSON.stringify(payload.to), /contact@whitegloveitineraries\.com/);
+      assert.equal(payload.attachments[0].content, "/9j/AA==");
+      fail = true;
+      assert.equal(await sendSupportMessage({ ...msg, id: "77777777-7777-4777-8777-777777777778" }), false);
+      const log = JSON.stringify(await lb.raw(["GET", "white-glove:email-log"]));
+      assert.match(log, /support message/);
+    } finally {
+      globalThis.fetch = realFetch;
+      delete process.env.RESEND_API_KEY;
+    }
+  });
+
   test("deleting data takes a preview and a typed confirmation, then removes messages, files, push tokens and sign-ins", async () => {
     const del = await import("../app/api/account/delete-data/route");
     const group = await I.tripGroup(OWNER, "trip1");
@@ -411,6 +510,7 @@ describe("trip chat media, push and deletion", { skip: !available && "redis-serv
     assert.equal(p.willDelete.chatMessages, 3);
     assert.equal(p.willDelete.photosAndVoiceNotes, 3);
     assert.equal(p.willDelete.account, false);
+    assert.equal(p.willDelete.supportMessages, 1);
     const noWord = await del.POST(req("/api/account/delete-data", { body: { step: "confirm", confirmToken: p.confirmToken }, bearer: moshe.accessToken }));
     assert.equal(noWord.status, 400);
     const otherPerson = await del.POST(req("/api/account/delete-data", { body: { step: "confirm", confirm: "DELETE", confirmToken: p.confirmToken }, bearer: dina.accessToken }));
@@ -419,6 +519,9 @@ describe("trip chat media, push and deletion", { skip: !available && "redis-serv
     assert.equal(done.status, 200);
     const d = (await done.json()).deleted;
     assert.equal(d.chatMessages, 3); assert.equal(d.photosAndVoiceNotes, 3); assert.equal(d.pushTokens, 2); assert.ok(d.tripSignIns >= 1);
+    assert.equal(d.supportMessages, 1);
+    const { getMediaFile } = await import("../lib/media");
+    assert.equal(await getMediaFile(supportPhotoId), null);
     assert.equal((await media.GET(req(`/api/media?id=${photoId}&share=${DINA_DOOR}`, { bearer: dina.accessToken }))).status, 404);
     assert.equal((await I.verifyAccessToken(moshe.accessToken)).ok, false);
     assert.deepEqual(await lb.raw(["HKEYS", `white-glove:fcm:reg:${group}:${moshe.participant.id}`]), []);
