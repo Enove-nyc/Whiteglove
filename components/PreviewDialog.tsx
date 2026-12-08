@@ -7,7 +7,7 @@ import { useFocusTrap } from "@/components/useFocusTrap";
 /**
  * ONE PREVIEW, EVERYWHERE — the eye, and the panel it opens.
  *
- * The builder had four different ways to see what a traveller sees and no two
+ * The builder had four different ways to see what a traveler sees and no two
  * behaved alike: an inline expanding panel with text buttons, a "Preview as
  * client" that CREATED A SHARE LINK and opened a new tab, a set of radio tabs,
  * and an attachment list whose only option was target="_blank". So "let me
