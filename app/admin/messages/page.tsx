@@ -3,6 +3,7 @@ import ContactMessages from "@/components/ContactMessages";
 import { contactStoreAvailable, listContactMessages } from "@/lib/contact-store";
 import { emailConfigStatus } from "@/lib/email";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { listSupportMessages, SUPPORT_RETENTION_DAYS, type SupportMessage } from "@/lib/support-store";
 
 export const dynamic = "force-dynamic";
 
@@ -15,9 +16,11 @@ export const dynamic = "force-dynamic";
  */
 export default async function AdminMessagesPage() {
   const available = contactStoreAvailable();
-  const [messages, email] = await Promise.all([
+  const [messages, email, support] = await Promise.all([
     available ? listContactMessages() : Promise.resolve([]),
     emailConfigStatus(),
+    // Contact support from the app and /contact/support (POST /api/support).
+    listSupportMessages(50).catch(() => null as SupportMessage[] | null),
   ]);
   // Read once on the server, so "6 days ago" is worked out in one place.
   const now = new Date().toISOString();
@@ -71,6 +74,39 @@ export default async function AdminMessagesPage() {
             )}
             <ContactMessages messages={messages} now={now} />
           </>
+        )}
+      </section>
+
+      <section className="mt-12" aria-labelledby="support-heading">
+        <h2 id="support-heading" className="font-[family-name:var(--font-display)] text-2xl text-[var(--navy)]">Contact support</h2>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-stone-600">
+          From the app&apos;s Contact support and the website&apos;s support form. Each is kept {SUPPORT_RETENTION_DAYS} days, then deleted with its photo.
+        </p>
+        {support === null ? (
+          <p className="mt-4 text-sm text-amber-900">Support messages couldn&apos;t be read just now.</p>
+        ) : support.length === 0 ? (
+          <p className="mt-4 text-sm text-stone-600">No support messages yet.</p>
+        ) : (
+          <ul className="mt-4 space-y-3">
+            {support.map((m) => (
+              <li key={m.id} className="border border-[var(--gold-light)] bg-[#FAF8F3] p-4 text-sm">
+                <p className="text-xs font-bold uppercase tracking-[0.12em] text-stone-600">
+                  {m.type} · {m.via === "app" ? "App" : "Website"} · {new Date(m.at).toLocaleString("en-US", { timeZone: "America/New_York" })} ET
+                </p>
+                <p className="mt-2 whitespace-pre-wrap text-stone-800" dir="auto">{m.message}</p>
+                <p className="mt-2 text-xs text-stone-500">
+                  {m.account || m.traveler?.name || "Not signed in"}
+                  {m.diagnostics ? ` · ${m.diagnostics.appVersion}${m.diagnostics.versionCode !== null ? ` (${m.diagnostics.versionCode})` : ""} · ${m.diagnostics.deviceModel} · ${m.diagnostics.osVersion}` : ""}
+                  {m.photoMediaId ? (
+                    <>
+                      {" · "}
+                      <a href={`/api/admin/support/photo?id=${m.id}`} target="_blank" rel="noreferrer" className="font-semibold text-[var(--navy)] underline">Photo</a>
+                    </>
+                  ) : null}
+                </p>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
     </>

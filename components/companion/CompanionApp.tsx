@@ -56,6 +56,7 @@ import dynamic from "next/dynamic";
 const PaymentCheckout = dynamic(() => import("@/components/companion/PaymentCheckout"), { ssr: false });
 import { useDeviceClock } from "@/components/TripProgressStrip";
 import { followAlong, type FollowStop } from "@/lib/trip-progress";
+import { chatMediaUrl } from "@/lib/chat-media";
 import TravelDocumentPreview, { preparePdfViewer } from "@/components/companion/TravelDocumentPreview";
 import { removeDocumentOffline, readDocumentOffline, saveDocumentOffline, readMessagesOffline, saveMessagesOffline } from "@/lib/offline-trip-store";
 
@@ -210,7 +211,7 @@ function currencyFmt(currency: string): Intl.NumberFormat {
  * as Infinity until it is played, so the bar fills only once a finite duration
  * is known, and the readout leans on elapsed time, which is always reliable.
  */
-function ChatVoiceNote({ mediaId, mine }: { mediaId: string; mine: boolean }) {
+function ChatVoiceNote({ mediaId, mine, share }: { mediaId: string; mine: boolean; share?: string }) {
   const ref = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [cur, setCur] = useState(0);
@@ -258,7 +259,7 @@ function ChatVoiceNote({ mediaId, mine }: { mediaId: string; mine: boolean }) {
         onDurationChange={(e) => { const d = e.currentTarget.duration; if (Number.isFinite(d) && d > 0) setDur(d); }}
         style={{ display: "none" }}
       >
-        <source src={`/api/media?id=${encodeURIComponent(mediaId)}`} />
+        <source src={chatMediaUrl(mediaId, share)} />
       </audio>
     </div>
   );
@@ -817,11 +818,14 @@ function DownloadGlyph({ size = 18 }: { size?: number }) {
 function MediaViewer({
   item,
   onClose,
+  shareId,
 }: {
   item: { kind: "image" | "file"; mediaId: string; text?: string; name?: string };
   onClose: () => void;
+  /** The trip's share id — chat files are served only to the chat's members. */
+  shareId?: string;
 }) {
-  const url = `/api/media?id=${encodeURIComponent(item.mediaId)}`;
+  const url = chatMediaUrl(item.mediaId, shareId);
   const defaultName = item.name || item.text || (item.kind === "file" ? "document.pdf" : "photo.jpg");
   const [scale, setScale] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -971,6 +975,8 @@ export default function CompanionApp({
   travelerPreview = false,
   topNotice,
   personalWalletKey,
+  identityShare,
+  whoHref,
   pictures,
   calendarHref,
   trip = COMPANION_DEMO_TRIP,
@@ -997,6 +1003,10 @@ export default function CompanionApp({
   travelerPreview?: boolean;
   topNotice?: React.ReactNode;
   personalWalletKey?: string;
+  /** Set when this traveler came in with a personal code: their door, for wallet sync. */
+  identityShare?: string;
+  /** "Who are you?" for a whole-trip link, when personal codes are on. */
+  whoHref?: string;
   pictures?: { cover?: string; photos: { src: string; label: string }[] };
   calendarHref?: string;
   trip?: CompanionTrip;
@@ -2289,7 +2299,7 @@ export default function CompanionApp({
     <div style={{ padding: "16px 16px 28px", display: "flex", flexDirection: "column", gap: 16, animation: familyNavigation ? "none" : "wgIn .28s ease both" }}>
       {familyNavigation && <section className="rounded-2xl bg-[#15204A] p-4 text-white"><div className="flex items-center gap-3"><Icon name="wallet" className="size-7 shrink-0 text-[#e8c985]" /><div><h2 className="text-lg font-bold">Travel documents</h2><p className="mt-1 text-sm text-white/85">Boarding passes, tickets and confirmations</p></div></div></section>}
       {familyNavigation && !travelerPreview && <section className="rounded-xl border border-slate-200 bg-white p-4"><h3 className="font-bold">Offline readiness</h3><p className="mt-1 text-sm text-slate-600">{syncedAt ? "Itinerary last synced " + syncedAt.replace("T", " ").slice(0,16) + " UTC" : "No itinerary sync time available"}</p><p className="mt-2 text-sm font-semibold">{offlineDocs.kept} of {offlineDocs.total} trip documents saved on this device</p><p className="mt-1 text-sm leading-6 text-stone-600">Save tickets before going offline. Your personal wallet files are listed separately. Private files are visible only to you.</p></section>}
-      {personalWalletKey ? <PersonalTravelWallet key={personalWalletKey} tripKey={personalWalletKey} /> : null}
+      {personalWalletKey ? <PersonalTravelWallet key={personalWalletKey} tripKey={personalWalletKey} share={identityShare} /> : null}
       {!familyNavigation && offlineDocs.total > 0 && (() => {
         // Only promise "works with no signal" when every document is actually
         // on the device. Until then, say plainly how many are kept and what to
@@ -2552,7 +2562,7 @@ export default function CompanionApp({
   else if (st.screen === "messages")
     body = groupMode ? (
       familyChatAccess === "invite-required" ? (
-        <section className="m-4 space-y-3 rounded-xl bg-white p-5 text-[#15204A]"><h2 className="text-lg font-bold">Your personal invitation is needed</h2><p className="text-sm leading-6 text-slate-600">This shared itinerary does not give access to family chat. Ask the trip organizer to email your own invitation, then sign in with that email on any device.</p><Link href="/app?enter=1" className="inline-flex min-h-11 items-center font-semibold underline">Find my trips</Link></section>
+        <section className="m-4 space-y-3 rounded-xl bg-white p-5 text-[#15204A]"><h2 className="text-lg font-bold">Your personal invitation is needed</h2><p className="text-sm leading-6 text-slate-600">This shared itinerary does not give access to family chat. {whoHref ? "Enter the personal code the organizer gave you, or sign in with the email they invited." : "Ask the trip organizer to email your own invitation, then sign in with that email on any device."}</p>{whoHref ? <Link href={whoHref} className="inline-flex min-h-11 items-center rounded-xl bg-[#15204A] px-4 font-semibold text-white">Who are you?</Link> : null}<Link href="/app?enter=1" className="inline-flex min-h-11 items-center font-semibold underline">Find my trips</Link></section>
       ) : <TripGroupChat key={groupCode} code={groupCode} preview={travelerPreview} family={accountFamilyChat} memberId={familyMemberId} initialChannel={plansChannel ? "plans" : "general"} />
     ) : advisorInbox ? (
       <AdvisorInbox
@@ -4500,7 +4510,7 @@ function LiveChat({
               <div style={bubble}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={`/api/media?id=${encodeURIComponent(m.mediaId)}`}
+                  src={chatMediaUrl(m.mediaId, chat.shareId)}
                   alt={m.text || "Shared photo"}
                   // Keyboard-operable, not mouse-only: opens the viewer on
                   // Enter/Space as well as click.
@@ -4520,7 +4530,7 @@ function LiveChat({
             content = (
               <div style={bubble}>
                 <video controls preload="metadata" onLoadedMetadata={pinToBottomIfNear} style={{ display: "block", width: "100%", maxWidth: 240, maxHeight: 280 }}>
-                  <source src={`/api/media?id=${encodeURIComponent(m.mediaId)}`} />
+                  <source src={chatMediaUrl(m.mediaId, chat.shareId)} />
                 </video>
                 {m.text && <div style={{ padding: "9px 13px", fontSize: 13.5, lineHeight: 1.45 }}>{m.text}</div>}
               </div>
@@ -4528,7 +4538,7 @@ function LiveChat({
           } else if (m.kind === "audio" && m.mediaId) {
             content = (
               <div style={{ ...bubble, padding: "8px 12px" }}>
-                <ChatVoiceNote mediaId={m.mediaId} mine={mine} />
+                <ChatVoiceNote mediaId={m.mediaId} mine={mine} share={chat.shareId} />
               </div>
             );
           } else if (m.kind === "file" && m.mediaId) {
@@ -5098,7 +5108,7 @@ function LiveChat({
       {/* A photo opened full-size, over the whole chat panel — scoped to the
           phone frame (position: absolute against the relatively-positioned
           root above), not the whole browser viewport. */}
-      {viewerMedia && <MediaViewer item={viewerMedia} onClose={() => setViewerMedia(null)} />}
+      {viewerMedia && <MediaViewer item={viewerMedia} shareId={chat.shareId} onClose={() => setViewerMedia(null)} />}
     </div>
   );
 }

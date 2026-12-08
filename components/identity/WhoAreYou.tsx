@@ -1,0 +1,36 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import PersonalCodeClaim from "@/components/identity/PersonalCodeClaim";
+
+type Who = { title: string; travelers: { memberId: string; firstName: string }[] };
+
+/** "Who are you?" — first names only; picking one asks for that person's code. */
+export default function WhoAreYou({ shareId }: { shareId: string }) {
+  const [who, setWho] = useState<Who | null>(null);
+  const [error, setError] = useState("");
+  const [picked, setPicked] = useState<Who["travelers"][number] | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/trip-identity/who?share=${encodeURIComponent(shareId)}`, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => { const data = await response.json() as Who & { message?: string }; if (!response.ok) throw new Error(data.message || "This trip link is not active."); setWho(data); })
+      .catch((problem) => { if (!controller.signal.aborted) setError(problem instanceof Error ? problem.message : "This trip link is not active."); });
+    return () => controller.abort();
+  }, [shareId]);
+  const next = `/i/${encodeURIComponent(shareId)}/app`;
+  return <section className="rounded-xl border border-[var(--gold-light)] bg-white p-6 text-[#15204A]">
+    <h1 className="text-2xl font-bold">{who?.title ?? "Your trip"}</h1>
+    <h2 className="mt-4 text-lg font-semibold">Who are you?</h2>
+    {error ? <p role="alert" className="mt-2 text-sm text-red-800">{error}</p> : null}
+    {!who && !error ? <p className="mt-2 text-sm text-slate-600">Loading…</p> : null}
+    {who && !picked ? <ul className="mt-3 grid gap-2">{who.travelers.map((t) => <li key={t.memberId}>
+      <button type="button" onClick={() => setPicked(t)} className="flex min-h-12 w-full items-center rounded-xl border border-slate-300 px-4 text-left font-semibold hover:border-[#15204A]">{t.firstName}</button>
+    </li>)}</ul> : null}
+    {picked ? <>
+      <PersonalCodeClaim shareId={shareId} memberId={picked.memberId} firstName={picked.firstName} />
+      <button type="button" onClick={() => setPicked(null)} className="mt-3 min-h-11 text-sm font-semibold underline">Not {picked.firstName}?</button>
+    </> : null}
+    <p className="mt-6 text-sm text-slate-600">Have an account? <Link href={`/login?next=${encodeURIComponent(next)}`} className="font-semibold underline">Sign in with your email</Link> instead.</p>
+  </section>;
+}

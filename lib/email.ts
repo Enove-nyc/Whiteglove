@@ -938,3 +938,50 @@ export function sendBookingReminderEmail(
     text: `${title}\n\n${reminder.details}\n\nOpen your flight itinerary: ${url}`,
   }, reminder.to, "booking reminder", true, `booking-reminder/${reminder.id}`);
 }
+
+/**
+ * A contact-support message (POST /api/support) to the Itineraries contact
+ * inbox, the photo attached when there is one. The base64 is the one the
+ * sender posted, so nothing is re-encoded. Never throws; a failure is in
+ * white-glove:email-log (postResend) and the message is still in the admin.
+ */
+export async function sendSupportMessage(msg: {
+  id: string;
+  type: string;
+  message: string;
+  locale: string;
+  via: string;
+  account?: string;
+  travelerName?: string;
+  diagnostics: { appVersion: string; versionCode: number | null; deviceModel: string; osVersion: string } | null;
+  photoBase64?: string;
+}): Promise<boolean> {
+  const { html, text } = table([
+    ["Type", msg.type],
+    ["Message", msg.message],
+    ["From", msg.account || msg.travelerName || "Not signed in"],
+    ["Sent from", msg.via === "app" ? "the app" : "the website"],
+    ["Language", msg.locale],
+    ["App version", msg.diagnostics ? `${msg.diagnostics.appVersion}${msg.diagnostics.versionCode !== null ? ` (${msg.diagnostics.versionCode})` : ""}` : undefined],
+    ["Device", msg.diagnostics?.deviceModel],
+    ["OS", msg.diagnostics?.osVersion],
+    ["Photo", msg.photoBase64 ? "Attached" : undefined],
+    ["Reference", msg.id],
+  ]);
+  const to = contactInbox("itineraries");
+  const result = await postResend(
+    {
+      to,
+      ...(msg.account && msg.account.includes("@") ? { reply_to: msg.account } : {}),
+      subject: `Support (${msg.type}): ${msg.message.replace(/\s+/g, " ").slice(0, 60)}`,
+      html: `<h2 style="font-family:Georgia,serif;color:#1F2E5C;">Contact support</h2>${html}`,
+      text,
+      ...(msg.photoBase64 ? { attachments: [{ filename: "photo.jpg", content: msg.photoBase64 }] } : {}),
+    },
+    to,
+    "support message",
+    false,
+    `support-${msg.id}`,
+  );
+  return result.ok;
+}

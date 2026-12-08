@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { readMessagesOffline, saveMessagesOffline } from "@/lib/offline-trip-store";
 import type { TripGroupMessage } from "@/lib/trip-group-store";
+import { TripChatMediaComposer, TripChatMessageBody, type TripChatSendReply } from "@/components/companion/TripChatMedia";
 import { MAX_CHANNEL_LABEL, TRIP_CHAT_CHANNELS, type TripChatChannel, type TripChatChannelInfo } from "@/lib/trip-chat-channels";
 
 const DEFAULT_CHANNELS: TripChatChannelInfo[] = TRIP_CHAT_CHANNELS.map(({ id, label }) => ({ id, label }));
-type ChatReply = { messages?: TripGroupMessage[]; member?: { id: string; name: string }; needsName?: boolean; error?: string; channels?: TripChatChannelInfo[]; channelGone?: boolean };
+type ChatReply = { names?: Record<string, string>; messages?: TripGroupMessage[]; member?: { id: string; name: string }; needsName?: boolean; error?: string; channels?: TripChatChannelInfo[]; channelGone?: boolean };
 type SavedConversation = { member: NonNullable<ChatReply["member"]>; messages: TripGroupMessage[] };
 
 function subscribeConnection(callback: () => void) {
@@ -96,6 +97,8 @@ function LegacyChannelTripGroupChat({ code, channel, label, draft, onDraftChange
   const [messages, setMessages] = useState<TripGroupMessage[]>([]);
   const [member, setMember] = useState<ChatReply["member"]>();
   const [needsName, setNeedsName] = useState(false);
+  // Current names from the trip roster: a rename shows on old messages too.
+  const [names, setNames] = useState<Record<string, string>>({});
   const [name, setName] = useState("");
   const cursor = useRef<string | undefined>(undefined);
   const endOfMessages = useRef<HTMLDivElement>(null);
@@ -125,6 +128,7 @@ function LegacyChannelTripGroupChat({ code, channel, label, draft, onDraftChange
       joined.current = Boolean(data.member);
       if (data.member) setMember(data.member);
       const firstLoad = cursor.current === undefined;
+      if (data.names) setNames(data.names);
       if (data.messages) { setMessages(data.messages); cursor.current = data.messages.at(-1)?.id; }
       rememberConversation(cacheKey, data);
       if (data.messages && firstLoad) window.requestAnimationFrame(() => endOfMessages.current?.scrollIntoView({ block: "nearest" }));
@@ -169,9 +173,15 @@ function LegacyChannelTripGroupChat({ code, channel, label, draft, onDraftChange
   async function send() {
     if (busy || offline || !draft.trim()) return;
     const text = draft.trim(); setBusy(true); setError(""); mutating.current = true; ++sequence.current;
-    try { const data = await request("send", { text }); if (data.needsName) { setNeedsName(true); return; } setMessages(data.messages ?? []); rememberConversation(cacheKey, { ...data, member: data.member ?? member }); cursor.current = data.messages?.at(-1)?.id; quietSince.current = Date.now(); onDraftChange(""); window.requestAnimationFrame(() => endOfMessages.current?.scrollIntoView({ block: "nearest" })); }
+    try { const data = await request("send", { text }); if (data.needsName) { setNeedsName(true); return; } applySent(data); onDraftChange(""); }
     catch (problem) { if ((problem as { channelGone?: boolean }).channelGone) { onGone(); return; } setError(problem instanceof Error ? problem.message : "Your message was not sent. Try again."); }
     finally { mutating.current = false; setBusy(false); }
+  }
+  // A text, photo or voice-note send all answer with the conversation.
+  function applySent(data: ChatReply | TripChatSendReply) {
+    if (data.needsName) { setNeedsName(true); return; }
+    ++sequence.current;
+    if (data.names) setNames(data.names); setMessages(data.messages ?? []); rememberConversation(cacheKey, { ...data, member: data.member ?? member }); cursor.current = data.messages?.at(-1)?.id; quietSince.current = Date.now(); window.requestAnimationFrame(() => endOfMessages.current?.scrollIntoView({ block: "nearest" }));
   }
   return <section className="flex min-h-0 flex-1 flex-col gap-3 p-4 text-[#15204A]" aria-labelledby={`${id}-heading`}>
     <div><h2 id={`${id}-heading`} className="text-lg font-semibold">{label}</h2><p className="mt-1 text-sm leading-6 text-stone-600">A conversation for everyone with this trip’s code. Your display name is chosen by you.</p></div>
@@ -184,13 +194,14 @@ function LegacyChannelTripGroupChat({ code, channel, label, draft, onDraftChange
     </form> : member ? <>
       <div className="text-sm text-stone-600">Chatting as {member.name} <button type="button" onClick={() => { setName(member.name); setNeedsName(true); }} className="min-h-11 px-2 underline">Change name</button></div>
       <ol aria-label="Trip messages" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain py-2">{messages.map((message) => <li key={message.id} className={`max-w-[92%] rounded-2xl px-4 py-3 ${message.memberId === member.id ? "self-end bg-[#15204A] text-white" : "self-start bg-white"}`}>
-        <p className="text-xs font-semibold">{message.memberId === member.id ? "You" : message.name}</p><p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6">{message.text}</p><time dateTime={message.at} className="mt-1 block text-xs opacity-80">{new Date(message.at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</time>
+        <p className="text-xs font-semibold">{message.memberId === member.id ? "You" : names[message.memberId] ?? message.name}</p><TripChatMessageBody message={message} code={code} mine={message.memberId === member.id} /><time dateTime={message.at} className="mt-1 block text-xs opacity-80">{new Date(message.at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</time>
       </li>)}<li aria-hidden="true"><div ref={endOfMessages} /></li></ol>
       {!messages.length && !loading ? <p className="text-sm text-stone-600">No messages yet. Start the conversation with your travel group.</p> : null}
-      <form onSubmit={(event) => { event.preventDefault(); void send(); }} className="mt-auto flex shrink-0 items-end gap-2 rounded-2xl border border-slate-200 bg-white p-2">
+      <div className="mt-auto shrink-0"><TripChatMediaComposer code={code} channel={channel} disabled={busy || offline} onSent={applySent} />
+      <form onSubmit={(event) => { event.preventDefault(); void send(); }} className="flex shrink-0 items-end gap-2 rounded-2xl border border-slate-200 bg-white p-2">
         <label htmlFor={`${id}-message`} className="sr-only">Message your trip group</label><textarea id={`${id}-message`} value={draft} onChange={(event) => onDraftChange(event.target.value)} maxLength={2000} rows={2} disabled={busy} placeholder="Write a message…" className="min-h-12 min-w-0 flex-1 resize-none rounded-xl border border-slate-200 p-3 text-base" />
         <button disabled={busy || offline || !draft.trim()} className="min-h-12 shrink-0 rounded-xl bg-[#15204A] px-4 font-semibold text-white disabled:opacity-50">{busy ? "Sending…" : "Send"}</button>
-      </form>
+      </form></div>
     </> : null}
   </section>;
 }
@@ -216,6 +227,8 @@ function ChannelTripGroupChat({ code, family, memberId, channel, draft, onDraftC
   const [messages, setMessages] = useState<TripGroupMessage[]>([]);
   const [member, setMember] = useState<ChatReply["member"]>();
   const [needsName, setNeedsName] = useState(false);
+  // Current names from the trip roster: a rename shows on old messages too.
+  const [names, setNames] = useState<Record<string, string>>({});
   const [name, setName] = useState("");
   const label = TRIP_CHAT_CHANNELS.find(item => item.id === channel)!.label;
   const cursor = useRef<string | undefined>(undefined);
@@ -253,6 +266,7 @@ function ChannelTripGroupChat({ code, family, memberId, channel, draft, onDraftC
       joined.current = Boolean(data.member);
       if (data.member) setMember(data.member);
       const firstLoad = cursor.current === undefined;
+      if (data.names) setNames(data.names);
       if (data.messages) { setMessages(data.messages); cursor.current = data.messages.at(-1)?.id; }
       rememberConversation(cacheKey, data);
       if (data.messages && firstLoad) window.requestAnimationFrame(() => endOfMessages.current?.scrollIntoView({ block: "nearest" }));
@@ -297,9 +311,15 @@ function ChannelTripGroupChat({ code, family, memberId, channel, draft, onDraftC
   async function send() {
     if (busy || offline || !draft.trim()) return;
     const text = draft.trim(); setBusy(true); setError(""); mutating.current = true; ++sequence.current;
-    try { const data = await request("send", { text }); if (data.needsName) { setNeedsName(true); return; } setMessages(data.messages ?? []); rememberConversation(cacheKey, { ...data, member: data.member ?? member }); cursor.current = data.messages?.at(-1)?.id; quietSince.current = Date.now(); onDraftChange(""); window.requestAnimationFrame(() => endOfMessages.current?.scrollIntoView({ block: "nearest" })); }
+    try { const data = await request("send", { text }); if (data.needsName) { setNeedsName(true); return; } applySent(data); onDraftChange(""); }
     catch (problem) { setError(problem instanceof Error ? problem.message : "Your message was not sent. Try again."); }
     finally { mutating.current = false; setBusy(false); }
+  }
+  // A text, photo or voice-note send all answer with the conversation.
+  function applySent(data: ChatReply | TripChatSendReply) {
+    if (data.needsName) { setNeedsName(true); return; }
+    ++sequence.current;
+    if (data.names) setNames(data.names); setMessages(data.messages ?? []); rememberConversation(cacheKey, { ...data, member: data.member ?? member }); cursor.current = data.messages?.at(-1)?.id; quietSince.current = Date.now(); window.requestAnimationFrame(() => endOfMessages.current?.scrollIntoView({ block: "nearest" }));
   }
   async function report(messageId: string, reportKind: "message" | "traveler") {
     setError("");
@@ -323,7 +343,7 @@ function ChannelTripGroupChat({ code, family, memberId, channel, draft, onDraftC
     </form> : member ? <>
       <div className="text-sm text-stone-600">Chatting as {member.name} {!family && <button type="button" onClick={() => { setName(member.name); setNeedsName(true); }} className="min-h-11 px-2 underline">Change name</button>}</div>
       <ol aria-label="Trip messages" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain py-2">{messages.map((message) => <li key={message.id} className={`max-w-[92%] rounded-2xl px-4 py-3 ${message.memberId === member.id ? "self-end bg-[#15204A] text-white" : "self-start bg-white"}`}>
-        <p className="text-xs font-semibold">{message.memberId === member.id ? "You" : message.name}</p><p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6">{message.text}</p><time dateTime={message.at} className="mt-1 block text-xs opacity-80">{new Date(message.at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</time>
+        <p className="text-xs font-semibold">{message.memberId === member.id ? "You" : names[message.memberId] ?? message.name}</p><TripChatMessageBody message={message} code={code} mine={message.memberId === member.id} /><time dateTime={message.at} className="mt-1 block text-xs opacity-80">{new Date(message.at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</time>
         {family && message.memberId !== member.id && <details className="mt-1">
           <summary className="flex min-h-11 cursor-pointer items-center text-xs underline">Report</summary>
           <div className="flex flex-wrap gap-x-3">
@@ -333,10 +353,11 @@ function ChannelTripGroupChat({ code, family, memberId, channel, draft, onDraftC
         </details>}
       </li>)}<li aria-hidden="true"><div ref={endOfMessages} /></li></ol>
       {!messages.length && !loading ? <p className="text-sm text-stone-600">No messages yet. Start the conversation with your travel group.</p> : null}
-      <form onSubmit={(event) => { event.preventDefault(); void send(); }} className="mt-auto flex shrink-0 items-end gap-2 rounded-2xl border border-slate-200 bg-white p-2">
+      <div className="mt-auto shrink-0"><TripChatMediaComposer code={code} channel={channel} disabled={busy || offline} onSent={applySent} />
+      <form onSubmit={(event) => { event.preventDefault(); void send(); }} className="flex shrink-0 items-end gap-2 rounded-2xl border border-slate-200 bg-white p-2">
         <label htmlFor={`${id}-message`} className="sr-only">Message your trip group</label><textarea id={`${id}-message`} value={draft} onChange={(event) => onDraftChange(event.target.value)} maxLength={2000} rows={2} disabled={busy} placeholder="Write a message…" className="min-h-12 min-w-0 flex-1 resize-none rounded-xl border border-slate-200 p-3 text-base" />
         <button disabled={busy || offline || !draft.trim()} className="min-h-12 shrink-0 rounded-xl bg-[#15204A] px-4 font-semibold text-white disabled:opacity-50">{busy ? "Sending…" : "Send"}</button>
-      </form>
+      </form></div>
     </> : null}
   </section>;
 }

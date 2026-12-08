@@ -1,0 +1,69 @@
+/**
+ * Who is asking, on one trip's group chat — shared by /api/trip-group and by
+ * /api/media for the chat's photos and voice notes, so a file is readable by
+ * exactly the people who can read the conversation it was posted in.
+ *
+ * Three ways in, the same as the chat itself: the website account cookie (an
+ * organizer, or a traveler signed in with the invited email), an app's
+ * Bearer token (#525), or a personal-code holder's door cookie. The last two
+ * only when personal codes are on (WGI_TRAVELER_CODES=1).
+ */
+import { accountCookieName, getCurrentAccountSummary, getOwnedTripChatAccess, getSharedTraveler } from "@/lib/account-store";
+import { familyChatMember, type TripGroupMember } from "@/lib/trip-group-identity";
+import { readRosterNames, requestTraveler, travelerCodesEnabled } from "@/lib/traveler-identity";
+
+type RequestLike = {
+  headers: { get(name: string): string | null };
+  cookies: { get(name: string): { value: string } | undefined };
+};
+
+export type TripGroupAccess =
+  | {
+      ok: true;
+      member: TripGroupMember;
+      family: { ownerEmail: string; tripId: string };
+      /** The signed-in email behind the sender, "" for a personal code. */
+      senderEmail: string;
+      /** Roster names by member id. */
+      nameMap: Record<string, string>;
+      via: "account" | "bearer" | "door";
+    }
+  | { ok: false; status: number; error: string; code?: string };
+
+export async function resolveTripGroupAccess(request: RequestLike, code: string, options: { names?: boolean } = {}): Promise<TripGroupAccess> {
+  const bearer = request.headers.get("authorization");
+  const account = bearer ? null : await getCurrentAccountSummary(request.cookies.get(accountCookieName())?.value);
+  const invite = account ? await getSharedTraveler(code, account.email) : null;
+  const personalInvite = invite?.privateInvite ? invite : null;
+  const owned = account && !personalInvite ? await getOwnedTripChatAccess(code, account.email) : null;
+  let family: { ownerEmail: string; tripId: string } | null = personalInvite ?? owned;
+  let member: TripGroupMember | null = null;
+  let senderEmail = account?.email ?? "";
+  let via: "account" | "bearer" | "door" = "account";
+  if (family && account) {
+    member = familyChatMember(
+      family.ownerEmail, family.tripId, account.email,
+      family.ownerEmail === account.email ? account.name || "Trip organizer" : personalInvite?.traveler.name || account.name || "Traveler",
+    );
+  } else if (travelerCodesEnabled()) {
+    const identified = await requestTraveler(request, code).catch(() => null);
+    if (identified?.failure) return { ok: false, status: identified.failure.status, error: identified.failure.message, code: identified.failure.error };
+    const t = identified?.traveler;
+    if (t) {
+      family = { ownerEmail: t.ownerEmail, tripId: t.tripId };
+      member = { id: t.participantId, name: t.name, group: t.group };
+      senderEmail = t.accountEmail ?? "";
+      via = bearer ? "bearer" : "door";
+    }
+  }
+  if (!family && !account) return { ok: false, status: 401, error: "Sign in with the email that received your personal trip invitation, or enter your personal code." };
+  if (!family || !member) return { ok: false, status: 404, error: "Your personal trip invitation is not active. Ask the organizer for your own invitation." };
+  let nameMap: Record<string, string> = {};
+  if (options.names !== false && travelerCodesEnabled()) {
+    // Names follow the trip's roster, so a rename shows everywhere at once.
+    const names = await readRosterNames(member.group).catch(() => ({} as Record<string, { name: string }>));
+    if (names[member.id]) member = { ...member, name: names[member.id].name };
+    nameMap = Object.fromEntries(Object.entries(names).map(([id, row]) => [id, row.name]));
+  }
+  return { ok: true, member, family, senderEmail, nameMap, via };
+}
