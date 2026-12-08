@@ -68,3 +68,14 @@ export function schemaIsCurrent(shipped: string, applied: string): boolean {
   if (!applied) return false;
   return applied >= shipped;
 }
+
+/**
+ * What a stranger is told. The detail (the newest migration's name, which
+ * services answer, what is not configured) is a map of the infrastructure and
+ * is for the deploy tooling, behind the cron secret; everybody else learns one
+ * thing, the one a load balancer or an uptime check needs: whether this build
+ * may take traffic.
+ */
+export function publicHealth(state: Readiness): { ok: boolean } {
+  return { ok: state.ready };
+}
