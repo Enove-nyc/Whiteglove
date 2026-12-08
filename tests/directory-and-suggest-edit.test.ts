@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import { pageSource } from "./page-source";
 
 /**
  * Two small findings from the audit, both about a customer reading a page
@@ -8,7 +9,7 @@ import { describe, it } from "node:test";
  */
 
 const NAV = readFileSync("lib/navigation.ts", "utf8");
-const HOME = readFileSync("app/page.tsx", "utf8");
+const HOME = pageSource("app/page.tsx");
 const PAGES = readFileSync("data/pages.ts", "utf8");
 const DIRECTORY = readFileSync("app/directory/page.tsx", "utf8");
 
