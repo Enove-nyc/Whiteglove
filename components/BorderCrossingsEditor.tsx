@@ -139,7 +139,7 @@ function CheckForm({
       <label className="mt-4 flex items-start gap-3 text-sm text-stone-700">
         <input type="checkbox" name="hidden" defaultChecked={crossing.hidden} className="mt-1 h-4 w-4 accent-[var(--navy)]" />
         <span>
-          Take it off the list travellers see.
+          Take it off the list travelers see.
           <span className="block text-stone-500">What you have written stays here.</span>
         </span>
       </label>
