@@ -12,6 +12,7 @@ import {
 } from "@/lib/affiliate/partners";
 import { counterKeys, type BookingClick } from "@/lib/affiliate/clicks";
 import { goHref, readAffiliateRequest } from "@/lib/affiliate/request";
+import { pageSource } from "./page-source";
 
 /**
  * One registry, one redirect, one disclosure.
@@ -362,7 +363,7 @@ describe("the disclosure", () => {
     const component = readFileSync("components/BookingLink.tsx", "utf8");
     assert.doesNotMatch(component, /words\.affiliateDisclosure/);
     assert.doesNotMatch(component, /may earn a commission/i);
-    assert.match(readFileSync("app/terms/page.tsx", "utf8"), /words\.affiliateDisclosure\}/);
+    assert.match(pageSource("app/terms/page.tsx"), /words\.affiliateDisclosure\}/);
     assert.doesNotMatch(readFileSync("components/TravelSearch.tsx", "utf8"), /may earn a commission/i);
   });
 

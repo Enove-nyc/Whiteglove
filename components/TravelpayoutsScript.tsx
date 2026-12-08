@@ -1,7 +1,7 @@
 "use client";
 
 import Script from "next/script";
-import { usePathname } from "next/navigation";
+import { usePublicPathname as usePathname } from "@/lib/use-public-pathname";
 import { useSyncExternalStore } from "react";
 
 function publicBrowser() {

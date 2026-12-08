@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { vacationDestinations } from "@/data/vacation-destinations";
 import { citiesFor, staySearchHref } from "@/lib/stay-search";
+import { pageSource } from "./page-source";
 
 /**
  * What a destination page asks somebody to do next.
@@ -36,7 +37,7 @@ const STICKY = readFileSync("components/DestinationStickyCta.tsx", "utf8");
  */
 const BOOK = readFileSync("app/book/page.tsx", "utf8");
 // The search moved to the home page (20 November 2026); /book only redirects.
-const HOME = readFileSync("app/page.tsx", "utf8");
+const HOME = pageSource("app/page.tsx");
 const SEARCH = readFileSync("components/TravelSearch.tsx", "utf8");
 const PARTNERS = readFileSync("components/BookPartners.tsx", "utf8");
 /** The bar without its comments, which explain why it is not a fixed one. */

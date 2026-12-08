@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import { pageSource } from "./page-source";
 
 const CSS = readFileSync("app/globals.css", "utf8");
 
@@ -40,7 +41,7 @@ describe("nothing on the root element stops a sticky thing sticking", () => {
     const body = fromHtml.slice(fromHtml.indexOf("body {"), fromHtml.indexOf("}", fromHtml.indexOf("body {")));
     assert.match(body, /overflow-x: clip/);
     assert.doesNotMatch(
-      readFileSync("app/about/page.tsx", "utf8"),
+      pageSource("app/about/page.tsx"),
       /uppercase tracking-\[0\.12em\] text-white/,
       "the contact address is set as a label again, and is wider than a phone",
     );

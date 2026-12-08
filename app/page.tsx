@@ -19,9 +19,7 @@ import { currentSpotlight } from "@/lib/seasonal-spotlight-view";
 import { planningNow } from "@/data/planning-now";
 import { readPlanningChips } from "@/lib/planning-now-store";
 import { website } from "@/lib/structured-data";
-import { ITINERARIES_DESCRIPTION, ITINERARIES_TITLE, itinerariesStructuredData } from "@/lib/itineraries-discovery";
-import ItinerariesHome from "@/components/ItinerariesHome";
-import StandaloneAppRedirect from "@/components/StandaloneAppRedirect";
+import ItinerariesHomeView, { itinerariesHomeMetadata } from "@/components/page-views/ItinerariesHomeView";
 import { brandFromRequestHeaders, currentBrand } from "@/lib/site-brand";
 import { accountCookieName, getCurrentAccountSummary, readSessionEmail } from "@/lib/account-store";
 import { getPlan } from "@/lib/account-plan-store";
@@ -36,11 +34,7 @@ import Link from "next/link";
 // origin so search does not fold the two into one.
 export async function generateMetadata() {
   if ((await currentBrand()) === "itineraries") {
-    return pageMetadata({
-      title: ITINERARIES_TITLE,
-      description: ITINERARIES_DESCRIPTION,
-      path: "/",
-    });
+    return itinerariesHomeMetadata();
   }
   return pageMetadata({
     title: "Jewish Travel Guide — Kosher Destinations & Trip Planning",
@@ -137,13 +131,7 @@ export default async function Home({
       const plan = await getPlan(who).catch(() => "free" as const);
       redirect(ADVISER_SCREENS_ARE_PUBLIC && mayServeCompanionClients(plan) ? "/advisor" : "/itinerary");
     }
-    return (
-      <>
-        <StandaloneAppRedirect />
-        <StructuredData data={itinerariesStructuredData()} />
-        <ItinerariesHome initialTab={initialTab} prefill={prefill} />
-      </>
-    );
+    return <ItinerariesHomeView initialTab={initialTab} prefill={prefill} />;
   }
   const userAgent = requestHeaders.get("user-agent") || "";
   const device = /Mobi|Android/i.test(userAgent) ? "mobile" : "desktop";

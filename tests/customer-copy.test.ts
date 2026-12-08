@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { BUILT_IN_WORDS } from "@/data/site-words";
 import { ITINERARIES_CATEGORIES, NAV_CATEGORIES } from "@/lib/navigation";
+import { pageSource } from "./page-source";
 
 /**
  * The customer-facing copy rules from AGENTS.md, as a test.
@@ -163,7 +164,7 @@ describe("the rules are written down where the next person reads them", () => {
 
   it("OFFERS PERSONAL ASSISTANCE NOWHERE AT ALL, which the rules also say", () => {
     assert.match(AGENTS_MD, /## Personal trip planning has been removed/);
-    assert.doesNotMatch(readFileSync("app/contact/page.tsx", "utf8"), /PlanningRequestForm/);
+    assert.doesNotMatch(pageSource("app/contact/page.tsx"), /PlanningRequestForm/);
   });
 });
 

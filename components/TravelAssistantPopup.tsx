@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { usePathname } from "next/navigation";
+import { usePublicPathname as usePathname } from "@/lib/use-public-pathname";
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 
 const TravelAssistantBox = dynamic(() => import("@/components/TravelAssistantBox"));

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { usePathname } from "next/navigation";
+import { usePublicPathname as usePathname } from "@/lib/use-public-pathname";
 import { isGrowthPublicPath, trafficSource, type GrowthEvent } from "@/lib/growth-events";
 
 function track(event: GrowthEvent) {

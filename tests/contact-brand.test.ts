@@ -5,6 +5,7 @@ import { BUILT_IN_WORDS } from "@/data/site-words";
 import { BRAND_REASONS, CONTACT_REASONS, readReasonForBrand, reasonsForBrand } from "@/lib/contact-reasons";
 import { BRAND_CONTACT_EMAIL } from "@/lib/site-brand-core";
 import { contactEmailFor } from "@/lib/site-words";
+import { pageSource } from "./page-source";
 
 /**
  * Who a visitor is told to write to, and what about.
@@ -93,7 +94,7 @@ describe("the errands offered are the ones this site can do", () => {
 describe("the pages read the brand rather than the built-in words", () => {
   for (const page of ["app/contact/page.tsx", "app/about/page.tsx", "app/terms/page.tsx", "app/privacy/page.tsx"]) {
     it(`${page} asks contactEmailFor`, () => {
-      const source = readFileSync(page, "utf8");
+      const source = pageSource(page);
       assert.ok(source.includes("contactEmailFor("), `${page} does not resolve the address by brand`);
       assert.ok(
         !/words\.contactEmail|\{\s*contactEmail\s*\}\s*=\s*(await\s*)?readWords/.test(source),
@@ -106,7 +107,7 @@ describe("the pages read the brand rather than the built-in words", () => {
     // resolvePage hands back the BUILT-IN page when the owner has not edited
     // it, and that page's seoTitle says White Glove Kosher Travel. Reading it
     // unconditionally put the wrong company in the tab and the link preview.
-    const source = readFileSync("app/contact/page.tsx", "utf8");
+    const source = pageSource("app/contact/page.tsx");
     assert.ok(!source.includes("page?.seoTitle"), "the unedited built-in title is being used again");
     assert.ok(source.includes("page?.edited"));
   });

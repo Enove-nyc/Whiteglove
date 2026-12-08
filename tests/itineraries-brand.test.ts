@@ -11,6 +11,7 @@ import {
 import { brandForHost, brandFromRequestHeaders } from "@/lib/site-brand-core";
 import { GUIDE_ONLY_PREFIXES, isGuidePath } from "@/lib/guide-paths";
 import { isPublicPage } from "@/lib/public-access";
+import { pageSource } from "./page-source";
 
 /**
  * whitegloveitineraries.com is its own site — STRICTLY the planner, not a guide.
@@ -236,7 +237,7 @@ describe("the itineraries domain's own pages never title themselves 'Kosher Trav
 
   for (const path of pages) {
     it(`${path} reads the brand before choosing its title`, () => {
-      const src = readFileSync(path, "utf8");
+      const src = pageSource(path);
       assert.match(src, /export async function generateMetadata/, `${path} must compute its title, not export it statically`);
       assert.match(src, /currentBrand\(\)/, `${path} must read the real brand`);
       // Either spelling of the same thing: the literal, or BRAND_NAME keyed by
