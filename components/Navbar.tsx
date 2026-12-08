@@ -54,7 +54,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
    * It used to be (3) alone, corrected after mount: a visitor here was served
    * White Glove Kosher Travel and shown it change, and anything reading the
    * HTML never saw it change at all. Setting the variable removes the
-   * correction; leaving it unset leaves the old behaviour exactly as it was.
+   * correction; leaving it unset leaves the old behavior exactly as it was.
    *
    * All of it lives in components/useSiteBrand.ts now, shared with the
    * footer, together with the owner's Kosher Travel view (/site).
@@ -289,7 +289,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
               kosher repository has carried the minimum since its own tap-target
               sweep and this copy never received it. */}
           <Link href={logoHref} className="relative z-10 mr-2 flex min-h-11 shrink-0 items-center gap-2.5 sm:mr-4" aria-label={isItineraries ? "White Glove Itineraries home" : "White Glove Kosher Travel home"}>
-            {/* The hand, drawn from the logo's alpha so its colour is CSS: navy
+            {/* The hand, drawn from the logo's alpha so its color is CSS: navy
                 for everyone, gold for a paid member (see .header-glove). */}
             <span
               aria-hidden="true"
