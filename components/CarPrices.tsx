@@ -138,7 +138,7 @@ export default function CarPrices({
             <div className="flex min-w-0 flex-1 items-start gap-4">
               {/* PLAIN img, NOT next/image. These are a provider's own CDN and
                   the set changes with every search, so there is nothing to
-                  configure a remote pattern against and nothing to optimise
+                  configure a remote pattern against and nothing to optimize
                   that they have not already sized. A car with no photograph
                   shows no box at all — see the adapter for why a quarter of
                   them have none. */}
