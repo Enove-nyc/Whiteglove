@@ -27,10 +27,16 @@
   // never in this file: UPSTASH_REDIS_REST_URL/_TOKEN (the separate free
   // preview Upstash), WGI_IDENTITY_SECRET, WHITE_GLOVE_SESSION_SECRET and
   // FCM_SERVICE_ACCOUNT_JSON (Firebase Admin, push). No Stripe keys.
+  // ALSO PREVIEW-ONLY (polish/neutral-ask-ai; remove ADMIN_HOST before this
+  // merges): ADMIN_HOST makes this branch's stable preview address behave as the
+  // admin hostname so the admin sign-in can be tested there; the preview's other
+  // (per-version) address is a public host where /admin must answer 404. Its
+  // TEST-ONLY ADMIN_PASSWORD is a preview secret, never a production value.
   "previews": {
     "vars": {
       "WGI_TRAVELER_CODES": "1",
-      "MEDIA_STORE": "r2"
+      "MEDIA_STORE": "r2",
+      "ADMIN_HOST": "polish-neutral-ask-ai-whiteglove.whitegloveitineraries.workers.dev"
     },
     "r2_buckets": [
       { "binding": "MEDIA", "bucket_name": "whiteglove-media-preview" }
