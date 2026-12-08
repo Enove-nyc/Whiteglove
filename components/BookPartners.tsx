@@ -67,7 +67,7 @@ function Field({ label, children, className = "" }: { label: string; children: R
 const uid = () => (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `id-${Math.random().toString(36).slice(2)}`);
 
 /**
- * Hand the traveller off, by asking /go for the partner rather than knowing one.
+ * Hand the traveler off, by asking /go for the partner rather than knowing one.
  *
  * THIS PAGE USED TO BUILD THE PARTNER URL ITSELF, which meant the page had to
  * be handed the money to build it with: the Stay22 ID, the Travelpayouts
@@ -76,7 +76,7 @@ const uid = () => (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.r
  * readable in view-source by anybody who pressed Ctrl-U. Measured on the built
  * page before this changed, not assumed.
  *
- * Now it sends what the traveller typed to /go, which resolves the partner on
+ * Now it sends what the traveler typed to /go, which resolves the partner on
  * the server, records the click and redirects. Same door out as the rest of
  * the site — the reason for one door is still the months of car hire that went
  * out untagged while the settings screen said otherwise — and the account
@@ -95,7 +95,7 @@ function openPartner(request: AffiliateRequest) {
 /** What a form would put on the trip, once we know it was actually booked. */
 export type PendingBooking = {
   kind: "flight" | "hotel" | "car";
-  /** A line the traveler will recognise: "JFK → KRK, 11 Aug". */
+  /** A line the traveler will recognize: "JFK → KRK, 11 Aug". */
   summary: string;
   /** Puts it on the trip, with the reference they were given. */
   save: (confirmation: string) => void;
@@ -399,7 +399,7 @@ function FlightsForm({
    * The partner is NAMED because this form shows two of them side by side: one
    * button says it opens Aviasales and the other says Kayak, and a single
    * "the flight partner" setting cannot answer both. What the name buys is a
-   * results list — the traveller lands on the fares for the route and dates
+   * results list — the traveler lands on the fares for the route and dates
    * they just typed, rather than on a second empty search box, which is what
    * the page did before.
    */

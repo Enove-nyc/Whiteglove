@@ -12,7 +12,7 @@ import { useEffect } from "react";
  * own, with no flash, for every TWA and installed PWA. This adds
  * `data-app-shell` to <html> for the cases that media query misses:
  *
- *  - the native Capacitor shells (the traveller and advisor apps, migrated off
+ *  - the native Capacitor shells (the traveler and advisor apps, migrated off
  *    TWA), which load the remote site through `server.url` and inject the
  *    `window.Capacitor` bridge but do NOT report display-mode standalone — so
  *    without this the footer would still show inside the actual app;

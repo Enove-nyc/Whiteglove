@@ -25,6 +25,7 @@ import { isAndroidAppHeaders } from "@/lib/android-app";
 import { isMainstreamPath } from "@/lib/mainstream-property-check";
 import { getBookingOrigin, hasBookingAccess } from "@/lib/private-booking";
 import { prefersMarkdown } from "@/lib/markdown-request";
+import { isStaticVariantPath, staticVariantFor } from "@/lib/static-variants";
 
 /*
  * The guide lives on the kosher site; the itineraries site is strictly the
@@ -268,6 +269,11 @@ async function isOwner(request: NextRequest): Promise<boolean> {
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // The prerendered twins (lib/static-variants.ts) are reached only by the
+  // rewrite at the bottom of this function, which does not come back through
+  // here. Anybody asking for one by address gets nothing.
+  if (isStaticVariantPath(pathname)) return new NextResponse("Not found", { status: 404 });
 
   if (request.nextUrl.hostname === "app.whitegloveitineraries.com") {
     if (request.method !== "GET" && request.method !== "HEAD") {
@@ -562,9 +568,23 @@ export async function middleware(request: NextRequest) {
   // Negotiate only the public Itineraries homepage, after the existing lock.
   // Private routes and all ordinary HTML/session redirects keep their handlers.
   const homepage = pathname === "/" && brandFromRequestHeaders(request.headers) === "itineraries";
-  const response = homepage && prefersMarkdown(request.headers.get("accept"))
-    ? NextResponse.rewrite(new URL("/site-overview.md", request.url))
-    : NextResponse.next();
+  const wantsMarkdown = homepage && prefersMarkdown(request.headers.get("accept"));
+  // A signed-out visitor to a public page, with nothing in the address that
+  // makes it theirs alone, gets the page's prerendered twin: same markup, none
+  // of the per-request rendering that ran past the free plan's 10 ms of CPU.
+  // This is last on purpose: the site lock, the redirects and the admin checks
+  // above have all had their say by now.
+  const twin = !wantsMarkdown && brandFromRequestHeaders(request.headers) === "itineraries" ? staticVariantFor(request) : null;
+  let response: NextResponse;
+  if (wantsMarkdown) {
+    response = NextResponse.rewrite(new URL("/site-overview.md", request.url));
+  } else if (twin) {
+    const target = new URL(twin, request.url);
+    target.search = request.nextUrl.search;
+    response = NextResponse.rewrite(target);
+  } else {
+    response = NextResponse.next();
+  }
   if (homepage) response.headers.append("Vary", "Accept");
   return response;
 }

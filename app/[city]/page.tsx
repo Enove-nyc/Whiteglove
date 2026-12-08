@@ -127,7 +127,7 @@ export default async function CityGuidePage({ params }: { params: Promise<{ city
   // coordinate — without this they fell back to "the main airports of Poland"
   // and an empty nearby list. Navigation is untouched: graveMapUrl below is
   // built from graveAddress and graveCoordinates only, so nothing sends a
-  // traveller to a town centre.
+  // traveler to a town centre.
   const rankingPoint = guide.graveCoordinates ?? guide.townCoordinates;
   const airports = airportsFor(guide.country, guide.graveAddress, rankingPoint);
   // The tzaddik the town is known for is named in the panel above; this is

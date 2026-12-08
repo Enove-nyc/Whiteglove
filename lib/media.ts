@@ -75,8 +75,15 @@ export function videoUploadsAvailable(): boolean {
   return diskMediaActive();
 }
 
+/**
+ * Voice notes need a store with no small per-value ceiling: the disk, or the
+ * R2 bucket on Cloudflare (stored there as raw bytes — see putChatMedia). Until
+ * 2.0.3 this was the disk only, which refused every voice note on Cloudflare,
+ * where there is no disk. Video stays disk-only: a 15 MB clip is too heavy to
+ * decode inside a Worker's CPU budget.
+ */
 export function audioUploadsAvailable(): boolean {
-  return diskMediaActive();
+  return diskMediaActive() || r2Active();
 }
 
 export function isAllowedMediaType(type: string) {
@@ -126,10 +133,29 @@ type ObjectStore = {
 };
 
 type R2Like = {
-  get(key: string): Promise<{ json<T>(): Promise<T> } | null>;
-  put(key: string, value: string, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
+  get(key: string): Promise<{
+    json<T>(): Promise<T>;
+    arrayBuffer(): Promise<ArrayBuffer>;
+    customMetadata?: Record<string, string>;
+  } | null>;
+  put(
+    key: string,
+    value: string | ArrayBuffer | Uint8Array | ReadableStream,
+    options?: { httpMetadata?: { contentType?: string }; customMetadata?: Record<string, string> },
+  ): Promise<unknown>;
+  delete?(key: string): Promise<void>;
   list(options: { startAfter?: string; limit?: number }): Promise<{ objects: Array<{ key: string }> }>;
 };
+
+async function r2Bucket(): Promise<R2Like | null> {
+  if (!r2Active()) return null;
+  try {
+    const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+    return (getCloudflareContext().env as unknown as { MEDIA?: R2Like }).MEDIA ?? null;
+  } catch {
+    return null;
+  }
+}
 
 function r2Active(): boolean {
   return process.env.MEDIA_STORE === "r2";
@@ -245,7 +271,33 @@ export function mediaStoreAvailable() {
   return blobMediaActive() || diskMediaActive() || Boolean(redisConfig());
 }
 
-export type StoredMedia = { contentType: string; data: string };
+/**
+ * Who may read a chat file. A file with a scope is private to that
+ * conversation: /api/media serves it only to a member (see
+ * lib/chat-media-access.ts) and never lets a cache keep it. A file with no
+ * scope — an advert, an email picture, a profile photo, and every chat file
+ * stored before 2.0.3 — stays public by its unguessable id, as before.
+ */
+export type MediaScope =
+  | { kind: "trip-group"; group: string }
+  | { kind: "companion"; chatKey: string };
+
+export type StoredMedia = { contentType: string; data: string; scope?: MediaScope };
+
+/** A file ready to serve: raw bytes, whatever form it was stored in. */
+export type MediaFile = { contentType: string; bytes: Uint8Array; scope?: MediaScope };
+
+function readScope(value: unknown): MediaScope | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const v = value as Record<string, unknown>;
+  if (v.kind === "trip-group" && typeof v.group === "string" && v.group) return { kind: "trip-group", group: v.group };
+  if (v.kind === "companion" && typeof v.chatKey === "string" && v.chatKey) return { kind: "companion", chatKey: v.chatKey };
+  return undefined;
+}
+
+function mintMediaId(): string {
+  return `m-${Date.now()}-${randomBytes(16).toString("hex")}`;
+}
 
 async function redisCommand(path: string, body?: string): Promise<Response | null> {
   const config = redisConfig();
@@ -309,7 +361,7 @@ async function diskWrite(id: string, media: StoredMedia): Promise<boolean> {
  * app/api/media/route.ts), so the id itself is the only thing standing
  * between a guess and someone else's picture. */
 export async function putMedia(contentType: string, base64: string): Promise<string | null> {
-  const id = `m-${Date.now()}-${randomBytes(16).toString("hex")}`;
+  const id = mintMediaId();
   if (await blobWrite(id, { contentType, data: base64 })) return id;
   if (await diskWrite(id, { contentType, data: base64 })) return id;
   const res = await redisCommand(`set/${encodeURIComponent(mediaKey(id))}`, JSON.stringify({ contentType, data: base64 } satisfies StoredMedia));
@@ -342,6 +394,114 @@ export async function getMedia(id: string): Promise<StoredMedia | null> {
     await redisCommand(`del/${encodeURIComponent(mediaKey(id))}`);
   }
   return parsed;
+}
+
+/**
+ * Store one chat file, private to its conversation. On R2 the bytes go in as
+ * they are, with the type and scope in the object's own metadata — no base64
+ * JSON to build now or parse on every read, which is what keeps an 8 MB voice
+ * note inside a Worker's CPU budget. Elsewhere (disk, Redis) it is the same
+ * { contentType, data } record as every other file, plus the scope.
+ */
+export async function putChatMedia(contentType: string, bytes: Uint8Array, scope: MediaScope): Promise<string | null> {
+  const id = mintMediaId();
+  const bucket = await r2Bucket();
+  if (bucket) {
+    try {
+      await bucket.put(id, bytes, {
+        httpMetadata: { contentType },
+        customMetadata: { format: "raw", contentType, scope: JSON.stringify(scope) },
+      });
+      return id;
+    } catch {
+      return null;
+    }
+  }
+  const record: StoredMedia = { contentType, data: Buffer.from(bytes).toString("base64"), scope };
+  if (await blobWrite(id, record)) return id;
+  if (await diskWrite(id, record)) return id;
+  const res = await redisCommand(`set/${encodeURIComponent(mediaKey(id))}`, JSON.stringify(record));
+  return res?.ok ? id : null;
+}
+
+/**
+ * Store a chat file straight from a request body, never buffered or decoded
+ * where R2 is the store: the body is piped through a FixedLengthStream of the
+ * declared Content-Length (so R2 knows the size, and a body longer or shorter
+ * than declared fails the write) into the bucket. Elsewhere (local dev, the
+ * disk, tests) the body is read with the same size check and stored as usual.
+ */
+export async function putChatMediaStream(
+  contentType: string, body: ReadableStream<Uint8Array>, length: number, scope: MediaScope,
+): Promise<string | null> {
+  const id = mintMediaId();
+  const bucket = await r2Bucket();
+  const Fixed = (globalThis as { FixedLengthStream?: new (n: number) => TransformStream<Uint8Array, Uint8Array> }).FixedLengthStream;
+  if (bucket && Fixed) {
+    try {
+      const fixed = new Fixed(length);
+      const piping = body.pipeTo(fixed.writable).catch(() => undefined);
+      await bucket.put(id, fixed.readable, {
+        httpMetadata: { contentType },
+        customMetadata: { format: "raw", contentType, scope: JSON.stringify(scope) },
+      });
+      await piping;
+      return id;
+    } catch {
+      return null;
+    }
+  }
+  const bytes = new Uint8Array(await new Response(body).arrayBuffer());
+  if (bytes.length !== length) return null;
+  return putChatMedia(contentType, bytes, scope);
+}
+
+/** Any stored file as raw bytes plus its scope, or null when it is gone. */
+export async function getMediaFile(id: string): Promise<MediaFile | null> {
+  if (!MEDIA_ID.test(id)) return null;
+  const bucket = await r2Bucket();
+  if (bucket) {
+    try {
+      const object = await bucket.get(id);
+      if (object?.customMetadata?.format === "raw") {
+        let scope: MediaScope | undefined;
+        try { scope = readScope(JSON.parse(object.customMetadata.scope ?? "null")); } catch { scope = undefined; }
+        return {
+          contentType: object.customMetadata.contentType || "application/octet-stream",
+          bytes: new Uint8Array(await object.arrayBuffer()),
+          scope,
+        };
+      }
+      if (object) {
+        const record = await object.json<StoredMedia>();
+        if (record?.data) {
+          return { contentType: record.contentType, bytes: new Uint8Array(Buffer.from(record.data, "base64")), scope: readScope(record.scope) };
+        }
+      }
+    } catch {
+      // Fall through to the record-shaped stores below.
+    }
+  }
+  const media = await getMedia(id);
+  if (!media) return null;
+  return { contentType: media.contentType, bytes: new Uint8Array(Buffer.from(media.data, "base64")), scope: readScope(media.scope) };
+}
+
+/** Delete one file from every store it could be in (account deletion). */
+export async function deleteMedia(id: string): Promise<void> {
+  if (!MEDIA_ID.test(id)) return;
+  const bucket = await r2Bucket();
+  if (bucket?.delete) await bucket.delete(id).catch(() => undefined);
+  if (netlifyBlobsActive()) {
+    try {
+      const { getStore } = await import("@netlify/blobs");
+      await getStore({ name: "media", consistency: "strong" }).delete(id);
+    } catch {
+      // best effort
+    }
+  }
+  await deleteMediaFromDisk(id);
+  await redisCommand(`del/${encodeURIComponent(mediaKey(id))}`);
 }
 
 /**

@@ -1513,7 +1513,29 @@ export async function saveAccountItinerary(email: string, itinerary: Itinerary, 
     if (change) withPlan.alerts = coalesceItineraryChange(t.alerts ?? [], change, now, tripAlertId);
     return withPlan;
   });
-  return Boolean(await writeTrips(normalized, next, activeId));
+  const saved = Boolean(await writeTrips(normalized, next, activeId));
+  if (saved && change && target?.shareId) await queueTripUpdatePush(normalized, targetId, target.shareId, stamped.title?.trim() || target.name, change);
+  return saved;
+}
+
+/**
+ * The Android app's "trip updated" push (push-server-needs.md §3.2) — only
+ * when FCM is configured, after the response where there is one, at most one
+ * per trip per 5 minutes (lib/fcm-notify.ts). Only the organizer's own edits
+ * reach here; a traveler's own action never does. Never fails the save.
+ */
+async function queueTripUpdatePush(owner: string, tripId: string, shareId: string, tripName: string | undefined, change: ItineraryChange): Promise<void> {
+  if (!process.env.FCM_SERVICE_ACCOUNT_JSON) return;
+  const run = async () => {
+    const [{ tripGroup }, { notifyTripUpdatePush }] = await Promise.all([import("@/lib/traveler-identity"), import("@/lib/fcm-notify")]);
+    await notifyTripUpdatePush({ group: await tripGroup(owner, tripId), shareId, title: tripName || "Your trip", summary: change.note || change.title });
+  };
+  try {
+    const { after } = await import("next/server");
+    after(() => run().catch(() => undefined));
+  } catch {
+    await run().catch(() => undefined);
+  }
 }
 
 const SUPPORT_TRIP_SECONDS = 3600;
@@ -2741,6 +2763,24 @@ async function rememberTravelerInvite(email: string, shareId: string): Promise<b
   return result?.result === 1;
 }
 
+/**
+ * Every trip whose group chat this account could have written in: the trips
+ * it planned, and the trips it was personally invited to by email. For
+ * POST /api/account/delete-data, which removes the account's messages there.
+ */
+export async function accountChatTrips(email: string, max = 100): Promise<{ ownerEmail: string; tripId: string }[]> {
+  const normalized = normalizeId(email);
+  const out = new Map<string, { ownerEmail: string; tripId: string }>();
+  const { trips } = withTrips(await getAccountData(normalized));
+  for (const trip of trips) out.set(`${normalized}\n${trip.id}`, { ownerEmail: normalized, tripId: trip.id });
+  const tokens = await readJson<string[]>(travelerInviteInboxKey(normalized)) ?? [];
+  for (const token of tokens.slice(0, max)) {
+    const record = await readJson<{ ownerEmail?: string; tripId?: string }>(travelerShareKey(token)).catch(() => null);
+    if (record?.ownerEmail && record.tripId) out.set(`${record.ownerEmail}\n${record.tripId}`, { ownerEmail: record.ownerEmail, tripId: record.tripId });
+  }
+  return [...out.values()].slice(0, max);
+}
+
 export async function listTravelerInvites(email: string, page = 0): Promise<{ invites: { shareId: string; title: string }[]; hasMore: boolean }> {
   const tokens = await readJson<string[]>(travelerInviteInboxKey(normalizeId(email))) ?? [];
   const offset = Math.max(0, Math.floor(page)) * 10;
@@ -2863,6 +2903,7 @@ export async function publishTravelerItinerary(email: string, tripId: string): P
   const saved = await writeTrips(owner, trips.map((item) => item.id === tripId ? updated : item), activeId);
   if (!saved) return false;
   const reminderQueued = await queueTravelerReminder(owner, tripId, trip.itinerary);
+  if (change && trip.shareId) await queueTripUpdatePush(owner, tripId, trip.shareId, trip.name, change);
   if (change) {
     await Promise.allSettled(Object.values(trip.travelerShares ?? {}).map(async (token) => {
       const subscriptions = await readInvitePushSubscriptions(token, owner);
@@ -3706,11 +3747,8 @@ export async function toggleAccountPlace(email: string, collection: "route" | "f
   return saveAccountCollection(email, collection, next);
 }
 
-export async function getCurrentAccountSummary(cookieValue?: string): Promise<AccountSummary | null> {
-  const email = readSessionEmail(cookieValue);
-  if (!email) return null;
-  const [record, data] = await Promise.all([getAccountRecord(email), getAccountData(email)]);
-  if (!record) return null;
+/** The header's summary of an account, from a record and data already read. */
+export function summarizeAccount(email: string, record: AccountRecord, data: { route: unknown[]; favorites: unknown[] }): AccountSummary {
   return {
     email,
     name: record.name,
@@ -3721,6 +3759,14 @@ export async function getCurrentAccountSummary(cookieValue?: string): Promise<Ac
     verifiedAt: record.verifiedAt,
     avatarMediaId: record.avatarMediaId,
   };
+}
+
+export async function getCurrentAccountSummary(cookieValue?: string): Promise<AccountSummary | null> {
+  const email = readSessionEmail(cookieValue);
+  if (!email) return null;
+  const [record, data] = await Promise.all([getAccountRecord(email), getAccountData(email)]);
+  if (!record) return null;
+  return summarizeAccount(email, record, data);
 }
 
 async function deleteKey(key: string) {

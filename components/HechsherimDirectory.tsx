@@ -19,7 +19,7 @@ import type { Hechsher } from "@/data/hechsherim";
  *
  * So the search comes first, and it matches the same things the badge does:
  * the agency's name, the letters inside the circle, the region, and the
- * aliases the site uses to recognise the body in free text. Somebody with
+ * aliases the site uses to recognize the body in free text. Somebody with
  * "OU" or "בד״ץ" or "Star-K" on a wrapper types what they can see.
  *
  * The grouping stays. It is the second question — "who certifies in Israel" —

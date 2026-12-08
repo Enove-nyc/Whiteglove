@@ -15,26 +15,40 @@
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "keep_vars": true,
-  // Preview builds exercise the app without production storage or secrets.
-  // Previews do not inherit anything above (Cloudflare Worker Previews), so the
-  // block below is the whole preview environment; production ignores it.
-  // Secrets cannot live here: UPSTASH_REDIS_REST_URL / _TOKEN (a separate,
-  // preview-only Redis), WGI_IDENTITY_SECRET and WHITE_GLOVE_SESSION_SECRET are
-  // set per preview with `wrangler preview secret put` (never production's).
-  // Payments stay off on previews: no Stripe keys of any kind.
+
+  // PREVIEWS ONLY (preview/signin-2.0.3, app 2.0.3's server side). Previews
+  // inherit none of production's bindings or vars, so everything a preview
+  // needs is here, and nothing here reaches production:
+  //  - personal codes and Bearer sign-in (#525) switched on;
+  //  - chat photos and voice notes in a preview-only R2 bucket, never the
+  //    production media bucket;
+  //  - the password-derivation Durable Object sign-in needs.
+  // Secrets are preview secrets (wrangler preview secret put --name <preview>),
+  // never in this file: UPSTASH_REDIS_REST_URL/_TOKEN (the separate free
+  // preview Upstash), WGI_IDENTITY_SECRET, WHITE_GLOVE_SESSION_SECRET and
+  // FCM_SERVICE_ACCOUNT_JSON (Firebase Admin, push). No Stripe keys.
   "previews": {
     "vars": {
-      "WGI_TRAVELER_CODES": "1"
+      "WGI_TRAVELER_CODES": "1",
+      "MEDIA_STORE": "r2"
     },
-    // Each preview gets its own Durable Object namespace; the binding name is
-    // all the email sign-in's password check needs (lib/account-password.ts).
+    "r2_buckets": [
+      { "binding": "MEDIA", "bucket_name": "whiteglove-media-preview" }
+    ],
     "durable_objects": {
       "bindings": [{ "name": "ACCOUNT_PASSWORD_DERIVATION", "class_name": "AccountPasswordDerivation" }]
     }
   },
+  // Files in .open-next/assets (/_next/static, the icons, photos, llms.txt and
+  // the rest of public/) are answered by Cloudflare straight from the assets
+  // store: the Worker does not run and spends no CPU on them (free plan, 10 ms).
+  // Only a request that matches no file reaches the Worker. Keep this false:
+  // turning it on would send every image and script through the Worker again.
+  // public/_headers sets their browser caching.
   "assets": {
     "directory": ".open-next/assets",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
+    "run_worker_first": false
   },
   "vars": {
     "MEDIA_STORE": "r2"

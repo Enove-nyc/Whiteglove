@@ -75,7 +75,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
     { label: "Shared by", value: sharedByName },
     itin.startDate && itin.endDate ? { label: "When", value: `${itin.startDate} → ${itin.endDate}` } : null,
     days.length ? { label: "Days", value: String(days.length) } : null,
-    travelerSummary(itin) ? { label: "Travelling", value: travelerSummary(itin) } : null,
+    travelerSummary(itin) ? { label: "Traveling", value: travelerSummary(itin) } : null,
     itin.flights.length ? { label: "Flights", value: String(itin.flights.length) } : null,
     itin.activities.length ? { label: "Stops", value: String(itin.activities.length) } : null,
   ].filter(Boolean) as Array<{ label: string; value: string }>;
@@ -84,7 +84,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
   // needs no round trip the way the planner does.
   const burials = burialsForSlugs(itin.activities.map((a) => a.keverSlug ?? ""));
 
-  // What a note can be attached to, by the name a person would recognise. Only
+  // What a note can be attached to, by the name a person would recognize. Only
   // what is still on the trip: a note about a deleted stop is kept and says so
   // rather than being filed under something that is not there.
   const commentTargets = [
@@ -125,7 +125,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
             sees on their own trip.
  
             This page was the one most likely to be read by the person actually
-            travelling: it is what gets sent, and the link is what somebody
+            traveling: it is what gets sent, and the link is what somebody
             opens on the third morning in Kraków. It said the same thing that
             morning as it did four months earlier.
 
@@ -142,7 +142,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
           </div>
         )}
 
-        {/* "Can edit" was offered on the sharing screen, honoured by the
+        {/* "Can edit" was offered on the sharing screen, honored by the
             server, and reachable from nowhere — somebody granted it was told
             they could change the trip and handed the same read-only page a
             viewer gets. This is the panel that was missing. It renders nothing

@@ -89,7 +89,7 @@ export default function SampleItineraryViews({
           /* The client's side, and only that. advisorInbox is left off and the
              converted trip carries no `concierge` flag, so the advisor
              switches and the scripted demo tab do not exist here — what is
-             drawn is what a traveller opens. */
+             drawn is what a traveler opens. */
           <div className="wg-sample-app overflow-hidden rounded-2xl border border-[var(--gold-light)]">
             <CompanionApp trip={companion} travelerPreview personalWalletKey="sample:rome" />
           </div>

@@ -24,7 +24,7 @@ export const dynamic = "force-dynamic";
  * WHO SEES THEM AND WHO MAKES THEM. Both sides SEE every channel: the client on
  * the app link and the advisor read the same list, the same way they read the
  * same messages. Only the advisor MAKES or removes them — creating a channel is
- * organising the client's trip, which is the advisor's job — so GET is open to
+ * organizing the client's trip, which is the advisor's job — so GET is open to
  * anyone holding the link while POST and DELETE are advisor-only, decided here
  * from who the request is, never from the body.
  *

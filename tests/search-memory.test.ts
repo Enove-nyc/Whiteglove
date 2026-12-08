@@ -10,6 +10,7 @@ import {
   todayIso,
 } from "@/lib/search-memory";
 import { readStaySearch } from "@/lib/stay-search";
+import { pageSource } from "./page-source";
 
 /**
  * Carrying a search from one page to the next.
@@ -187,7 +188,7 @@ describe("it is an enhancement, never a dependency", () => {
     // /cars and /flights carried it too and are gone — both searches are tabs
     // on /book now, which keeps the trip in localStorage itself.
     for (const page of ["app/page.tsx", "app/hotels/page.tsx"]) {
-      assert.match(readFileSync(page, "utf8"), /<SearchMemory/, `${page} does not carry the search`);
+      assert.match(pageSource(page), /<SearchMemory/, `${page} does not carry the search`);
     }
     // And /hotels is the one that has a search to write down.
     assert.match(readFileSync("app/hotels/page.tsx", "utf8"), /remember=\{searching \? search : undefined\}/);

@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 
 /**
- * Quietly note that a signed-in traveller opened this page.
+ * Quietly note that a signed-in traveler opened this page.
  *
  * Rendered only on the pages somebody RESEARCHES on — a destination, a town, a
  * beis hachaim. Not on every page, not on the account screens, not on

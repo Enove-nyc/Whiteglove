@@ -42,12 +42,12 @@ export async function generateMetadata() {
  *
  * WHAT IT IS CAREFUL ABOUT. The two things that actually stop an eSIM working
  * are named before the buying, not after: a phone that cannot take one, and a
- * plan bought for the wrong country. Both are the traveller's to check, both
+ * plan bought for the wrong country. Both are the traveler's to check, both
  * are cheap to check, and both are expensive to discover at an airport.
  *
  * NOT A PROMISE ABOUT PRICE OR COVERAGE. Those are the provider's and change
  * constantly. This page says what to look at; it does not compare on the
- * traveller's behalf, because it has no data with which to do so honestly.
+ * traveler's behalf, because it has no data with which to do so honestly.
  */
 
 /** What decides whether an eSIM will work for somebody. Checked before buying. */

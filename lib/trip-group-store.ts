@@ -1,8 +1,18 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { TripGroupMember } from "./trip-group-identity";
 import { MAX_CUSTOM_CHANNELS, TRIP_CHAT_CHANNELS, isDefaultChannel, type TripChatChannel, type TripChatChannelInfo } from "./trip-chat-channels";
 
-export type TripGroupMessage = { id: string; memberId: string; name: string; text: string; at: string; channel?: TripChatChannel };
+export type TripGroupMessage = {
+  id: string; memberId: string; name: string; text: string; at: string; channel?: TripChatChannel;
+  /** Absent on a text message (every message before 2.0.3). */
+  kind?: "image" | "audio";
+  /** The file in /api/media, private to this trip's chat. */
+  mediaId?: string;
+  /** A voice note's length. */
+  durationMs?: number;
+};
+/** What a send adds beyond who sent it: the text (or caption) and any file. */
+export type TripGroupContent = { text: string; kind?: "image" | "audio"; mediaId?: string; durationMs?: number };
 
 // Messages belong to a trip, never to an address book or a private inbox.
 // A Redis list avoids lost messages when two travelers send at once.
@@ -43,12 +53,88 @@ export async function pollTripGroup(group: string, channel: TripChatChannel, aft
   return rows === null ? null : messages(rows, channel);
 }
 export async function sendTripGroup(member: TripGroupMember, text: string, channel: TripChatChannel = "general"): Promise<TripGroupMessage[]> {
-  const message: TripGroupMessage = { id: randomUUID(), memberId: member.id, name: member.name, text, at: new Date().toISOString(), channel };
-  const rows = await command<string[]>(["EVAL",
-    "redis.call('RPUSH',KEYS[1],ARGV[1]); redis.call('LTRIM',KEYS[1],-500,-1); return redis.call('LRANGE',KEYS[1],-500,-1)",
-    1, conversationKey(member.group, channel), JSON.stringify(message),
+  return (await sendTripGroupMessage(member, { text }, channel)).messages;
+}
+
+/** How long a client's message id is remembered: a retry days later still finds it. */
+export const CLIENT_MESSAGE_ID_TTL_SECONDS = 2 * 24 * 60 * 60;
+function clientIdKey(group: string, memberId: string, clientMessageId: string): string {
+  return `white-glove:trip-group:${group}:cmid:${createHash("sha256").update(`${memberId}\n${clientMessageId}`).digest("hex").slice(0, 32)}`;
+}
+
+/** Was this client message id already sent by this member? Then where. */
+export async function findClientMessage(group: string, memberId: string, clientMessageId: string): Promise<{ id: string; channel: TripChatChannel } | null> {
+  const raw = await command<string | null>(["GET", clientIdKey(group, memberId, clientMessageId)]);
+  if (!raw) return null;
+  try { return JSON.parse(raw) as { id: string; channel: TripChatChannel }; } catch { return null; }
+}
+
+/**
+ * Post one message. With a clientMessageId the claim and the post are one
+ * atomic step in Redis, so two copies of the same send racing each other
+ * still post once: the second sees the first's claim and gets the
+ * conversation back with duplicate: true and the existing message's id.
+ */
+export async function sendTripGroupMessage(
+  member: TripGroupMember, content: TripGroupContent, channel: TripChatChannel = "general", clientMessageId?: string,
+): Promise<{ messages: TripGroupMessage[]; message: TripGroupMessage; duplicate: boolean; channel: TripChatChannel }> {
+  const message: TripGroupMessage = {
+    id: randomUUID(), memberId: member.id, name: member.name, text: content.text, at: new Date().toISOString(), channel,
+    ...(content.kind ? { kind: content.kind } : {}),
+    ...(content.mediaId ? { mediaId: content.mediaId } : {}),
+    ...(content.durationMs ? { durationMs: content.durationMs } : {}),
+  };
+  if (!clientMessageId) {
+    const rows = await command<string[]>(["EVAL",
+      "redis.call('RPUSH',KEYS[1],ARGV[1]); redis.call('LTRIM',KEYS[1],-500,-1); return redis.call('LRANGE',KEYS[1],-500,-1)",
+      1, conversationKey(member.group, channel), JSON.stringify(message),
+    ]);
+    return { messages: messages(rows, channel), message, duplicate: false, channel };
+  }
+  const result = await command<[number, string]>(["EVAL",
+    "local prev=redis.call('GET',KEYS[2]); if prev then return {0,prev} end; redis.call('SET',KEYS[2],ARGV[2],'EX',tonumber(ARGV[3])); redis.call('RPUSH',KEYS[1],ARGV[1]); redis.call('LTRIM',KEYS[1],-500,-1); return {1,''}",
+    2, conversationKey(member.group, channel), clientIdKey(member.group, member.id, clientMessageId),
+    JSON.stringify(message), JSON.stringify({ id: message.id, channel }), CLIENT_MESSAGE_ID_TTL_SECONDS,
   ]);
-  return messages(rows, channel);
+  if (result[0] === 1) return { messages: await readTripGroup(member.group, channel), message, duplicate: false, channel };
+  let prior: { id: string; channel: TripChatChannel } = { id: "", channel };
+  try { prior = JSON.parse(result[1]) as typeof prior; } catch { /* keep the requested channel */ }
+  const list = await readTripGroup(member.group, prior.channel);
+  return { messages: list, message: list.find((m) => m.id === prior.id) ?? message, duplicate: true, channel: prior.channel };
+}
+
+/** How many messages (and of those, photos or voice notes) one member has on one trip. */
+export async function countMemberMessages(group: string, memberId: string): Promise<{ messages: number; media: number }> {
+  const channels = await readTripChannels(group);
+  let messages = 0; let media = 0;
+  for (const { id } of channels) {
+    const out = await command<[number, number]>(["EVAL",
+      "local n=0; local m=0; for _, row in ipairs(redis.call('LRANGE',KEYS[1],0,-1)) do local ok, x = pcall(cjson.decode,row); if ok and x.memberId==ARGV[1] then n=n+1; if x.mediaId then m=m+1 end end end; return {n,m}",
+      1, conversationKey(group, id as TripChatChannel), memberId,
+    ]);
+    messages += Number(out?.[0] ?? 0); media += Number(out?.[1] ?? 0);
+  }
+  return { messages, media };
+}
+
+/**
+ * Remove every message one member sent, in every channel of one trip — for
+ * POST /api/account/delete-data. Returns the media ids those messages held,
+ * so the caller can delete the files too.
+ */
+export async function deleteMemberMessages(group: string, memberId: string): Promise<{ removed: number; mediaIds: string[] }> {
+  const channels = await readTripChannels(group);
+  let removed = 0;
+  const mediaIds: string[] = [];
+  for (const { id } of channels) {
+    const out = await command<[number, string[]]>(["EVAL",
+      "local n=0; local ids={}; for _, row in ipairs(redis.call('LRANGE',KEYS[1],0,-1)) do local ok, m = pcall(cjson.decode,row); if ok and m.memberId==ARGV[1] then redis.call('LREM',KEYS[1],0,row); n=n+1; if m.mediaId then table.insert(ids,m.mediaId) end end end; return {n,ids}",
+      1, conversationKey(group, id as TripChatChannel), memberId,
+    ]);
+    removed += Number(out?.[0] ?? 0);
+    for (const mid of out?.[1] ?? []) if (typeof mid === "string") mediaIds.push(mid);
+  }
+  return { removed, mediaIds };
 }
 
 /* ---- channels a trip's travellers add themselves ---- */

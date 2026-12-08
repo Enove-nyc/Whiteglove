@@ -14,7 +14,7 @@ import { PAID_PLANS } from "@/lib/plan-billing";
  * means "nothing set yet" look identical, and getting them the wrong way round
  * would either lock everybody out or let everybody through.
  *
- * The sentence under each plan is the one a traveller reads on their own
+ * The sentence under each plan is the one a traveler reads on their own
  * account page, shown here before it is saved. The last time a limit went in
  * without that, nobody could check what anybody had been told.
  */

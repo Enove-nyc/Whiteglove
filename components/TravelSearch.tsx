@@ -11,7 +11,7 @@ import { Icon } from "@/components/icons/Icon";
  *
  * ONE COMPONENT ON PURPOSE (owner, 19 November 2026: "make sure every booking
  * screen is replicated against the other one"). The home page and the Book page
- * used to carry two different searches with different fields, so a traveller
+ * used to carry two different searches with different fields, so a traveler
  * met one form on the way in and another one a click later. Both pages now
  * render this, so they cannot drift apart.
  *
@@ -22,7 +22,7 @@ import { Icon } from "@/components/icons/Icon";
  *
  * IT FITS A PHONE SCREEN (owner: "you should not have to scroll"). Fields pair
  * up two to a row on a phone — from and to, the two dates — and the extra
- * choices (one way, travellers, rooms) sit in one short row above them.
+ * choices (one way, travelers, rooms) sit in one short row above them.
  */
 
 export { TRAVEL_TABS, type TravelTab } from "@/lib/travel-tabs";
@@ -92,7 +92,7 @@ export function travelSearchHref(s: TravelSearchState, flightPartner?: "aviasale
   // The three partner pages from "Find travel": the partner opens with the
   // place (and dates) where its link can carry them.
   if (s.tab === "transfers" || s.tab === "esim" || s.tab === "insurance") {
-    if (!s.where.trim()) return { error: s.tab === "esim" ? "Enter the country you are visiting." : s.tab === "transfers" ? "Enter the airport or place you need a transfer from." : "Enter where you are travelling." };
+    if (!s.where.trim()) return { error: s.tab === "esim" ? "Enter the country you are visiting." : s.tab === "transfers" ? "Enter the airport or place you need a transfer from." : "Enter where you are traveling." };
     query.set("product", s.tab === "transfers" ? "transfer" : s.tab);
     query.set("destination", s.where.trim());
     if (s.tab !== "esim" && s.start) query.set("in", s.start);
@@ -298,10 +298,10 @@ export default function TravelSearch({
               ))}
             </div>
           ) : null}
-          <label className="sr-only" htmlFor={`${id}-adults`}>{tab === "flights" ? "Travellers" : "Guests"}</label>
+          <label className="sr-only" htmlFor={`${id}-adults`}>{tab === "flights" ? "Travelers" : "Guests"}</label>
           <select id={`${id}-adults`} value={adults} onChange={(event) => setAdults(Number(event.target.value))} className={small}>
             {Array.from({ length: 9 }, (_, i) => i + 1).map((n) => (
-              <option key={n} value={n}>{n} {tab === "flights" ? (n === 1 ? "traveller" : "travellers") : n === 1 ? "guest" : "guests"}</option>
+              <option key={n} value={n}>{n} {tab === "flights" ? (n === 1 ? "traveler" : "travelers") : n === 1 ? "guest" : "guests"}</option>
             ))}
           </select>
           {tab === "hotels" ? (

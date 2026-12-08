@@ -4,14 +4,14 @@
 :root {
   /* ---- Type and layers. The PALETTE is not here ------------------------
    *
-   * It used to be, and that was the bug: nine colour tokens were declared in
+   * It used to be, and that was the bug: nine color tokens were declared in
    * this block and then declared again, with DIFFERENT values, in the :root
-   * further down this file. The later block wins, so every colour written
+   * further down this file. The later block wins, so every color written
    * here was dead — including a --gold-ink chosen against measured contrast
    * ratios that the site was not actually using. Two palettes, one of them
    * invisible, and no way to tell from the code which one you were reading.
    *
-   * The colours now live in exactly one place: the :root below, beside the
+   * The colors now live in exactly one place: the :root below, beside the
    * body background that uses them. This block keeps only what is declared
    * once — the type stack and the stacking order — so nothing here is
    * overridden by anything.
@@ -80,7 +80,7 @@
   margin: 10px !important;
 }
 
-/* The glove mark, ready to be painted in a kind's colour: the legend chips
+/* The glove mark, ready to be painted in a kind's color: the legend chips
  * (components/CompassMark.tsx) and the markers on the Leaflet map both mask
  * this artwork and set their own background-color from MAP_STYLE, so the map
  * and its legend cannot drift apart. No disc behind the mark — that backing was
@@ -320,7 +320,7 @@ select {
 .wg-date-native {
   /* Kept in the layout so it still sizes the field and validates, but
      invisible under the site's own calendar face — on phones too (owner,
-     22 November 2026: our own calendar, in our own colours, everywhere). */
+     22 November 2026: our own calendar, in our own colors, everywhere). */
   color: transparent;
 }
 .wg-date-native::-webkit-calendar-picker-indicator,
@@ -338,14 +338,14 @@ input::placeholder, textarea::placeholder { color: #78716c; }
  * carried two marks that were nearly the same and not quite.
  *
  * Being the real image it keeps its own navy tile and gold line work, so it no
- * longer takes its colour from the section around it. That is why it reads the
+ * longer takes its color from the section around it. That is why it reads the
  * same on cream and on navy, and why --glove-tone no longer does anything. */
 .glove-mark {
   display: inline-block;
   background: url("/logo-hand-navy.png") no-repeat center / contain;
 }
 
-/* The hand in the header, drawn from the logo's own alpha so its colour is a
+/* The hand in the header, drawn from the logo's own alpha so its color is a
    CSS property rather than baked into the image. Navy for everyone; gold for a
    member on a paid tier (a quiet mark of a paid account, in their own view).
    Width follows the height from the artwork's aspect ratio. */
@@ -560,7 +560,7 @@ input::placeholder, textarea::placeholder { color: #78716c; }
  *
  * Measured at 320, 375, 390, 768, 1024 and 1280 (`npm run audit:admin`): no
  * screen scrolls sideways, no table breaks out of its box and no input is
- * unlabelled — the structure was sound. What was wrong was size: fifty-one
+ * unlabeled — the structure was sound. What was wrong was size: fifty-one
  * controls under 44px, spread across seventeen screens built at different
  * times, at 42px and 38px and 36px and 34px.
  *
@@ -628,7 +628,7 @@ nav :where(svg, .glove-mark),
   --navy: #1F2E5C;
   --navy-deep: #15204A;
   /* Accent — Antique Brass. --gold is a tone for rules, borders and ornament
-   * (it is NOT a text colour: ~2.5–3:1 on light grounds — fine for 3:1 non-text
+   * (it is NOT a text color: ~2.5–3:1 on light grounds — fine for 3:1 non-text
    * but fails 4.5:1 for words). */
   --gold: #C6A15B;
   /**
@@ -866,7 +866,7 @@ html[data-app-shell] footer#contact {
  *
  * The strip the header is pushed down by is painted NAVY rather than left as
  * the header's cream, because it is the status bar's background now: navy is
- * the site's declared theme-color, which is the colour Android and iOS pick the
+ * the site's declared theme-color, which is the color Android and iOS pick the
  * clock's own white against. Cream there would be white icons on cream.
  *
  * The rest of this has been waiting for the same switch: the phone bottom bar
@@ -895,7 +895,7 @@ html[data-app-shell] nav[aria-label="Main"]::before {
 
 
 
-/* Travel-facing homepage colour: soft daylight, sea tones and warm sand.
+/* Travel-facing homepage color: soft daylight, sea tones and warm sand.
    Scoped to marketing homes so planning forms and app surfaces retain their layout. */
 .wg-travel-home,
 .wg-itineraries-home {
@@ -904,7 +904,7 @@ html[data-app-shell] nav[aria-label="Main"]::before {
   background: radial-gradient(ellipse at 100% 35%, rgba(189, 224, 222, .28), transparent 48%),
     linear-gradient(180deg, #f4faf8 0%, #fffaf0 65%, #f4f8fb 100%);
 }
-/* Soft sea-to-sky transitions carry the photograph colours down the page. */
+/* Soft sea-to-sky transitions carry the photograph colors down the page. */
 .wg-travel-home {
   background:
     radial-gradient(ellipse at 0% 26%, rgba(151, 205, 230, .22), transparent 38%),
@@ -997,7 +997,7 @@ html[data-app-shell] nav[aria-label="Main"]::before {
    under it). A page's <main> is at least a screen tall and ends with the
    footer; as a flex column the footer's auto top margin takes up the slack.
    `:where()` keeps the width rule at zero specificity, so any width a child
-   sets itself still wins — it only stops a centred, max-width section from
+   sets itself still wins — it only stops a centered, max-width section from
    shrinking to its content inside the column. */
 main.min-h-screen:has(> footer:last-child) {
   display: flex;

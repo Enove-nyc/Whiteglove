@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
  *
  * GET is what the print pages ask before they draw, so it answers for anybody
  * signed in and simply says `brand: null` when there is nothing to use — a
- * traveller, a Starter account, an Advisor Pro account that has not turned it
+ * traveler, a Starter account, an Advisor Pro account that has not turned it
  * on. The print page then renders the White Glove document, which is what it
  * did before any of this existed.
  *

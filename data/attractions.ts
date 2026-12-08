@@ -1106,7 +1106,7 @@ export const attractions: Attraction[] = [
   },
   {
     slug: "naples-spaccanapoli",
-    name: "Spaccanapoli and the old centre",
+    name: "Spaccanapoli and the old center",
     city: "Naples",
     country: "Italy",
     kind: "Landmark",
@@ -3328,7 +3328,7 @@ export const attractions: Attraction[] = [
     website: "https://www.juedischesmuseum.de/en/visit/museum-judengasse/",
     notes: [
       "The museum sits over the old lane's foundations; the wall of names on Börneplatz records the Frankfurt Jews murdered in the Shoah. Part of the Jewish Museum, ticketed.",
-      "In the old centre, a short walk from the Römer.",
+      "In the old center, a short walk from the Römer.",
     ],
     sourceUrl: "https://en.wikipedia.org/wiki/Museum_Judengasse",
   },
@@ -3344,7 +3344,7 @@ export const attractions: Attraction[] = [
     website: "https://www.maintower.de/en/",
     notes: [
       "A lift runs to the 200-metre deck; a paid ticket is needed and it can close in bad weather.",
-      "In the banking district, a short walk from the old centre.",
+      "In the banking district, a short walk from the old center.",
     ],
     sourceUrl: "https://en.wikipedia.org/wiki/Main_Tower",
   },
@@ -3359,7 +3359,7 @@ export const attractions: Attraction[] = [
     coordinates: "50.1035, 8.6790",
     notes: [
       "The riverside path and its bridges are free to walk; the individual museums — the Städel among them — are ticketed.",
-      "Along the south bank, opposite the old centre.",
+      "Along the south bank, opposite the old center.",
     ],
     sourceUrl: "https://en.wikipedia.org/wiki/Museumsufer",
   },
@@ -3892,7 +3892,7 @@ export const attractions: Attraction[] = [
     website: "https://www.paleisamsterdam.nl/en/",
     notes: [
       "The square is free and open; the palace is ticketed and closes for state use at short notice.",
-      "The heart of the old centre, a few minutes from the station.",
+      "The heart of the old center, a few minutes from the station.",
     ],
     sourceUrl: "https://en.wikipedia.org/wiki/Royal_Palace_of_Amsterdam",
   },
@@ -4022,7 +4022,7 @@ export const attractions: Attraction[] = [
     coordinates: "51.2206, 4.4006",
     notes: [
       "A working cathedral, ticketed for visitors; the Rubens paintings, including the Descent from the Cross, are what most come for.",
-      "On the Grote Markt, in the middle of the old centre.",
+      "On the Grote Markt, in the middle of the old center.",
     ],
     sourceUrl: "https://en.wikipedia.org/wiki/Cathedral_of_Our_Lady_(Antwerp)",
   },
@@ -6074,7 +6074,7 @@ export const attractions: Attraction[] = [
     address: "Gendarmenmarkt, 10117 Berlin",
     coordinates: "52.5138, 13.3925",
     notes: [
-      "A free open square to walk through, in the heart of the old centre near Friedrichstraße.",
+      "A free open square to walk through, in the heart of the old center near Friedrichstraße.",
       "The two 'German' and 'French' cathedrals frame it; the square is the thing, not the interiors.",
     ],
     sourceUrl: "https://en.wikipedia.org/wiki/Gendarmenmarkt",
@@ -10511,7 +10511,7 @@ export const attractions: Attraction[] = [
     city: "Mexico City",
     country: "Mexico",
     kind: "Jewish heritage",
-    summary: "The first Ashkenazi synagogue of Mexico City, built in 1941 in the old centre, restored and reopened as a heritage site.",
+    summary: "The first Ashkenazi synagogue of Mexico City, built in 1941 in the old center, restored and reopened as a heritage site.",
     address: "Justo Sierra 71, Centro Histórico, Mexico City",
     coordinates: "19.4351, -99.1282",
     website: "https://www.sinagogajustosierra.com/en",

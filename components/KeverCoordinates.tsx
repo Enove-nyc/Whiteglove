@@ -7,8 +7,8 @@ import { placeDirectionsUrl, placeMapUrl, toDMS } from "@/data/route-utils";
  * How to get to a kever: the address first, the coordinates underneath.
  *
  * It used to be the other way round — the coordinates set large in a bordered
- * box, the address a small grey line below it. That is backwards for a person.
- * "Górna 16, Leżajsk" is what you tell a driver, what you recognise when you
+ * box, the address a small gray line below it. That is backwards for a person.
+ * "Górna 16, Leżajsk" is what you tell a driver, what you recognize when you
  * arrive, and what you can hold in your head. 50°15'04.1"N 22°25'21.4"E is
  * something you paste into a phone; nobody reads it, and nobody wants it as
  * the headline of the page.

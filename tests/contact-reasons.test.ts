@@ -11,6 +11,7 @@ import {
 } from "@/lib/contact-reasons";
 import { assigneeFor } from "@/lib/trello";
 import { publicPaths } from "@/lib/site-map";
+import { pageSource } from "./page-source";
 
 /**
  * The contact page asks what the message is about before it asks anything else.
@@ -35,7 +36,7 @@ import { publicPaths } from "@/lib/site-map";
  * that comes back one helpful link at a time.
  */
 
-const PAGE = readFileSync("app/contact/page.tsx", "utf8");
+const PAGE = pageSource("app/contact/page.tsx");
 const FORM = readFileSync("components/ContactForm.tsx", "utf8");
 
 describe("the reasons", () => {

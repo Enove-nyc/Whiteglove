@@ -259,7 +259,7 @@ export default function AreaMap({
 
       void (async () => {
         // Google's icon is a URL, so the mark arrives already tinted — the same
-        // MAP_STYLE colour the legend paints, drawn onto the same artwork. One
+        // MAP_STYLE color the legend paints, drawn onto the same artwork. One
         // image per kind however many markers there are; the untinted mark is
         // the fallback if a browser will not give us a canvas, since gold line
         // art still beats a red Google balloon.
@@ -377,7 +377,7 @@ export default function AreaMap({
 
       for (const item of visible) {
         // A div icon, not an image: Leaflet cannot tint an <img>, and the mark
-        // is coloured by masking the line art the legend chips use. Leaflet
+        // is colored by masking the line art the legend chips use. Leaflet
         // still puts the title, tabindex and role=button on whatever element
         // the icon returns, so the pins stay reachable by keyboard.
         const pin = markPinFor(item.kind, zoom);

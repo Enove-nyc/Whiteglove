@@ -234,7 +234,7 @@ export default function LoginForm({
               Google and they are in. Whether a password also exists is the
               owner's business, and it is on the admin's own sign-in log.
 
-              The behaviour is unchanged and is covered by lib/google-signin.ts
+              The behavior is unchanged and is covered by lib/google-signin.ts
               and lib/account-store.ts — the copy went, the guarantee did
               not. */}
           <div className="my-5 flex items-center gap-4">

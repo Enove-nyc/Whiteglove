@@ -216,7 +216,7 @@ export default function TripSetupPanel({
               >
                 <p className="flex items-center gap-2 text-sm font-bold text-[var(--navy)]">
                   {/* A tick or a dash as well as the tint, so "done" is not
-                      carried by colour alone. */}
+                      carried by color alone. */}
                   <span aria-hidden="true" className={step.done ? "text-emerald-800" : "text-stone-400"}>
                     {step.done ? "✓" : "○"}
                   </span>

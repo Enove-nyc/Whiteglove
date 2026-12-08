@@ -1,5 +1,7 @@
 # Duffel launch readiness — December 2, 2026
 
+> **On hold for the public site (Avraham, December 7, 2026).** Public booking goes only through the free affiliate partners: Kayak, Stay22 and Travelpayouts. Duffel must not be used for public bookings yet. book.whitegloveitineraries.com is the private agency dashboard and stays fully working: an admin session, the owner's booking password, and guest-pass sessions (password-gated, so not public) may use Duffel there. A host opened with `PRIVATE_BOOKING_PUBLIC` and no such session is refused, unless the server setting `WGI_DUFFEL_PUBLIC_BOOKING` is switched on, which it is not. Nothing below is a public-launch task until Avraham lifts this. See "Duffel public booking" in `paid-upgrades-later.md`.
+
 The booking subdomain remains password-protected. Do not enable live hotel checkout or advertise a complete booking service until the remaining provider and operational checks are complete.
 
 ## Sources reviewed

@@ -15,7 +15,7 @@ import {
  *
  * THREE THINGS IT DOES THAT A COLOURED PILL DOES NOT:
  *
- *   • It carries a glyph as well as a tint. Colour alone would leave the
+ *   • It carries a glyph as well as a tint. Color alone would leave the
  *     difference between "verified" and "reported" invisible to anybody who
  *     cannot separate green from amber — and that difference is the whole
  *     content of the badge.

@@ -13,7 +13,6 @@ import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import AppShellFlag from "@/components/AppShellFlag";
 import KosherSearchShell from "@/components/KosherSearchShell";
 import SiteTracker from "@/components/SiteTracker";
-import TravelpayoutsScript from "@/components/TravelpayoutsScript";
 import { googleConfig } from "@/lib/google-signin";
 import { smsConfigured } from "@/lib/sms";
 import { siteOrigin } from "@/lib/seo";
@@ -47,7 +46,7 @@ export const metadata: Metadata = {
     // was the compass rose alone: legible, but the rose is the MAP's mark —
     // the pin on every marker, the key in its legend — and the site does not
     // name itself with it. The fourth and fifth were a redrawing of the logo,
-    // first in the wrong colour and then in the right one. Legible, and still
+    // first in the wrong color and then in the right one. Legible, and still
     // not the mark.
     //
     // What makes the artwork itself work small is not redrawing it but two
@@ -65,7 +64,7 @@ export const metadata: Metadata = {
     // (app/manifest.ts) is drawn on the home screen with no page behind it, and
     // a transparent one there looks broken rather than elegant.
     //
-    // The Apple touch icon MUST stay opaque: iOS does not honour transparency
+    // The Apple touch icon MUST stay opaque: iOS does not honor transparency
     // in it, it composites the image onto black. A transparent logo would
     // become a navy logo on a black square, which is worse than what we have.
     apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
@@ -101,7 +100,12 @@ export default async function RootLayout({
         {/* The "Before you travel" popup came off at the owner's word
             (20 November 2026). */}
         <SiteTracker />
-        <TravelpayoutsScript />
+        {/* The Travelpayouts verification snippet (emrldco.com) came off
+            (WGI Website Tester G-01): its config request was refused by
+            emrldco with a CORS error and "config is not valid" on every
+            page, so it did nothing but load scripts and log errors.
+            The Stay22, Kayak and Travelpayouts
+            widgets do not use it. */}
         <RequiredFields />
         <ServiceWorkerRegister />
         {/* Flags <html data-app-shell> when running inside the installed app so

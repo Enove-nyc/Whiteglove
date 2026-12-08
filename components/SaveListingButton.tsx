@@ -44,7 +44,7 @@ export function SaveListingButton({ place, what = "place" }: { place: SavedPlace
       onClick={press}
       disabled={busy}
       aria-pressed={saved}
-      // The state is in the label as well as the fill, so it is not colour
+      // The state is in the label as well as the fill, so it is not color
       // alone that says whether this is saved.
       aria-label={saved ? `Saved — remove this ${what}` : `Save this ${what}`}
       title={saved ? "Saved" : "Save"}

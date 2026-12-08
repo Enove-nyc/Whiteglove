@@ -101,7 +101,7 @@ export default function Footer({ brand: brandProp, minimal = false, inApp = fals
           <span className="flex flex-col leading-none">
             <span className="font-[family-name:var(--font-display)] text-xl text-[#D5CEC3]">White Glove</span>
             {/* --gold-light, not --gold: on the navy sections that is the text
-                accent, and --gold is a border colour that does not clear 4.5:1
+                accent, and --gold is a border color that does not clear 4.5:1
                 as words. See the note in globals.css. */}
             <span className="mt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--gold-light)]">{isItineraries ? "Itineraries" : "Kosher Travel"}</span>
           </span>

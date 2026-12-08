@@ -186,7 +186,7 @@ export default function PlanningNowManager({
             <li key={chip.id} className="border border-[var(--gold-light)] bg-white p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <p className="text-sm font-bold text-[var(--navy)]">{chip.label}</p>
-                {/* The state in a word — never a colour on its own. */}
+                {/* The state in a word — never a color on its own. */}
                 <p className="text-xs font-bold uppercase tracking-[0.1em] text-stone-500">{state}</p>
               </div>
               <p className="mt-1 break-all text-xs leading-5 text-stone-600">{chip.href}</p>

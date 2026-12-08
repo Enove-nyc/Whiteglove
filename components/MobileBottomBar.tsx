@@ -3,7 +3,7 @@
 import { useBookingLink } from "@/components/BookingLinkProvider";
 import { useOpenTravelAssistant } from "@/components/TravelAssistantPopup";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePublicPathname as usePathname } from "@/lib/use-public-pathname";
 import { Icon, type IconName } from "@/components/icons/Icon";
 import { isCurrent } from "@/lib/navigation";
 import { useOpenSignIn } from "@/components/SignInGate";

@@ -10,7 +10,7 @@ import {
 } from "@/lib/contact-reasons";
 
 /**
- * The short form: a correction, an advertising enquiry, a site fault, or a
+ * The short form: a correction, an advertising inquiry, a site fault, or a
  * question.
  *
  * A fourth reason — asking us to plan a trip — used to be handled by a
@@ -23,7 +23,7 @@ import {
  *
  * WHICH FIELDS APPEAR IS NOT DECIDED HERE. lib/contact-reasons.ts owns that,
  * so a field cannot leak from one errand to another: nobody reporting a wrong
- * address is asked how many children are travelling.
+ * address is asked how many children are traveling.
  */
 
 const inputClass =

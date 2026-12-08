@@ -20,7 +20,7 @@ export default async function UpdatesAdminPage() {
         <PageHeader eyebrow="White Glove admin" title="Current updates" />
         <p className="mt-3 max-w-2xl text-sm leading-6 text-stone-600">
           Short, dated notices on a destination page — a restaurant that moved, a minyan running only over Sukkos, a
-          seasonal programme. Every one needs a date it stops being true, and it disappears on its own when it does.
+          seasonal program. Every one needs a date it stops being true, and it disappears on its own when it does.
         </p>
       </header>
       <CurrentUpdatesManager

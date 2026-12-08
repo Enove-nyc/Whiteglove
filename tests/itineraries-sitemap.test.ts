@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { GUIDE_ONLY_PREFIXES, isGuidePath } from "@/lib/guide-paths";
+import { itinerariesPublicPaths } from "@/lib/itineraries-site-map";
+import { isPublicPage } from "@/lib/public-access";
 import { publicPaths } from "@/lib/site-map";
+import { BRAND_ORIGIN } from "@/lib/site-brand-core";
 
 /**
  * This domain's sitemap must list this domain's pages.
@@ -23,10 +26,18 @@ import { publicPaths } from "@/lib/site-map";
 
 describe("the sitemap offers only what this domain actually serves", () => {
   const SITEMAP = readFileSync("app/sitemap.ts", "utf8");
+  const HELPER = readFileSync("lib/itineraries-site-map.ts", "utf8");
 
-  it("filters the guide out", () => {
-    assert.match(SITEMAP, /isGuidePath/, "the sitemap does not know which paths are the guide's");
-    assert.match(SITEMAP, /\.filter\(\(\{ path \}\) => !isGuidePath\(path\)( && isPublicPage\(path\))?\)/);
+  it("builds this domain's list without loading the guide catalogs", () => {
+    // The CPU fix: the itineraries route must not import lib/site-map.ts or
+    // read the destinations view, because those loads already exceed the
+    // free Worker 10 ms cap. Guide prefixes are read from the light module.
+    assert.match(SITEMAP, /itinerariesPublicPaths/);
+    assert.match(HELPER, /GUIDE_ONLY_PREFIXES/);
+    assert.doesNotMatch(SITEMAP, /^import .* from "@\/lib\/site-map"/m);
+    assert.doesNotMatch(SITEMAP, /^import .*getVacationDestinations/m);
+    assert.doesNotMatch(HELPER, /from "@\/lib\/site-map"/);
+    assert.doesNotMatch(HELPER, /vacation-destinations-view|destinations-detailed|destination-database|cemeteries|tzaddikim|kosher-eateries/);
   });
 
   it("leaves nothing behind that the middleware redirects away", () => {
@@ -46,6 +57,28 @@ describe("the sitemap offers only what this domain actually serves", () => {
     for (const own of ["/", "/plan", "/sample-itinerary", "/pricing", "/about", "/contact"]) {
       assert.ok(offered.has(own), `${own} is this domain's own page and is not in its sitemap`);
     }
+  });
+
+  it("emits exactly the public itineraries URLs, and no others", () => {
+    const expected = publicPaths().filter(({ path }) => !isGuidePath(path) && isPublicPage(path));
+    assert.deepEqual(itinerariesPublicPaths(), expected);
+    assert.equal(itinerariesPublicPaths().length, 21);
+    const offered = new Set(itinerariesPublicPaths().map((entry) => entry.path));
+    for (const own of ["/", "/sample-itinerary", "/sample-itineraries", "/about", "/contact", "/privacy", "/terms", "/android-beta", "/packing", "/find/flights", "/find/hotels"]) {
+      assert.ok(offered.has(own), `${own} is a public page on this domain and is not in its sitemap`);
+    }
+    for (const stray of itinerariesPublicPaths()) {
+      assert.equal(isGuidePath(stray.path), false, stray.path);
+      assert.equal(isPublicPage(stray.path), true, stray.path);
+    }
+  });
+
+  it("is static and cacheable, and does not read the request", () => {
+    assert.match(SITEMAP, /dynamic = "force-static"/);
+    assert.match(SITEMAP, /revalidate = 86_400/);
+    assert.match(SITEMAP, /configuredBrand/);
+    assert.doesNotMatch(SITEMAP, /from "next\/headers"/);
+    assert.doesNotMatch(SITEMAP, /from "@\/lib\/site-brand"/);
   });
 });
 
@@ -104,6 +137,31 @@ describe("the redirect off this domain is permanent", () => {
 
 describe("sitemap modification dates", () => {
   it("omits lastModified until page-specific edit dates are available", () => {
-    assert.doesNotMatch(readFileSync("app/sitemap.ts", "utf8"), /lastModified/);
+    const source = readFileSync("app/sitemap.ts", "utf8");
+    assert.doesNotMatch(source, /lastModified\s*:/);
+    for (const entry of itinerariesPublicPaths()) {
+      assert.equal("lastModified" in entry, false, entry.path);
+    }
+  });
+});
+
+describe("the itineraries sitemap names this domain", () => {
+  it("uses the itineraries origin for every loc", async () => {
+    const previous = process.env.NEXT_PUBLIC_SITE_BRAND;
+    process.env.NEXT_PUBLIC_SITE_BRAND = "itineraries";
+    try {
+      const { default: sitemap } = await import("@/app/sitemap");
+      const entries = await sitemap();
+      const origin = BRAND_ORIGIN.itineraries;
+      assert.equal(entries.length, 21);
+      for (const entry of entries) {
+        assert.equal(entry.url.startsWith(`${origin}/`) || entry.url === `${origin}/`, true, entry.url);
+        assert.equal("lastModified" in entry, false, entry.url);
+      }
+      assert.ok(entries.some((entry) => entry.url === `${origin}/`));
+    } finally {
+      if (previous === undefined) delete process.env.NEXT_PUBLIC_SITE_BRAND;
+      else process.env.NEXT_PUBLIC_SITE_BRAND = previous;
+    }
   });
 });
