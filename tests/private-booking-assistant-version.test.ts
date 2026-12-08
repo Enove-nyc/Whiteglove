@@ -9,10 +9,13 @@ test("assistant component client keys use the shared Duffel API version", async 
   for (const [key, value] of Object.entries({
     DUFFEL_ACCESS_TOKEN: "duffel_test_fixture",
     PRIVATE_BOOKING_SIGNING_SECRET: "test-only-private-booking-signing-key",
-    PRIVATE_BOOKING_PUBLIC: "true",
+    // An opened booking host alone no longer reaches Duffel (#523): use the owner's session.
+    PRIVATE_BOOKING_PASSWORD: "owner-booking-password",
+    PRIVATE_BOOKING_PUBLIC: undefined,
   })) {
     const previous = process.env[key];
-    process.env[key] = value;
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
     t.after(() => {
       if (previous === undefined) delete process.env[key];
       else process.env[key] = previous;
@@ -37,7 +40,12 @@ test("assistant component client keys use the shared Duffel API version", async 
 
   const response = await POST(new NextRequest(`${BOOKING_ORIGIN}/api/private-booking/assistant`, {
     method: "POST",
-    headers: { origin: BOOKING_ORIGIN, host: BOOKING_HOST, "content-type": "application/json" },
+    headers: {
+      origin: BOOKING_ORIGIN,
+      host: BOOKING_HOST,
+      cookie: `${BOOKING_COOKIE}=${await ownerCookie("owner-booking-password")}`,
+      "content-type": "application/json",
+    },
     body: JSON.stringify({ receipt }),
   }));
 
