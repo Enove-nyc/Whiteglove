@@ -9,6 +9,7 @@ import { getPlan } from "@/lib/account-plan-store";
 import { mayServeCompanionClients } from "@/lib/account-limits";
 import { accountCookieName, getCurrentAccountSummary, checkTripFlightStatus, getSharedTraveler, getTripAlerts } from "@/lib/account-store";
 import { noteShareOpened } from "@/lib/share-open-recorder";
+import { grantOf, travelerCodesEnabled, webTravelerForDoor } from "@/lib/traveler-identity";
 import { emptyItinerary, redactForTraveler, travelerUnitKey } from "@/data/itinerary";
 import { buildCompanionFromItinerary } from "@/lib/companion-build";
 import { readBrand } from "@/lib/business-brand-store";
@@ -62,9 +63,17 @@ export default async function TravelerAppPage({ params, searchParams }: { params
   // marketing homepage with no way back in. Send them to /app, which shows a
   // "have a code?" field they can retry from — the same recovery /i uses.
   const { screen } = await searchParams;
-  const viewer = await getCurrentAccountSummary((await cookies()).get(accountCookieName())?.value);
-  const shared = await getSharedTraveler(shareId, viewer?.email);
+  const jar = await cookies();
+  const viewer = await getCurrentAccountSummary(jar.get(accountCookieName())?.value);
+  // With personal codes on, the traveler who entered their code in this
+  // browser holds this door's cookie: full access, no account needed.
+  const codesOn = travelerCodesEnabled();
+  const codeHolder = codesOn ? await webTravelerForDoor(jar, shareId).catch(() => null) : null;
+  const viewerShared = await getSharedTraveler(shareId, viewer?.email);
+  const shared = viewerShared ?? (codeHolder ? await getSharedTraveler(shareId, null, grantOf(codeHolder)) : null);
+  const byCode = !viewerShared && Boolean(shared);
   if (!shared) {
+    if (!viewer && codesOn) redirect(`/t/${encodeURIComponent(shareId)}/who`);
     if (!viewer) redirect(`/login?next=${encodeURIComponent(`/t/${encodeURIComponent(shareId)}/app${screen === "messages" || screen === "alerts" ? `?screen=${screen}` : ""}`)}`);
     return <main className="mx-auto max-w-lg p-6"><ClientCodeMemory path={null} /><h1 className="text-xl font-semibold">Trip invite unavailable</h1><p className="mt-2">This invite may have been revoked or issued to a different account. Ask the person who invited you for access.</p><Link href="/app?enter=1" className="mt-6 flex min-h-12 items-center justify-center rounded-xl bg-[#15204A] font-semibold text-white">Return to trips</Link></main>;
   }
@@ -118,7 +127,7 @@ export default async function TravelerAppPage({ params, searchParams }: { params
   return (
     <main>
       {!organizer && <ClientCodeMemory path={`/t/${shareId}/app`} />}
-      <CompanionApp trip={trip} accountSignedIn={Boolean(viewer)} chat={hasClientFeatures ? chat : undefined} personalWalletKey={organizer ? undefined : shared.walletKey} calendarHref={`/t/${encodeURIComponent(shareId)}/calendar`} travelerGroupCode={shared.internalChatKey ? shareId : undefined} pictures={tripPictureUrls(shared.pictures, shareId)} travelerInvite={shared.privateInvite} familyChatAccess={shared.privateInvite ? "account" : "invite-required"} coOrganizerEditHref={shared.privateInvite&&shared.traveler.participantRole==="co-organizer" ? `/t/${encodeURIComponent(shareId)}/edit`:undefined} detailsHref={assigned ? `/form/${encodeURIComponent(shareId)}`:undefined} familyMemberId={shared.privateInvite && viewer ? familyChatMember(shared.ownerEmail, shared.tripId, viewer.email, organizer ? viewer.name ?? "Trip organizer" : shared.traveler.name).id : undefined} travelerName={organizer ? viewer?.name : shared.traveler.name} tripTimeZone={timeZone} pushPublicKey={process.env.VAPID_PUBLIC_KEY} syncedAt={new Date().toISOString()} initialScreen={screen === "alerts" ? "alerts" : screen === "messages" || organizer ? "messages" : undefined} />
+      <CompanionApp trip={trip} accountSignedIn={Boolean(viewer)} chat={hasClientFeatures ? chat : undefined} personalWalletKey={organizer ? undefined : shared.walletKey} calendarHref={`/t/${encodeURIComponent(shareId)}/calendar`} travelerGroupCode={shared.internalChatKey ? shareId : undefined} pictures={tripPictureUrls(shared.pictures, shareId)} travelerInvite={shared.privateInvite} familyChatAccess={shared.privateInvite ? "account" : "invite-required"} coOrganizerEditHref={shared.privateInvite&&shared.traveler.participantRole==="co-organizer" ? `/t/${encodeURIComponent(shareId)}/edit`:undefined} detailsHref={assigned ? `/form/${encodeURIComponent(shareId)}`:undefined} identityShare={byCode ? shareId : undefined} familyMemberId={byCode && codeHolder ? codeHolder.participantId : shared.privateInvite && viewer ? familyChatMember(shared.ownerEmail, shared.tripId, viewer.email, organizer ? viewer.name ?? "Trip organizer" : shared.traveler.name).id : undefined} travelerName={organizer ? viewer?.name : byCode && codeHolder ? codeHolder.name : shared.traveler.name} tripTimeZone={timeZone} pushPublicKey={process.env.VAPID_PUBLIC_KEY} syncedAt={new Date().toISOString()} initialScreen={screen === "alerts" ? "alerts" : screen === "messages" || organizer ? "messages" : undefined} />
     </main>
   );
 }

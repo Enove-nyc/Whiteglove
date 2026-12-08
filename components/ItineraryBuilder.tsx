@@ -1,5 +1,6 @@
 "use client";
 
+import TripIdentityPanel from "@/components/identity/TripIdentityPanel";
 import TravelerLinkShare from "@/components/companion/TravelerLinkShare";
 import Link from "next/link";
 import { Icon, type IconName } from "@/components/icons/Icon";
@@ -2892,6 +2893,7 @@ function TravelersPanel({
           ))}
         </ul>
       )}
+      {privateInvites && tripId ? <TripIdentityPanel tripId={tripId} /> : null}
 
       <div className="mt-4 flex flex-wrap items-end gap-2">
         <label className="min-w-0 flex-1">
