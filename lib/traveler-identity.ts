@@ -543,6 +543,8 @@ export async function revokeForNative(token: string | null, allDevices: boolean)
 
 /** End every sign-in of one participant on one trip — never another trip or traveler. */
 export async function revokeFamiliesOf(group: string, memberId: string, reason: string): Promise<number> {
+  // Their phones stop hearing about this trip too (push-server-needs.md §6).
+  await import("./fcm-notify").then((m) => m.forgetMemberTokens(group, memberId)).catch(() => undefined);
   const families = await rcmd<string[]>(["SMEMBERS", IK.famsOf(group, memberId)]);
   if (!families.length) return 0;
   const results = await rpipe(families.map((f) => ["EVAL", "if redis.call('EXISTS',KEYS[1])==1 and not redis.call('HGET',KEYS[1],'revoked') then redis.call('HSET',KEYS[1],'revoked',ARGV[1]) return 1 end return 0", 1, IK.fam(f), `${reason}:${Date.now()}`]));
