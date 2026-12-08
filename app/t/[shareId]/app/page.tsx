@@ -58,7 +58,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function TravelerAppPage({ params, searchParams }: { params: Promise<{ shareId: string }>; searchParams: Promise<{ screen?: string }> }) {
   const { shareId } = await params;
-  // A dead or downgraded traveller link (revoked, dates removed, or the trip lost its days) must not dump the family on the
+  // A dead or downgraded traveler link (revoked, dates removed, or the trip lost its days) must not dump the family on the
   // marketing homepage with no way back in. Send them to /app, which shows a
   // "have a code?" field they can retry from — the same recovery /i uses.
   const { screen } = await searchParams;
@@ -70,7 +70,7 @@ export default async function TravelerAppPage({ params, searchParams }: { params
   }
   const organizer = shared.privateInvite && viewer?.email === shared.ownerEmail;
 
-  // A traveller's own door is its own link with its own status, so it is this
+  // A traveler's own door is its own link with its own status, so it is this
   // token that is recorded, not the trip-wide one.
   await noteShareOpened(shareId, shared.ownerEmail);
 
