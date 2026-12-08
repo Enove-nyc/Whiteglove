@@ -14,6 +14,7 @@
 // Built by `opennextjs-cloudflare build` before Wrangler bundles this file.
 import openNextWorker from "./.open-next/worker.js";
 import { EDGE_CACHE_REFRESH_HEADER, edgeCacheDebugHeaders, edgeCacheDecision, edgeCacheFreshness, edgeCacheable, mustForcePrivate, parseEdgeCacheStoredAt, storedEdgeResponse, visitorEdgeHeaders, wantsEdgeDebugHeaders } from "./lib/edge-page-cache";
+import { keepNothingInSharedCaches } from "./lib/static-variants";
 export { AccountPasswordDerivation } from "./lib/account-password-derivation";
 
 type Env = {
@@ -25,6 +26,11 @@ type Env = {
 
 type ScheduledContext = { waitUntil(promise: Promise<unknown>): void };
 type EdgeCache = { match(key: string): Promise<Response | undefined>; put(key: string, response: Response): Promise<void> };
+
+/** The app's answer; a prerendered public page goes out as private, as it did before (lib/static-variants.ts). */
+async function appFetch(request: Request, env: Env, ctx: ScheduledContext): Promise<Response> {
+  return keepNothingInSharedCaches(request, await openNextWorker.fetch(request, env, ctx));
+}
 
 /**
  * Ask the app for a new copy on a separate invocation, so the visitor who
@@ -76,7 +82,7 @@ const worker = {
     const key = decision.key;
     const cache = key ? (globalThis as unknown as { caches?: { default?: EdgeCache } }).caches?.default : undefined;
     if (!key || !cache) {
-      const response: Response = await openNextWorker.fetch(request, env, ctx);
+      const response: Response = await appFetch(request, env, ctx);
       const reason = key ? "no-cache-api" : decision.reason;
       return annotate(request, response, edgeCacheDebugHeaders("bypass", reason, decision.eligible));
     }
@@ -104,7 +110,7 @@ const worker = {
       /* a cache that cannot be read is simply a miss */
       missReason = "cache-error";
     }
-    const response: Response = await openNextWorker.fetch(request, env, ctx);
+    const response: Response = await appFetch(request, env, ctx);
     if (edgeCacheable(response)) {
       ctx.waitUntil(cache.put(key, storedEdgeResponse(response, Date.now())).catch(() => undefined));
       return annotate(request, response, edgeCacheDebugHeaders("miss", missReason));
