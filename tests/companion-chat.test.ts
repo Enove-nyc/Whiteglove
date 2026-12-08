@@ -114,14 +114,14 @@ describe("sending a picture, video or voice note is fenced", () => {
 
   it("is rate limited before it stores anything, with its own counter per kind", () => {
     assert.match(mediaBranch, /rateLimit\(`companion-\$\{media\.kind\}:/);
-    assert.ok(mediaBranch.indexOf("rateLimit") < mediaBranch.indexOf("putMedia"), "the limit must be counted before the write");
+    assert.ok(mediaBranch.indexOf("rateLimit") < mediaBranch.indexOf("putChatMedia"), "the limit must be counted before the write");
   });
 
   it("checks the type and the size before it stores anything", () => {
     assert.match(mediaBranch, /mediaKindFor\(contentType\)/);
     assert.match(mediaBranch, /media\.available\(\)/);
-    assert.ok(mediaBranch.indexOf("mediaKindFor") < mediaBranch.indexOf("putMedia"));
-    assert.ok(mediaBranch.indexOf("media.limit") < mediaBranch.indexOf("putMedia"));
+    assert.ok(mediaBranch.indexOf("mediaKindFor") < mediaBranch.indexOf("putChatMedia"));
+    assert.ok(mediaBranch.indexOf("media.limit") < mediaBranch.indexOf("putChatMedia"));
   });
 
   it("only accepts photograph, clip and voice-note types, not every media type the store takes", () => {
@@ -134,7 +134,9 @@ describe("sending a picture, video or voice note is fenced", () => {
 
   it("gives video and audio their own ceiling — the disk-only limits, not the image one", () => {
     assert.match(ROUTE, /video.*limit: MAX_CHAT_VIDEO_BYTES.*available: videoUploadsAvailable/);
-    assert.match(ROUTE, /audio.*limit: MAX_CHAT_AUDIO_BYTES.*available: audioUploadsAvailable/);
+    // On the disk a voice note keeps the 8 MB ceiling; on R2 (no disk) it is the
+    // trip chat's 2 MB, because this route still decodes base64.
+    assert.match(ROUTE, /audio.*limit: diskMediaActive\(\) \? MAX_CHAT_AUDIO_BYTES : TRIP_CHAT_AUDIO_BYTES.*available: audioUploadsAvailable/);
   });
 
   it("validates a shared location's coordinates", () => {

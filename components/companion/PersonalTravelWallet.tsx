@@ -5,8 +5,9 @@ import TravelDocumentPreview, { preparePdfViewer } from "@/components/companion/
 import { listPersonalDocuments, personalWalletScope, removePersonalDocument, savePersonalDocument, type PersonalTravelDocument } from "@/lib/personal-travel-wallet";
 
 type AccountWallet = { available?: boolean; signedIn?: boolean; files?: Array<{ id: string; name: string; kind: string; type: string; savedAt: string }> };
-async function uploadToAccount(document: PersonalTravelDocument): Promise<void> {
+async function uploadToAccount(document: PersonalTravelDocument, share?: string): Promise<void> {
   const response = await fetch("/api/account/wallet", { method: "POST", body: document.blob, headers: {
+    ...(share ? { "x-wallet-share": share } : {}),
     "Content-Type": document.blob.type || "application/octet-stream", "x-wallet-scope": document.scope, "x-wallet-id": document.id,
     "x-wallet-name": encodeURIComponent(document.name), "x-wallet-kind": encodeURIComponent(document.kind), "x-wallet-saved-at": document.savedAt,
   } });
@@ -18,13 +19,14 @@ async function uploadToAccount(document: PersonalTravelDocument): Promise<void> 
  * in go up once; a file that was on the account and has gone was removed on
  * another device, so it goes here too.
  */
-async function syncWithAccount(scope: string, local: PersonalTravelDocument[], files: NonNullable<AccountWallet["files"]>): Promise<PersonalTravelDocument[]> {
+async function syncWithAccount(scope: string, local: PersonalTravelDocument[], files: NonNullable<AccountWallet["files"]>, share?: string): Promise<PersonalTravelDocument[]> {
+  const via = share ? `&share=${encodeURIComponent(share)}` : "";
   const onAccount = new Set(files.map((file) => file.id));
   const rows: PersonalTravelDocument[] = [];
   for (const document of local) {
     if (document.synced && !onAccount.has(document.id)) { await removePersonalDocument(document.id).catch(() => {}); continue; }
     if (!document.synced) {
-      try { await uploadToAccount(document); document.synced = true; await savePersonalDocument(document); } catch { /* stays on this device */ }
+      try { await uploadToAccount(document, share); document.synced = true; await savePersonalDocument(document); } catch { /* stays on this device */ }
     }
     rows.push(document);
   }
@@ -32,7 +34,7 @@ async function syncWithAccount(scope: string, local: PersonalTravelDocument[], f
   for (const file of files) {
     if (here.has(file.id)) continue;
     try {
-      const response = await fetch(`/api/account/wallet?scope=${scope}&id=${file.id}`, { cache: "no-store" });
+      const response = await fetch(`/api/account/wallet?scope=${scope}&id=${file.id}${via}`, { cache: "no-store" });
       if (!response.ok) continue;
       const blob = new Blob([await response.arrayBuffer()], { type: file.type });
       const document: PersonalTravelDocument = { id: file.id, scope, name: file.name, kind: file.kind, savedAt: file.savedAt, blob, synced: true };
@@ -45,7 +47,9 @@ async function syncWithAccount(scope: string, local: PersonalTravelDocument[], f
 
 /** Private files: on this device, and on the traveler's own account when they
  *  are logged in. They never become attachments on the shared trip. */
-export default function PersonalTravelWallet({ tripKey }: { tripKey: string }) {
+/** `share`: this traveler's door, when they came in with a personal code — their files then follow the code. */
+export default function PersonalTravelWallet({ tripKey, share }: { tripKey: string; share?: string }) {
+  const via = share ? `&share=${encodeURIComponent(share)}` : "";
   const inputId = useId();
   const [scope, setScope] = useState("");
   const [ready, setReady] = useState(false);
@@ -71,18 +75,18 @@ export default function PersonalTravelWallet({ tripKey }: { tripKey: string }) {
       if (sample) return;
       setSyncing(true);
       try {
-        const response = await fetch(`/api/account/wallet?scope=${key}`, { cache: "no-store" });
+        const response = await fetch(`/api/account/wallet?scope=${key}${via}`, { cache: "no-store" });
         const account = await response.json() as AccountWallet;
         if (!active || !response.ok || !account.available) return;
         if (!account.signedIn) { setMode("signed-out"); return; }
         setMode("account");
-        const synced = await syncWithAccount(key, rows, account.files ?? []);
+        const synced = await syncWithAccount(key, rows, account.files ?? [], share);
         if (active) setDocuments(synced);
       } catch { /* the device copy still works */ }
       finally { if (active) setSyncing(false); }
     }).catch(() => { if (active) { setReady(true); setSyncing(false); setError("This device’s wallet could not be opened. Try again with device storage enabled."); } });
     return () => { active = false; };
-  }, [tripKey, sample, reload]);
+  }, [tripKey, sample, reload, via, share]);
   useEffect(() => {
     const reconnect = () => { if (!busy && !syncing) setReload((value) => value + 1); };
     window.addEventListener("online", reconnect);
@@ -96,7 +100,7 @@ export default function PersonalTravelWallet({ tripKey }: { tripKey: string }) {
       await savePersonalDocument(document);
       setDocuments((rows) => [document, ...rows]);
       if (mode === "account") {
-        try { await uploadToAccount(document); document.synced = true; await savePersonalDocument(document); setDocuments((rows) => rows.map((row) => row.id === document.id ? { ...document } : row)); }
+        try { await uploadToAccount(document, share); document.synced = true; await savePersonalDocument(document); setDocuments((rows) => rows.map((row) => row.id === document.id ? { ...document } : row)); }
         catch (problem) { setNotice(`Saved on this device. ${problem instanceof Error ? problem.message : "It was not saved to your account."}`); return; }
       }
       if (file.type === "application/pdf") {
@@ -111,7 +115,7 @@ export default function PersonalTravelWallet({ tripKey }: { tripKey: string }) {
     setBusy(true); setError("");
     try {
       if (mode === "account") {
-        const response = await fetch(`/api/account/wallet?scope=${scope}&id=${id}`, { method: "DELETE" });
+        const response = await fetch(`/api/account/wallet?scope=${scope}&id=${id}${via}`, { method: "DELETE" });
         if (!response.ok) throw new Error("account");
       }
       await removePersonalDocument(id); setDocuments((rows) => rows.filter((row) => row.id !== id)); setRemoveId(null); }

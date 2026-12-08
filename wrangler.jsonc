@@ -15,8 +15,30 @@
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "keep_vars": true,
-  // Preview builds exercise the app without production storage or secrets.
-  "previews": {},
+
+  // PREVIEWS ONLY (preview/signin-2.0.3, app 2.0.3's server side). Previews
+  // inherit none of production's bindings or vars, so everything a preview
+  // needs is here, and nothing here reaches production:
+  //  - personal codes and Bearer sign-in (#525) switched on;
+  //  - chat photos and voice notes in a preview-only R2 bucket, never the
+  //    production media bucket;
+  //  - the password-derivation Durable Object sign-in needs.
+  // Secrets are preview secrets (wrangler preview secret put --name <preview>),
+  // never in this file: UPSTASH_REDIS_REST_URL/_TOKEN (the separate free
+  // preview Upstash), WGI_IDENTITY_SECRET, WHITE_GLOVE_SESSION_SECRET and
+  // FCM_SERVICE_ACCOUNT_JSON (Firebase Admin, push). No Stripe keys.
+  "previews": {
+    "vars": {
+      "WGI_TRAVELER_CODES": "1",
+      "MEDIA_STORE": "r2"
+    },
+    "r2_buckets": [
+      { "binding": "MEDIA", "bucket_name": "whiteglove-media-preview" }
+    ],
+    "durable_objects": {
+      "bindings": [{ "name": "ACCOUNT_PASSWORD_DERIVATION", "class_name": "AccountPasswordDerivation" }]
+    }
+  },
   // Files in .open-next/assets (/_next/static, the icons, photos, llms.txt and
   // the rest of public/) are answered by Cloudflare straight from the assets
   // store: the Worker does not run and spends no CPU on them (free plan, 10 ms).
@@ -29,7 +51,8 @@
     "run_worker_first": false
   },
   "vars": {
-    "MEDIA_STORE": "r2"
+    "MEDIA_STORE": "r2",
+    "WGI_TRAVELER_CODES": "1"
   },
   // Which deploy is running. The page cache in cloudflare-worker.ts keys on it,
   // so a new release never serves a page built by the old one.

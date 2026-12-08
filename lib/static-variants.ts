@@ -57,7 +57,9 @@ export function staticVariantFor(request: RequestLike): string | null {
   for (const [key, value] of url.searchParams) if (!allowed.includes(key) || (key === "enter" && value !== "1")) return null;
   const cookie = request.headers.get("cookie") ?? "";
   if (/(^|;\s*)white_glove_/.test(cookie)) return null;
-  if (path === "/app") return /(^|;\s*)wg-app-path=/.test(cookie) ? null : `${STATIC_VARIANT_PREFIX}/app`;
+  // With personal codes on (WGI_TRAVELER_CODES=1, previews only so far) the code box
+  // takes a personal code too, which the prerendered twin cannot know at build time.
+  if (path === "/app") return /(^|;\s*)wg-app-path=/.test(cookie) || process.env.WGI_TRAVELER_CODES === "1" ? null : `${STATIC_VARIANT_PREFIX}/app`;
   if (path === "/") return STATIC_VARIANT_PREFIX;
   if (PLAIN_PATHS.has(path)) return `${STATIC_VARIANT_PREFIX}${path}`;
   const find = /^\/find\/([a-z-]+)$/.exec(path);

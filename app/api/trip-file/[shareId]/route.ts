@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { accountCookieName, getCurrentAccountSummary, readSessionEmail, getSharedTraveler, getSharedItineraryByShareId } from "@/lib/account-store";
 import { sharedAttachmentIds, sharedTripPictures } from "@/lib/attachments";
 import { rateLimit, requesterKey, tooManyMessage } from "@/lib/rate-limit";
+import { requestTraveler, travelerCodesEnabled } from "@/lib/traveler-identity";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   const wholeTrip = await getSharedItineraryByShareId(shareId, readSessionEmail((await cookies()).get(accountCookieName())?.value));
   const viewer = wholeTrip ? null : await getCurrentAccountSummary((await cookies()).get(accountCookieName())?.value);
-  const invite = viewer ? await getSharedTraveler(shareId, viewer.email) : null;
+  let invite = viewer ? await getSharedTraveler(shareId, viewer.email) : null;
+  // A personal-code holder (door cookie) or the app (bearer token) opens their own door's files.
+  if (!wholeTrip && !invite?.privateInvite && travelerCodesEnabled()) {
+    const { grant, failure } = await requestTraveler(request, shareId).catch(() => ({ grant: null, failure: undefined }));
+    if (failure) return NextResponse.json({ error: failure.message }, { status: failure.status, headers: { "cache-control": "private, no-store" } });
+    if (grant) invite = (await getSharedTraveler(shareId, undefined, grant)) ?? invite;
+  }
   const shared = wholeTrip ?? invite;
   if (!shared) return NextResponse.json({ error: "Not found." }, { status: 404 });
 

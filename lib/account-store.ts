@@ -1513,7 +1513,29 @@ export async function saveAccountItinerary(email: string, itinerary: Itinerary, 
     if (change) withPlan.alerts = coalesceItineraryChange(t.alerts ?? [], change, now, tripAlertId);
     return withPlan;
   });
-  return Boolean(await writeTrips(normalized, next, activeId));
+  const saved = Boolean(await writeTrips(normalized, next, activeId));
+  if (saved && change && target?.shareId) await queueTripUpdatePush(normalized, targetId, target.shareId, stamped.title?.trim() || target.name, change);
+  return saved;
+}
+
+/**
+ * The Android app's "trip updated" push (push-server-needs.md §3.2) — only
+ * when FCM is configured, after the response where there is one, at most one
+ * per trip per 5 minutes (lib/fcm-notify.ts). Only the organizer's own edits
+ * reach here; a traveler's own action never does. Never fails the save.
+ */
+async function queueTripUpdatePush(owner: string, tripId: string, shareId: string, tripName: string | undefined, change: ItineraryChange): Promise<void> {
+  if (!process.env.FCM_SERVICE_ACCOUNT_JSON) return;
+  const run = async () => {
+    const [{ tripGroup }, { notifyTripUpdatePush }] = await Promise.all([import("@/lib/traveler-identity"), import("@/lib/fcm-notify")]);
+    await notifyTripUpdatePush({ group: await tripGroup(owner, tripId), shareId, title: tripName || "Your trip", summary: change.note || change.title });
+  };
+  try {
+    const { after } = await import("next/server");
+    after(() => run().catch(() => undefined));
+  } catch {
+    await run().catch(() => undefined);
+  }
 }
 
 const SUPPORT_TRIP_SECONDS = 3600;
@@ -2547,6 +2569,14 @@ export async function changeTravelerShare(email: string, tripId: string, travele
 }
 
 /**
+ * A traveler identity proven by a personal code (lib/traveler-identity.ts):
+ * the owner, trip and traveler the code was issued for. Passing one to
+ * getSharedTraveler is the code-holder's equivalent of signing in with the
+ * invited email — the same traveler, the same full access.
+ */
+export type TravelerGrant = { ownerEmail: string; tripId: string; travelerId: string };
+
+/**
  * Who a traveler-scoped link belongs to, and everything its own app page
  * needs: the trip's itinerary (attachments stripped — see
  * getSharedItineraryByShareId, the same rule applies to every client link,
@@ -2562,38 +2592,128 @@ export async function changeTravelerShare(email: string, tripId: string, travele
  * their own unredacted trip. Use resolveCompanionShare, not this field
  * directly, for anything chat-related.
  */
-export async function getSharedTraveler(shareId: string, viewerEmail?: string | null) {
-  const rec = await readJson<{ ownerEmail: string; tripId: string; travelerId: string; invitedEmail?: string }>(travelerShareKey(shareId));
+export async function getSharedTraveler(shareId: string, viewerEmail?: string | null, grant?: TravelerGrant | null) {
+  const rec = await readJson<{ ownerEmail: string; tripId: string; travelerId: string; invitedEmail?: string; personal?: boolean }>(travelerShareKey(shareId));
   if (!rec) return null;
   const viewer = normalizeId(viewerEmail ?? "");
-  if (!viewer || (rec.invitedEmail && viewer !== rec.ownerEmail && viewer !== rec.invitedEmail)) return null;
+  const granted = Boolean(grant && grant.ownerEmail === rec.ownerEmail && grant.tripId === rec.tripId && grant.travelerId === rec.travelerId);
+  if (!granted && (!viewer || (rec.invitedEmail && viewer !== rec.ownerEmail && viewer !== rec.invitedEmail))) return null;
   const [data, record] = await Promise.all([getAccountData(rec.ownerEmail), getAccountRecord(rec.ownerEmail)]);
   const trip = withTrips(data).trips.find((t) => t.id === rec.tripId);
   const traveler = trip?.itinerary.travelers?.find((p) => p.id === rec.travelerId);
   if (!trip || !traveler || trip.travelerShares?.[traveler.id] !== shareId) return null;
-  if (rec.invitedEmail && normalizeId(traveler.email ?? "") !== rec.invitedEmail) return null;
+  if (!granted && rec.invitedEmail && normalizeId(traveler.email ?? "") !== rec.invitedEmail) return null;
   // Older traveler-specific links are not public credentials. A traveler with
   // a saved email can still view the legacy itinerary, but needs a personal
   // invitation to chat. A link with no email belongs only to the organizer.
-  if (!rec.invitedEmail && viewer !== rec.ownerEmail && viewer !== normalizeId(traveler.email ?? "")) return null;
+  if (!granted && !rec.invitedEmail && viewer !== rec.ownerEmail && viewer !== normalizeId(traveler.email ?? "")) return null;
+  // A personal invitation, a personal-code record, or a proven personal code
+  // all mean the same thing: this traveler's own published view, own thread.
+  const personal = Boolean(rec.invitedEmail || rec.personal || granted);
   return {
     ownerEmail: rec.ownerEmail,
     tripId: rec.tripId,
     traveler,
     walletKey: `traveler:${trip.travelerWalletKeys?.[traveler.id] ?? shareId}`,
-    itinerary: rec.invitedEmail
+    itinerary: personal
       ? travelerAttachments(trip.travelerPublication?.itinerary ?? trip.itinerary, traveler.id)
       : withoutAttachments(trip.itinerary),
-    pictures: sharedTripPictures(redactForTraveler(rec.invitedEmail ? trip.travelerPublication?.itinerary ?? trip.itinerary : trip.itinerary, traveler.id, { individual: true })),
+    pictures: sharedTripPictures(redactForTraveler(personal ? trip.travelerPublication?.itinerary ?? trip.itinerary : trip.itinerary, traveler.id, { individual: true })),
     currentItinerary: trip.itinerary,
     publishedAt: trip.travelerPublication?.updatedAt,
     alerts: trip.travelerPublication?.alerts ?? [],
-    internalChatKey: rec.invitedEmail ? shareId : trip.shareId,
-    privateInvite: Boolean(rec.invitedEmail),
+    internalChatKey: personal ? shareId : trip.shareId,
+    privateInvite: personal,
+    viaCode: granted && !(viewer && (viewer === rec.ownerEmail || viewer === rec.invitedEmail)),
     hasDetailsRequest: Object.values(trip.formTemplate?.collection?.assignments ?? {}).includes(traveler.id),
     ownerName: record?.name,
     advisor: trip.advisor?.trim() ?? "",
   };
+}
+
+/**
+ * What any trip token points at — a trip-wide share (client or "self") or one
+ * traveler's own door. Used by the traveler-identity layer to tie a personal
+ * code or a bearer token to the trip a request names. Never returns the
+ * whole-trip token for a traveler door.
+ */
+export async function resolveTripShare(shareId: string): Promise<{ ownerEmail: string; tripId: string; travelerId?: string } | null> {
+  if (!/^[A-Za-z0-9_-]{6,128}$/.test(shareId)) return null;
+  const owner = await getShareOwnerEmail(shareId);
+  if (owner) {
+    const trip = withTrips(await getAccountData(owner)).trips.find((t) => t.shareId === shareId);
+    return trip ? { ownerEmail: normalizeId(owner), tripId: trip.id } : null;
+  }
+  const rec = await readJson<{ ownerEmail: string; tripId: string; travelerId: string }>(travelerShareKey(shareId));
+  if (!rec) return null;
+  const trip = withTrips(await getAccountData(rec.ownerEmail)).trips.find((t) => t.id === rec.tripId);
+  if (!trip || trip.travelerShares?.[rec.travelerId] !== shareId) return null;
+  return { ownerEmail: normalizeId(rec.ownerEmail), tripId: rec.tripId, travelerId: rec.travelerId };
+}
+
+/** One trip of one owner, read for the identity layer (roster, names). */
+export async function getTripForIdentity(ownerEmail: string, tripId: string): Promise<SavedTrip | null> {
+  return withTrips(await getAccountData(ownerEmail)).trips.find((t) => t.id === tripId) ?? null;
+}
+
+/**
+ * The traveler's own door for a personal-code holder: their existing
+ * traveler token when they have one (private invite or legacy link), or a new
+ * personal-code record. Written in one compare-and-set with the trip.
+ */
+export async function ensurePersonalTravelerShare(ownerEmail: string, tripId: string, travelerId: string): Promise<string | null> {
+  if (!hasAccountStorage()) return null;
+  const owner = normalizeId(ownerEmail);
+  const key = dataKey(owner);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const raw = (await redis<string>(`get/${encodeURIComponent(key)}`))?.result;
+    if (!raw) return null;
+    const data = JSON.parse(raw) as AccountData;
+    const { trips, activeId } = withTrips(data);
+    const trip = trips.find((t) => t.id === tripId);
+    if (!trip?.itinerary.travelers?.some((p) => p.id === travelerId)) return null;
+    const existing = trip.travelerShares?.[travelerId];
+    if (existing && await readJson(travelerShareKey(existing))) return existing;
+    const token = shareToken();
+    const now = new Date().toISOString();
+    const updated: SavedTrip = {
+      ...trip,
+      travelerShares: { ...trip.travelerShares, [travelerId]: token },
+      itinerary: { ...trip.itinerary, travelers: (trip.itinerary.travelers ?? []).map((p) => p.id === travelerId ? { ...p, hasOwnAccess: true } : p) },
+      updatedAt: now,
+    };
+    const next = accountWithTrips(data, trips.map((t) => t.id === tripId ? updated : t), activeId);
+    const result = await redis<number>([
+      "EVAL", "if redis.call('GET',KEYS[1]) ~= ARGV[1] then return 0 end redis.call('SET',KEYS[1],ARGV[2]); redis.call('SET',KEYS[2],ARGV[3]); return 1",
+      2, key, travelerShareKey(token), raw, JSON.stringify(next), JSON.stringify({ ownerEmail: owner, tripId, travelerId, personal: true, createdAt: now }),
+    ]);
+    if (!result) return null;
+    if (result.result === 1) return token;
+  }
+  return null;
+}
+
+/** Rename one traveler on the trip itself — the one place a name lives. */
+export async function renameTripTraveler(ownerEmail: string, tripId: string, travelerId: string, name: string): Promise<boolean> {
+  if (!hasAccountStorage()) return false;
+  const clean = name.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+  if (!clean) return false;
+  const owner = normalizeId(ownerEmail);
+  const key = dataKey(owner);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const raw = (await redis<string>(`get/${encodeURIComponent(key)}`))?.result;
+    if (!raw) return false;
+    const data = JSON.parse(raw) as AccountData;
+    const { trips, activeId } = withTrips(data);
+    const trip = trips.find((t) => t.id === tripId);
+    if (!trip?.itinerary.travelers?.some((p) => p.id === travelerId)) return false;
+    const updated: SavedTrip = { ...trip, itinerary: { ...trip.itinerary, travelers: trip.itinerary.travelers.map((p) => p.id === travelerId ? { ...p, name: clean } : p) }, updatedAt: new Date().toISOString() };
+    const next = accountWithTrips(data, trips.map((t) => t.id === tripId ? updated : t), activeId);
+    const result = await redis<number>(["EVAL", "if redis.call('GET',KEYS[1]) ~= ARGV[1] then return 0 end redis.call('SET',KEYS[1],ARGV[2]); return 1", 1, key, raw, JSON.stringify(next)]);
+    if (!result) return false;
+    if (result.result === 1) return true;
+  }
+  return false;
 }
 
 /**
@@ -2641,6 +2761,24 @@ async function rememberTravelerInvite(email: string, shareId: string): Promise<b
     1, travelerInviteInboxKey(email), shareId,
   ]);
   return result?.result === 1;
+}
+
+/**
+ * Every trip whose group chat this account could have written in: the trips
+ * it planned, and the trips it was personally invited to by email. For
+ * POST /api/account/delete-data, which removes the account's messages there.
+ */
+export async function accountChatTrips(email: string, max = 100): Promise<{ ownerEmail: string; tripId: string }[]> {
+  const normalized = normalizeId(email);
+  const out = new Map<string, { ownerEmail: string; tripId: string }>();
+  const { trips } = withTrips(await getAccountData(normalized));
+  for (const trip of trips) out.set(`${normalized}\n${trip.id}`, { ownerEmail: normalized, tripId: trip.id });
+  const tokens = await readJson<string[]>(travelerInviteInboxKey(normalized)) ?? [];
+  for (const token of tokens.slice(0, max)) {
+    const record = await readJson<{ ownerEmail?: string; tripId?: string }>(travelerShareKey(token)).catch(() => null);
+    if (record?.ownerEmail && record.tripId) out.set(`${record.ownerEmail}\n${record.tripId}`, { ownerEmail: record.ownerEmail, tripId: record.tripId });
+  }
+  return [...out.values()].slice(0, max);
 }
 
 export async function listTravelerInvites(email: string, page = 0): Promise<{ invites: { shareId: string; title: string }[]; hasMore: boolean }> {
@@ -2765,6 +2903,7 @@ export async function publishTravelerItinerary(email: string, tripId: string): P
   const saved = await writeTrips(owner, trips.map((item) => item.id === tripId ? updated : item), activeId);
   if (!saved) return false;
   const reminderQueued = await queueTravelerReminder(owner, tripId, trip.itinerary);
+  if (change && trip.shareId) await queueTripUpdatePush(owner, tripId, trip.shareId, trip.name, change);
   if (change) {
     await Promise.allSettled(Object.values(trip.travelerShares ?? {}).map(async (token) => {
       const subscriptions = await readInvitePushSubscriptions(token, owner);
@@ -3110,10 +3249,12 @@ export async function getTravelerDetailsProgress(owner:string,tripId:string){
   if(!trip)return null;
   return {template:trip.formTemplate?.collection ? trip.formTemplate:null,progress:detailsProgress(participantsOf(trip.itinerary),trip.formResponses??[]),legacyForm:Boolean(trip.formTemplate && !trip.formTemplate.collection && trip.formTemplate.fields.length)};
 }
-export async function getAssignedTravelerDetails(code:string,email:string){
-  const invite=await getSharedTraveler(code,email);
-  const owned=await getOwnedTripChatAccess(code,email);
-  if(!owned && (!invite?.privateInvite || normalizeId(invite.traveler.email??"")!==normalizeId(email))) return null;
+export async function getAssignedTravelerDetails(code:string,email:string,grant?:TravelerGrant|null){
+  const invite=await getSharedTraveler(code,email,grant);
+  const owned=email?await getOwnedTripChatAccess(code,email):null;
+  // A proven personal code is the traveler, exactly like their invited email.
+  const byCode=Boolean(grant&&invite&&grant.travelerId===invite.traveler.id);
+  if(!owned && (!invite?.privateInvite || (!byCode && normalizeId(invite.traveler.email??"")!==normalizeId(email)))) return null;
   const access=owned??invite!;
   const data=await getAccountData(access.ownerEmail);const trip=withTrips(data).trips.find(t=>t.id===access.tripId);
   const template=trip?.formTemplate;
@@ -3126,10 +3267,10 @@ export async function getAssignedTravelerDetails(code:string,email:string){
   if(!people.length)return null;
   const drafts:Record<string,Record<string,string>>={};
   for(const p of people){const row=(trip.formResponses??[]).find(r=>r.travelerId===p.id&&r.respondentId===representative);if(row?.sealedAnswers) drafts[p.id]=openDetails(row.sealedAnswers,`${access.ownerEmail}:${trip.id}:${p.id}`);}
-  return {template:{fields:template.fields,note:template.note,updatedAt:template.updatedAt},tripName:trip.name,people:people.map(p=>({id:p.id,name:p.name})),progress:detailsProgress(people,trip.formResponses??[]),drafts,representative,ownerEmail:access.ownerEmail,tripId:trip.id};
+  return {template:{fields:template.fields,note:template.note,updatedAt:template.updatedAt},tripName:trip.name,people:people.map(p=>({id:p.id,name:p.name})),progress:detailsProgress(people,trip.formResponses??[]),drafts,representative,ownerEmail:access.ownerEmail,tripId:trip.id,byCode:!owned&&byCode};
 }
-export async function saveAssignedTravelerDetails(code:string,email:string,answers:Record<string,Record<string,string>>,complete:boolean){
-  const assigned=await getAssignedTravelerDetails(code,email);
+export async function saveAssignedTravelerDetails(code:string,email:string,answers:Record<string,Record<string,string>>,complete:boolean,grant?:TravelerGrant|null){
+  const assigned=await getAssignedTravelerDetails(code,email,grant);
   if(!assigned)return false;
   const key=dataKey(assigned.ownerEmail);
   for(let attempt=0;attempt<4;attempt++){
@@ -3138,7 +3279,7 @@ export async function saveAssignedTravelerDetails(code:string,email:string,answe
     const data=JSON.parse(raw) as AccountData;const {trips,activeId}=withTrips(data);
     const trip=trips.find(t=>t.id===assigned.tripId);
     if(!trip?.formTemplate?.collection || trip.formTemplate.updatedAt!==assigned.template.updatedAt)return false;
-    const respondent=participantsOf(trip.itinerary).find(p=>p.id===assigned.representative&&normalizeId(p.email??"")===normalizeId(email));
+    const respondent=participantsOf(trip.itinerary).find(p=>p.id===assigned.representative&&(assigned.byCode||normalizeId(p.email??"")===normalizeId(email)));
     if(!respondent)return false;
     if(assigned.people.some(p=>!travelersOf(trip.itinerary).some(t=>t.id===p.id&&(t.id===respondent.id||travelerUnitKey(t)===travelerUnitKey(respondent)))||trip.formTemplate!.collection!.assignments[p.id]!==assigned.representative))return false;
     if(trip.shareId!==code && trip.travelerShares?.[assigned.representative]!==code)return false;

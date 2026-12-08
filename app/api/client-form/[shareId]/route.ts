@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSharedForm, submitFormResponse, getAssignedTravelerDetails, saveAssignedTravelerDetails, readSessionEmail, accountCookieName } from "@/lib/account-store";
+import { getSharedForm, submitFormResponse, getAssignedTravelerDetails, saveAssignedTravelerDetails, readSessionEmail, accountCookieName, type TravelerGrant } from "@/lib/account-store";
+import { requestTraveler, travelerCodesEnabled } from "@/lib/traveler-identity";
 import { rateLimit } from "@/lib/rate-limit";
 import { sameOrigin } from "@/lib/secure-access";
 
@@ -31,9 +32,17 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const body = (await request.json().catch(() => null)) as { respondentName?: string; answers?: Record<string, string>; assignedAnswers?:Record<string,Record<string,string>>; complete?:boolean } | null;
   if(body?.assignedAnswers){
-    const email=readSessionEmail(request.cookies.get(accountCookieName())?.value);
-    if(!email || !await getAssignedTravelerDetails(shareId,email))return NextResponse.json({error:"Sign in with your own invitation"},{status:404});
-    try {const ok=await saveAssignedTravelerDetails(shareId,email,body.assignedAnswers,body.complete===true);return NextResponse.json(ok?{ok:true}:{error:"Check required details and retry"},{status:ok?200:400});} catch{return NextResponse.json({error:"Private details could not be saved. Try again."},{status:503});}
+    const bearer=request.headers.get("authorization");
+    const email=bearer?null:readSessionEmail(request.cookies.get(accountCookieName())?.value);
+    // A personal-code holder (door cookie) or the app (bearer) fills in their own details too.
+    let grant:TravelerGrant|null=null;
+    if(travelerCodesEnabled()){
+      const who=await requestTraveler(request,shareId).catch(()=>({grant:null,failure:undefined}));
+      if(who.failure)return NextResponse.json({error:who.failure.message},{status:who.failure.status});
+      grant=who.grant;
+    }
+    if((!email&&!grant) || !await getAssignedTravelerDetails(shareId,email??"",grant))return NextResponse.json({error:"Sign in with your own invitation"},{status:404});
+    try {const ok=await saveAssignedTravelerDetails(shareId,email??"",body.assignedAnswers,body.complete===true,grant);return NextResponse.json(ok?{ok:true}:{error:"Check required details and retry"},{status:ok?200:400});} catch{return NextResponse.json({error:"Private details could not be saved. Try again."},{status:503});}
   }
   if (!body?.respondentName?.trim()) return NextResponse.json({ error: "Say whose answers these are." }, { status: 400 });
   const ok = await submitFormResponse(shareId, body.respondentName, body.answers ?? {});

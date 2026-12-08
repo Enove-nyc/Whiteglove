@@ -19,7 +19,9 @@ test("family chat keeps the existing stable member ID across devices and reissue
 });
 
 test("family chat endpoint uses account identity rather than browser membership cookies", () => {
-  const route = readFileSync("app/api/trip-group/route.ts","utf8");
+  // Who-is-asking lives in lib/trip-group-access.ts (shared with /api/media since 2.0.3).
+  const route = readFileSync("app/api/trip-group/route.ts","utf8") + readFileSync("lib/trip-group-access.ts","utf8");
+  assert.match(route,/resolveTripGroupAccess/);
   assert.match(route,/getCurrentAccountSummary/);
   assert.match(route,/getSharedTraveler\(code, account.email\)/);
   assert.match(route,/getOwnedTripChatAccess\(code, account.email\)/);

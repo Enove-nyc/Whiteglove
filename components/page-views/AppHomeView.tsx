@@ -18,8 +18,8 @@ export function appHomeMetadata(brand: "kosher" | "itineraries") {
 }
 
 /** The /app home screen. Shared by the page and its prerendered signed-out twin (lib/static-variants.ts). */
-export default function AppHomeView({ account = null, itineraries, remembered = "", rememberedTrip = null, invitePage = 0, invites = [], hasMore = false, trips = [] }: {
-  account?: Account; itineraries: boolean; remembered?: string; rememberedTrip?: unknown; invitePage?: number; invites?: Invites["invites"]; hasMore?: boolean; trips?: Trips;
+export default function AppHomeView({ account = null, itineraries, remembered = "", rememberedTrip = null, invitePage = 0, invites = [], hasMore = false, trips = [], personalCodes = false }: {
+  account?: Account; personalCodes?: boolean; itineraries: boolean; remembered?: string; rememberedTrip?: unknown; invitePage?: number; invites?: Invites["invites"]; hasMore?: boolean; trips?: Trips;
 }) {
   return (
     <main className="min-h-dvh bg-[#f5f6f9] text-[#15204A]">
@@ -52,7 +52,7 @@ export default function AppHomeView({ account = null, itineraries, remembered = 
         <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
           <h2 className="text-lg font-bold">Have an invitation?</h2>
           <p className="text-sm text-slate-600">Paste the invitation sent to your own email, or enter your personal trip code.</p>
-          <AppCodeEntry />
+          <AppCodeEntry personalCodes={personalCodes} />
         </section>
         {itineraries && <Link href={`/i/${SAMPLE_TRIP_CODE}/app`} className="flex min-h-[58px] items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 font-semibold"><span className="flex items-center gap-3"><Icon name="map-pin" className="size-5" /> Explore a sample trip</span><span aria-hidden="true">›</span></Link>}
         {account && <AppSignOut />}
