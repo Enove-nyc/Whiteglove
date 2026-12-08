@@ -167,33 +167,72 @@ export function withRenamedSections(paths: string[]): string[] {
   return result;
 }
 
-export async function edgeLockedPaths(): Promise<string[]> {
+/**
+ * HOW LONG A LOCK READING IS KEPT IN MEMORY (free plan, 10 ms of CPU).
+ *
+ * Every page request asked Upstash twice — is the site locked, and which
+ * sections are — before anything else ran. Each Worker isolate now keeps the
+ * answer for 45 seconds, so a busy isolate asks at most twice a minute. The
+ * cost: a lock or unlock in the admin reaches every visitor within 45 seconds
+ * rather than at once. SITE_LOCK_ENABLED=true still locks straight away, and a
+ * visitor's own access cookie is still checked on every request (access
+ * generation is NOT cached, so a revoke is immediate once a page is locked).
+ *
+ * A failed read is not kept: the next request asks again.
+ */
+export const EDGE_LOCK_CACHE_MS = 45_000;
+
+type Remembered<T> = { value: T; until: number };
+const remembered: { siteLock?: Remembered<boolean>; lockedPaths?: Remembered<string[]> } = {};
+
+/** Tests (and nothing else) start each case with an empty memory. */
+export function forgetEdgeLockCache() {
+  delete remembered.siteLock;
+  delete remembered.lockedPaths;
+}
+
+/** The raw Upstash value for a key, or undefined when it could not be read. */
+async function readLockKey(key: string): Promise<string | null | undefined> {
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (!url || !token) return [];
+  if (!url || !token) return null;
   try {
-    const response = await fetch(`${url.replace(/\/$/, "")}/get/white-glove:locked-paths`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
-    const payload = (await response.json()) as { result?: string };
-    if (!payload.result) return [];
-    const parsed = JSON.parse(payload.result);
-    return Array.isArray(parsed) ? withRenamedSections(parsed.filter((p): p is string => typeof p === "string")) : [];
+    const response = await fetch(`${url.replace(/\/$/, "")}/get/${key}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+    if (!response.ok) return undefined;
+    const payload = (await response.json()) as { result?: string | null };
+    return payload.result ?? null;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function edgeLockedPaths(): Promise<string[]> {
+  const now = Date.now();
+  const kept = remembered.lockedPaths;
+  if (kept && kept.until > now) return kept.value;
+  const raw = await readLockKey("white-glove:locked-paths");
+  if (raw === undefined) return [];
+  let value: string[] = [];
+  try {
+    const parsed = raw ? JSON.parse(raw) : [];
+    value = Array.isArray(parsed) ? withRenamedSections(parsed.filter((p): p is string => typeof p === "string")) : [];
   } catch {
     return [];
   }
+  remembered.lockedPaths = { value, until: now + EDGE_LOCK_CACHE_MS };
+  return value;
 }
 
 export async function edgeSiteIsLocked() {
   if (process.env.SITE_LOCK_ENABLED === "true") return true;
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (!url || !token) return false;
-  try {
-    const response = await fetch(`${url.replace(/\/$/, "")}/get/white-glove:site-lock`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
-    const payload = (await response.json()) as { result?: string };
-    return payload.result === "on";
-  } catch {
-    return false;
-  }
+  const now = Date.now();
+  const kept = remembered.siteLock;
+  if (kept && kept.until > now) return kept.value;
+  const raw = await readLockKey("white-glove:site-lock");
+  if (raw === undefined) return false;
+  const value = raw === "on";
+  remembered.siteLock = { value, until: now + EDGE_LOCK_CACHE_MS };
+  return value;
 }
 
 /**
