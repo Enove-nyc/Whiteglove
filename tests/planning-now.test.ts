@@ -12,6 +12,7 @@ import {
   sortForAdmin,
   type PlanningChip,
 } from "@/data/planning-now";
+import { pageSource } from "./page-source";
 
 const chip = (over: Partial<PlanningChip> = {}): PlanningChip => ({
   id: "c1",
@@ -147,7 +148,7 @@ describe("the row stays secondary to the search", () => {
   it("sits below the hero and above Featured, and nothing moved above the search", () => {
     // AGENTS.md: the homepage opens on the search and nothing above it, and
     // Featured is the six sections. This row goes between them.
-    const home = readFileSync("app/page.tsx", "utf8");
+    const home = pageSource("app/page.tsx");
     const search = home.indexOf("home-hero-search");
     const row = home.indexOf("<PlanningNowRow");
     const featured = home.indexOf("HOME_CATEGORIES.map");
