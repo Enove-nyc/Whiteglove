@@ -14,7 +14,6 @@
 // Built by `opennextjs-cloudflare build` before Wrangler bundles this file.
 import openNextWorker from "./.open-next/worker.js";
 import { EDGE_CACHE_SECONDS, edgeCacheKey, edgeCacheable } from "./lib/edge-page-cache";
-import { keepNothingInSharedCaches } from "./lib/static-variants";
 export { AccountPasswordDerivation } from "./lib/account-password-derivation";
 
 type Env = {
@@ -27,11 +26,6 @@ type Env = {
 type ScheduledContext = { waitUntil(promise: Promise<unknown>): void };
 type EdgeCache = { match(key: string): Promise<Response | undefined>; put(key: string, response: Response): Promise<void> };
 
-/** The app's answer; a prerendered public page goes out as private, as it did before (lib/static-variants.ts). */
-async function appFetch(request: Request, env: Env, ctx: ScheduledContext): Promise<Response> {
-  return keepNothingInSharedCaches(request, await openNextWorker.fetch(request, env, ctx));
-}
-
 const worker = {
   /**
    * The pages that are the same for every signed-out visitor come from a
@@ -41,7 +35,7 @@ const worker = {
   async fetch(request: Request, env: Env, ctx: ScheduledContext): Promise<Response> {
     const key = edgeCacheKey(request, env.CF_VERSION_METADATA?.id ?? "");
     const cache = key ? (globalThis as unknown as { caches?: { default?: EdgeCache } }).caches?.default : undefined;
-    if (!key || !cache) return appFetch(request, env, ctx);
+    if (!key || !cache) return openNextWorker.fetch(request, env, ctx);
     try {
       const hit = await cache.match(key);
       if (hit) {
@@ -55,7 +49,7 @@ const worker = {
     } catch {
       /* a cache that cannot be read is simply a miss */
     }
-    const response: Response = await appFetch(request, env, ctx);
+    const response: Response = await openNextWorker.fetch(request, env, ctx);
     if (edgeCacheable(response)) {
       const copy = new Response(response.clone().body, response);
       copy.headers.set("cache-control", `public, max-age=${EDGE_CACHE_SECONDS}`);
