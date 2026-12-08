@@ -1,3 +1,4 @@
+import { travelerCodesEnabled } from "@/lib/traveler-identity";
 import { tripBarDates } from "@/lib/trip-bar";
 import { SAMPLE_TRIP_CODE } from "@/data/sample-itinerary";
 import { Icon } from "@/components/icons/Icon";
@@ -63,7 +64,7 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
         <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
           <h2 className="text-lg font-bold">Have an invitation?</h2>
           <p className="text-sm text-slate-600">Paste the invitation sent to your own email, or enter your personal trip code.</p>
-          <AppCodeEntry />
+          <AppCodeEntry personalCodes={travelerCodesEnabled()} />
         </section>
         {itineraries && <Link href={`/i/${SAMPLE_TRIP_CODE}/app`} className="flex min-h-[58px] items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 font-semibold"><span className="flex items-center gap-3"><Icon name="map-pin" className="size-5" /> Explore a sample trip</span><span aria-hidden="true">›</span></Link>}
         {account && <AppSignOut />}

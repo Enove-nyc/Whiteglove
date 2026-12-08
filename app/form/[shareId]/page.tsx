@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import AssignedTravelerDetails from "@/components/AssignedTravelerDetails";
 import { getSharedForm, getAssignedTravelerDetails, readSessionEmail, accountCookieName } from "@/lib/account-store";
+import { grantOf, travelerCodesEnabled, webTravelerForDoor } from "@/lib/traveler-identity";
 import { pageMetadata } from "@/lib/seo";
 import { currentBrand } from "@/lib/site-brand";
 
@@ -27,7 +28,10 @@ export const dynamic = "force-dynamic";
 export default async function ClientFormPage({ params }: { params: Promise<{ shareId: string }> }) {
   const { shareId } = await params;
   const email=readSessionEmail((await cookies()).get(accountCookieName())?.value);
-  const assigned=email?await getAssignedTravelerDetails(shareId,email):null;
+  // With personal codes on, this door's code holder (cookie) is the traveler too.
+  const codeHolder=travelerCodesEnabled()?await webTravelerForDoor(await cookies(),shareId).catch(()=>null):null;
+  const grant=codeHolder?grantOf(codeHolder):null;
+  const assigned=email||grant?await getAssignedTravelerDetails(shareId,email??"",grant):null;
   if(assigned)return <main className="min-h-screen bg-[var(--cream)]"><Navbar/><section className="mx-auto max-w-2xl px-5 py-8"><h1 className="text-2xl font-bold">Traveler details · {assigned.tripName}</h1><AssignedTravelerDetails code={shareId} template={assigned.template} people={assigned.people} drafts={assigned.drafts}/></section><Footer/></main>;
   const shared = await getSharedForm(shareId);
   if(!shared&&!email)redirect(`/login?next=${encodeURIComponent("/form/"+shareId)}`);
