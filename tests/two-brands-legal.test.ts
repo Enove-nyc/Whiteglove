@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import { pageSource } from "./page-source";
 
 /**
  * The terms and the privacy policy both named the kosher brand outright —
@@ -11,8 +12,8 @@ import { describe, it } from "node:test";
  * way every other brand-aware page does.
  */
 
-const TERMS = readFileSync("app/terms/page.tsx", "utf8");
-const PRIVACY = readFileSync("app/privacy/page.tsx", "utf8");
+const TERMS = pageSource("app/terms/page.tsx");
+const PRIVACY = pageSource("app/privacy/page.tsx");
 
 describe("the terms page names whichever brand a visitor is actually on", () => {
   it("is rendered per request, not prerendered with one brand baked in", () => {

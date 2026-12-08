@@ -1,0 +1,454 @@
+/**
+ * App 2.0.3 server side: trip-group photos and voice notes, members-only
+ * media, clientMessageId de-duplication, FCM push (registration, filtering,
+ * the WebCrypto OAuth JWT, data-only sends, dead-token cleanup) and the
+ * two-step data deletion route.
+ *
+ * The integration half runs against a real redis-server behind the
+ * Upstash-shaped loopback (skipped when redis-server is missing) and a disk
+ * media store in a temp dir. FCM and Google's token endpoint are stubbed
+ * fetches: nothing here leaves the machine.
+ */
+import assert from "node:assert/strict";
+import Module from "node:module";
+import path from "node:path";
+import { generateKeyPairSync, pbkdf2Sync, createVerify } from "node:crypto";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { after, before, describe, test } from "node:test";
+import { NextRequest } from "next/server";
+import { redisServerAvailable, startLoopback, type Loopback } from "./helpers/upstash-loopback";
+import {
+  chatMediaUrl, decodedBase64Size, readClientMessageId, readDurationMs, splitChatDataUrl, tripChatMediaKind,
+} from "@/lib/chat-media";
+import { inQuietHours, readRegistration, wantsPush } from "@/lib/fcm-notify";
+import { fcmAccessToken, resetFcmCache, sendFcmMessage, signServiceJwt } from "@/lib/fcm";
+import { edgeCacheDecision } from "@/lib/edge-page-cache";
+
+const loader = Module as unknown as { _resolveFilename: (request: string, ...rest: unknown[]) => string };
+const resolveOriginal = loader._resolveFilename;
+loader._resolveFilename = function (request: string, ...rest: unknown[]) {
+  return request === "server-only" ? path.join(__dirname, "helpers", "empty-module.cjs") : resolveOriginal.call(this, request, ...rest);
+};
+
+const { privateKey, publicKey } = generateKeyPairSync("rsa", {
+  modulusLength: 2048,
+  privateKeyEncoding: { type: "pkcs8", format: "pem" },
+  publicKeyEncoding: { type: "spki", format: "pem" },
+});
+const SERVICE_ACCOUNT = JSON.stringify({
+  type: "service_account", project_id: "white-glove-itineraries", private_key: privateKey,
+  client_email: "push@white-glove-itineraries.iam.gserviceaccount.com", token_uri: "https://oauth2.googleapis.com/token",
+});
+
+type Call = { url: string; body: string; headers: Record<string, string> };
+function stubFetch(answer: (call: Call) => Response) {
+  const calls: Call[] = [];
+  const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const call = { url: String(input), body: String(init?.body ?? ""), headers: Object.fromEntries(Object.entries((init?.headers ?? {}) as Record<string, string>)) };
+    calls.push(call);
+    return answer(call);
+  }) as typeof fetch;
+  return { fetcher, calls };
+}
+const tokenReply = () => new Response(JSON.stringify({ access_token: "ya29.test-access", expires_in: 3600 }), { status: 200 });
+
+/* ---- pure pieces ------------------------------------------------------------ */
+
+test("data URLs are split without a regex scan, and sizes are DECODED bytes", () => {
+  assert.deepEqual(splitChatDataUrl("data:audio/webm;codecs=opus;base64,AAAA"), { contentType: "audio/webm", base64: "AAAA" });
+  assert.equal(splitChatDataUrl("data:IMAGE/JPEG;base64,AAAA")?.contentType, "image/jpeg");
+  assert.equal(splitChatDataUrl("https://x/y.png"), null);
+  assert.equal(splitChatDataUrl("data:;base64,AAAA"), null);
+  assert.equal(splitChatDataUrl("data:image/png;base64,"), null);
+  assert.equal(decodedBase64Size(Buffer.alloc(10).toString("base64")), 10);
+  assert.equal(decodedBase64Size(Buffer.alloc(11).toString("base64")), 11);
+  assert.equal(decodedBase64Size(Buffer.alloc(12).toString("base64")), 12);
+});
+
+test("trip chat accepts jpeg/png/webp up to 2 MB and four audio types up to 2 MB; aac and x-m4a are mp4", () => {
+  for (const t of ["image/jpeg", "image/png", "image/webp"]) assert.equal(tripChatMediaKind(t)?.kind, "image");
+  assert.equal(tripChatMediaKind("image/gif"), null);
+  for (const t of ["audio/mp4", "audio/webm", "audio/mpeg", "audio/ogg"]) assert.equal(tripChatMediaKind(t)?.kind, "audio");
+  assert.deepEqual(tripChatMediaKind("audio/aac"), { kind: "audio", contentType: "audio/mp4", limit: 2 * 1024 * 1024 });
+  assert.equal(tripChatMediaKind("audio/x-m4a")?.contentType, "audio/mp4");
+  assert.equal(tripChatMediaKind("image/jpeg")?.limit, 2 * 1024 * 1024);
+  assert.equal(tripChatMediaKind("video/mp4"), null);
+  assert.equal(readDurationMs(14000.4), 14000);
+  assert.equal(readDurationMs(120001), 120000);
+  assert.equal(readDurationMs(-5), undefined);
+  assert.equal(readDurationMs(0), undefined);
+  assert.equal(readDurationMs("14000"), 14000);
+  assert.equal(readDurationMs("abc"), undefined);
+  assert.equal(readClientMessageId("local-1a2b3c"), "local-1a2b3c");
+  assert.equal(readClientMessageId("x"), undefined);
+  assert.equal(readClientMessageId("bad id with spaces"), undefined);
+  assert.equal(chatMediaUrl("m-1-ab", "SHARE123456789"), "/api/media?id=m-1-ab&share=SHARE123456789");
+});
+
+test("the edge page cache never stores /api/media", () => {
+  const at = (url: string) => edgeCacheDecision(new Request(url, { headers: { accept: "text/html" } }), "v1");
+  assert.equal(at("https://www.whitegloveitineraries.com/api/media?id=m-1-ab&share=x").eligible, false);
+  assert.equal(at("https://www.whitegloveitineraries.com/api/media").eligible, false);
+  assert.equal(at("https://www.whitegloveitineraries.com/api/media").reason, "path");
+});
+
+test("quiet hours are tested on the phone's clock and may cross midnight", () => {
+  const at = (iso: string) => new Date(iso);
+  const q = { start: "22:00", end: "07:00" };
+  assert.equal(inQuietHours(q, "America/New_York", at("2026-12-08T04:30:00Z")), true); // 23:30 NY
+  assert.equal(inQuietHours(q, "America/New_York", at("2026-12-08T11:30:00Z")), true); // 06:30 NY
+  assert.equal(inQuietHours(q, "America/New_York", at("2026-12-08T17:00:00Z")), false); // 12:00 NY
+  assert.equal(inQuietHours({ start: "13:00", end: "15:00" }, "Asia/Jerusalem", at("2026-12-08T12:00:00Z")), true); // 14:00 IL
+  assert.equal(inQuietHours(null, "UTC"), false);
+});
+
+test("a registration keeps settings; daily is off unless asked for; junk is refused", () => {
+  const parsed = readRegistration({ token: "f".repeat(40), platform: "android", locale: "he", timeZone: "Asia/Jerusalem", appVersion: "2.0.3",
+    settings: { enabled: true, types: { chat: true, update: false }, quietHours: { start: "22:00", end: "07:00" } } }, "SHARE", 1);
+  assert.ok(parsed);
+  assert.equal(parsed.registration.locale, "he");
+  assert.equal(parsed.registration.settings.types.update, false);
+  assert.equal(parsed.registration.settings.types.flight, true);
+  assert.equal(parsed.registration.settings.types.daily, false);
+  assert.equal(wantsPush(parsed.registration, "update"), false);
+  assert.equal(readRegistration({ token: "short" }, "S"), null);
+  assert.equal(readRegistration({ token: "f".repeat(40), timeZone: "Mars/Olympus" }, "S")?.registration.timeZone, "UTC");
+  const off = readRegistration({ token: "f".repeat(40), settings: { enabled: false } }, "S")!;
+  assert.equal(wantsPush(off.registration, "chat"), false);
+});
+
+test("the OAuth JWT is RS256-signed with WebCrypto and verifies with the service account's key", async () => {
+  const account = JSON.parse(SERVICE_ACCOUNT);
+  const jwt = await signServiceJwt(account, 1_800_000_000);
+  const [h, c, s] = jwt.split(".");
+  assert.deepEqual(JSON.parse(Buffer.from(h, "base64url").toString()), { alg: "RS256", typ: "JWT" });
+  const claims = JSON.parse(Buffer.from(c, "base64url").toString());
+  assert.equal(claims.scope, "https://www.googleapis.com/auth/firebase.messaging");
+  assert.equal(claims.aud, "https://oauth2.googleapis.com/token");
+  assert.equal(claims.exp - claims.iat, 3600);
+  const verify = createVerify("RSA-SHA256"); verify.update(`${h}.${c}`);
+  assert.equal(verify.verify(publicKey, Buffer.from(s, "base64url")), true);
+});
+
+test("the access token is exchanged once and cached; sends are data-only and classify dead tokens", async () => {
+  process.env.FCM_SERVICE_ACCOUNT_JSON = SERVICE_ACCOUNT;
+  resetFcmCache();
+  try {
+    const { fetcher, calls } = stubFetch((call) => call.url.includes("oauth2") ? tokenReply() : new Response("{}", { status: 200 }));
+    assert.equal(await fcmAccessToken(fetcher), "ya29.test-access");
+    assert.equal(await fcmAccessToken(fetcher), "ya29.test-access");
+    assert.equal(calls.length, 1);
+    assert.match(calls[0].body, /grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=/);
+    assert.equal(await sendFcmMessage("tok-1", { type: "chat", trip: "S", route: "chat", title: "A", text: "B", rowId: "" }, "chat-S", "ya29.test-access", fetcher), "sent");
+    const sent = JSON.parse(calls[1].body);
+    assert.equal(calls[1].url, "https://fcm.googleapis.com/v1/projects/white-glove-itineraries/messages:send");
+    assert.equal(sent.message.notification, undefined);
+    assert.deepEqual(sent.message.android, { priority: "HIGH", ttl: "86400s", collapse_key: "chat-S" });
+    const answer = (status: number, body: string) => stubFetch(() => new Response(body, { status })).fetcher;
+    assert.equal(await sendFcmMessage("t", {}, "k", "a", answer(404, '{"error":{"status":"NOT_FOUND","details":[{"errorCode":"UNREGISTERED"}]}}')), "invalid");
+    assert.equal(await sendFcmMessage("t", {}, "k", "a", answer(400, '{"error":{"status":"INVALID_ARGUMENT","message":"The registration token is not a valid FCM registration token"}}')), "invalid");
+    assert.equal(await sendFcmMessage("t", {}, "k", "a", answer(400, '{"error":{"status":"INVALID_ARGUMENT","message":"Invalid JSON payload received. Unknown name \\"foo\\""}}')), "failed");
+    assert.equal(await sendFcmMessage("t", {}, "k", "a", answer(503, "")), "failed");
+  } finally {
+    delete process.env.FCM_SERVICE_ACCOUNT_JSON;
+    resetFcmCache();
+  }
+});
+
+test("voice notes are accepted on R2 (Cloudflare), not only on a disk", async () => {
+  const { audioUploadsAvailable, videoUploadsAvailable } = await import("@/lib/media");
+  const before = process.env.MEDIA_STORE; const dir = process.env.MEDIA_DIR;
+  process.env.MEDIA_STORE = "r2"; process.env.MEDIA_DIR = "/nonexistent-root/media";
+  try {
+    assert.equal(audioUploadsAvailable(), true);
+    assert.equal(videoUploadsAvailable(), false);
+  } finally {
+    if (before === undefined) delete process.env.MEDIA_STORE; else process.env.MEDIA_STORE = before;
+    if (dir === undefined) delete process.env.MEDIA_DIR; else process.env.MEDIA_DIR = dir;
+  }
+});
+
+test("both chats store media private to their conversation, and the web passes ?share=", async () => {
+  const { readFileSync } = await import("node:fs");
+  const companion = readFileSync("app/api/companion/chat/route.ts", "utf8");
+  assert.match(companion, /putChatMedia\(contentType, decoded, \{ kind: "companion", chatKey: who\.chatKey \}\)/);
+  const group = readFileSync("app/api/trip-group/route.ts", "utf8");
+  assert.match(group, /putChatMedia\(policy\.contentType, bytes, \{ kind: "trip-group", group \}\)/);
+  const app = readFileSync("components/companion/CompanionApp.tsx", "utf8");
+  assert.doesNotMatch(app, /\/api\/media\?id=/);
+  assert.match(app, /chatMediaUrl\(m\.mediaId, chat\.shareId\)/);
+  const ui = readFileSync("components/companion/TripChatMedia.tsx", "utf8");
+  for (const label of ["Attach photo", "Take photo", "Voice note", "Stop recording", "Couldn’t load this. Tap to try again."]) assert.ok(ui.includes(label), label);
+  assert.match(ui, /capture="environment"/);
+  assert.match(ui, /"X-WGI-Client-Message-Id": staged\.clientMessageId/);
+  assert.match(ui, /fetch\("\/api\/trip-group\/media"/);
+  assert.doesNotMatch(ui, /readAsDataURL/);
+  const chatUi = readFileSync("components/companion/TripGroupChat.tsx", "utf8");
+  assert.equal(chatUi.match(/<TripChatMediaComposer /g)?.length, 2);
+  assert.equal(chatUi.match(/<TripChatMessageBody /g)?.length, 2);
+});
+
+/* ---- end to end against redis ------------------------------------------------ */
+
+const available = redisServerAvailable();
+const OWNER = "org@example.com";
+const DINA = "dina@example.com";
+const TRIP_SHARE = "TRIPSHAREaaaa1111";
+const TRIP2_SHARE = "TRIPTWObbbb2222";
+const DINA_DOOR = "DINADOORcccc3333dddd";
+const PASSWORD = "Correct-horse-9";
+let lb: Loopback;
+
+function account(email: string) {
+  const salt = "a".repeat(32);
+  return { email, identityKind: "email", name: email.split("@")[0], salt, passwordHash: pbkdf2Sync(PASSWORD, salt, 120_000, 64, "sha256").toString("hex"), createdAt: "2026-11-01T00:00:00.000Z", verifiedAt: "2026-11-01T00:00:00.000Z" };
+}
+function itinerary(title: string, travelers: unknown[]) {
+  return { title, startDate: "2027-01-10", endDate: "2027-01-20", travelers, days: [], flights: [], lodging: [], activities: [] };
+}
+async function seed() {
+  const now = "2026-12-01T00:00:00.000Z";
+  const trips = [
+    { id: "trip1", name: "Rome", shareId: TRIP_SHARE, route: [], createdAt: now, updatedAt: now, travelerShares: { t1: DINA_DOOR },
+      itinerary: itinerary("Rome", [{ id: "t1", name: "Dina Cohen", email: DINA, hasOwnAccess: true }, { id: "t2", name: "Moshe Cohen" }]) },
+    { id: "trip2", name: "Paris", shareId: TRIP2_SHARE, route: [], createdAt: now, updatedAt: now, itinerary: itinerary("Paris", [{ id: "p1", name: "Sara Katz" }]) },
+  ];
+  await lb.raw(["SET", `white-glove:account:${OWNER}`, JSON.stringify(account(OWNER))]);
+  await lb.raw(["SET", `white-glove:account:${DINA}`, JSON.stringify(account(DINA))]);
+  await lb.raw(["SET", `white-glove:account-data:${OWNER}`, JSON.stringify({ route: [], favorites: [], trips, activeTripId: "trip1", updatedAt: now })]);
+  await lb.raw(["SET", `white-glove:account-data:${DINA}`, JSON.stringify({ route: [], favorites: [], updatedAt: now })]);
+  await lb.raw(["SET", `white-glove:itinerary-share:${TRIP_SHARE}`, JSON.stringify({ ownerEmail: OWNER, kind: "client" })]);
+  await lb.raw(["SET", `white-glove:itinerary-share:${TRIP2_SHARE}`, JSON.stringify({ ownerEmail: OWNER, kind: "client" })]);
+  await lb.raw(["SET", `white-glove:traveler-share:${DINA_DOOR}`, JSON.stringify({ ownerEmail: OWNER, tripId: "trip1", travelerId: "t1", invitedEmail: DINA })]);
+  await lb.raw(["SET", `white-glove:traveler-invites:${DINA}`, JSON.stringify([DINA_DOOR])]);
+}
+function req(url: string, init: { body?: unknown; bearer?: string; raw?: string } = {}) {
+  const headers: Record<string, string> = { "x-forwarded-for": `10.1.0.${Math.floor(Math.random() * 250)}` };
+  const body = init.raw ?? (init.body === undefined ? undefined : JSON.stringify(init.body));
+  if (body !== undefined) headers["content-type"] = "application/json";
+  if (init.bearer) headers.authorization = `Bearer ${init.bearer}`;
+  return new NextRequest(new URL(url, "https://whitegloveitineraries.com"), { method: body === undefined ? "GET" : "POST", headers, body });
+}
+function upload(bytes: Uint8Array, type: string, extra: Record<string, string>, bearer?: string) {
+  const headers: Record<string, string> = { "x-forwarded-for": `10.2.0.${Math.floor(Math.random() * 250)}`, "content-type": type, "content-length": String(bytes.length), ...extra };
+  if (bearer) headers.authorization = `Bearer ${bearer}`;
+  return new NextRequest(new URL("/api/trip-group/media", "https://whitegloveitineraries.com"), { method: "POST", headers, body: bytes as Uint8Array<ArrayBuffer> });
+}
+const ok = <T,>(o: { ok: boolean; value?: T; status?: number; error?: string }): T => { assert.equal(o.ok, true, `expected ok, got ${o.status} ${o.error}`); return o.value as T; };
+const JPEG = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 0xff, 0xd9]).toString("base64")}`;
+const M4A = `data:audio/x-m4a;base64,${Buffer.from("....ftypM4A fake voice").toString("base64")}`;
+
+describe("trip chat media, push and deletion", { skip: !available && "redis-server is not installed" }, () => {
+  type L = typeof import("../lib/traveler-identity");
+  let I: L;
+  let moshe: { accessToken: string; participant: { id: string } };
+  let dina: { accessToken: string; participant: { id: string } };
+  let sara: { accessToken: string; participant: { id: string } };
+  let chat: typeof import("../app/api/trip-group/route");
+  let media: typeof import("../app/api/media/route");
+
+  before(async () => {
+    lb = await startLoopback();
+    process.env.UPSTASH_REDIS_REST_URL = lb.url;
+    process.env.UPSTASH_REDIS_REST_TOKEN = lb.token;
+    process.env.WGI_IDENTITY_SECRET = "test-identity-secret-0123456789abcdef";
+    process.env.WHITE_GLOVE_SESSION_SECRET = "test-session-secret-0123456789abcdef";
+    process.env.WGI_TRAVELER_CODES = "1";
+    process.env.MEDIA_DIR = path.join(mkdtempSync(path.join(tmpdir(), "wg-chat-media-")), "media");
+    await seed();
+    I = await import("../lib/traveler-identity");
+    chat = await import("../app/api/trip-group/route");
+    media = await import("../app/api/media/route");
+    const m = await I.issuePersonalCode(OWNER, "trip1", "t2");
+    moshe = ok(await I.redeemForNative(TRIP_SHARE, m!.code));
+    dina = ok(await I.loginForNative(DINA, PASSWORD, null));
+    const s = await I.issuePersonalCode(OWNER, "trip2", "p1");
+    sara = ok(await I.redeemForNative(TRIP2_SHARE, s!.code));
+  });
+  after(async () => { await lb?.stop(); });
+
+  let photoId = "";
+  let voiceId = "";
+
+  test("a photo posts via Bearer; a retried clientMessageId never posts twice", async () => {
+    const body = { code: TRIP_SHARE, action: "send", channel: "general", dataUrl: JPEG, text: "", clientMessageId: "cm-photo-0001" };
+    const first = await chat.POST(req("/api/trip-group", { body, bearer: moshe.accessToken }));
+    assert.equal(first.status, 200);
+    const j1 = await first.json();
+    const mine = j1.messages.filter((m: { memberId: string }) => m.memberId === moshe.participant.id);
+    const last = j1.messages.at(-1);
+    assert.equal(last.kind, "image");
+    assert.match(last.mediaId, /^m-/);
+    assert.equal(last.text, "");
+    assert.ok(j1.member && j1.names);
+    photoId = last.mediaId;
+    const again = await chat.POST(req("/api/trip-group", { body, bearer: moshe.accessToken }));
+    assert.equal(again.status, 200);
+    const j2 = await again.json();
+    assert.equal(j2.duplicate, true);
+    assert.equal(j2.messageId, last.id);
+    assert.equal(j2.messages.filter((m: { memberId: string }) => m.memberId === moshe.participant.id).length, mine.length);
+  });
+
+  test("a voice note is a raw upload: durationMs clamped, x-m4a stored as audio/mp4, a repeat posts once", async () => {
+    const raw = await import("../app/api/trip-group/media/route");
+    const bytes = new Uint8Array(Buffer.from("....ftypM4A fake voice"));
+    const headers = { "x-wgi-trip": TRIP_SHARE, "x-wgi-client-message-id": "cm-voice-0001", "x-wgi-duration-ms": "999999" };
+    const res = await raw.POST(upload(bytes, "audio/x-m4a", headers, moshe.accessToken));
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    const last = body.messages.at(-1);
+    assert.equal(last.kind, "audio"); assert.equal(last.durationMs, 120000); assert.equal(last.text, "");
+    assert.ok(body.member && body.names);
+    voiceId = last.mediaId;
+    const again = await raw.POST(upload(bytes, "audio/x-m4a", headers, moshe.accessToken));
+    const aj = await again.json();
+    assert.equal(aj.duplicate, true); assert.equal(aj.messageId, last.id);
+    assert.equal(aj.messages.filter((m: { kind?: string }) => m.kind === "audio").length, 1);
+    const file = await media.GET(req(`/api/media?id=${voiceId}&share=${TRIP_SHARE}`, { bearer: dina.accessToken }));
+    assert.equal(file.status, 200);
+    assert.equal(file.headers.get("content-type"), "audio/mp4");
+    assert.equal(Buffer.from(await file.arrayBuffer()).toString(), "....ftypM4A fake voice");
+    // Refused from the headers alone.
+    const big = await raw.POST(upload(new Uint8Array(2 * 1024 * 1024 + 1), "audio/mp4", { "x-wgi-trip": TRIP_SHARE }, moshe.accessToken));
+    assert.equal(big.status, 413); assert.equal((await big.json()).code, "media_too_large");
+    const gif = await raw.POST(upload(new Uint8Array(4), "image/gif", { "x-wgi-trip": TRIP_SHARE }, moshe.accessToken));
+    assert.equal(gif.status, 400); assert.equal((await gif.json()).code, "media_type");
+    const nobody = await raw.POST(upload(bytes, "audio/mp4", { "x-wgi-trip": TRIP_SHARE }));
+    assert.equal(nobody.status, 401);
+    // Voice notes are never accepted as base64 JSON.
+    const json = await chat.POST(req("/api/trip-group", { body: { code: TRIP_SHARE, action: "send", dataUrl: M4A }, bearer: moshe.accessToken }));
+    assert.equal(json.status, 400); assert.equal((await json.json()).code, "media_type");
+  });
+
+  test("a photo can be a raw upload too, with a caption", async () => {
+    const raw = await import("../app/api/trip-group/media/route");
+    const res = await raw.POST(upload(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), "image/jpeg", { "x-wgi-trip": TRIP_SHARE, "x-wgi-caption": encodeURIComponent("Café ☕") }, moshe.accessToken));
+    assert.equal(res.status, 200);
+    const last = (await res.json()).messages.at(-1);
+    assert.equal(last.kind, "image"); assert.equal(last.text, "Café ☕"); assert.equal(last.durationMs, undefined);
+  });
+
+  test("media errors carry machine codes", async () => {
+    const send = (dataUrl: string) => chat.POST(req("/api/trip-group", { body: { code: TRIP_SHARE, action: "send", dataUrl }, bearer: moshe.accessToken }));
+    const gif = await send(`data:image/gif;base64,${Buffer.from("GIF89a").toString("base64")}`);
+    assert.equal(gif.status, 400); assert.equal((await gif.json()).code, "media_type");
+    const big = await send(`data:image/jpeg;base64,${Buffer.alloc(2 * 1024 * 1024 + 10).toString("base64")}`);
+    assert.equal(big.status, 413); assert.equal((await big.json()).code, "media_too_large");
+    const text = await chat.POST(req("/api/trip-group", { body: { code: TRIP_SHARE, action: "send", text: "x".repeat(2001) }, bearer: moshe.accessToken }));
+    assert.equal(text.status, 400);
+  });
+
+  test("chat media is members-only and never cached; public media stays public", async () => {
+    const asDina = await media.GET(req(`/api/media?id=${photoId}&share=${DINA_DOOR}`, { bearer: dina.accessToken }));
+    assert.equal(asDina.status, 200);
+    assert.equal(asDina.headers.get("cache-control"), "private, no-store");
+    assert.equal(asDina.headers.get("content-type"), "image/jpeg");
+    const outsiderOwnTrip = await media.GET(req(`/api/media?id=${photoId}&share=${TRIP2_SHARE}`, { bearer: sara.accessToken }));
+    assert.equal(outsiderOwnTrip.status, 403);
+    const outsiderThisTrip = await media.GET(req(`/api/media?id=${photoId}&share=${TRIP_SHARE}`, { bearer: sara.accessToken }));
+    assert.equal(outsiderThisTrip.status, 403);
+    const nobody = await media.GET(req(`/api/media?id=${photoId}&share=${TRIP_SHARE}`));
+    assert.equal(nobody.status, 401);
+    const noShare = await media.GET(req(`/api/media?id=${photoId}`));
+    assert.equal(noShare.status, 401);
+    assert.equal(noShare.headers.get("cache-control"), "private, no-store");
+    const { putMedia } = await import("../lib/media");
+    const advert = await putMedia("image/png", Buffer.from("png").toString("base64"));
+    const pub = await media.GET(req(`/api/media?id=${advert}`));
+    assert.equal(pub.status, 200);
+    assert.match(pub.headers.get("cache-control") ?? "", /public/);
+  });
+
+  test("push: register, data-only chat send to everyone but the sender, dead tokens dropped everywhere", async () => {
+    const register = await import("../app/api/push/register/route");
+    const unregister = await import("../app/api/push/unregister/route");
+    const settings = { enabled: true, types: { chat: true, update: true }, quietHours: null };
+    const reg = (bearer: string, token: string, extra: Record<string, unknown> = {}) =>
+      register.POST(req("/api/push/register", { body: { token, platform: "android", locale: "en", timeZone: "America/New_York", appVersion: "2.0.3", settings, ...extra }, bearer }));
+    assert.equal((await reg(dina.accessToken, "dina-token-aaaaaaaaaaaaaaaaaaaa")).status, 200);
+    assert.equal((await reg(dina.accessToken, "dina-dead-token-bbbbbbbbbbbbbbbbbb")).status, 200);
+    assert.equal((await reg(moshe.accessToken, "moshe-token-cccccccccccccccccccc")).status, 200);
+    assert.equal((await reg(moshe.accessToken, "dina-token-aaaaaaaaaaaaaaaaaaaa")).status, 200); // same phone, both signed in
+    assert.equal((await reg("not-a-token", "x".repeat(30))).status, 401);
+    const { notifyTripChatPush } = await import("../lib/fcm-notify");
+    process.env.FCM_SERVICE_ACCOUNT_JSON = SERVICE_ACCOUNT;
+    resetFcmCache();
+    try {
+      const { fetcher, calls } = stubFetch((call) => {
+        if (call.url.includes("oauth2")) return tokenReply();
+        return call.body.includes("dina-dead-token") ? new Response('{"error":{"details":[{"errorCode":"UNREGISTERED"}]}}', { status: 404 }) : new Response("{}", { status: 200 });
+      });
+      const group = await I.tripGroup(OWNER, "trip1");
+      const out = await notifyTripChatPush({ group, senderId: moshe.participant.id, senderName: "Moshe Cohen", shareId: TRIP_SHARE, message: { text: "", kind: "audio" } }, fetcher);
+      const sends = calls.filter((c) => c.url.includes("fcm.googleapis.com"));
+      // Dina's shared phone is also Moshe's: skipped. Only her dead token was tried, and dropped.
+      assert.equal(sends.length, 1);
+      assert.deepEqual(out, { sent: 0, dropped: 1, failed: 0 });
+      const data = JSON.parse(sends[0].body).message.data;
+      assert.deepEqual(Object.keys(data).sort(), ["route", "rowId", "text", "title", "trip", "type"]);
+      assert.equal(data.text, "Voice note");
+      assert.equal(data.type, "chat");
+      const dinaReg = await lb.raw(["HKEYS", `white-glove:fcm:reg:${group}:${dina.participant.id}`]) as string[];
+      assert.deepEqual(dinaReg, ["dina-token-aaaaaaaaaaaaaaaaaaaa"]);
+      const un = await unregister.POST(req("/api/push/unregister", { body: { token: "never-registered-token-zzzzzz" }, bearer: dina.accessToken }));
+      assert.equal(un.status, 200); assert.deepEqual(await un.json(), { ok: true });
+    } finally {
+      delete process.env.FCM_SERVICE_ACCOUNT_JSON;
+      resetFcmCache();
+    }
+  });
+
+  test("deleting data takes a preview and a typed confirmation, then removes messages, files, push tokens and sign-ins", async () => {
+    const del = await import("../app/api/account/delete-data/route");
+    const group = await I.tripGroup(OWNER, "trip1");
+    const blind = await del.POST(req("/api/account/delete-data", { body: { step: "confirm", confirm: "DELETE", confirmToken: "123.abc" }, bearer: moshe.accessToken }));
+    assert.equal(blind.status, 400);
+    const preview = await del.POST(req("/api/account/delete-data", { body: { step: "preview" }, bearer: moshe.accessToken }));
+    assert.equal(preview.status, 200);
+    const p = await preview.json();
+    assert.equal(p.willDelete.chatMessages, 3);
+    assert.equal(p.willDelete.photosAndVoiceNotes, 3);
+    assert.equal(p.willDelete.account, false);
+    const noWord = await del.POST(req("/api/account/delete-data", { body: { step: "confirm", confirmToken: p.confirmToken }, bearer: moshe.accessToken }));
+    assert.equal(noWord.status, 400);
+    const otherPerson = await del.POST(req("/api/account/delete-data", { body: { step: "confirm", confirm: "DELETE", confirmToken: p.confirmToken }, bearer: dina.accessToken }));
+    assert.equal(otherPerson.status, 400);
+    const done = await del.POST(req("/api/account/delete-data", { body: { step: "confirm", confirm: "DELETE", confirmToken: p.confirmToken }, bearer: moshe.accessToken }));
+    assert.equal(done.status, 200);
+    const d = (await done.json()).deleted;
+    assert.equal(d.chatMessages, 3); assert.equal(d.photosAndVoiceNotes, 3); assert.equal(d.pushTokens, 2); assert.ok(d.tripSignIns >= 1);
+    assert.equal((await media.GET(req(`/api/media?id=${photoId}&share=${DINA_DOOR}`, { bearer: dina.accessToken }))).status, 404);
+    assert.equal((await I.verifyAccessToken(moshe.accessToken)).ok, false);
+    assert.deepEqual(await lb.raw(["HKEYS", `white-glove:fcm:reg:${group}:${moshe.participant.id}`]), []);
+    // Dina's own data is untouched.
+    assert.equal((await I.verifyAccessToken(dina.accessToken)).ok, true);
+  });
+
+  test("signed in on the website, deletion covers the account and its messages on every trip it was invited to", async () => {
+    const del = await import("../app/api/account/delete-data/route");
+    const { createAccountSession, accountCookieName } = await import("../lib/account-session");
+    const sent = await chat.POST(req("/api/trip-group", { body: { code: DINA_DOOR, action: "send", text: "QA TEST from Dina" }, bearer: dina.accessToken }));
+    assert.equal(sent.status, 200);
+    const cookie = `${accountCookieName()}=${createAccountSession(DINA)}`;
+    const asDina = (body: unknown) => new NextRequest(new URL("/api/account/delete-data", "https://whitegloveitineraries.com"), {
+      method: "POST", headers: { "content-type": "application/json", cookie, "x-forwarded-for": "10.3.0.1" }, body: JSON.stringify(body),
+    });
+    const nobody = await del.POST(req("/api/account/delete-data", { body: { step: "preview" } }));
+    assert.equal(nobody.status, 401);
+    const p = await (await del.POST(asDina({ step: "preview" }))).json();
+    assert.equal(p.scope, "everything");
+    assert.equal(p.willDelete.account, true);
+    assert.ok(p.willDelete.chatMessages >= 1, JSON.stringify(p.willDelete));
+    const done = await del.POST(asDina({ step: "confirm", confirm: "DELETE", confirmToken: p.confirmToken }));
+    assert.equal(done.status, 200);
+    const d = (await done.json()).deleted;
+    assert.equal(d.account, true);
+    assert.ok(d.chatMessages >= 1);
+    assert.equal(await lb.raw(["GET", `white-glove:account:${DINA}`]), null);
+    const group = await I.tripGroup(OWNER, "trip1");
+    const rows = await lb.raw(["LRANGE", `white-glove:trip-group:${group}`, 0, -1]) as string[];
+    assert.ok(!rows.some((r) => r.includes("QA TEST from Dina")));
+  });
+});
