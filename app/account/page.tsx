@@ -111,7 +111,7 @@ export default async function AccountPage() {
       if (offering.how === "stripe" && usable.length === 0) continue;
       // Each offered plan carries its own limits line, so the card can read out
       // everything that plan does — its ceilings alongside the extras it
-      // unlocks (whatYouGet), the same as the plan the traveller is already on.
+      // unlocks (whatYouGet), the same as the plan the traveler is already on.
       offerChoices.push({
         plan: paid,
         line: offerLine(offering, paid, usable[0]?.line),

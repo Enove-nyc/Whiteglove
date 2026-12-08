@@ -42,7 +42,7 @@ export default async function AdminKosherApartmentsPage() {
         <PageHeader eyebrow="White Glove admin" title="Kosher apartments" />
         <p className="mt-3 max-w-2xl text-sm leading-6 text-stone-600">
           The sites, agencies and hosts that rent kosher-equipped apartments and vacation flats — for the Where to stay
-          page. These are where a traveller goes to <em>find</em> an apartment, not a booking we take. Each needs at least
+          page. These are where a traveler goes to <em>find</em> an apartment, not a booking we take. Each needs at least
           one way to reach it: a website, a phone number, or a WhatsApp number.
         </p>
       </header>
