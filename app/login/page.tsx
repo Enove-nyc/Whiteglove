@@ -85,7 +85,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         {!itineraries && <div className="lg:col-start-1 lg:row-start-1">
           <p className="text-xs font-bold uppercase tracking-[0.24em] text-[var(--gold-ink)]">Your White Glove account</p>
           {/* h2, not a second h1. The page has one heading — the sign-in box's
-              "Your personal travel book.", which the form is labelled by. This
+              "Your personal travel book.", which the form is labeled by. This
               column is the pitch beside it; two h1s gave the page two titles
               and made a screen reader announce a second start of document. */}
           <h2 className="mt-5 font-[family-name:var(--font-display)] text-4xl leading-tight text-[var(--navy)] sm:text-5xl lg:text-6xl">Keep every journey in one place.</h2>
