@@ -16,7 +16,22 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "keep_vars": true,
   // Preview builds exercise the app without production storage or secrets.
-  "previews": {},
+  // Previews do not inherit anything above (Cloudflare Worker Previews), so the
+  // block below is the whole preview environment; production ignores it.
+  // Secrets cannot live here: UPSTASH_REDIS_REST_URL / _TOKEN (a separate,
+  // preview-only Redis), WGI_IDENTITY_SECRET and WHITE_GLOVE_SESSION_SECRET are
+  // set per preview with `wrangler preview secret put` (never production's).
+  // Payments stay off on previews: no Stripe keys of any kind.
+  "previews": {
+    "vars": {
+      "WGI_TRAVELER_CODES": "1"
+    },
+    // Each preview gets its own Durable Object namespace; the binding name is
+    // all the email sign-in's password check needs (lib/account-password.ts).
+    "durable_objects": {
+      "bindings": [{ "name": "ACCOUNT_PASSWORD_DERIVATION", "class_name": "AccountPasswordDerivation" }]
+    }
+  },
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"
