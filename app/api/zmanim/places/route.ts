@@ -8,7 +8,7 @@ import { findPlaces, timeZoneAt } from "@/lib/place-lookup";
 // party, and the answer could not be cached for the next person to ask.
 //
 // Two questions, one route. ?q= is a search — a city, a town, a postcode, and
-// the answer is every match with its country so the traveller picks. ?lat=&lon=
+// the answer is every match with its country so the traveler picks. ?lat=&lon=
 // is the timezone for coordinates they typed themselves.
 
 export const runtime = "nodejs";
