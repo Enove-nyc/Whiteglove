@@ -1,6 +1,7 @@
 import { familyChatMember } from "@/lib/trip-group-identity";
 import { sharedTripPictures, tripPictureUrls } from "@/lib/attachments";
 import { noteShareOpened } from "@/lib/share-open-recorder";
+import { travelerCodesEnabled, webTravelers } from "@/lib/traveler-identity";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { getCurrentAccountSummary, accountCookieName } from "@/lib/account-store";
@@ -28,11 +29,18 @@ export default async function SharedAppPage({ params, searchParams }: { params: 
   const viewer = await getCurrentAccountSummary((await cookies()).get(accountCookieName())?.value);
   const accountSignedIn = Boolean(viewer);
   const shared = await getSharedItineraryByShareId(shareId, viewer?.email);
+  const codesOn = travelerCodesEnabled();
   if (!shared) {
-    if (!viewer && await getShareKind(shareId) === "self") redirect(`/login?next=${encodeURIComponent(`/i/${shareId}/app`)}`);
+    if (!viewer && await getShareKind(shareId) === "self") redirect(codesOn ? `/i/${encodeURIComponent(shareId)}/who` : `/login?next=${encodeURIComponent(`/i/${shareId}/app`)}`);
     redirect(`/t/${encodeURIComponent(shareId)}/app`);
   }
   const organizer = Boolean(viewer && shared.tripId && shared.ownerEmail === viewer.email);
+  // Someone who already entered their personal code in this browser goes to
+  // their own door (their own chat identity, wallet and payments).
+  if (codesOn && !organizer && shared.tripId) {
+    const mine = (await webTravelers(await cookies()).catch(() => [])).find((t) => t.ownerEmail === shared.ownerEmail && t.tripId === shared.tripId && t.travelerShareId);
+    if (mine) redirect(`/t/${encodeURIComponent(mine.travelerShareId!)}/app`);
+  }
   const { screen } = await searchParams;
   await noteShareOpened(shareId, shared.ownerEmail);
   const itinerary = { ...emptyItinerary(), ...shared.itinerary };
@@ -45,7 +53,7 @@ export default async function SharedAppPage({ params, searchParams }: { params: 
   if (shared.tripId) trip.liveAlerts = await getTripAlerts(shared.ownerEmail, shared.tripId).catch(() => []);
   return <main>
     <ClientCodeMemory path={`/i/${shareId}/app`} />
-    <CompanionApp trip={trip} accountSignedIn={accountSignedIn} travelerGroupCode={shareId} familyChatAccess={organizer ? "account" : "invite-required"} familyMemberId={organizer && viewer && shared.tripId ? familyChatMember(shared.ownerEmail, shared.tripId, viewer.email, viewer.name ?? "Trip organizer").id : undefined} initialScreen={screen === "messages" && organizer ? "messages" : undefined} travelerName={organizer ? viewer?.name : undefined} tripTimeZone={timeZone} syncedAt={new Date().toISOString()} pictures={tripPictureUrls(sharedTripPictures(shared.itinerary), shareId)} personalWalletKey={`trip:${shareId}`} calendarHref={`/i/${encodeURIComponent(shareId)}/calendar`} />
+    <CompanionApp trip={trip} accountSignedIn={accountSignedIn} travelerGroupCode={shareId} familyChatAccess={organizer ? "account" : "invite-required"} whoHref={codesOn && !organizer && shared.tripId ? `/i/${encodeURIComponent(shareId)}/who` : undefined} familyMemberId={organizer && viewer && shared.tripId ? familyChatMember(shared.ownerEmail, shared.tripId, viewer.email, viewer.name ?? "Trip organizer").id : undefined} initialScreen={screen === "messages" && organizer ? "messages" : undefined} travelerName={organizer ? viewer?.name : undefined} tripTimeZone={timeZone} syncedAt={new Date().toISOString()} pictures={tripPictureUrls(sharedTripPictures(shared.itinerary), shareId)} personalWalletKey={`trip:${shareId}`} calendarHref={`/i/${encodeURIComponent(shareId)}/calendar`} />
   </main>;
 }
 

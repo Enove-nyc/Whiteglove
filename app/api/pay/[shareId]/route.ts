@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSharedItineraryByShareId, getSharedTraveler } from "@/lib/account-store";
+import { accountCookieName, getSharedItineraryByShareId, getSharedTraveler, readSessionEmail, type TravelerGrant } from "@/lib/account-store";
+import { requestTraveler, travelerCodesEnabled } from "@/lib/traveler-identity";
 import { getBalance } from "@/lib/account-store";
 import { getConnectAccount } from "@/lib/stripe-connect-store";
 import { canAcceptPayments, createDestinationPaymentIntent, stripePublishableKey } from "@/lib/stripe-connect";
@@ -26,8 +27,20 @@ export const dynamic = "force-dynamic";
  * it should be paying, so a multi-family trip's own Pay button only ever
  * appears on a per-traveler link — see canPay below.
  */
-async function resolve(shareId: string): Promise<{ ownerEmail: string; tripId: string; unitKey: string; label: string; canPay: boolean } | null> {
-  const traveler = await getSharedTraveler(shareId);
+/**
+ * Who may pay a traveler door: the invited account (session cookie) or —
+ * with personal codes on — that traveler's code holder (door cookie) or the
+ * app (bearer token). Code holders have full payment access (owner, 7 Dec 2026).
+ */
+async function payer(request: NextRequest, shareId: string): Promise<{ viewer: string | null; grant: TravelerGrant | null; failure?: { status: number; message: string } }> {
+  // Flag off: exactly today's behavior (no viewer, no grant).
+  if (!travelerCodesEnabled()) return { viewer: null, grant: null };
+  const viewer = request.headers.get("authorization") ? null : readSessionEmail(request.cookies.get(accountCookieName())?.value) ?? null;
+  const { grant, failure } = await requestTraveler(request, shareId).catch(() => ({ grant: null, failure: undefined }));
+  return { viewer, grant, failure: failure ? { status: failure.status, message: failure.message } : undefined };
+}
+async function resolve(shareId: string, viewer: string | null = null, grant: TravelerGrant | null = null): Promise<{ ownerEmail: string; tripId: string; unitKey: string; label: string; canPay: boolean } | null> {
+  const traveler = await getSharedTraveler(shareId, viewer, grant);
   if (traveler) {
     return {
       ownerEmail: traveler.ownerEmail,
@@ -49,7 +62,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const flood = await rateLimit(`pay-read:${shareId}`, { limit: 60, windowSeconds: 3600 });
   if (!flood.ok) return NextResponse.json({ error: "Try again shortly." }, { status: 429 });
 
-  const resolved = await resolve(shareId);
+  const who = await payer(request, shareId);
+  if (who.failure) return NextResponse.json({ error: who.failure.message }, { status: who.failure.status });
+  const resolved = await resolve(shareId, who.viewer, who.grant);
   if (!resolved) return NextResponse.json({ available: false });
   const payment = await paymentForUnit(resolved.ownerEmail, resolved.tripId, resolved.unitKey, resolved.label, shareId);
   if (!payment) return NextResponse.json({ available: false });
@@ -65,7 +80,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const flood = await rateLimit(`pay-action:${shareId}`, { limit: 20, windowSeconds: 3600 });
   if (!flood.ok) return NextResponse.json({ error: "Too many attempts — try again shortly." }, { status: 429 });
 
-  const resolved = await resolve(shareId);
+  const who = await payer(request, shareId);
+  if (who.failure) return NextResponse.json({ error: who.failure.message }, { status: who.failure.status });
+  const resolved = await resolve(shareId, who.viewer, who.grant);
   if (!resolved) return NextResponse.json({ error: "This payment link isn't available." }, { status: 404 });
   if (!canAcceptPayments()) return NextResponse.json({ error: "Payments aren't set up on this trip yet." }, { status: 503 });
 

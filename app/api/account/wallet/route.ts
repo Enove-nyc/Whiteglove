@@ -3,10 +3,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { accountCookieName, getCurrentAccountData, readSessionEmail } from "@/lib/account-store";
 import {
   FILE_ID_SHAPE, MAX_WALLET_FILE_BYTES, SCOPE_SHAPE, WALLET_KINDS,
-  cleanFileName, deleteWalletFile, listWalletFiles, readWalletFile, saveWalletFile, sniffWalletType, walletAvailable,
+  cleanFileName, deleteWalletFile, memberWalletOwner, listWalletFiles, readWalletFile, saveWalletFile, sniffWalletType, walletAvailable,
 } from "@/lib/account-wallet-store";
 import { rateLimit, tooManyMessage } from "@/lib/rate-limit";
 import { sameOrigin } from "@/lib/secure-access";
+import { requestTraveler, travelerCodesEnabled } from "@/lib/traveler-identity";
 
 export const dynamic = "force-dynamic";
 
@@ -25,13 +26,26 @@ async function signedInEmail(): Promise<string | null> {
   const account = await getCurrentAccountData(cookie);
   return account?.email || readSessionEmail(cookie) || null;
 }
+/**
+ * Whose wallet: the website account, or — with personal codes on — the
+ * traveler behind a bearer token or a door cookie for the trip the request
+ * names (x-wallet-share header or ?share=). A code holder's files live on
+ * their trip participant, so they follow the code to every device.
+ */
+async function codeWalletOwner(request: NextRequest): Promise<string | null> {
+  const share = request.headers.get("x-wallet-share") ?? request.nextUrl.searchParams.get("share") ?? "";
+  if (!travelerCodesEnabled() || !/^[A-Za-z0-9_-]{6,128}$/.test(share)) return null;
+  const { traveler } = await requestTraveler(request, share).catch(() => ({ traveler: null }));
+  if (!traveler) return null;
+  return traveler.accountEmail ?? memberWalletOwner(traveler.group, traveler.participantId);
+}
 
 export async function GET(request: NextRequest) {
   const scope = request.nextUrl.searchParams.get("scope") ?? "";
   const id = request.nextUrl.searchParams.get("id");
   if (!SCOPE_SHAPE.test(scope) || (id !== null && !FILE_ID_SHAPE.test(id))) return reply({ error: "Open your trip again." }, 400);
   if (!walletAvailable()) return reply({ available: false });
-  const email = await signedInEmail();
+  const email = (request.headers.get("authorization") ? null : await signedInEmail()) ?? await codeWalletOwner(request);
   if (!email) return reply({ available: true, signedIn: false });
   try {
     if (id === null) return reply({ available: true, signedIn: true, files: (await listWalletFiles(email, scope)) ?? [] });
@@ -47,7 +61,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return reply({ error: "Please open your trip again." }, 403);
   if (!walletAvailable()) return reply({ error: "Saving to your account is not available right now." }, 503);
-  const email = await signedInEmail();
+  const email = (request.headers.get("authorization") ? null : await signedInEmail()) ?? await codeWalletOwner(request);
   if (!email) return reply({ error: "Log in to keep wallet files on your account." }, 401);
   const limited = await rateLimit(`wallet-upload:${email}`, { limit: 30, windowSeconds: 3600 });
   if (!limited.ok) return reply({ error: tooManyMessage(limited.retryAfter) }, 429);
@@ -78,7 +92,7 @@ export async function DELETE(request: NextRequest) {
   const scope = request.nextUrl.searchParams.get("scope") ?? "";
   const id = request.nextUrl.searchParams.get("id") ?? "";
   if (!SCOPE_SHAPE.test(scope) || !FILE_ID_SHAPE.test(id)) return reply({ error: "Open your trip again." }, 400);
-  const email = await signedInEmail();
+  const email = (request.headers.get("authorization") ? null : await signedInEmail()) ?? await codeWalletOwner(request);
   if (!email) return reply({ error: "Log in to manage your account wallet." }, 401);
   try { return (await deleteWalletFile(email, scope, id)) ? reply({ ok: true }) : reply({ error: "Not available right now." }, 503); }
   catch { return reply({ error: "The file could not be removed. Please try again." }, 503); }
