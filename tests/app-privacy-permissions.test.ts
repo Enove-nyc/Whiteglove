@@ -2,29 +2,61 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+const src = readFileSync("components/AppPrivacyNotice.tsx", "utf8");
+const section = (from: string, to?: string) => {
+  const a = src.indexOf(from);
+  assert.ok(a >= 0, `missing heading: ${from}`);
+  const b = to ? src.indexOf(to, a + from.length) : src.indexOf("</section>", a);
+  assert.ok(b > a, `missing end after: ${from}`);
+  return src.slice(a, b);
+};
+const APP_203 = () => section("Android app 2.0.3</h4>", "Android 1.0.2 beta and the travel app in your browser</h4>");
+const OLDER = () => section("Android 1.0.2 beta and the travel app in your browser</h4>");
+
 describe("Travel app privacy: app permissions", () => {
-  const src = readFileSync("components/AppPrivacyNotice.tsx", "utf8");
   it("is dated for the 2.0.3 location update", () => {
     assert.match(src, /Updated December 8, 2026/);
   });
-  it("explains microphone, location and camera use", () => {
+
+  it("is split by version instead of saying 1.0.2 and later", () => {
     assert.match(src, /App permissions/);
-    assert.match(src, /only when you tap to record a voice note/);
-    assert.match(src, /does not track your location in the background/);
-    assert.match(src, /The app does not use your camera/);
+    assert.doesNotMatch(src, /version 1\.0\.2 and later/);
+    assert.match(src, /What the app asks for depends on the version/);
+    APP_203();
+    OLDER();
   });
 
-  it("covers the optional 2.0.3 location for the trip map, directions and Today city", () => {
-    assert.match(src, /Location on the trip map \(Android app 2\.0\.3\)\./);
-    assert.match(src, /show where you are on the trip map, to give directions from where you are, and to show which city you&rsquo;re in on the Today screen/);
-    assert.match(src, /This is optional and off unless you turn it on\. You can choose precise or approximate location/);
-    assert.match(src, /turn it off at any time in Settings &rarr; Privacy in the app or in your Android settings/);
-    assert.match(src, /It is not sent to us or to the weather service, and it is not tracked, shared or sold/);
-    // 2.0.3 does not reverse-geocode the phone's position (Play data-safety doc, App Builder 8:45 AM ET).
-    assert.match(src, /The city on Today is found on your phone by matching your position with the places on your trip/);
-    assert.doesNotMatch(src, /geocod/i);
+  it("2.0.3 location matches App Builder's paragraph and the in-app notice", () => {
+    const s = APP_203();
+    // App Builder's paragraph, word for word.
+    assert.ok(s.includes("If you turn it on, the app reads your phone&rsquo;s precise or approximate location only while it is open, to show you on the trip map, give directions from where you are, and show which city you&rsquo;re in."));
+    assert.ok(s.includes("Your location stays on your phone: it is never sent to White Glove Travel or anyone else, never stored on our servers, and never tracked, shared or sold."));
+    assert.ok(s.includes("Directions and the hotel Map link open Google Maps with only the destination, never your position."));
+    // Optional, the precise/approximate choice and the Settings → Privacy off-switch.
+    assert.ok(s.includes("You can choose precise or approximate, and everything works either way."));
+    assert.ok(s.includes("It&rsquo;s off unless you turn it on, and you can turn it off any time in Settings &rarr; Privacy."));
+    // Weather uses the itinerary, not the position.
+    assert.ok(s.includes("Weather uses your itinerary, not your location."));
   });
-  it("does not say the chat place-sharing is the only location use", () => {
-    assert.doesNotMatch(src, /asks for your location only when you choose to share a place/);
+
+  it("2.0.3 map is credited to OpenStreetMap via OpenFreeMap, and nothing says Google provides it", () => {
+    const s = APP_203();
+    assert.ok(s.includes("OpenFreeMap tiles, which are based on OpenStreetMap data (&copy; OpenStreetMap contributors)"));
+    assert.doesNotMatch(s, /map and (place|address) search are provided by Google/);
+    assert.doesNotMatch(s, /geocod/i);
+  });
+
+  it("2.0.3 has no microphone and no voice notes", () => {
+    const s = APP_203();
+    assert.ok(s.includes("The Android app 2.0.3 does not use the microphone or the camera, and it has no voice notes."));
+    assert.doesNotMatch(s, /asks for the microphone/);
+  });
+
+  it("1.0.2 beta and the browser trip app keep voice notes and chat place-sharing on Google Maps", () => {
+    const s = OLDER();
+    assert.ok(s.includes("only when you tap to record a voice note in a trip conversation"));
+    assert.ok(s.includes("The app may ask for your location when you choose to share a place in a trip conversation."));
+    assert.ok(s.includes("The map and address search in that screen are provided by Google Maps"));
+    assert.ok(s.includes("The Android 1.0.2 beta does not ask for the camera permission."));
   });
 });
