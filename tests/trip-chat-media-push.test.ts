@@ -393,7 +393,7 @@ describe("trip chat media, push and deletion", { skip: !available && "redis-serv
       const dinaReg = await lb.raw(["HKEYS", `white-glove:fcm:reg:${group}:${dina.participant.id}`]) as string[];
       assert.deepEqual(dinaReg, ["dina-token-aaaaaaaaaaaaaaaaaaaa"]);
       const un = await unregister.POST(req("/api/push/unregister", { body: { token: "never-registered-token-zzzzzz" }, bearer: dina.accessToken }));
-      assert.equal(un.status, 200); assert.deepEqual(await un.json(), { ok: true });
+      assert.equal(un.status, 200); assert.deepEqual(await un.json(), { ok: true, sendingEnabled: true }); // the FCM test account is set above
     } finally {
       delete process.env.FCM_SERVICE_ACCOUNT_JSON;
       resetFcmCache();
@@ -496,6 +496,105 @@ describe("trip chat media, push and deletion", { skip: !available && "redis-serv
     } finally {
       globalThis.fetch = realFetch;
       delete process.env.RESEND_API_KEY;
+    }
+  });
+
+  test("push register and unregister say sendingEnabled: false without the FCM secret, true with a valid one", async () => {
+    const register = await import("../app/api/push/register/route");
+    const unregister = await import("../app/api/push/unregister/route");
+    const settings = { enabled: true, types: { chat: true, update: true }, quietHours: null };
+    const reg = () => register.POST(req("/api/push/register", { body: { token: "sending-flag-token-dddddddddddddd", platform: "android", locale: "en", timeZone: "UTC", appVersion: "2.0.3", settings }, bearer: dina.accessToken }));
+    const un = () => unregister.POST(req("/api/push/unregister", { body: { token: "sending-flag-token-dddddddddddddd" }, bearer: dina.accessToken }));
+    const savedFcm = process.env.FCM_SERVICE_ACCOUNT_JSON;
+    try {
+      // Not configured (as on a preview): the phone is told sending is off.
+      delete process.env.FCM_SERVICE_ACCOUNT_JSON;
+      resetFcmCache();
+      let res = await reg();
+      assert.equal(res.status, 200);
+      assert.deepEqual(await res.json(), { ok: true, sendingEnabled: false });
+      res = await un();
+      assert.equal(res.status, 200);
+      assert.deepEqual(await res.json(), { ok: true, sendingEnabled: false });
+      // Present but unusable: still off.
+      for (const bad of ["not json", JSON.stringify({ client_email: "x@y", project_id: "p" })]) {
+        process.env.FCM_SERVICE_ACCOUNT_JSON = bad;
+        resetFcmCache();
+        assert.deepEqual(await (await reg()).json(), { ok: true, sendingEnabled: false });
+      }
+      // Configured (as production is now): on.
+      process.env.FCM_SERVICE_ACCOUNT_JSON = SERVICE_ACCOUNT;
+      resetFcmCache();
+      res = await reg();
+      assert.equal(res.status, 200);
+      assert.deepEqual(await res.json(), { ok: true, sendingEnabled: true });
+      res = await un();
+      assert.equal(res.status, 200);
+      assert.deepEqual(await res.json(), { ok: true, sendingEnabled: true });
+      // The Bearer check still comes first, and its shape is unchanged.
+      const dead = await register.POST(req("/api/push/register", { body: { token: "x".repeat(30) }, bearer: "not-a-token" }));
+      assert.equal(dead.status, 401);
+      const dj = await dead.json();
+      assert.equal(dj.ok, undefined); assert.equal(dj.sendingEnabled, undefined); assert.equal(dj.error, "unauthorized");
+      const badBody = await register.POST(req("/api/push/register", { body: { token: "short" }, bearer: dina.accessToken }));
+      assert.equal(badBody.status, 400);
+      assert.equal((await badBody.json()).sendingEnabled, undefined);
+    } finally {
+      if (savedFcm === undefined) delete process.env.FCM_SERVICE_ACCOUNT_JSON; else process.env.FCM_SERVICE_ACCOUNT_JSON = savedFcm;
+      resetFcmCache();
+    }
+  });
+
+  test("locale \"es\" is stored by push register and accepted by support; unknown locales keep their old behavior", async () => {
+    const { readPushLocale } = await import("../lib/fcm-notify");
+    assert.equal(readPushLocale("es"), "es");
+    assert.equal(readPushLocale("he"), "he");
+    assert.equal(readPushLocale("en"), "en");
+    for (const other of [undefined, "fr", "es-MX", "ES", 5]) assert.equal(readPushLocale(other), "en");
+
+    const register = await import("../app/api/push/register/route");
+    const group = await I.tripGroup(OWNER, "trip1");
+    const token = "spanish-locale-token-eeeeeeeeeeee";
+    const res = await register.POST(req("/api/push/register", { body: { token, platform: "android", locale: "es", timeZone: "UTC", appVersion: "2.0.3", settings: { enabled: true, types: { chat: true } } }, bearer: dina.accessToken }));
+    assert.equal(res.status, 200);
+    const stored = JSON.parse(await lb.raw(["HGET", `white-glove:fcm:reg:${group}:${dina.participant.id}`, token]) as string);
+    assert.equal(stored.locale, "es");
+    await (await import("../app/api/push/unregister/route")).POST(req("/api/push/unregister", { body: { token }, bearer: dina.accessToken }));
+
+    const support = await import("../app/api/support/route");
+    const es = await support.POST(req("/api/support", { body: { type: "idea", message: "QA TEST mensaje en español", photo: null, diagnostics: null, locale: "es", clientMessageId: "88888888-8888-4888-8888-888888888888" } }));
+    assert.equal(es.status, 201);
+    const { getSupportMessage } = await import("../lib/support-store");
+    assert.equal((await getSupportMessage((await es.json()).id))?.locale, "es");
+    const fr = await support.POST(req("/api/support", { body: { type: "idea", message: "QA TEST", photo: null, diagnostics: null, locale: "fr", clientMessageId: "99999999-9999-4999-8999-999999999999" } }));
+    assert.equal(fr.status, 400);
+    assert.equal((await fr.json()).error, "bad_locale");
+  });
+
+  test("a photo or voice note push says Foto / Nota de voz on a device registered with locale es", async () => {
+    const register = await import("../app/api/push/register/route");
+    const unregister = await import("../app/api/push/unregister/route");
+    const { notifyTripChatPush } = await import("../lib/fcm-notify");
+    const token = "sara-spanish-token-ffffffffffffff";
+    const reg = await register.POST(req("/api/push/register", { body: { token, platform: "android", locale: "es", timeZone: "UTC", appVersion: "2.0.3", settings: { enabled: true, types: { chat: true } } }, bearer: sara.accessToken }));
+    assert.equal(reg.status, 200);
+    const savedFcm = process.env.FCM_SERVICE_ACCOUNT_JSON;
+    process.env.FCM_SERVICE_ACCOUNT_JSON = SERVICE_ACCOUNT;
+    resetFcmCache();
+    try {
+      const { fetcher, calls } = stubFetch((call) => call.url.includes("oauth2") ? tokenReply() : new Response("{}", { status: 200 }));
+      const group = await I.tripGroup(OWNER, "trip2");
+      for (const [kind, word] of [["image", "Foto"], ["audio", "Nota de voz"]] as const) {
+        calls.length = 0;
+        await notifyTripChatPush({ group, senderId: "someone-else", senderName: "Ana", shareId: TRIP2_SHARE, message: { text: "", kind } }, fetcher);
+        const sends = calls.filter((c) => c.url.includes("fcm.googleapis.com") && c.body.includes(token));
+        assert.equal(sends.length, 1, kind);
+        assert.equal(JSON.parse(sends[0].body).message.data.text, word);
+      }
+    } finally {
+      if (savedFcm === undefined) delete process.env.FCM_SERVICE_ACCOUNT_JSON; else process.env.FCM_SERVICE_ACCOUNT_JSON = savedFcm;
+      resetFcmCache();
+      await unregister.POST(req("/api/push/unregister", { body: { token }, bearer: sara.accessToken }));
     }
   });
 
