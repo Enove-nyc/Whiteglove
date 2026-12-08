@@ -288,7 +288,7 @@ function StaysSection({ facts }: { facts: VacationFacts }) {
 /* ---- the parts that need a read, and what stands in while they wait ------
  *
  * SHAPED LIKE WHAT IS COMING rather than a spinner, and announced rather than
- * merely drawn: a screen reader gets nothing from a grey rectangle, so the
+ * merely drawn: a screen reader gets nothing from a gray rectangle, so the
  * status line is the real message and the blocks are hidden from the
  * accessibility tree. Only ever seen for a destination that was not in the
  * build — everything in data/vacation-destinations.ts is prerendered whole. */

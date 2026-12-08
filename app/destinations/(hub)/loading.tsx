@@ -25,7 +25,7 @@
  * cards, so the page does not jump when the real content lands.
  *
  * It says so out loud as well as showing it. A screen reader gets nothing at
- * all from a grey rectangle, so the status line is the real message and the
+ * all from a gray rectangle, so the status line is the real message and the
  * blocks below it are hidden from the accessibility tree entirely.
  */
 export default function Loading() {
