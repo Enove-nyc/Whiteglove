@@ -29,8 +29,13 @@ export async function GET() {
   const host = (await headers()).get("host")?.toLowerCase().split(":")[0] ?? "";
   const configured = process.env.ADMIN_HOST?.trim().toLowerCase().split(":")[0] ?? "";
   const onAdminHost = Boolean(configured && host === configured);
-  // The one non-redirecting, in-scope launch URL for this host.
-  const base = onAdminHost ? "/" : "/admin";
+  // The admin app exists only on the admin hostname (owner, 8 December 2026):
+  // anywhere else this is an ordinary 404, so the public site does not even
+  // hint that an installable admin exists.
+  if (!onAdminHost) return new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
+  // The one non-redirecting, in-scope launch URL for this host. Relative, so it
+  // resolves against the admin hostname the manifest was fetched from.
+  const base = "/";
 
   const manifest = {
     id: base,
