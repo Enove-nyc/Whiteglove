@@ -3371,7 +3371,7 @@ function LocationPicker({
           <button
             onClick={() => centreOnDevice(false)}
             title="My location"
-            aria-label="Centre on my location"
+            aria-label="Center on my location"
             className="wg-press"
             style={{ position: "absolute", right: 14, bottom: 16, width: 44, height: 44, borderRadius: "50%", border: 0, background: "#fff", color: ICON_BLUE, cursor: "pointer", boxShadow: "0 4px 14px rgba(15,20,25,.22)", display: "flex", alignItems: "center", justifyContent: "center", opacity: locating ? 0.6 : 1 }}
           >
@@ -5620,7 +5620,7 @@ export const COMPANION_CSS = `
   .wg-hint { display: block; max-width: 620px; margin: 0; text-align: center; font-size: 13px; line-height: 1.6; color: #cdd6dd; text-wrap: pretty; }
 
   /* A real, opened trip on a computer: not a phone posed in a device frame on
-   * navy, but a proper web page — a clean, full-height app panel centred on a
+   * navy, but a proper web page — a clean, full-height app panel centered on a
    * soft neutral ground. It uses the height of the screen and reads as software
    * you sit down to, not a picture of a phone. The phone-width column is kept
    * (the client screens are laid out for it) but framed as a web app card. */
