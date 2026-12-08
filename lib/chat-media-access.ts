@@ -25,6 +25,8 @@ export type MediaAccess = "ok" | 401 | 403;
 const SHARE = /^[A-Za-z0-9_-]{12,128}$/;
 
 export async function mayReadScopedMedia(request: RequestLike, scope: MediaScope, share: string | null): Promise<MediaAccess> {
+  // Support photos are the support team's alone (the admin screen); never here.
+  if (scope.kind === "support") return request.headers.get("authorization") || request.cookies.get(accountCookieName())?.value ? 403 : 401;
   if (!share || !SHARE.test(share)) {
     // No trip named: someone with no credentials at all is "sign in" (401);
     // anyone else simply isn't shown it.

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { accountChatTrips, accountCookieName, deleteAccount, getCurrentAccountSummary } from "@/lib/account-store";
 import { familyChatMember } from "@/lib/trip-group-identity";
+import { deleteSupportMessages, supportIdsFor } from "@/lib/support-store";
 import { forgetMemberTokens } from "@/lib/fcm-notify";
 import { hmacHex, safeEqual } from "@/lib/identity-crypto";
 import { deleteMedia } from "@/lib/media";
@@ -28,6 +29,8 @@ export const dynamic = "force-dynamic";
  * scope "chat" (default for Bearer): that traveler's trip-group messages in
  * every channel, the photos and voice notes in them (files in R2 too), the
  * phone push tokens, and every sign-in of theirs on that trip is ended.
+ * Either scope also deletes the contact-support messages this person sent
+ * (from that trip sign-in or the account) and their photos.
  * scope "everything" (default for the cookie): the same, plus the website
  * sign-in account and everything stored on it (a Bearer from an email
  * sign-in reaches that account too; a personal-code sign-in has none).
@@ -118,6 +121,7 @@ export async function POST(request: NextRequest) {
       const n = await countMemberMessages(c.group, c.memberId).catch(() => ({ messages: 0, media: 0 }));
       counts = { messages: counts.messages + n.messages, media: counts.media + n.media };
     }
+    const supportMessages = await countSupport(subject).catch(() => 0);
     const expiresAt = Date.now() + CONFIRM_TTL_MS;
     return json({
       willDelete: {
@@ -126,6 +130,7 @@ export async function POST(request: NextRequest) {
         trips: subject.chats.length,
         pushTokens: subject.chats.length > 0,
         tripSignIns: subject.chats.length > 0,
+        supportMessages,
         account: includesAccount,
       },
       scope,
@@ -140,7 +145,7 @@ export async function POST(request: NextRequest) {
     return json({ error: "That confirmation has expired. Ask for a new preview.", code: "confirm_expired" }, 400);
   }
 
-  const deleted = { chatMessages: 0, photosAndVoiceNotes: 0, pushTokens: 0, tripSignIns: 0, account: false };
+  const deleted = { chatMessages: 0, photosAndVoiceNotes: 0, pushTokens: 0, tripSignIns: 0, supportMessages: 0, account: false };
   try {
     for (const { group, memberId } of subject.chats) {
       const removed = await deleteMemberMessages(group, memberId);
@@ -149,6 +154,12 @@ export async function POST(request: NextRequest) {
       deleted.photosAndVoiceNotes += removed.mediaIds.length;
       deleted.pushTokens += await forgetMemberTokens(group, memberId).catch(() => 0);
       deleted.tripSignIns += await revokeFamiliesOf(group, memberId, "deleted").catch(() => 0);
+    }
+    // Contact-support messages this person sent (either scope), and their photos.
+    for (const who of supportSubjects(subject)) {
+      const support = await deleteSupportMessages(who);
+      deleted.supportMessages += support.removed;
+      for (const id of support.photoIds) await deleteMedia(id);
     }
     if (includesAccount && subject.accountEmail) {
       const result = await deleteAccount(subject.accountEmail);
@@ -160,4 +171,18 @@ export async function POST(request: NextRequest) {
   const response = json({ ok: true, deleted });
   if (deleted.account && subject.via === "cookie") response.cookies.set(accountCookieName(), "", { maxAge: 0, path: "/" });
   return response;
+}
+
+/** Whose support messages: the account, and each trip identity (app sign-in). */
+function supportSubjects(subject: Subject): { account?: string | null; group?: string; participantId?: string }[] {
+  return [
+    ...(subject.accountEmail ? [{ account: subject.accountEmail }] : []),
+    ...subject.chats.map((c) => ({ group: c.group, participantId: c.memberId })),
+  ];
+}
+
+async function countSupport(subject: Subject): Promise<number> {
+  const ids = new Set<string>();
+  for (const who of supportSubjects(subject)) for (const id of await supportIdsFor(who)) ids.add(id);
+  return ids.size;
 }
