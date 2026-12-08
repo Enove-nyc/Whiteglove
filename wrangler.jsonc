@@ -16,7 +16,23 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "keep_vars": true,
   // Preview builds exercise the app without production storage or secrets.
-  "previews": {},
+  // They do NOT inherit the top-level vars above; only what is listed here.
+  //
+  // Go-live release preview (release/golive-2026-12-08): lets that one preview
+  // hostname act as the private booking host so the booking gate, guest passes
+  // and the Duffel refusals can be tested before anything ships. These matter
+  // only on that exact hostname (lib/private-booking.ts getBookingOrigin), apply
+  // to previews only and never to production. Duffel stays in test mode.
+  // Remove these three lines once the release is live. Passwords, signing
+  // secrets, the Redis for guest passes and the Duffel TEST token are preview
+  // secrets (wrangler preview secret put), never in this file.
+  "previews": {
+    "vars": {
+      "PRIVATE_BOOKING_PREVIEW_HOST": "release-golive-2026-12-08-whiteglove.whitegloveitineraries.workers.dev",
+      "PRIVATE_BOOKING_PREVIEW_GUEST_PASSES": "true",
+      "DUFFEL_MODE": "test"
+    }
+  },
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"

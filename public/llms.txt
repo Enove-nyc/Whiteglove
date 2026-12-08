@@ -17,7 +17,7 @@ Read these public pages with ordinary HTTPS GET requests; no API key or account 
 - [About](https://www.whitegloveitineraries.com/about): What White Glove Itineraries does.
 - [Sample itinerary](https://www.whitegloveitineraries.com/sample-itinerary): An illustrative Lake Como trip for a fictional family, with day-by-day, companion-app and printed views. This is a sample, not a reservation or an actual customer's trip.
 - [Sample itineraries](https://www.whitegloveitineraries.com/sample-itineraries): Day-by-day plans for Rome, Paris, London, Barcelona and Lake Como.
-- [Contact](https://www.whitegloveitineraries.com/contact): Contact information and enquiries.
+- [Contact](https://www.whitegloveitineraries.com/contact): Contact information and inquiries.
 - [Privacy](https://www.whitegloveitineraries.com/privacy): Personal information, travel wallet files, shared attachments and trip conversations.
 - [Terms](https://www.whitegloveitineraries.com/terms): Terms for using the website.
 - [Sitemap](https://www.whitegloveitineraries.com/sitemap.xml): Public pages available for discovery.
