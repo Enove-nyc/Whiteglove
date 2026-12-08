@@ -267,3 +267,11 @@ This supersedes the two-company, Kosher-Travel-first and public-directory direct
 ## Product direction — 1 December 2026 (supersedes earlier closure and advisor instructions)
 
 Both products are active: Kosher Travel is free discovery and planning, and may link to Itineraries. Itineraries is neutral personal/group travel planning, organizing, sharing and communication; it never promotes Kosher Travel. Use existing shared accounts and data, not separate systems. Trip owner, co-organizer, traveler and viewer are general trip roles; traveling is independent. Traveler details and readiness are optional, never gates to the itinerary, Wallet or urgent updates. Do not develop advisor-specific or CRM workflows.
+
+## White Glove Kosher Travel is closed again — 7 December 2026 (supersedes the 1 December "both products are active" direction for the kosher domain)
+
+Avraham, 7 December 2026, 3:32 PM ET: whiteglovekoshertravel.com and www are closed and show the one "We have closed." notice (`CLOSURE_HTML` in `lib/kosher-closure.ts`) on every path. On 1 December 2026 commit 5a8312b7 removed the middleware closure and the full kosher site came back; that is the regression this reverses. Two layers keep it closed:
+- **Cloudflare, in front of the app:** zone routes `whiteglovekoshertravel.com/*` and `www.whiteglovekoshertravel.com/*` on the whiteglovekoshertravel.com zone send every request to the small `kosher-closed` Worker, which returns the notice (200, noindex). A zone route runs before the `whiteglove` Worker, which holds these hostnames as custom domains. The zone's "apex to www" redirect rule is disabled so the apex shows the notice itself. Do not delete those routes or re-enable that rule.
+- **The app:** `middleware.ts` answers `isClosedKosherHost` with the notice again, before any kosher-host branch.
+
+admin.whiteglovekoshertravel.com stays removed (no DNS record). `tests/kosher-closed-domain.test.ts` fails if the middleware stops closing the kosher hostnames or if `wrangler.jsonc` routes them to the main Worker.
