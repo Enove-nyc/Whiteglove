@@ -1,3 +1,4 @@
+import Link from "next/link";
 import AppUtilityHeader from "@/components/companion/AppUtilityHeader";
 import { readWords } from "@/lib/site-words-store";
 import { pageMetadata } from "@/lib/seo";
@@ -52,6 +53,7 @@ export default async function PrivacyView({ brand, inApp = false }: { brand: Sit
       <h2 className="font-[family-name:var(--font-display)] text-3xl text-[var(--navy)]">Delete your White Glove Itineraries account</h2>
       <p className="mt-3 text-sm leading-7 text-stone-700">
         Email us from the address you use to sign in. We’ll verify your request and follow up about deleting your account and associated data.
+        You can also delete your account yourself, and see exactly what is deleted, on <Link href="/delete-account" className="font-semibold underline underline-offset-4">Delete your account and data</Link>.
       </p>
       <a className="mt-3 inline-flex min-h-11 items-center font-semibold underline underline-offset-4" href={`mailto:${contactEmail}?subject=White%20Glove%20Itineraries%20account%20deletion`}>Request account deletion</a>
     </section>
