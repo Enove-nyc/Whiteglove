@@ -6,6 +6,7 @@ import { PLAN_LABELS } from "@/lib/account-plans";
 import { sendPlanRequestNotification } from "@/lib/email";
 import { siteOrigin } from "@/lib/seo";
 import { cardIfWanted } from "@/lib/trello-store";
+import { keepAlive } from "@/lib/keep-alive";
 import { requestProblem } from "@/lib/account-plans";
 import { accountCookieName, readSessionEmail } from "@/lib/account-store";
 
@@ -51,22 +52,24 @@ export async function POST(request: NextRequest) {
   // — written to the store, shown on /admin/accounts, and announced nowhere.
   // Meanwhile the person who asked was told "we will be in touch".
   //
-  // NOT AWAITED, and it must not be. The request IS saved; an email service
-  // that is slow or away must not turn a saved request into an error the
-  // person sees, which would have them ask again and again.
-  void sendPlanRequestNotification({
+  // NOT AWAITED INTO THE RESPONSE, and it must not be. The request IS saved; an
+  // email service that is slow or away must not turn a saved request into an
+  // error the person sees, which would have them ask again and again. But the
+  // send must still finish: keepAlive hands it to the Worker's ctx.waitUntil,
+  // because a bare `void` promise is cancelled once the response is sent.
+  await keepAlive(sendPlanRequestNotification({
     account,
     wanted: PLAN_LABELS[body.wanted as "one_trip" | "starter" | "pro"],
     currentPlan: PLAN_LABELS[current],
     note: body.note,
-  }).catch(() => undefined);
+  }));
 
   // And a card, for an owner who works from a board rather than an inbox.
-  void cardIfWanted({
+  await keepAlive(cardIfWanted({
     kind: "plan",
     about: PLAN_LABELS[body.wanted as "one_trip" | "starter" | "pro"],
     siteUrl: siteOrigin()?.toString(),
-  });
+  }));
 
   return NextResponse.json({ ok: true, request: await openRequestFor(account) });
 }

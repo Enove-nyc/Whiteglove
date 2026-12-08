@@ -17,7 +17,7 @@ import { PLAN_LABELS } from "@/lib/account-plans";
 
 const ROUTE = readFileSync("app/api/account/plan/route.ts", "utf8");
 /** The CALL, not the import line at the top of the file — they read the same. */
-const CALL_AT = ROUTE.indexOf("void sendPlanRequestNotification");
+const CALL_AT = ROUTE.indexOf("keepAlive(sendPlanRequestNotification");
 const EMAIL = readFileSync("lib/email.ts", "utf8");
 const ACCOUNTS = readFileSync("app/admin/accounts/page.tsx", "utf8");
 const PLAN_REQUESTS = readFileSync("components/PlanRequests.tsx", "utf8");
@@ -29,18 +29,23 @@ describe("the request reaches a person", () => {
     assert.match(ROUTE, /sendPlanRequestNotification\(/);
   });
 
-  it("DOES NOT AWAIT IT", () => {
+  it("DOES NOT AWAIT IT INTO THE RESPONSE", () => {
     // The request IS saved by this point. An email service that is slow or away
     // must not turn a saved request into an error the person sees — they would
     // ask again, and again, and the queue would fill with the same person.
-    const call = ROUTE.slice(Math.max(0, CALL_AT - 6), CALL_AT + 30);
-    assert.doesNotMatch(call, /await/, "a slow email service would fail a request that was already saved");
-    assert.match(ROUTE, /void sendPlanRequestNotification/);
+    //
+    // keepAlive does that on the Worker: it registers the send with
+    // ctx.waitUntil and returns at once. A bare `void` looked the same but the
+    // Worker cancelled it after the response, so the email never went.
+    assert.ok(CALL_AT !== -1, "nothing sends the notification through keepAlive");
+    assert.doesNotMatch(ROUTE, /await sendPlanRequestNotification/);
+    assert.doesNotMatch(ROUTE, /void sendPlanRequestNotification/);
   });
 
   it("swallows a failure rather than throwing into the response", () => {
     assert.ok(CALL_AT !== -1, "nothing sends the notification");
-    assert.match(ROUTE.slice(CALL_AT, CALL_AT + 500), /\.catch\(/);
+    const helper = readFileSync("lib/keep-alive.ts", "utf8");
+    assert.match(helper, /\.catch\(/, "keepAlive must swallow a rejected send");
   });
 
   it("sends it AFTER the request is saved, not before", () => {

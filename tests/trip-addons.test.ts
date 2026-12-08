@@ -72,7 +72,7 @@ describe("trip add-ons are Business-only, the same door as a proposal or a payme
 
   it("emails the planner after the answer is saved, never blocking the client's response on it", () => {
     const savedAt = PUBLIC_ROUTE.indexOf("applyAddonClientAction(shareId, body.id, body.accepted)");
-    const notifyAt = PUBLIC_ROUTE.indexOf("void notifyOwner(");
+    const notifyAt = PUBLIC_ROUTE.indexOf("keepAlive(notifyOwner(");
     assert.ok(savedAt > 0 && notifyAt > savedAt);
   });
 });
