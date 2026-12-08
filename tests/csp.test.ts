@@ -67,6 +67,17 @@ describe("the policy names what the site actually loads", () => {
     assert.ok(connect.includes("https://emrldco.com"), "emrldco must be in connect-src");
   });
 
+  it("allows the widget's Sentry relay and Cloudflare's own Web Analytics, so a page logs no console errors for them", () => {
+    const directive = (name: string) => CSP.split(";").map((d) => d.trim()).find((d) => d.startsWith(`${name} `)) ?? "";
+    assert.ok(directive("connect-src").includes("https://sentry-relay.avs.io"), "the Sentry relay is in connect-src");
+    assert.ok(directive("connect-src").includes("https://cloudflareinsights.com"), "the analytics beacon reports from connect-src");
+    assert.ok(directive("script-src").includes("https://static.cloudflareinsights.com"), "the analytics beacon loads from script-src");
+    // Narrow on purpose: neither host is added anywhere it is not needed.
+    assert.ok(!directive("script-src").includes("sentry-relay.avs.io"));
+    assert.ok(!directive("img-src").includes("cloudflareinsights"));
+    assert.ok(!directive("default-src").includes("cloudflareinsights"));
+  });
+
   it("GRANTS unsafe-eval and blob: on script-src — the map needs them, and enforcing proved it", () => {
     // The Report-Only pass left these out to ask whether Google Maps still
     // needed them; enforcing, with the browser map key live, answered yes. The
