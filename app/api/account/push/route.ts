@@ -7,7 +7,7 @@ import type { PushSubscriptionRecord } from "@/data/push-subscriptions";
 export const dynamic = "force-dynamic";
 
 /**
- * A traveller's own opt-in to be told about their own trip — the Shabbos
+ * A traveler's own opt-in to be told about their own trip — the Shabbos
  * clash, the loose ends before departure that /command-center already shows
  * anyone who opens it.
  *
