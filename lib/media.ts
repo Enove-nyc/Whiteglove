@@ -280,7 +280,9 @@ export function mediaStoreAvailable() {
  */
 export type MediaScope =
   | { kind: "trip-group"; group: string }
-  | { kind: "companion"; chatKey: string };
+  | { kind: "companion"; chatKey: string }
+  /** A contact-support photo: never served by GET /api/media, only the admin screen. */
+  | { kind: "support" };
 
 export type StoredMedia = { contentType: string; data: string; scope?: MediaScope };
 
@@ -292,6 +294,7 @@ function readScope(value: unknown): MediaScope | undefined {
   const v = value as Record<string, unknown>;
   if (v.kind === "trip-group" && typeof v.group === "string" && v.group) return { kind: "trip-group", group: v.group };
   if (v.kind === "companion" && typeof v.chatKey === "string" && v.chatKey) return { kind: "companion", chatKey: v.chatKey };
+  if (v.kind === "support") return { kind: "support" };
   return undefined;
 }
 
