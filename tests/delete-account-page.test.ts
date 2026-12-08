@@ -31,6 +31,10 @@ describe("/delete-account (Google Play data-deletion URL)", () => {
     const section = PRIVACY.slice(PRIVACY.indexOf('id="account-deletion"'));
     assert.match(section.slice(0, 1500), /href="\/delete-account"/);
   });
+  it("is open to the public (the allow-list), not just to the owner", async () => {
+    const { isPublicPage } = await import("../lib/public-access");
+    assert.equal(isPublicPage("/delete-account"), true);
+  });
   it("uses American spelling and no advisor copy", () => {
     assert.doesNotMatch(PAGE + PANEL, /advisor|organis|colour|cancell/i);
   });

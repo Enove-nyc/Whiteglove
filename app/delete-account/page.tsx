@@ -5,13 +5,17 @@ import Navbar from "@/components/Navbar";
 import DeleteAccountPanel from "@/components/DeleteAccountPanel";
 import { accountCookieName, getCurrentAccountSummary } from "@/lib/account-store";
 import { pageMetadata } from "@/lib/seo";
+import { currentBrand } from "@/lib/site-brand";
 
 // Who is signed in decides what this page offers, so it is rendered per request.
 export const dynamic = "force-dynamic";
 
 /** The address Google Play's data-deletion field points to. */
 export async function generateMetadata() {
+  // The app this page serves is White Glove Itineraries on either domain.
+  const brand = await currentBrand();
   return pageMetadata({
+    brand,
     title: "Delete your account and data — White Glove Itineraries",
     description: "How to delete your White Glove Itineraries account, trip messages, photos, voice notes and notification settings.",
     path: "/delete-account",
@@ -59,6 +63,7 @@ export default async function DeleteAccountPage() {
             <li>Messages you sent in trip conversations, and the photos and voice notes in them.</li>
             <li>Your notification settings and the push tokens for your phones.</li>
             <li>Your sign-ins to trips. Personal codes and app sign-ins stop working.</li>
+            <li>Messages you sent to support while signed in, and any photos attached to them.</li>
           </ul>
           <p>Messages other people wrote are not deleted. A trip&rsquo;s itinerary belongs to the person who planned it; ask them to remove you from it.</p>
         </Section>
