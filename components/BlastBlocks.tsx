@@ -188,7 +188,7 @@ function Fields({
               value={block.label}
               onChange={(e) => onChange({ ...block, label: e.target.value })}
               maxLength={MAX_BUTTON_LABEL}
-              placeholder="See the programme"
+              placeholder="See the program"
               className={inputClass}
             />
           </label>
