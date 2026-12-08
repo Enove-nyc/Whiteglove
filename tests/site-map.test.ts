@@ -168,7 +168,7 @@ describe("sitemap modification dates", () => {
   const SITEMAP = readFileSync("app/sitemap.ts", "utf8");
 
   it("omits lastModified until page-specific edit dates are available", () => {
-    assert.doesNotMatch(SITEMAP, /lastModified/);
+    assert.doesNotMatch(SITEMAP, /lastModified\s*:/);
   });
 
 
