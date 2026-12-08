@@ -5,7 +5,7 @@ import { useEffect } from "react";
 /**
  * Land the installed apps on the planner app, not the marketing home page.
  *
- * The itineraries Android apps — the traveller app and the Advisor app — are
+ * The itineraries Android apps — the traveler app and the Advisor app — are
  * Trusted Web Activities whose launch URL, baked into the published binary, is
  * the bare domain. The owner wants them to open on /app. The server-side
  * middleware redirect depends on an X-Requested-With header that current Chrome
