@@ -74,7 +74,7 @@ function mediaKindFor(contentType: string): { kind: ChatMediaKind; limit: number
   if (CHAT_VIDEO_TYPES.has(contentType)) return { kind: "video", limit: MAX_CHAT_VIDEO_BYTES, available: videoUploadsAvailable };
   if (CHAT_AUDIO_TYPES.has(contentType)) return { kind: "audio", limit: MAX_CHAT_AUDIO_BYTES, available: audioUploadsAvailable };
   // A PDF stores like a picture — base64 in the same store — but a document is
-  // not a portrait: it gets its own, roomier cap (docUploadLimit), honoured
+  // not a portrait: it gets its own, roomier cap (docUploadLimit), honored
   // where the disk is and falling back to the small Redis ceiling where it is
   // not. This is what lets a real booking confirmation through.
   if (CHAT_DOC_TYPES.has(contentType)) return { kind: "file", limit: docUploadLimit(), available: mediaStoreAvailable };
@@ -115,10 +115,10 @@ async function sideFor(
   if (!resolved.privateInvite && !mayServeCompanionClients(await getPlan(owner))) return null;
   const side: CompanionChatSide =
     account?.email && identityKey(account.email) === identityKey(owner) ? "advisor" : "client";
-  // WHICH traveller, when the client came in by their own per-traveler link.
+  // WHICH traveler, when the client came in by their own per-traveler link.
   // Detected without a second read for the common cases: a whole-trip token has
-  // chatKey === shareId, and the advisor never has a traveller identity — only a
-  // client on a /t/ token (chatKey differs) does, and only then is the traveller
+  // chatKey === shareId, and the advisor never has a traveler identity — only a
+  // client on a /t/ token (chatKey differs) does, and only then is the traveler
   // record read. This is what lets messages and votes carry a name.
   let traveler: { id: string; name?: string } | undefined;
   if (side === "client" && (chatKey !== shareId || resolved.privateInvite)) {
@@ -157,7 +157,7 @@ export async function GET(request: NextRequest) {
     messages,
     side: who.side,
     // The caller's own poll-vote key, so the app can mark which option is theirs
-    // — the advisor's is fixed, a named traveller's is their traveller id, and a
+    // — the advisor's is fixed, a named traveler's is their traveler id, and a
     // whole-trip client has none here and falls back to its own device id.
     voterKey: who.side === "advisor" ? "advisor" : who.traveler ? `t:${who.traveler.id}` : undefined,
     available: chatStoreAvailable(),
@@ -274,7 +274,7 @@ export async function POST(request: NextRequest) {
   // WHO, by name, is writing — resolved from the LINK (in sideFor), never the
   // body. Only a client on their own per-traveler link (/t/…) has a name; a
   // whole-trip link and the advisor do not. This is what the advisor (and the
-  // family) read to tell one traveller's messages from another's.
+  // family) read to tell one traveler's messages from another's.
   const sender = who.traveler ?? null;
   const senderFields = sender ? { senderId: sender.id, senderName: sender.name } : {};
 
@@ -316,7 +316,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ messages });
   }
 
-  // A vote on a poll. The advisor votes as the fixed id "advisor"; a traveller
+  // A vote on a poll. The advisor votes as the fixed id "advisor"; a traveler
   // votes under their own device id (prefixed so it can never collide with the
   // advisor's), so several family members on the one link each count once.
   if (typeof body?.pollVoteAt === "string" && body.pollVoteAt && typeof body?.pollOption === "number") {
@@ -324,8 +324,8 @@ export async function POST(request: NextRequest) {
     if (!limited.ok) {
       return NextResponse.json({ error: "That is a lot of votes at once — try again shortly." }, { status: 429 });
     }
-    // A voter's id: the advisor is the fixed "advisor"; a traveller on their
-    // own link votes under their traveller id (so they count once across
+    // A voter's id: the advisor is the fixed "advisor"; a traveler on their
+    // own link votes under their traveler id (so they count once across
     // devices and their name can be shown), and a whole-trip link holder falls
     // back to their device id, prefixed so it can never collide with either.
     const voterId =
