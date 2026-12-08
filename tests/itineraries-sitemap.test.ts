@@ -62,9 +62,9 @@ describe("the sitemap offers only what this domain actually serves", () => {
   it("emits exactly the public itineraries URLs, and no others", () => {
     const expected = publicPaths().filter(({ path }) => !isGuidePath(path) && isPublicPage(path));
     assert.deepEqual(itinerariesPublicPaths(), expected);
-    assert.equal(itinerariesPublicPaths().length, 21);
+    assert.equal(itinerariesPublicPaths().length, 20);
     const offered = new Set(itinerariesPublicPaths().map((entry) => entry.path));
-    for (const own of ["/", "/sample-itinerary", "/sample-itineraries", "/about", "/contact", "/privacy", "/terms", "/android-beta", "/packing", "/find/flights", "/find/hotels"]) {
+    for (const own of ["/", "/sample-itinerary", "/sample-itineraries", "/about", "/contact", "/privacy", "/terms", "/packing", "/find/flights", "/find/hotels"]) {
       assert.ok(offered.has(own), `${own} is a public page on this domain and is not in its sitemap`);
     }
     for (const stray of itinerariesPublicPaths()) {
@@ -153,7 +153,7 @@ describe("the itineraries sitemap names this domain", () => {
       const { default: sitemap } = await import("@/app/sitemap");
       const entries = await sitemap();
       const origin = BRAND_ORIGIN.itineraries;
-      assert.equal(entries.length, 21);
+      assert.equal(entries.length, 20);
       for (const entry of entries) {
         assert.equal(entry.url.startsWith(`${origin}/`) || entry.url === `${origin}/`, true, entry.url);
         assert.equal("lastModified" in entry, false, entry.url);
