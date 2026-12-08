@@ -10,7 +10,7 @@ try {
     const page=await browser.newPage({viewport:{width,height},isMobile:width<500,hasTouch:width<500,deviceScaleFactor:1});
     const errors=[];page.on("pageerror",e=>errors.push(e.message));
     await page.goto(base+"/");
-    await page.getByRole("heading",{name:"Plan a trip worth remembering."}).waitFor();
+    await page.getByRole("heading",{name:"Book the trip. Build the itinerary."}).waitFor();
     assert.ok(await page.getByRole("link",{name:"Start an itinerary"}).isVisible());
     assert.ok(await page.getByRole("heading",{name:"Find your travel"}).isVisible());
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));

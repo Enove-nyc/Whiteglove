@@ -21,8 +21,8 @@ export default function ItinerariesHome({ initialTab, prefill }: { initialTab?: 
     <section className="mx-auto grid max-w-7xl gap-5 px-5 pt-7 sm:px-8 lg:grid-cols-[1fr_1fr] lg:items-center lg:gap-12 lg:py-12">
       <div>
         <p className="mb-4 inline-flex rounded-full border border-[#ded7c9] bg-white px-3 py-1.5 text-xs font-semibold tracking-wide text-[#795a26]">Your travel plans, together</p>
-        <h1 className="max-w-xl font-[family-name:var(--font-display)] text-[clamp(2.2rem,5vw,4.5rem)] font-semibold leading-[1.04] tracking-tight text-[#15204A]">Plan a trip worth remembering.</h1>
-        <p className="mt-4 max-w-lg text-base leading-relaxed text-slate-600 sm:text-lg">Bring flights, hotels, daily plans, documents and trip conversations into one itinerary. Share it with everyone traveling and take it along on your phone.</p>
+        <h1 className="max-w-xl font-[family-name:var(--font-display)] text-[clamp(2.2rem,5vw,4.5rem)] font-semibold leading-[1.04] tracking-tight text-[#15204A]">Book the trip. Build the itinerary.</h1>
+        <p className="mt-4 max-w-lg text-base leading-relaxed text-slate-600 sm:text-lg">Book flights, hotels and more with our travel partners, then keep every booking, daily plan, document and trip conversation in one itinerary. Share it with everyone traveling and take it along on your phone.</p>
         <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
           <Link href="/itinerary" className="inline-flex min-h-[50px] items-center justify-center rounded-xl bg-[#15204A] px-3 text-center text-sm font-semibold text-white sm:px-5 sm:text-base">Start an itinerary <span aria-hidden="true" className="ml-2 hidden sm:inline">→</span></Link>
           <Link href="/sample-itinerary" className="inline-flex min-h-[50px] items-center rounded-xl border border-slate-300 bg-white px-3 text-center text-sm font-semibold sm:px-5 sm:text-base">See a finished trip</Link>
