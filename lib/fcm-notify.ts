@@ -27,9 +27,25 @@ export type PushSettings = {
   quietHours: { start: string; end: string } | null;
 };
 
+/**
+ * The device language the app registered. "es" (Spanish) is stored since the
+ * 2.0.3 bug-fix round; anything else is kept as "en".
+ */
+export type PushLocale = "en" | "he" | "es";
+
+/** "he" or "es" as sent; every other value (missing, "fr", "es-MX") is "en". */
+export function readPushLocale(value: unknown): PushLocale {
+  return value === "he" || value === "es" ? value : "en";
+}
+
+/** A stored registration's locale, safe for rows written before "es" existed. */
+function localeOf(reg: PushRegistration): PushLocale {
+  return readPushLocale(reg.locale);
+}
+
 export type PushRegistration = {
   platform: "android";
-  locale: "en" | "he";
+  locale: PushLocale;
   timeZone: string;
   appVersion: string;
   settings: PushSettings;
@@ -78,7 +94,7 @@ export function readRegistration(body: Record<string, unknown>, share: string, n
     token,
     registration: {
       platform: "android",
-      locale: body.locale === "he" ? "he" : "en",
+      locale: readPushLocale(body.locale),
       timeZone: zone,
       appVersion: typeof body.appVersion === "string" ? body.appVersion.slice(0, 32) : "",
       settings: { enabled: s.enabled !== false, types, quietHours },
@@ -205,9 +221,10 @@ async function deliver(targets: PushTarget[], build: (t: PushTarget) => FcmData,
   return counts;
 }
 
-const MEDIA_WORDS: Record<"en" | "he", { image: string; audio: string }> = {
+const MEDIA_WORDS: Record<PushLocale, { image: string; audio: string }> = {
   en: { image: "Photo", audio: "Voice note" },
   he: { image: "תמונה", audio: "הודעה קולית" },
+  es: { image: "Foto", audio: "Nota de voz" },
 };
 
 function clip(text: string, max: number): string {
@@ -223,7 +240,7 @@ export async function notifyTripChatPush(input: {
   const targets = await pushTargets(input.group, "chat", { exceptMemberId: input.senderId });
   return deliver(targets, (t) => {
     const share = t.reg.share || input.shareId;
-    const text = input.message.kind ? MEDIA_WORDS[t.reg.locale ?? "en"][input.message.kind] : input.message.text;
+    const text = input.message.kind ? MEDIA_WORDS[localeOf(t.reg)][input.message.kind] : input.message.text;
     return { type: "chat", trip: share, route: "chat", title: clip(input.senderName || "Trip chat", 120), text: clip(text, 300), rowId: "" };
   }, (t) => `chat-${t.reg.share || input.shareId}`, fetcher);
 }
