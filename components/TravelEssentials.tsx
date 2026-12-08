@@ -11,7 +11,7 @@ import { readTravelEssentials } from "@/lib/travel-essentials-store";
  *
  * Landing products (eSIM, insurance, transfers, tours, programmes) are a
  * tracked link, not a form. This site cannot show their results, so collecting
- * a city or dates here only makes the traveller type them twice. Search
+ * a city or dates here only makes the traveler type them twice. Search
  * products (flights, hotels, cars) still go through /go with what the trip
  * already knows. No invented partners, prices, or “recommended” claims.
  */
