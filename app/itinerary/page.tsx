@@ -29,7 +29,7 @@ export async function generateMetadata() {
 // this page. It has its own page now — app/assistant — and this one is the
 // planner again, so there is no question to read out of the address.
 export default async function ItineraryPage() {
-  // Open to everyone (AGENTS.md, 18 November 2026). A signed-in traveller's
+  // Open to everyone (AGENTS.md, 18 November 2026). A signed-in traveler's
   // trips are saved to their account as before; anybody else builds a trip
   // that lives only in their own browser — nothing stored on our side.
   const account = await getCurrentAccountData((await cookies()).get(accountCookieName())?.value);
@@ -83,7 +83,7 @@ export default async function ItineraryPage() {
 
       </section>
 
-      {/* Booking partners remain on this site, after the traveller’s planner. */}
+      {/* Booking partners remain on this site, after the traveler’s planner. */}
       <TravelEssentials
         pageType="itinerary"
         heading="Travel essentials for this trip"
