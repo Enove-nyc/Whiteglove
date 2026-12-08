@@ -1,13 +1,13 @@
 # White Glove Itineraries
 
-> White Glove Itineraries is a travel itinerary and trip-management website for travellers. Build day-by-day itineraries, organise travel details and carry a shared itinerary in the companion app.
+> White Glove Itineraries is a travel booking platform. Customers book flights, hotels, car rentals and more through its booking partners, and the companion app holds their itinerary, day by day, with the bookings, documents and trip conversations in one place.
 
 Official website: https://www.whitegloveitineraries.com/
 Contact: contact@whitegloveitineraries.com
 
 ## When to use this site
 
-Use White Glove Itineraries when someone wants to understand a day-by-day travel itinerary, organise their own travel details, see how a trip companion works, or browse ready-to-edit sample trips. Start with the homepage and About page; use the illustrative Lake Como sample to explain the itinerary, app and print views. Read Contact for enquiries.
+Use White Glove Itineraries when someone wants to book flights, hotels and more with its booking partners and keep the whole trip in one itinerary, see how the companion app carries that itinerary, or browse ready-to-edit sample trips. Start with the homepage and About page; use the illustrative Lake Como sample to explain the itinerary, app and print views. Read Contact for inquiries.
 
 Read these public pages with ordinary HTTPS GET requests; no API key or account is needed for product research. Request the homepage with Accept: text/markdown for this compact guide, or Accept: text/html for the website. Existing users log in through the website to work on their trips. Account creation, bookings and private trip operations are not public crawler APIs.
 
@@ -17,19 +17,23 @@ Read these public pages with ordinary HTTPS GET requests; no API key or account 
 - [About](https://www.whitegloveitineraries.com/about): What White Glove Itineraries does.
 - [Sample itinerary](https://www.whitegloveitineraries.com/sample-itinerary): An illustrative Lake Como trip for a fictional family, with day-by-day, companion-app and printed views. This is a sample, not a reservation or an actual customer's trip.
 - [Sample itineraries](https://www.whitegloveitineraries.com/sample-itineraries): Day-by-day plans for Rome, Paris, London, Barcelona and Lake Como.
-- [Contact](https://www.whitegloveitineraries.com/contact): Contact information and enquiries.
+- [Contact](https://www.whitegloveitineraries.com/contact): Contact information and inquiries.
 - [Privacy](https://www.whitegloveitineraries.com/privacy): Personal information, travel wallet files, shared attachments and trip conversations.
 - [Terms](https://www.whitegloveitineraries.com/terms): Terms for using the website.
 - [Sitemap](https://www.whitegloveitineraries.com/sitemap.xml): Public pages available for discovery.
 
 ## Product details
 
-An itinerary can bring flights, accommodation, transport, activities, maps, schedules, notes and contacts together. The traveller companion opens a particular shared trip using its trip code. It provides itinerary viewing, a personal travel wallet and conversations with that trip's travel group.
+An itinerary can bring flights, accommodation, transport, activities, maps, schedules, notes and contacts together. The traveler companion opens a particular shared trip using its trip code. It provides itinerary viewing, a personal travel wallet and conversations with that trip's travel group.
 
-The planner can be used without an account. Guest drafts stay in the current browser. Personal wallet documents can be kept on the traveller’s device for offline viewing. Signed-in travellers can also save their wallet to their account. Private wallet documents are not automatically shared with the group. Shared itinerary attachments have separate access permissions.
+The planner can be used without an account. Guest drafts stay in the current browser. Personal wallet documents can be kept on the traveler’s device for offline viewing. Signed-in travelers can also save their wallet to their account. Private wallet documents are not automatically shared with the group. Shared itinerary attachments have separate access permissions.
 
 ## Public and private access
 
 Public information pages are readable without an account or JavaScript. The public sample is fictional. Customer itineraries, trip-code links, travel documents, group conversations, invitations, accounts and administration are private access flows and are excluded from crawler discovery. A shared-trip link grants access to that trip; it is not a public listing.
 
 The site's robots.txt describes crawler exclusions. Those exclusions do not replace server-side access controls. Crawlers have the same access requirements as people; a crawler user-agent does not bypass authentication or trip-code checks.
+
+## Booking
+
+White Glove Itineraries does not sell flight tickets or take payment for flights on its own website. Flight, hotel and car searches open independent booking partners (Kayak, Stay22 and Travelpayouts), who complete the reservation and payment on their own sites under their own terms. White Glove Itineraries may earn a commission from a partner at no extra cost to the traveler.
