@@ -1,23 +1,67 @@
-import { after as afterResponse, NextRequest, NextResponse } from "next/server";
-import { accountCookieName, getCurrentAccountSummary, getOwnedTripChatAccess, getSharedTraveler, notifyFamilyChat } from "@/lib/account-store";
+import { NextRequest, NextResponse } from "next/server";
+import { decodedBase64Size, readClientMessageId, readDurationMs, splitChatDataUrl, TRIP_CHAT_IMAGE_BYTES, TRIP_CHAT_CAPTION_CHARS, TRIP_CHAT_MEDIA_PER_HOUR, tripChatMediaKind } from "@/lib/chat-media";
+import { postTripGroupMessage } from "@/lib/trip-group-post";
+import { blobMediaActive, diskMediaActive, putChatMedia } from "@/lib/media";
+import { resolveTripGroupAccess } from "@/lib/trip-group-access";
 import { sameOrigin } from "@/lib/secure-access";
 import { rateLimit } from "@/lib/rate-limit";
-import { familyChatMember, groupKey, type TripGroupMember } from "@/lib/trip-group-identity";
-import { readRosterNames, requestTraveler, travelerCodesEnabled } from "@/lib/traveler-identity";
-import { createTripChannel, newestTripGroupMessage, pollTripGroup, readTripChannels, readTripGroup, removeTripChannel, reportFamilyChat, sendTripGroup, tripHasChannel } from "@/lib/trip-group-store";
+import { groupKey } from "@/lib/trip-group-identity";
+import { createTripChannel, findClientMessage, newestTripGroupMessage, pollTripGroup, readTripChannels, readTripGroup, removeTripChannel, reportFamilyChat, tripHasChannel, type TripGroupContent } from "@/lib/trip-group-store";
 
 import { cleanChannelLabel, isTripChatChannel } from "@/lib/trip-chat-channels";
 
 export const dynamic = "force-dynamic";
+
+/** The largest JSON body a send may be: a 2 MB photo as base64, plus room. (Voice notes use the raw upload.) */
+const MAX_MEDIA_BODY = Math.ceil((TRIP_CHAT_IMAGE_BYTES * 4) / 3) + 64 * 1024;
+
+function mediaError(error: string, code: "media_too_large" | "media_type" | "media_unavailable" | "rate_limited", status: number) {
+  return reply({ error, code }, status);
+}
+
+/**
+ * Check, rate-limit and store one chat photo or voice note. Sizes are the
+ * DECODED bytes. The file is stored private to this trip's chat (scope =
+ * the chat group), so /api/media serves it only to the chat's members.
+ */
+async function storeTripChatMedia(dataUrl: string, group: string, memberId: string): Promise<
+  { kind: "image" | "audio"; mediaId: string } |
+  { error: string; code: "media_too_large" | "media_type" | "media_unavailable" | "rate_limited"; status: number }
+> {
+  const parsed = splitChatDataUrl(dataUrl);
+  const policy = parsed ? tripChatMediaKind(parsed.contentType) : null;
+  if (!parsed || !policy) return { error: "Use a JPG, PNG or WEBP picture, or a voice note.", code: "media_type", status: 400 };
+  // Voice notes are never base64-decoded here: they go to the raw upload,
+  // POST /api/trip-group/media, which streams the bytes straight to R2.
+  if (policy.kind === "audio") return { error: "Send voice notes as a raw upload to /api/trip-group/media.", code: "media_type", status: 400 };
+  const available = blobMediaActive() || diskMediaActive();
+  if (!available) return { error: "Sending photos and voice notes needs the private store connected.", code: "media_unavailable", status: 503 };
+  const size = decodedBase64Size(parsed.base64);
+  if (size > policy.limit) {
+    return { error: "That picture is too large (2 MB at most).", code: "media_too_large", status: 413 };
+  }
+  const hourly = await rateLimit(`trip-group:media:${policy.kind}:${group}:${memberId}`, { limit: TRIP_CHAT_MEDIA_PER_HOUR[policy.kind], windowSeconds: 3600 });
+  if (!hourly.ok) return { error: "That's a lot of photos. Please wait a little before sending more.", code: "rate_limited", status: 429 };
+  const bytes = new Uint8Array(Buffer.from(parsed.base64, "base64"));
+  if (bytes.length === 0 || bytes.length > policy.limit) return { error: "That file could not be read.", code: "media_type", status: 400 };
+  const mediaId = await putChatMedia(policy.contentType, bytes, { kind: "trip-group", group });
+  if (!mediaId) return { error: "The file could not be saved. Please try again.", code: "media_unavailable", status: 503 };
+  return { kind: policy.kind, mediaId };
+}
 function reply(data: unknown, status = 200) {
   return NextResponse.json(data, { status, headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
 }
 // POST reads keep the trip credential out of request URLs and access logs.
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return reply({ error: "Please open your trip again." }, 403);
+  // A photo or voice note arrives as a base64 data URL inside the JSON, so a
+  // send may be up to ~11 MB; everything else stays under the old 6,000.
+  const declared = Number(request.headers.get("content-length") ?? "0");
+  if (declared > MAX_MEDIA_BODY) return mediaError("That file is too large to send.", "media_too_large", 413);
   const raw = await request.text();
-  if (raw.length > 6000) return reply({ error: "That message is too long." }, 413);
-  let body: { code?: unknown; action?: unknown; name?: unknown; text?: unknown; channel?: unknown; after?: unknown; messageId?: unknown; reportKind?: unknown; label?: unknown };
+  if (raw.length > MAX_MEDIA_BODY) return mediaError("That file is too large to send.", "media_too_large", 413);
+  if (raw.length > 6000 && !raw.includes('"dataUrl"')) return reply({ error: "That message is too long." }, 413);
+  let body: { code?: unknown; action?: unknown; name?: unknown; text?: unknown; channel?: unknown; after?: unknown; messageId?: unknown; reportKind?: unknown; label?: unknown; dataUrl?: unknown; durationMs?: unknown; clientMessageId?: unknown };
   try { body = JSON.parse(raw); } catch { return reply({ error: "That request could not be read." }, 400); }
   if (!body || typeof body !== "object") return reply({ error: "Open a trip first." }, 400);
   const code = typeof body.code === "string" ? body.code.trim() : "";
@@ -32,7 +76,7 @@ export async function POST(request: NextRequest) {
   const writes = action === "add-channel" || action === "remove-channel";
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   const limited = await rateLimit(`trip-group:${action}:${rateKey}:${groupKey(ip)}`, { limit: action === "report" ? 5 : writes ? 10 : action === "send" ? 40 : 120, windowSeconds: 60 });
-  if (!limited.ok) return reply({ error: "Please wait a moment before trying again." }, 429);
+  if (!limited.ok) return reply({ error: "Please wait a moment before trying again.", code: "rate_limited" }, 429);
   // Always resolve against the live trip. Revoking sharing closes chat too;
   // a stale cookie, raw trip id, or guessed neighboring id grants no access.
   // Authentication and authorization do not depend on the host, brand,
@@ -40,36 +84,10 @@ export async function POST(request: NextRequest) {
   // Who is asking: the website account (as before), or — with personal codes
   // on — a code holder's door cookie or an app's bearer token. A code holder
   // has full chat access on their own trip (owner, 7 Dec 2026).
-  const bearer = request.headers.get("authorization");
-  const account = bearer ? null : await getCurrentAccountSummary(request.cookies.get(accountCookieName())?.value);
-  const invite = account ? await getSharedTraveler(code, account.email) : null;
-  const personalInvite = invite?.privateInvite ? invite : null;
-  const owned = account && !personalInvite ? await getOwnedTripChatAccess(code, account.email) : null;
-  let family: { ownerEmail: string; tripId: string } | null = personalInvite ?? owned;
-  let member: TripGroupMember | null = null;
-  let senderEmail = account?.email ?? "";
-  if (family && account) {
-    member = familyChatMember(
-      family.ownerEmail, family.tripId, account.email,
-      family.ownerEmail === account.email ? account.name || "Trip organizer" : personalInvite?.traveler.name || account.name || "Traveler"
-    );
-  } else if (travelerCodesEnabled()) {
-    const identified = await requestTraveler(request, code).catch(() => null);
-    if (identified?.failure) return reply({ error: identified.failure.message, code: identified.failure.error }, identified.failure.status);
-    const t = identified?.traveler;
-    if (t) {
-      family = { ownerEmail: t.ownerEmail, tripId: t.tripId };
-      member = { id: t.participantId, name: t.name, group: t.group };
-      senderEmail = t.accountEmail ?? "";
-    }
-  }
-  if (!family && !account) return reply({ error: "Sign in with the email that received your personal trip invitation, or enter your personal code." }, 401);
-  if (!family) return reply({ error: "Your personal trip invitation is not active. Ask the organizer for your own invitation." }, 404);
-  if (!member) return reply({ error: "Your personal trip invitation is not active. Ask the organizer for your own invitation." }, 404);
-  // Names follow the trip's roster, so a rename shows everywhere at once.
-  const names = travelerCodesEnabled() ? await readRosterNames(member.group).catch(() => ({} as Record<string, { name: string }>)) : {};
-  if (names[member.id]) member = { ...member, name: names[member.id].name };
-  const nameMap = Object.fromEntries(Object.entries(names).map(([id, row]) => [id, row.name]));
+  const access = await resolveTripGroupAccess(request, code);
+  if (!access.ok) return reply({ error: access.error, ...(access.code ? { code: access.code } : {}) }, access.status);
+  const { nameMap } = access;
+  const member = access.member;
   const group = member.group;
   if (action === "join") return reply({ member: { id: member.id, name: member.name } });
   const who = { id: member.id, name: member.name };
@@ -100,13 +118,30 @@ export async function POST(request: NextRequest) {
     if (action === "send") {
       // A message only goes to a channel this trip really has.
       if (!(await tripHasChannel(group, channel))) return reply({ error: "That channel was removed.", channelGone: true }, 404);
-      const text = typeof body.text === "string" ? body.text.trim() : "";
-      if (!text || text.length > 2000) return reply({ error: "Write a message of up to 2,000 characters." }, 400);
-      const messages = await sendTripGroup(member, text, channel);
-      const notify = family;
-      // A push failure (or no request scope, in tests) must never fail a sent message.
-      try { afterResponse(() => notifyFamilyChat(notify.ownerEmail, notify.tripId, senderEmail).catch(() => undefined)); } catch { /* no push this time */ }
-      return reply({ messages, member: { id: member.id, name: member.name }, names: nameMap });
+      const clientMessageId = readClientMessageId(body.clientMessageId);
+      // A retried send (the app lost the reply) returns what was posted the
+      // first time — checked before any file is decoded or stored again.
+      if (clientMessageId) {
+        const prior = await findClientMessage(group, member.id, clientMessageId);
+        if (prior) {
+          const messages = await readTripGroup(group, prior.channel);
+          return reply({ messages, member: who, names: nameMap, duplicate: true, messageId: prior.id });
+        }
+      }
+      const dataUrl = typeof body.dataUrl === "string" ? body.dataUrl : "";
+      let content: TripGroupContent;
+      if (dataUrl) {
+        const media = await storeTripChatMedia(dataUrl, group, member.id);
+        if ("error" in media) return mediaError(media.error, media.code, media.status);
+        const caption = typeof body.text === "string" ? body.text.trim().slice(0, TRIP_CHAT_CAPTION_CHARS) : "";
+        const durationMs = media.kind === "audio" ? readDurationMs(body.durationMs) : undefined;
+        content = { text: caption, kind: media.kind, mediaId: media.mediaId, ...(durationMs ? { durationMs } : {}) };
+      } else {
+        const text = typeof body.text === "string" ? body.text.trim() : "";
+        if (!text || text.length > 2000) return reply({ error: "Write a message of up to 2,000 characters." }, 400);
+        content = { text };
+      }
+      return reply(await postTripGroupMessage(access, code, channel, content, clientMessageId));
     }
     const messages = after ? await pollTripGroup(group, channel, after as string) : await readTripGroup(group, channel);
     return reply({ ...(messages === null ? { unchanged: true } : { messages, names: nameMap }), member: { id: member.id, name: member.name } });
