@@ -21,8 +21,9 @@ describe("the Android app status", () => {
   it("shows a normal Download the app button to Google Play when it is on", () => {
     const html = renderToStaticMarkup(createElement(AndroidAppStatus, { live: true }));
     assert.match(html, /Download the app/);
+    assert.match(html, /Get it on Google Play/);
     assert.match(html, /href="https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.whitegloveitineraries\.family"/);
-    assert.doesNotMatch(html, /coming soon|beta|tester/i);
+    assert.doesNotMatch(html, /coming soon|beta|tester|testing|early access/i);
     assert.equal(ANDROID_PLAY_STORE_URL, "https://play.google.com/store/apps/details?id=com.whitegloveitineraries.family");
   });
 

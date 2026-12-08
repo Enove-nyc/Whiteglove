@@ -49,7 +49,7 @@ export function isAndroidAppHeaders(get: (name: string) => string | null): boole
  * THE ONE SWITCH FOR THE ANDROID APP'S PUBLIC LISTING.
  *
  * `false` until the app is published: the site says "Android app coming soon"
- * and shows no button, no beta link and nothing to opt in to. At launch, change
+ * and shows no button, no extra link and nothing to sign up for. At launch, change
  * this to `true` and the same spot shows a "Download the app" button that opens
  * the Google Play listing below. Nothing else needs to change.
  */
