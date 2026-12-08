@@ -13,7 +13,6 @@ import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import AppShellFlag from "@/components/AppShellFlag";
 import KosherSearchShell from "@/components/KosherSearchShell";
 import SiteTracker from "@/components/SiteTracker";
-import TravelpayoutsScript from "@/components/TravelpayoutsScript";
 import { googleConfig } from "@/lib/google-signin";
 import { smsConfigured } from "@/lib/sms";
 import { siteOrigin } from "@/lib/seo";
@@ -101,7 +100,12 @@ export default async function RootLayout({
         {/* The "Before you travel" popup came off at the owner's word
             (20 November 2026). */}
         <SiteTracker />
-        <TravelpayoutsScript />
+        {/* The Travelpayouts verification snippet (emrldco.com) came off
+            (WGI Website Tester G-01): its config request was refused by
+            emrldco with a CORS error and "config is not valid" on every
+            page, so it did nothing but load scripts and log errors.
+            The Stay22, Kayak and Travelpayouts
+            widgets do not use it. */}
         <RequiredFields />
         <ServiceWorkerRegister />
         {/* Flags <html data-app-shell> when running inside the installed app so

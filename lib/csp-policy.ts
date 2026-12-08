@@ -20,7 +20,9 @@
  *     everywhere in the markup and injected by Google Maps and Leaflet.
  *     Tightening this to nonces is a later, separate pass — it needs the
  *     middleware to stamp a nonce per request and is not free to get wrong.
- *   - emrldco.com: the Travelpayouts verification snippet in the root layout.
+ *   - emrldco.com: the Travelpayouts verification snippet, once in the root
+ *     layout; removed for G-01 (its config was refused). Still allowed so it
+ *     can come back with a valid config without a CSP change.
  *   - tp.media: the Travelpayouts search-form script injected on /embed/*.
  *   - maps.googleapis.com + the Google static hosts: the map script and the
  *     tiles, imagery and fonts it pulls at runtime.

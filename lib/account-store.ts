@@ -3606,11 +3606,8 @@ export async function toggleAccountPlace(email: string, collection: "route" | "f
   return saveAccountCollection(email, collection, next);
 }
 
-export async function getCurrentAccountSummary(cookieValue?: string): Promise<AccountSummary | null> {
-  const email = readSessionEmail(cookieValue);
-  if (!email) return null;
-  const [record, data] = await Promise.all([getAccountRecord(email), getAccountData(email)]);
-  if (!record) return null;
+/** The header's summary of an account, from a record and data already read. */
+export function summarizeAccount(email: string, record: AccountRecord, data: { route: unknown[]; favorites: unknown[] }): AccountSummary {
   return {
     email,
     name: record.name,
@@ -3621,6 +3618,14 @@ export async function getCurrentAccountSummary(cookieValue?: string): Promise<Ac
     verifiedAt: record.verifiedAt,
     avatarMediaId: record.avatarMediaId,
   };
+}
+
+export async function getCurrentAccountSummary(cookieValue?: string): Promise<AccountSummary | null> {
+  const email = readSessionEmail(cookieValue);
+  if (!email) return null;
+  const [record, data] = await Promise.all([getAccountRecord(email), getAccountData(email)]);
+  if (!record) return null;
+  return summarizeAccount(email, record, data);
 }
 
 async function deleteKey(key: string) {

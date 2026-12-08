@@ -76,7 +76,7 @@ export default async function PrivacyView({ brand, inApp = false }: { brand: Sit
         <div className="mx-auto max-w-3xl">
           <p className="text-xs font-bold uppercase tracking-[0.26em] text-[var(--gold-ink)]">{siteName}</p>
           <h1 className="mt-5 font-[family-name:var(--font-display)] text-4xl leading-tight text-[var(--navy)] sm:text-5xl">Privacy Policy</h1>
-          <p className="mt-4 text-sm text-stone-500">Last updated: {itineraries ? "November 22, 2026" : UPDATED}</p>
+          <p className="mt-4 text-sm text-stone-500">Last updated: {itineraries ? "December 8, 2026" : UPDATED}</p>
         </div>
       </section>
 
