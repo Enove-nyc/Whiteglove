@@ -146,7 +146,7 @@ export default function SeasonalWindowsManager({
                       className={field}
                     />
                     <span className="mt-1 block text-xs text-stone-500">
-                      Leave it empty for the built-in line. Nothing here should name a programme or a price.
+                      Leave it empty for the built-in line. Nothing here should name a program or a price.
                     </span>
                   </label>
 

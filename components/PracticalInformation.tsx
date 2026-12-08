@@ -69,7 +69,7 @@ function Status({ section }: { section: PracticalSection }) {
   // words reads as the day the instruction stopped applying, which is why
   // lib/trust-status.ts refuses to put one there. Said separately it means
   // what it says: this is when somebody last looked. A minyan time, a
-  // seasonal programme and a phone number all age, and the age of the answer
+  // seasonal program and a phone number all age, and the age of the answer
   // is what tells a traveler how hard to lean on it.
   const on = section.lastChecked ? checkedOn(section.lastChecked) : null;
   return (
@@ -105,7 +105,7 @@ function PlacePhotos({ photos, name }: { photos: GalleryPhoto[]; name: string })
       {photos.map((photo) => (
         <figure key={photo.id}>
           {/* eslint-disable-next-line @next/next/no-img-element -- an uploaded
-              blob served from /api/media; next/image cannot optimise it and
+              blob served from /api/media; next/image cannot optimize it and
               would only add a second fetch. */}
           <img
             src={photo.url}

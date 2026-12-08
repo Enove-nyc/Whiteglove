@@ -185,7 +185,7 @@ function PhotoRow({ target, slug, photo, url, onDone }: {
       )}
       <div className="flex flex-wrap gap-4">
         {/* eslint-disable-next-line @next/next/no-img-element -- the picture is
-            an uploaded blob served from /api/media; next/image cannot optimise
+            an uploaded blob served from /api/media; next/image cannot optimize
             it and would only add a second fetch. */}
         <img src={src} alt={photo?.caption ?? ""} className="h-28 w-40 shrink-0 border border-[var(--gold-light)] object-cover" />
         <form action={action} className="min-w-0 flex-1">
