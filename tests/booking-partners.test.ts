@@ -22,11 +22,11 @@ describe("Duffel is off the public site", () => {
   });
 
   it("still tells the admin whether a real token is connected", () => {
-    assert.equal(duffelReady({ DUFFEL_ACCESS_TOKEN: "duffel_test_abc" }), true);
-    assert.equal(duffelReady({ DUFFEL_ACCESS_TOKEN: "duffel_live_abc" }), true);
-    assert.equal(duffelReady({}), false);
-    assert.equal(duffelReady({ DUFFEL_ACCESS_TOKEN: "   " }), false);
-    assert.equal(duffelReady({ DUFFEL_ACCESS_TOKEN: "DUFFEL_ACCESS_TOKEN" }), false);
+    assert.equal(duffelReady("duffel_test_abc"), true);
+    assert.equal(duffelReady("duffel_live_abc"), true);
+    assert.equal(duffelReady(), false);
+    assert.equal(duffelReady("   "), false);
+    assert.equal(duffelReady("DUFFEL_ACCESS_TOKEN"), false);
   });
 
   it("is reachable from the public booking page nowhere at all", () => {

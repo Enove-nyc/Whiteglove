@@ -286,7 +286,7 @@ export function explainDuffelStaysError(
       message: "Duffel did not accept the access token.",
       detail:
         said ||
-        "Check DUFFEL_ACCESS_TOKEN. Duffel issues separate tokens for test and live. Environment variables are read at build time, so redeploy after changing it.",
+        "Check the Duffel access token. Duffel issues separate tokens for test and live. Environment variables are read at build time, so redeploy after changing it.",
     };
   }
 

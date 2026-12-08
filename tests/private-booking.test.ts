@@ -45,6 +45,7 @@ test("the booking password: 8 characters, 30 days unlocked, guessing limited —
     const route = readFileSync("app/api/private-booking/access/route.ts", "utf8");
     assert.match(route, /tooManyAttempts\(request, "booking"\)/);
     assert.match(route, /recordFailedAttempt\(request, "booking"\)/);
+    assert.match(route, /new URL\("\/private-booking", origin\)/);
 });
 
 test("owner recovery is single-use and guest sessions end when the pass is replaced", async (t) => {

@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import Link from "next/link";
 import AdminDuffelTools from "@/components/AdminDuffelTools";
 import { duffelTokenHelp, inspectConfiguredDuffelToken } from "@/lib/duffel-token";
@@ -16,8 +17,8 @@ import { PageHeader } from "@/components/ui/PageHeader";
  * `/book` and `/book/review` no longer offer it. `lib/booking-partners.ts`
  * cannot route the public site to Duffel at all.
  */
-export default function AdminDuffelPage() {
-  const token = inspectConfiguredDuffelToken();
+export default async function AdminDuffelPage() {
+  const token = inspectConfiguredDuffelToken(await headers());
   const help = duffelTokenHelp(token.kind);
 
   return (
@@ -31,26 +32,44 @@ export default function AdminDuffelPage() {
         . Nothing there uses Duffel, and no setting can turn it on for them.
       </p>
 
-      <div className="mt-8 rounded-xl border border-[var(--gold)] bg-[#FAF8F3] p-5">
-        <p className="text-sm leading-6 text-stone-700">
-          <span className="font-semibold text-[var(--navy)]">A booking made here is a real one.</span> Search
-          creates live offers. If you continue to pay, Duffel collects the card and is the merchant of record —
-          White Glove is not taking cards on the public site. Airline change and refund rules apply from the
-          moment a ticket is issued. This screen is admin-only.
-        </p>
-      </div>
-
-      {!token.ready ? (
-        <div className="mt-8 rounded-xl border-2 border-amber-600 bg-amber-50 p-5">
-          <p className="font-semibold text-amber-900">{help.message}</p>
-          <p className="mt-2 text-sm leading-6 text-amber-900">{help.detail}</p>
-          <p className="mt-2 text-sm leading-6 text-amber-900">
-            You can confirm the key from{" "}
-            <Link href="/admin/settings/connections" className="font-semibold underline">
-              Connections
-            </Link>
-            . The search below is wired; it will not return fares until a real token is set.
+      {token.kind === "live" ? (
+        <div className="mt-8 rounded-xl border border-[var(--gold)] bg-[#FAF8F3] p-5">
+          <p className="text-sm leading-6 text-stone-700">
+            <span className="font-semibold text-[var(--navy)]">A booking made here is a real one.</span> Search
+            creates live offers. If you continue to pay, Duffel collects the card and is the merchant of record —
+            White Glove is not taking cards on the public site. Airline change and refund rules apply from the
+            moment a ticket is issued. This screen is admin-only.
           </p>
+        </div>
+      ) : null}
+
+      {token.blockedLive ? (
+        <div className="mt-8 rounded-xl border-2 border-red-800 bg-red-50 p-5">
+          <p className="font-semibold text-red-950">Test mode is blocked.</p>
+          <p className="mt-2 text-sm leading-6 text-red-950">
+            The test token variable holds a live token, so this screen will not call Duffel. Replace it with a test token.
+          </p>
+        </div>
+      ) : !token.ready ? (
+        <div className="mt-8 rounded-xl border-2 border-amber-600 bg-amber-50 p-5">
+          {token.testOnly ? (
+            <>
+              <p className="font-semibold text-amber-900">No test token is selected.</p>
+              <p className="mt-2 text-sm leading-6 text-amber-900">The live token is not used. Set a Duffel test token before searching.</p>
+            </>
+          ) : (
+            <>
+              <p className="font-semibold text-amber-900">{help.message}</p>
+              <p className="mt-2 text-sm leading-6 text-amber-900">{help.detail}</p>
+              <p className="mt-2 text-sm leading-6 text-amber-900">
+                You can confirm the key from{" "}
+                <Link href="/admin/settings/connections" className="font-semibold underline">
+                  Connections
+                </Link>
+                . The search below is wired; it will not return fares until a real token is set.
+              </p>
+            </>
+          )}
         </div>
       ) : token.kind === "test" ? (
         <div className="mt-8 rounded-xl border-2 border-amber-600 bg-amber-50 p-5">

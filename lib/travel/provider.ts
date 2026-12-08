@@ -42,7 +42,7 @@ export type ProviderSearch = {
    */
   fulfilment: Fulfilment;
   /** Whether the keys and settings this provider needs are present. */
-  configured(): boolean;
+  configured(): boolean | Promise<boolean>;
   /**
    * Ask for offers.
    *

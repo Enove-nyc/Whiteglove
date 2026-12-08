@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import AiConnectionTest from "@/components/AiConnectionTest";
 import EmailDeliveryTest from "@/components/EmailDeliveryTest";
 import ContentExportPanel from "@/components/ContentExportPanel";
@@ -30,6 +31,7 @@ export default async function ConnectionSettings() {
     GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
+    ITINERARIES_RESEND_API_KEY: process.env.ITINERARIES_RESEND_API_KEY,
     INBOUND_EMAIL_SECRET: process.env.INBOUND_EMAIL_SECRET,
     INBOUND_EMAIL_DOMAIN: process.env.INBOUND_EMAIL_DOMAIN,
     NEXT_PUBLIC_ITINERARIES_PLAY_STORE_AVAILABLE: process.env.NEXT_PUBLIC_ITINERARIES_PLAY_STORE_AVAILABLE,
@@ -51,10 +53,17 @@ export default async function ConnectionSettings() {
     TWILIO_MESSAGING_SERVICE_SID: process.env.TWILIO_MESSAGING_SERVICE_SID,
     TWILIO_FROM_NUMBER: process.env.TWILIO_FROM_NUMBER,
     DUFFEL_ACCESS_TOKEN: process.env.DUFFEL_ACCESS_TOKEN,
+    DUFFEL_TEST_ACCESS_TOKEN: process.env.DUFFEL_TEST_ACCESS_TOKEN,
+    DUFFEL_MODE: process.env.DUFFEL_MODE,
+    DUFFEL_WEBHOOK_SECRET: process.env.DUFFEL_WEBHOOK_SECRET,
+    DUFFEL_TEST_WEBHOOK_SECRET: process.env.DUFFEL_TEST_WEBHOOK_SECRET,
     PRIVATE_BOOKING_PASSWORD: process.env.PRIVATE_BOOKING_PASSWORD,
     PRIVATE_BOOKING_SIGNING_SECRET: process.env.PRIVATE_BOOKING_SIGNING_SECRET,
     PRIVATE_BOOKING_PREVIEW_HOST: process.env.PRIVATE_BOOKING_PREVIEW_HOST,
+    PRIVATE_BOOKING_PUBLIC: process.env.PRIVATE_BOOKING_PUBLIC,
+    PRIVATE_BOOKING_BUSINESS_ADDRESS: process.env.PRIVATE_BOOKING_BUSINESS_ADDRESS,
     DUFFEL_ASSISTANT_LIVE: process.env.DUFFEL_ASSISTANT_LIVE,
+    WGI_DUFFEL_PUBLIC_BOOKING: process.env.WGI_DUFFEL_PUBLIC_BOOKING,
     AERODATABOX_API_KEY: process.env.AERODATABOX_API_KEY,
     VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY,
     VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY,
@@ -99,7 +108,7 @@ export default async function ConnectionSettings() {
     OSRM_ROUTER_URL: process.env.OSRM_ROUTER_URL,
   };
 
-  const duffel = inspectConfiguredDuffelToken();
+  const duffel = inspectConfiguredDuffelToken(await headers());
   const duffelHelp = duffelTokenHelp(duffel.kind);
 
   return (

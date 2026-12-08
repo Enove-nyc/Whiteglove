@@ -54,7 +54,7 @@ export async function searchProviders(
       providers.map(async (provider) => {
         // A company we have not signed up with is not a failure. It is asked
         // nothing, counted nowhere, and never turns the admin amber.
-        if (!provider.configured()) {
+        if (!(await provider.configured())) {
           attempts.push({ provider: provider.id, category, ok: false, ms: 0, count: 0, error: "not-configured" });
           return;
         }

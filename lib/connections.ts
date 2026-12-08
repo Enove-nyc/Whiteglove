@@ -146,6 +146,13 @@ export const CONNECTIONS: Connection[] = [
       "Resend sends site email from White Glove Itineraries <no-reply@whitegloveitineraries.com>. The domain must be verified for sending in Resend.",
   },
   {
+    vars: ["ITINERARIES_RESEND_API_KEY"],
+    what: "A separate Resend key for mail sent as White Glove Itineraries.",
+    without: "Mail still sends with the main Resend key. Set this only when Itineraries mail should use its own key.",
+    weight: "nicety",
+    where: "Resend. Optional. When it is absent, the main Resend key is used.",
+  },
+  {
     vars: ["INBOUND_EMAIL_SECRET", "INBOUND_EMAIL_DOMAIN"],
     what: "Forwarding a booking confirmation in by email instead of pasting it.",
     without:
@@ -225,6 +232,34 @@ export const CONNECTIONS: Connection[] = [
     where: "Duffel dashboard (duffel.com → Developers). A placeholder value is not a token.",
   },
   {
+    vars: ["DUFFEL_TEST_ACCESS_TOKEN"],
+    what: "Duffel test token for sample fares on a booking preview, and whenever test mode is selected.",
+    without: "The live booking site keeps its own token. A preview cannot search or book, and it will not fall back to the live token.",
+    weight: "nicety",
+    where: "Duffel dashboard → Developers, the test token. Store it as a Cloudflare Workers secret. Never put a live token in this variable.",
+  },
+  {
+    vars: ["DUFFEL_MODE"],
+    what: "Selects Duffel test mode for this deployment when the value is test.",
+    without: "The booking site and the admin Duffel screens keep using the main Duffel token. A preview still accepts only a test token.",
+    weight: "nicety",
+    where: "Set the value to test on a preview when every Duffel call on that deployment should use the test token. Leave it unset in production while real bookings should go through.",
+  },
+  {
+    vars: ["DUFFEL_WEBHOOK_SECRET"],
+    what: "Checks that a live Duffel booking event really came from Duffel before support is emailed.",
+    without: "Live booking events are not accepted. Search and ticketing still work. Test events use the other secret.",
+    weight: "nicety",
+    where: "Duffel dashboard → Developers → Webhooks, the signing secret for the live webhook.",
+  },
+  {
+    vars: ["DUFFEL_TEST_WEBHOOK_SECRET"],
+    what: "Checks Duffel test-mode webhook deliveries. Those events are acknowledged and do not email support.",
+    without: "Test-mode webhook pings are not checked. Live events use the live secret.",
+    weight: "nicety",
+    where: "Duffel dashboard → Developers → Webhooks, the signing secret for the test webhook. It must be different from the live secret.",
+  },
+  {
     vars: ["PRIVATE_BOOKING_PASSWORD", "PRIVATE_BOOKING_SIGNING_SECRET"],
     what: "The password on the private flight booking site, book.whitegloveitineraries.com, and the key that signs its sign-in cookie.",
     without: "The booking site stays locked for everybody: every page asks for the password and none is accepted. The signing key falls back to the site's own session key.",
@@ -237,6 +272,27 @@ export const CONNECTIONS: Connection[] = [
     without: "Nothing on the live site. A preview version cannot be tested as the booking site.",
     weight: "nicety",
     where: "Set only on a preview version, with wrangler versions upload --var. Never on production.",
+  },
+  {
+    vars: ["PRIVATE_BOOKING_PUBLIC"],
+    what: "Opens the booking hostname without the password when the value is true.",
+    without: "The booking site stays behind the password. Only the booking hostname reads this, and any other value leaves the password in place.",
+    weight: "nicety",
+    where: "Cloudflare Workers. Set it only when the booking site should be open. Hotel checkout stays in test mode separately.",
+  },
+  {
+    vars: ["PRIVATE_BOOKING_BUSINESS_ADDRESS"],
+    what: "The business address shown on the private booking pages.",
+    without: "The booking pages still name the company and the support email. They omit the street address until this is set.",
+    weight: "nicety",
+    where: "The verified business address, as plain text. It is shown to someone who has opened the booking site.",
+  },
+  {
+    vars: ["WGI_DUFFEL_PUBLIC_BOOKING"],
+    what: "Lets a booking host opened to everyone (PRIVATE_BOOKING_PUBLIC) use Duffel without a signed-in session. Off by default.",
+    without: "Duffel on the booking host stays limited to an admin session, the owner's booking password, and guest-pass sessions (those are password-gated, so they are not public). A host opened to anyone with no session is refused. Public flight searches go to Kayak and Travelpayouts.",
+    weight: "nicety",
+    where: "Leave unset. Set to 1 in Cloudflare only when Avraham says Duffel public booking is going live.",
   },
   {
     vars: ["DUFFEL_ASSISTANT_LIVE"],

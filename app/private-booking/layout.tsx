@@ -7,5 +7,10 @@ export const metadata: Metadata = {
 };
 
 export default function PrivateBookingLayout({ children }: { children: React.ReactNode }) {
-  return <div className="mx-auto max-w-5xl px-5 py-12 sm:px-8">{children}<BookingSupport /></div>;
+  return (
+    <div className="mx-auto max-w-5xl px-5 py-12 sm:px-8">
+      {children}
+      <BookingSupport />
+    </div>
+  );
 }
