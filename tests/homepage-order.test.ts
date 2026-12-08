@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import { pageSource } from "./page-source";
 
 /**
  * What the front page says, and in what order.
@@ -19,7 +20,7 @@ import { describe, it } from "node:test";
  * catches the exact regression that matters.
  */
 
-const HOME = readFileSync("app/page.tsx", "utf8");
+const HOME = pageSource("app/page.tsx");
 
 /**
  * The page with the comments and the Tailwind stripped out.
