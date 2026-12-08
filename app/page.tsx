@@ -105,7 +105,7 @@ export default async function Home({
   const requestHeaders = await headers();
   // The itineraries domain gets its own front door; everything below is the
   // kosher site, unchanged. Read through the same helper generateMetadata uses,
-  // so the proxy's brand header and the Host are honoured the one same way.
+  // so the proxy's brand header and the Host are honored the one same way.
   if (brandFromRequestHeaders(requestHeaders) === "itineraries") {
     // SIGNED IN, THE FRONT DOOR IS THE DASHBOARD, NOT THE PITCH (AGENTS.md).
     // An adviser lands on the advisor dashboard; anyone else signed in lands

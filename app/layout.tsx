@@ -47,7 +47,7 @@ export const metadata: Metadata = {
     // was the compass rose alone: legible, but the rose is the MAP's mark —
     // the pin on every marker, the key in its legend — and the site does not
     // name itself with it. The fourth and fifth were a redrawing of the logo,
-    // first in the wrong colour and then in the right one. Legible, and still
+    // first in the wrong color and then in the right one. Legible, and still
     // not the mark.
     //
     // What makes the artwork itself work small is not redrawing it but two
@@ -65,7 +65,7 @@ export const metadata: Metadata = {
     // (app/manifest.ts) is drawn on the home screen with no page behind it, and
     // a transparent one there looks broken rather than elegant.
     //
-    // The Apple touch icon MUST stay opaque: iOS does not honour transparency
+    // The Apple touch icon MUST stay opaque: iOS does not honor transparency
     // in it, it composites the image onto black. A transparent logo would
     // become a navy logo on a black square, which is worse than what we have.
     apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],

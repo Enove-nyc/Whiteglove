@@ -12,12 +12,12 @@ import { breadcrumbs } from "@/lib/structured-data";
 export const metadata = pageMetadata({
   title: "Kosher travel — food, Shabbos, minyanim and mikvaos | White Glove Kosher Travel",
   description:
-    "Kosher food, places to stay, shuls, mikvaos, zmanim and kevarim — the practical side of travelling kosher, in one place.",
+    "Kosher food, places to stay, shuls, mikvaos, zmanim and kevarim — the practical side of traveling kosher, in one place.",
   path: "/kosher-travel",
 });
 
 /**
- * The practical side of travelling kosher, in one place.
+ * The practical side of traveling kosher, in one place.
  *
  * A HUB, NOT A BROCHURE. This page used to open with stat tiles ("N Jewish
  * quarters mapped", "N places to stay") and close with a repeat of the
