@@ -8,6 +8,7 @@ import { readReason } from "@/lib/contact-reasons";
 import { fileFaultIssue } from "@/lib/github-issues";
 import { siteOrigin } from "@/lib/seo";
 import { currentBrand } from "@/lib/site-brand";
+import { keepAlive } from "@/lib/keep-alive";
 
 export const dynamic = "force-dynamic";
 
@@ -54,10 +55,14 @@ export async function POST(request: NextRequest) {
 
   const saved = await saveContactMessage(fields);
   if (saved) {
-    // Not awaited: it is already safe. A failure here is logged by lib/email
-    // and shows on the connections screen, and the message is answered from
-    // the admin either way.
-    void sendContactMessage(withBrand).catch(() => {});
+    // Not awaited into the response: it is already safe. A failure here is
+    // logged by lib/email (white-glove:email-log) and shows on the connections
+    // screen, and the message is answered from the admin either way.
+    //
+    // KEPT ALIVE, THOUGH. A bare `void` promise is cancelled by the Worker once
+    // the response is sent, which is why these notifications never reached
+    // Resend after the Cloudflare move. keepAlive hands it to ctx.waitUntil.
+    await keepAlive(sendContactMessage(withBrand));
   } else {
     // No private store, or it could not be reached. The email is the only copy
     // there will ever be of this message, so it is waited for and its failure
@@ -80,20 +85,20 @@ export async function POST(request: NextRequest) {
   // one that opens an issue. Everything else is a person waiting on a person.
   const reason = readReason(typeof body?.reason === "string" ? body.reason : undefined);
   const fault = reason === "fault";
-  void cardIfWanted({
+  await keepAlive(cardIfWanted({
     kind: fault ? "fault" : "contact",
     about: fields.subject || fields.name,
     siteUrl: siteOrigin()?.toString(),
-  });
+  }));
   if (fault) {
     // Not awaited, like the card: a visitor who reported a broken button is
     // not made to wait on GitHub, and GitHub being away must not turn their
     // report into an error page.
-    void fileFaultIssue({
+    await keepAlive(fileFaultIssue({
       page: firstLine(fields.message, /^Which page:\s*(.*)$/im),
       what: fields.message,
       device: firstLine(fields.message, /^Phone or computer:\s*(.*)$/im),
-    });
+    }));
   }
 
   return NextResponse.json({ ok: true });
