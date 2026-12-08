@@ -35,6 +35,18 @@ export function isBookingPreview(headers: HeadersLike) {
   return origin !== null && origin !== BOOKING_ORIGIN;
 }
 
+/**
+ * Guest passes belong to the real booking host. A workers.dev preview that was
+ * named with PRIVATE_BOOKING_PREVIEW_HOST accepts them only when the preview
+ * ALSO sets PRIVATE_BOOKING_PREVIEW_GUEST_PASSES=true (wrangler.jsonc, in
+ * "previews"; never a production setting), so a tester can try a guest pass
+ * against a preview-only Redis. Production never sets either variable.
+ */
+export function bookingGuestPassOrigin(origin: string | null) {
+  if (origin === null) return false;
+  return origin === BOOKING_ORIGIN || process.env.PRIVATE_BOOKING_PREVIEW_GUEST_PASSES === "true";
+}
+
 export function bookingIsPublic(headers: HeadersLike) {
   return getBookingOrigin(headers) === BOOKING_ORIGIN && process.env.PRIVATE_BOOKING_PUBLIC === "true";
 }
@@ -113,7 +125,7 @@ export async function createBookingSession(headers: HeadersLike, password: strin
     const signature = await bookingSignature(`access:${expires}:${stored ?? configured}`);
     return signature ? { value: `${expires}.${signature}`, maxAge: BOOKING_SESSION_SECONDS } : null;
   }
-  if (!production || !bookingStorageConfigured()) return null;
+  if (!bookingGuestPassOrigin(getBookingOrigin(headers)) || !bookingStorageConfigured()) return null;
   const guest = await bookingStorage<string | null>("GET", BOOKING_GUEST_KEY);
   if (!guest) return null;
   const [expires, guestVerifier] = guest.split(".");
@@ -135,7 +147,7 @@ export async function hasBookingAccess(request: BookingRequest) {
   try {
     let signature: string | null;
     if (guestSession) {
-      if (origin !== BOOKING_ORIGIN) return false;
+      if (!bookingGuestPassOrigin(origin)) return false;
       const guest = await bookingStorage<string | null>("GET", BOOKING_GUEST_KEY);
       if (!guest?.startsWith(expires + ".")) return false;
       signature = await bookingSignature(`guest-access:${guest}`);
