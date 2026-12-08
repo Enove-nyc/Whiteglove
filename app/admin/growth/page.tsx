@@ -53,9 +53,6 @@ export default async function AdminGrowthPage() {
           <Link href="/admin/reports" className="font-semibold text-[var(--navy)] underline decoration-[var(--gold)] underline-offset-4">
             Empty pages &amp; missing searches →
           </Link>
-          <Link href="/admin/alerts" className="font-semibold text-[var(--navy)] underline decoration-[var(--gold)] underline-offset-4">
-            Email alert signups →
-          </Link>
           <Link href="/admin/settings/earnings" className="font-semibold text-[var(--navy)] underline decoration-[var(--gold)] underline-offset-4">
             Partner earnings setup →
           </Link>

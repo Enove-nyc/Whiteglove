@@ -118,7 +118,7 @@ export default function AdminSearch({ areas, pathname }: { areas: AdminArea[] | 
   }
 
   return (
-    <div ref={rootRef} className="relative ml-auto min-w-0 flex-1 sm:max-w-md">
+    <div ref={rootRef} className="relative ml-auto min-w-0 flex-1 sm:max-w-md lg:min-w-[220px] lg:shrink-0">
       <div className="flex items-center gap-2 rounded-md border border-[var(--gold-light)] bg-white px-3 focus-within:border-[var(--gold)] focus-within:ring-2 focus-within:ring-[var(--gold-light)]">
         <SearchGlyph />
         <input

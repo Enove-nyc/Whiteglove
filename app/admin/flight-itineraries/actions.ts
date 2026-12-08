@@ -143,6 +143,7 @@ export async function scheduleBookingReminderAction(_prev: ActionResult | null, 
     const scheduled = await scheduleBookingReminder({ itineraryId, to, kind, details, local, zone, due });
     if (!scheduled) return { ok: false, message: "A reminder of this type already exists for that recipient and time." };
     revalidatePath("/admin/flight-itineraries");
+    revalidatePath("/admin");
     return { ok: true, message: "Reminder scheduled." };
   } catch {
     return { ok: false, message: "Could not schedule the reminder. Please try again." };
@@ -155,6 +156,7 @@ export async function cancelBookingReminderAction(_prev: ActionResult | null, fo
   try {
     if (!await cancelBookingReminder(str(form, "id"))) return { ok: false, message: "This reminder is no longer scheduled." };
     revalidatePath("/admin/flight-itineraries");
+    revalidatePath("/admin");
     return { ok: true, message: "Reminder cancelled." };
   } catch {
     return { ok: false, message: "Could not cancel the reminder. Please try again." };
@@ -171,6 +173,7 @@ export async function saveBookingDetailsAction(_prev: ActionResult | null, form:
     if (!(await listFlightItineraries(true)).some(item => item.id === id)) return { ok: false, message: "This itinerary no longer exists." };
     await saveBookingDetails(id, details);
     revalidatePath("/admin/flight-itineraries");
+    revalidatePath("/admin");
     return { ok: true, message: "Booking details saved." };
   } catch {
     return { ok: false, message: "Could not save the booking details. Please try again." };

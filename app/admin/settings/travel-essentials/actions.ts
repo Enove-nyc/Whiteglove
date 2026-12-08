@@ -38,7 +38,7 @@ export async function saveTravelEssentialsAction(
     updatedBy: identity?.how === "account" ? identity.email : identity?.how === "code" ? "code" : undefined,
   });
   if (saved.ok) {
-    revalidatePath("/admin/settings/travel-essentials");
+    revalidatePath("/admin/settings/earnings");
     revalidatePath("/book");
     revalidatePath("/itinerary");
     revalidatePath("/destinations");

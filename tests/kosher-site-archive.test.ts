@@ -41,8 +41,12 @@ describe("the Kosher Travel site inside the admin", () => {
     assert.match(block, /headers\.set\(BRAND_HEADER, "kosher"\)/);
   });
 
-  it("the admin portal has the button", () => {
+  it("keeps one archive link, and takes it off the header and footer", () => {
+    const archive = readFileSync("app/admin/kosher-travel/page.tsx", "utf8");
     const shell = readFileSync("components/AdminShell.tsx", "utf8");
-    assert.match(shell, /href=\{KOSHER_SITE_PREFIX\}[\s\S]{0,400}Kosher Travel site/);
+    assert.match(archive, /href=\{KOSHER_SITE_PREFIX\}[\s\S]{0,400}Kosher Travel site/);
+    assert.doesNotMatch(shell, /Kosher Travel site/);
+    assert.doesNotMatch(shell, /View site/);
+    assert.match(readFileSync("app/admin/settings/page.tsx", "utf8"), /View site/);
   });
 });

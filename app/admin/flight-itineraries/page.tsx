@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AdminNavLink from "@/components/AdminNavLink";
 import BookingOperations from "@/components/BookingOperations";
 import { listBookingDetails, listBookingReminders } from "@/lib/booking-reminder-store";
 import CopyLinkButton from "@/components/CopyLinkButton";
@@ -11,39 +12,80 @@ import { PageHeader } from "@/components/ui/PageHeader";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminFlightItinerariesPage() {
+export default async function AdminFlightItinerariesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string; new?: string }>;
+}) {
+  const params = await searchParams;
+  const bookingsView = params.view === "bookings";
+  const showNewBooking = bookingsView && params.new === "1";
   const [itineraries, storeReady, reminders, details] = await Promise.all([
     listFlightItineraries(),
     Promise.resolve(flightItineraryStoreAvailable()),
     listBookingReminders().catch(() => null),
     listBookingDetails().catch(() => null),
   ]);
+  const records = [...itineraries].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const newBookingHref = "/admin/flight-itineraries?view=bookings&new=1";
 
   return (
     <>
       <header>
-        <PageHeader eyebrow="White Glove admin" title="Itineraries & bookings" />
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-stone-600">
-          Save a flight itinerary, organize the rest of the booking, and schedule traveler emails from the same place.
-        </p>
+        <PageHeader
+          eyebrow="White Glove admin"
+          title={bookingsView ? "Bookings" : "Itineraries"}
+          description={
+            bookingsView
+              ? "Booking notes and reminders live on the same records as the itinerary."
+              : "Save a flight itinerary and send the client a link."
+          }
+          action={
+            bookingsView && !showNewBooking ? (
+              <AdminNavLink
+                href={newBookingHref}
+                className="inline-flex min-h-11 items-center rounded-md border border-[var(--navy)] bg-[var(--navy)] px-4 text-xs font-bold uppercase tracking-[0.12em] text-white"
+              >
+                New booking
+              </AdminNavLink>
+            ) : bookingsView ? (
+              <AdminNavLink href="/admin/flight-itineraries?view=bookings" className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--navy)] underline decoration-[var(--gold)] underline-offset-4">
+                All bookings
+              </AdminNavLink>
+            ) : null
+          }
+        />
       </header>
 
-      <section className="mt-10">
-        <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--navy)]">New itinerary</h2>
-        <FlightItineraryBuilder storeReady={storeReady} />
-      </section>
+      {(!bookingsView || showNewBooking) && (
+        <section className="mt-10" id={showNewBooking ? "new-booking" : undefined}>
+          <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--navy)]">{bookingsView ? "New booking" : "New itinerary"}</h2>
+          <FlightItineraryBuilder storeReady={storeReady} />
+        </section>
+      )}
 
-      <section className="mt-14">
+      {!showNewBooking && (
+      <section id="booking-reminders" className="mt-14 scroll-mt-24">
         <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--navy)]">
-          Saved {itineraries.length ? `(${itineraries.length})` : ""}
+          {bookingsView ? "Bookings" : "Saved"} {records.length ? `(${records.length})` : ""}
         </h2>
-        {itineraries.length === 0 ? (
-          <p className="mt-3 max-w-xl text-sm leading-6 text-stone-600">
-            Nothing saved yet. The itineraries you build appear here, each with a link to send.
-          </p>
+        {records.length === 0 ? (
+          <div className="mt-3 max-w-xl">
+            <p className="text-sm leading-6 text-stone-600">
+              {bookingsView ? "No bookings recorded yet." : "Nothing saved yet. The itineraries you build appear here, each with a link to send."}
+            </p>
+            {bookingsView && (
+              <AdminNavLink
+                href={newBookingHref}
+                className="mt-4 inline-flex min-h-11 items-center rounded-md border border-[var(--navy)] bg-[var(--navy)] px-4 text-xs font-bold uppercase tracking-[0.12em] text-white"
+              >
+                New booking
+              </AdminNavLink>
+            )}
+          </div>
         ) : (
           <ul className="mt-5 grid gap-4">
-            {itineraries.map((itinerary) => {
+            {records.map((itinerary) => {
               const url = `${CANONICAL_ORIGIN}/f/${itinerary.shareId}`;
               const { outbound, returning } = splitByDirection(itinerary.legs);
               const first = outbound[0] ?? itinerary.legs[0];
@@ -51,7 +93,8 @@ export default async function AdminFlightItinerariesPage() {
               return (
                 <li
                   key={itinerary.id}
-                  className="rounded-xl border border-[var(--gold-light)] bg-[#FAF8F3] p-5 shadow-[0_1px_2px_rgba(23,45,82,.04)]"
+                  id={`itinerary-${itinerary.id}`}
+                  className="scroll-mt-24 rounded-xl border border-[var(--gold-light)] bg-[#FAF8F3] p-5 shadow-[0_1px_2px_rgba(23,45,82,.04)]"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -98,6 +141,7 @@ export default async function AdminFlightItinerariesPage() {
           </ul>
         )}
       </section>
+      )}
     </>
   );
 }

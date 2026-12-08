@@ -175,12 +175,9 @@ describe("Travel Essentials surfaces", () => {
     assert.match(nav, /\/admin\/settings\/earnings/);
   });
 
-  it("REDIRECTS THE OLD ADDRESS rather than 404ing it", () => {
-    // It is in the admin's own history, the quick-add list and whatever the
-    // owner bookmarked. An admin screen that 404s reads as something broken
-    // rather than something moved.
-    const moved = readFileSync("app/admin/settings/travel-essentials/page.tsx", "utf8");
-    assert.match(moved, /redirect\("\/admin\/settings\/earnings#travel-essentials"\)/);
+  it("the old redirect page is gone; the section lives on Earnings", () => {
+    assert.equal(existsSync("app/admin/settings/travel-essentials/page.tsx"), false);
+    assert.match(readFileSync("app/admin/settings/earnings/page.tsx", "utf8"), /id="travel-essentials"/);
   });
 
   it("is placed on destination, itinerary and book pages", () => {

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AdminNavLink from "@/components/AdminNavLink";
 import AccountInvitationsPanel from "@/components/AccountInvitationsPanel";
 import { accountInvitationOwner } from "@/lib/account-invitation-owner";
 import AdminAccountsTable from "@/components/AdminAccountsTable";
@@ -31,10 +32,9 @@ export default async function AdminAccountsPage({ searchParams }: { searchParams
       <header>
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <PageHeader eyebrow="White Glove admin" title="Customers" />
-            <p className="mt-4 max-w-2xl text-sm leading-6 text-stone-600">Find a customer, manage their Regular or Pro plan, and see how many itineraries they have saved.</p>
+            <PageHeader eyebrow="White Glove admin" title="Clients" />
+            <p className="mt-4 max-w-2xl text-sm leading-6 text-stone-600">Find a client, manage their Regular or Pro plan, and see how many itineraries they have saved.</p>
           </div>
-          <Link href="/admin" className="border border-[var(--gold)] px-4 py-3 text-xs font-bold uppercase tracking-[0.12em] text-[var(--navy)]">Dashboard</Link>
         </div>
       </header>
 
@@ -46,9 +46,9 @@ export default async function AdminAccountsPage({ searchParams }: { searchParams
         ) : (
           <>
             <div className="mb-6 rounded-xl border border-[var(--gold-light)] bg-white p-4">
-              <h2 className="font-semibold text-[var(--navy)]">Help a customer</h2>
+              <h2 className="font-semibold text-[var(--navy)]">Help a client</h2>
               <p className="mt-1 text-sm text-stone-600">Ask them to open their saved trip and select Share with support. They can give you a one-time code to open a read-only schedule.</p>
-              {mayInvite ? <Link href="/admin/accounts/support" className="mt-3 inline-flex min-h-11 items-center rounded-md bg-[var(--navy)] px-4 text-sm font-semibold text-white">Open support code</Link> : <p className="mt-2 text-sm"><Link href="/login?next=%2Fadmin%2Faccounts" className="font-semibold underline">Sign in with the verified owner account</Link> to open a support code.</p>}
+              {mayInvite ? <AdminNavLink href="/admin/accounts/support" className="mt-3 inline-flex min-h-11 items-center rounded-md bg-[var(--navy)] px-4 text-sm font-semibold text-white">Open support code</AdminNavLink> : <p className="mt-2 text-sm"><Link href="/login?next=%2Fadmin%2Faccounts" className="font-semibold underline">Sign in with the verified owner account</Link> to open a support code.</p>}
             </div>
             <div className="mb-6 flex flex-wrap gap-6 border border-[var(--gold-light)] bg-[var(--cream-deep)] p-5">
               <div><p className="font-[family-name:var(--font-display)] text-3xl text-[var(--navy)]">{accounts.length}</p><p className="text-[10px] font-bold uppercase tracking-[0.12em] text-stone-500">Total accounts</p></div>
@@ -65,15 +65,15 @@ export default async function AdminAccountsPage({ searchParams }: { searchParams
               </div>
             ) : (
               <><form className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <label className="text-sm font-medium">Search customers<input name="q" defaultValue={query} placeholder="Name or email" className="mt-1 min-h-11 w-full rounded-md border bg-white px-3" /></label>
+                <label className="text-sm font-medium">Search clients<input name="q" defaultValue={query} placeholder="Name or email" className="mt-1 min-h-11 w-full rounded-md border bg-white px-3" /></label>
                 <label className="text-sm font-medium">Plan<select name="plan" defaultValue={plan} className="mt-1 min-h-11 w-full rounded-md border bg-white px-3"><option value="">All plans</option><option value="free">{ADMIN_ACCOUNT_LABELS.free}</option><option value="pro">{ADMIN_ACCOUNT_LABELS.pro}</option><option value="legacy">Existing legacy plans</option></select></label>
                 <label className="text-sm font-medium">Itineraries<select name="usage" defaultValue={usage} className="mt-1 min-h-11 w-full rounded-md border bg-white px-3"><option value="">Any count</option><option value="empty">None</option><option value="one">One</option><option value="full">At or above limit</option></select></label>
-                <div className="flex items-end gap-2"><button className="min-h-11 rounded-md bg-[var(--navy)] px-4 text-sm font-semibold text-white">Apply</button><Link href="/admin/accounts" className="inline-flex min-h-11 items-center text-sm underline">Reset</Link></div>
-              </form><p className="mb-3 text-sm text-stone-600">Showing {visible.length} of {accounts.length} customers · Two saved itineraries per account.</p><AdminAccountsTable accounts={visible} /></>
+                <div className="flex items-end gap-2"><button className="min-h-11 rounded-md bg-[var(--navy)] px-4 text-sm font-semibold text-white">Apply</button><AdminNavLink href="/admin/accounts" className="inline-flex min-h-11 items-center text-sm underline">Reset</AdminNavLink></div>
+              </form><p className="mb-3 text-sm text-stone-600">Showing {visible.length} of {accounts.length} clients · Two saved itineraries per account.</p><AdminAccountsTable accounts={visible} /></>
 
             )}
             <p className="mt-4 text-xs leading-5 text-stone-400">
-              Customer details are private. Itinerary schedules require a customer-generated support code.
+              Client details are private. Itinerary schedules require a client-generated support code.
             </p>
             {requests.length > 0 && <PlanRequests requests={requests} now={now} />}
             {mayInvite && <details className="mt-8 rounded-xl border p-4"><summary className="cursor-pointer font-semibold">Account invitations</summary><div className="mt-4"><AccountInvitationsPanel /></div></details>}
