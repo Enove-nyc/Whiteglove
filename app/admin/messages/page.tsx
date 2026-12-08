@@ -29,7 +29,7 @@ export default async function AdminMessagesPage() {
           <div>
             <PageHeader eyebrow="White Glove admin" title="Messages" />
             <p className="mt-4 max-w-2xl text-sm leading-6 text-stone-600">
-              What people write on the contact page, the trip enquiry and the flight booking request. They are kept
+              What people write on the contact page, the trip inquiry and the flight booking request. They are kept
               here whether or not the email arrives, so nothing anybody writes is lost to a mail service being away.
             </p>
           </div>

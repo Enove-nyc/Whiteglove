@@ -95,7 +95,7 @@ export default async function EarningsSettings() {
         </p>
         <p className="mt-3 text-sm leading-6 text-stone-600">
           If a programme you want is not on Travelpayouts, that search stays as it is. Nothing here changes what a
-          traveller sees or where they end up.
+          traveler sees or where they end up.
         </p>
       </section>
 
@@ -109,14 +109,14 @@ export default async function EarningsSettings() {
         </p>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-stone-600">
           Nothing to paste here but the ID. The place, the dates and the number of guests are already on the search
-          form, so the hotel search is built for Stay22 properly rather than wrapped — which means what a traveller
+          form, so the hotel search is built for Stay22 properly rather than wrapped — which means what a traveler
           typed survives the hand-off.
         </p>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-stone-600">
           Live inventory on Search booking partners uses a server API key (
           <code className="rounded bg-[#FAF8F3] px-1.5 py-0.5 text-xs">STAY22_API_KEY</code>
           ), not this ID. Kayak flights earn from this ID — Stay22 has no flights
-          inventory API, so travellers compare on Kayak and book with the partner.
+          inventory API, so travelers compare on Kayak and book with the partner.
           A Travelpayouts fare list is optional (
           <code className="rounded bg-[#FAF8F3] px-1.5 py-0.5 text-xs">TRAVELPAYOUTS_TOKEN</code>
           ) and is not required for flights to work or earn. Keys belong in
