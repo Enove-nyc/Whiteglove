@@ -13,7 +13,7 @@ import type { RecentPlace } from "@/data/recent-places";
  * point.
  *
  * IT SHOWS EVERYTHING IT KNOWS. Eight entries, a fortnight, and a button that
- * forgets them — there is no longer list behind this one. A traveller who can
+ * forgets them — there is no longer list behind this one. A traveler who can
  * see the whole of what is kept has nothing to wonder about.
  *
  * Nothing at all is rendered when the list is empty, so an account that has
