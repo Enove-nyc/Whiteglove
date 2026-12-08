@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePublicPathname as usePathname } from "@/lib/use-public-pathname";
 import DestinationSearch from "@/components/DestinationSearch";
 import { isClientCodeAppView } from "@/components/SiteAssistant";
 import { useFocusTrap } from "@/components/useFocusTrap";
