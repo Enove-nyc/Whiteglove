@@ -227,14 +227,18 @@ describe("a card can never cost a visitor their submission", () => {
   // Ratings and suggestions came off the site (owner, 18 November 2026).
   const sources = ["app/api/account/plan/route.ts"];
 
-  it("IS NEVER AWAITED AT ANY CALL SITE", () => {
+  it("IS NEVER AWAITED INTO THE RESPONSE AT ANY CALL SITE", () => {
     // THE ONE THAT MATTERS. Somebody who just rated a trip does not care whether
     // the owner uses Trello, and Trello being slow must not fail their request.
+    // The card goes through keepAlive (lib/keep-alive.ts): on the Worker it is
+    // handed to ctx.waitUntil, so it finishes after the response without
+    // holding it, and a bare `void` — which the Worker cancels — is not used.
     for (const file of sources) {
       const source = readFileSync(file, "utf8");
       const at = source.indexOf("cardIfWanted(");
       assert.ok(at !== -1, `${file} sends no card`);
-      assert.match(source.slice(Math.max(0, at - 6), at), /void /, `${file} awaits the card`);
+      assert.match(source.slice(Math.max(0, at - 20), at), /keepAlive\($/, `${file} does not hand the card to keepAlive`);
+      assert.doesNotMatch(source, /void cardIfWanted/);
     }
   });
 

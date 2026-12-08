@@ -214,12 +214,18 @@ describe("the route decides whether a message survives", () => {
     // It is already safe. An email service that is slow or away must not turn
     // a saved message into an error the person sees — they would write it
     // again, and again.
-    assert.match(ROUTE, /void sendContactMessage/);
+    // Handed to keepAlive: on the Worker it is registered with ctx.waitUntil,
+    // so the response is not held and the send is not cancelled afterwards. A
+    // bare `void` was cancelled by the Worker, and the email never went.
+    assert.match(ROUTE, /keepAlive\(sendContactMessage/);
+    assert.doesNotMatch(ROUTE, /void sendContactMessage/);
   });
 
   it("swallows a failed send rather than throwing into the response", () => {
-    const at = ROUTE.indexOf("void sendContactMessage");
-    assert.match(ROUTE.slice(at, at + 200), /\.catch\(/);
+    const at = ROUTE.indexOf("keepAlive(sendContactMessage");
+    assert.ok(at !== -1);
+    const helper = readFileSync("lib/keep-alive.ts", "utf8");
+    assert.match(helper, /\.catch\(/, "keepAlive must swallow a rejected send");
   });
 
   it("STILL AWAITS THE EMAIL WHEN NOTHING SAVED IT, because then it is the only copy", () => {
