@@ -45,7 +45,7 @@ async function syncWithAccount(scope: string, local: PersonalTravelDocument[], f
   return rows.sort((a, b) => b.savedAt.localeCompare(a.savedAt));
 }
 
-/** Private files: on this device, and on the traveller's own account when they
+/** Private files: on this device, and on the traveler's own account when they
  *  are logged in. They never become attachments on the shared trip. */
 /** `share`: this traveler's door, when they came in with a personal code — their files then follow the code. */
 export default function PersonalTravelWallet({ tripKey, share }: { tripKey: string; share?: string }) {
