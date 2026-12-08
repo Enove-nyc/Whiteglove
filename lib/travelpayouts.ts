@@ -78,8 +78,8 @@ const REDIRECT_HOSTS = ["tp.media", "tp.st", "c.travelpayouts.com", "travelpayou
  * of you — `https://kiwi.tpx.lv/QdvmP1KC`. It is a real, correctly-marked
  * affiliate link and it is useless here, for the reason every refusal in this
  * file is about: the whole address is eight opaque characters, so there is
- * nowhere to put the traveller's route and dates. It would open the partner's
- * front page and the traveller would search again by hand, which is the exact
+ * nowhere to put the traveler's route and dates. It would open the partner's
+ * front page and the traveler would search again by hand, which is the exact
  * failure this site is live with today.
  *
  * Named separately from the "that is not a Travelpayouts link at all" case
@@ -168,7 +168,7 @@ export function linkProblem(pasted: string, slot: SearchSlot, choices?: PartnerC
   if (hostIsOneOf(url.host, SHORTENER_HOSTS)) {
     return (
       "That is the shortened link. It works, but the whole address is a code, so there is nowhere to put the " +
-      "traveller's route and dates — everyone would land on the partner's front page and have to search again. " +
+      "traveler's route and dates — everyone would land on the partner's front page and have to search again. " +
       "In the link builder, take the full link instead of the short one: it is longer and ends with u= followed by an address."
     );
   }
@@ -212,7 +212,7 @@ export function linkProblem(pasted: string, slot: SearchSlot, choices?: PartnerC
   const target = forwardsTo(value);
   if (!target) {
     return (
-      "That is a short link, and this site has to be able to swap in the traveller's own search. " +
+      "That is a short link, and this site has to be able to swap in the traveler's own search. " +
       "In the link builder, paste a full address for the partner rather than taking the short link, so the link comes back with a u= on the end."
     );
   }
@@ -234,7 +234,7 @@ export function linkProblem(pasted: string, slot: SearchSlot, choices?: PartnerC
  * The address to actually open: the visitor's search, sent through Travelpayouts.
  *
  * NEVER THROWS AND NEVER BREAKS A SEARCH. A link that is missing, malformed or
- * for the wrong partner gives back the plain search unchanged — the traveller
+ * for the wrong partner gives back the plain search unchanged — the traveler
  * gets where they were going and the booking simply earns nothing, which is
  * where the site already was. The alternative, a search that fails because a
  * setting is wrong, costs a customer to save a commission.

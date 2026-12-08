@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 /**
  * Flag a message on a shared trip's thread.
  *
- * THE OTHER HALF OF LETTING PEOPLE SEND PICTURES. A concierge and a traveller
+ * THE OTHER HALF OF LETTING PEOPLE SEND PICTURES. A concierge and a traveler
  * can send each other a photograph; either of them must be able to say one of
  * those should not have been sent. The report is recorded against the trip
  * (lib/companion-chat-store.ts) for the operator to act on. It does not delete

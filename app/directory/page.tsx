@@ -74,7 +74,7 @@ export default async function DirectoryPage() {
         <DirectoryBrowser providers={providers} featuredNote={featuredDisclosure()} />
 
         {/* "Are you one of these businesses? Add your business" was a form
-            on a page a traveler reads to find a driver. A business enquiry is
+            on a page a traveler reads to find a driver. A business inquiry is
             a real thing and it has a home — the advertising reason inside
             Contact, which asks for the business, the website and where it
             operates. One line here, no form. */}

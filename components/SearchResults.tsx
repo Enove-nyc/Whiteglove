@@ -75,7 +75,7 @@ export default function SearchResults({
   itineraries?: boolean;
 }) {
   // BY LABEL, NOT BY KIND. Two kinds read as "Where to stay" — a hotel and a
-  // neighbourhood — so filtering by kind put the same word on two chips beside
+  // neighborhood — so filtering by kind put the same word on two chips beside
   // each other, each hiding half the answer. One chip per word the visitor
   // reads, matching every kind that carries it.
   const [kindFilter, setKindFilter] = useState<string>("all");

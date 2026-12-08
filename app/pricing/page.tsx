@@ -97,7 +97,7 @@ export default async function PricingPage() {
         <PageHeader
           eyebrow="Plans and pricing"
           title="Your itinerary, built here."
-          description="Build your own itinerary with White Glove Kosher Travel: organise flights, places to stay and activities in one day-by-day plan."
+          description="Build your own itinerary with White Glove Kosher Travel: organize flights, places to stay and activities in one day-by-day plan."
         />
 
         <div className="mt-10 grid gap-6 sm:grid-cols-3">

@@ -18,7 +18,7 @@ import { calculateZmanim, todayInTimeZone, type ZmanimResult } from "@/lib/zmani
  *
  * A SEARCH ANSWERS WITH A LIST. "11219" is a postcode in Brooklyn, in Vilnius
  * and in Stockholm, and the geocoder offers Vilnius first. Choosing for the
- * traveller would hand a Boro Park family Lithuanian zmanim and look right
+ * traveler would hand a Boro Park family Lithuanian zmanim and look right
  * doing it, so every match is shown with its country and somebody picks.
  *
  * The search runs when it is asked to rather than on every keystroke, which is

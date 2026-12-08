@@ -26,7 +26,7 @@ const TERMS: Array<[string, string]> = [
   ],
   [
     "Eruv",
-    "A boundary around a neighbourhood that allows carrying on Shabbos within it. Where a quarter has one, it changes what a Shabbos there looks like with children.",
+    "A boundary around a neighborhood that allows carrying on Shabbos within it. Where a quarter has one, it changes what a Shabbos there looks like with children.",
   ],
   [
     "Minyan",
@@ -34,7 +34,7 @@ const TERMS: Array<[string, string]> = [
   ],
   [
     "Mikvah",
-    "A ritual bath. Availability and hours vary a great deal outside large communities, which is why we say to confirm before travelling.",
+    "A ritual bath. Availability and hours vary a great deal outside large communities, which is why we say to confirm before traveling.",
   ],
   [
     "Kever / kevarim",

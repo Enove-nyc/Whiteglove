@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret) return NextResponse.json({ error: "Not configured." }, { status: 500 });
   if (request.headers.get("authorization") !== `Bearer ${secret}`) {
-    return NextResponse.json({ error: "Not authorised." }, { status: 401 });
+    return NextResponse.json({ error: "Not authorized." }, { status: 401 });
   }
   const after = request.nextUrl.searchParams.get("after") ?? "";
   const ids = await listDiskMediaIds(after, 200);

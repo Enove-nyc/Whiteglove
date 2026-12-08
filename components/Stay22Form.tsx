@@ -14,7 +14,7 @@ import { aidProblem, describeStay22, hotelButtonLabel, PROVIDERS, type Stay22Set
  * script; both look official and neither is the ID.
  *
  * THE BUTTON'S WORDS ARE SHOWN BACK, because turning this on changes what a
- * traveller sees and where they land. Somebody should be able to read that
+ * traveler sees and where they land. Somebody should be able to read that
  * before saving rather than discovering it on the live site.
  */
 

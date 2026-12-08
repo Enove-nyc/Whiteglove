@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 /**
  * Everything anybody writes on this website arrives here.
  *
- * Three forms — the contact page, the trip enquiry, the flight booking request
+ * Three forms — the contact page, the trip inquiry, the flight booking request
  * — and one queue, because to the person answering them they are one job.
  *
  * IT USED TO BE AN EMAIL AND NOTHING ELSE. The message was handed to Resend and

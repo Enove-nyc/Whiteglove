@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 /**
  * How far ahead a trip has to be before this bothers looking at it.
  *
- * The command centre is a page about the last few weeks before travelling.
+ * The command centre is a page about the last few weeks before traveling.
  * Nothing here is news a year out, and walking every trip in the database
  * every night to work out that somebody's 2028 trip still has no shomer
  * number would cost a database read per stop for an answer nobody wants yet.
@@ -53,7 +53,7 @@ function payloadFor(tripName: string, alerts: readonly TripAlert[]) {
 }
 
 /**
- * Sends the traveller their OWN trip's readiness alerts — the Shabbos clash,
+ * Sends the traveler their OWN trip's readiness alerts — the Shabbos clash,
  * the loose ends as departure gets close — to the devices they turned on at
  * /command-center.
  *

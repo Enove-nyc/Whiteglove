@@ -28,7 +28,7 @@ export default function ItineraryFooter({
 }: {
   promotion: PublicPromotion | null;
   /**
-   * Inside the planner itself there is no "Plan a trip" button: the traveller
+   * Inside the planner itself there is no "Plan a trip" button: the traveler
    * is already building one (owner, 20 November 2026). A shared trip, read by
    * somebody else, still offers it.
    */
@@ -37,7 +37,7 @@ export default function ItineraryFooter({
   // THROUGH THE SHARED HOOK, not an effect. This rendered "kosher", then
   // corrected itself after mount — a second render nobody asked for, which
   // React's lint rule refuses. useSiteBrand reads the same three sources in the
-  // same order the Navbar and the Footer do, and honours the deployment's own
+  // same order the Navbar and the Footer do, and honors the deployment's own
   // NEXT_PUBLIC_SITE_BRAND, which this never did.
   const itineraries = useSiteBrand() === "itineraries";
 

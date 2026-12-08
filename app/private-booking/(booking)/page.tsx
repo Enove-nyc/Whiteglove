@@ -1,12 +1,24 @@
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import Link from "next/link";
 import BookingSearch from "@/components/BookingSearch";
+import BookingPartnerNotice from "@/components/BookingPartnerNotice";
+import { canUseDuffelOnBookingHost } from "@/lib/duffel-public";
 import { inspectConfiguredDuffelToken } from "@/lib/duffel-token";
 
 export const dynamic = "force-dynamic";
 
 export default async function PrivateBooking() {
-  const token = inspectConfiguredDuffelToken(await headers());
+  const requestHeaders = await headers();
+  const token = inspectConfiguredDuffelToken(requestHeaders);
+  const open = await canUseDuffelOnBookingHost({ headers: requestHeaders, cookies: await cookies() });
+  if (!open) {
+    return (
+      <section>
+        <h1 className="font-[family-name:var(--font-display)] text-4xl text-[var(--navy)]">Book a flight</h1>
+        <BookingPartnerNotice />
+      </section>
+    );
+  }
   return (
     <section>
       <h1 className="font-[family-name:var(--font-display)] text-4xl text-[var(--navy)]">Book a flight</h1>

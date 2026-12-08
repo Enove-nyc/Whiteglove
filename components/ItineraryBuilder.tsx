@@ -130,7 +130,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
   /**
    * Whether this account turned the kosher & Shabbos layer on — AppPrefs
    * .kosherFeatures, the switch on /account. On the kosher deployment every
-   * traveller wants zmanim, so `itineraries` is false there and this is not
+   * traveler wants zmanim, so `itineraries` is false there and this is not
    * consulted; on Itineraries it is what decides, instead of the brand deciding
    * for everybody. Off is the default and the honest one for a general product.
    */
@@ -159,7 +159,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
   }, [guest, itineraries]);
   const [tab, setTab] = useState<Tab>(null);
   // ?import=1 (the "Booked already?" links on Book and the samples) opens Smart
-  // Import straight away for a signed-in traveller. After mount, so the server
+  // Import straight away for a signed-in traveler. After mount, so the server
   // and the browser draw the same first frame.
   useEffect(() => {
     if (guest || new URLSearchParams(window.location.search).get("import") !== "1") return;
@@ -257,7 +257,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
     };
   }, [reloadKey, askedForList, guest, openedSample, openedImport]);
 
-  // Load. A signed-in traveller's trip comes from their account and nowhere
+  // Load. A signed-in traveler's trip comes from their account and nowhere
   // else. A guest's comes from their own browser (GUEST_TRIP_KEY) — the owner's
   // choice for a site that stores nothing for visitors (AGENTS.md, 18 November
   // 2026); the page says plainly that it is kept on this device only.
@@ -1130,7 +1130,7 @@ function DayCard({ day, isToday, defaultOpen, adjustments, zmanim, onRecordAdjus
    *
    * Not `onUpdate` with the whole row: what the day card holds is a
    * DayActivity, which carries worked-out arrival times and distances, and
-   * writing one back would store the arithmetic as if the traveller had typed
+   * writing one back would store the arithmetic as if the traveler had typed
    * it.
    */
   onSetAttachments: (id: string, attachments: ItinAttachment[]) => void | Promise<boolean>;
@@ -1302,7 +1302,7 @@ function DayCard({ day, isToday, defaultOpen, adjustments, zmanim, onRecordAdjus
             <span>{a.travelIsMeasured ? "" : "≈"}{formatDuration(a.travelMinutesFromPrev)} from previous stop</span>
             <TimeSource source={a.travelSource} />
             {/* Which crossing, and whether the figure is something somebody
-                checked or an allowance nobody has. The traveller can act on
+                checked or an allowance nobody has. The traveler can act on
                 the difference; a lump sum hides it. */}
             {borderOnThisLeg?.borderSays ? (
               <span className="basis-full text-amber-800">including {borderOnThisLeg.borderSays}</span>
@@ -1353,7 +1353,7 @@ function DayCard({ day, isToday, defaultOpen, adjustments, zmanim, onRecordAdjus
           />
         )}
         {a.address && <p className="mt-2 break-words text-sm leading-6 text-stone-600">{a.address}</p>}
-        {/* The ticket for this stop, kept on the stop. Only the traveller can
+        {/* The ticket for this stop, kept on the stop. Only the traveler can
             open it; it is stripped from anything shared or printed. */}
         <StopAttachments
           attachments={a.attachments}
@@ -2403,7 +2403,7 @@ function ActivityForm({ startDate, units, onAdd, itineraries = false }: {
   return (
     <FormShell title="Add an activity / stop" onSubmit={() => { if (a.name) return onAdd({ id: draftId, name: a.name, yiddishName: a.yiddishName, address: a.address, coordinates: a.coordinates, date: a.date ?? "", startTime: a.startTime, durationMins: a.durationMins, href: a.href, phone: a.phone, keverSlug: a.keverSlug, country: a.country, notes: a.notes, bookedOnSite: false, unitKey: a.unitKey || undefined }); }}>
       {/* Searching our own listings is private to the owner now
-          (lib/public-access.ts). A traveller types the name and picks the
+          (lib/public-access.ts). A traveler types the name and picks the
           address from Google's suggestions below. */}
       {DIRECTORY_SEARCH_IS_PUBLIC && (
       <div className="sm:col-span-2 lg:col-span-3 rounded-md border border-[var(--gold-light)] bg-[#FAF8F3] p-3">
@@ -2588,7 +2588,7 @@ function FormShell({ title, children, onSubmit, error, submitLabel = "Add", onRe
 }
 
 /**
- * One labelled field. A label ending in "*" marks it required and colours the
+ * One labelled field. A label ending in "*" marks it required and colors the
  * star, so the promise on the label and the rule in the box are the same
  * thing rather than two things that can drift apart.
  */
@@ -2818,7 +2818,7 @@ function TravelersPanel({
           away rather than making them type a name we already know. */}
       {viewer?.signedIn && !bookingFor && (
         <div className="mt-4 border-l-4 border-[var(--gold)] bg-[var(--cream)] px-4 py-3">
-          <p className="font-semibold text-[var(--navy)]">Travelling on this trip, or arranging it for somebody else</p>
+          <p className="font-semibold text-[var(--navy)]">Traveling on this trip, or arranging it for somebody else</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="button"
@@ -2827,7 +2827,7 @@ function TravelersPanel({
               }
               className="min-h-[40px] border border-[var(--navy)] bg-[var(--navy)] px-4 text-xs font-bold uppercase tracking-[0.1em] text-white transition hover:border-[var(--gold)] hover:bg-[var(--gold)]"
             >
-              I am travelling
+              I am traveling
             </button>
             <button
               type="button"

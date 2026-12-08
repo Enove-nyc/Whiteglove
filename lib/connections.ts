@@ -267,11 +267,11 @@ export const CONNECTIONS: Connection[] = [
     where: "Cloudflare → Workers → whiteglove → Settings → Variables and Secrets, as secrets. The initial password needs at least 8 characters. The signing key needs at least 24 and must differ from the password. A password saved through the booking recovery link takes priority over the initial password.",
   },
   {
-    vars: ["PRIVATE_BOOKING_PREVIEW_HOST"],
-    what: "A workers.dev preview address allowed to act as the booking site, for testing an undeployed version.",
-    without: "Nothing on the live site. A preview version cannot be tested as the booking site.",
+    vars: ["PRIVATE_BOOKING_PREVIEW_HOST", "PRIVATE_BOOKING_PREVIEW_GUEST_PASSES"],
+    what: "A workers.dev preview address allowed to act as the booking site, for testing an undeployed version. The second one, set to true, lets that preview accept guest passes too (they need a preview-only Redis).",
+    without: "Nothing on the live site. A preview version cannot be tested as the booking site, and cannot take guest passes.",
     weight: "nicety",
-    where: "Set only on a preview version, with wrangler versions upload --var. Never on production.",
+    where: "Set only on a preview, in the \"previews\" block of wrangler.jsonc. Never on production.",
   },
   {
     vars: ["PRIVATE_BOOKING_PUBLIC"],

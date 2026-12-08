@@ -57,7 +57,7 @@ export const SAMPLE_ITINERARIES: SampleItinerary[] = [
     city: "Rome",
     country: "Italy",
     title: "Three days in Rome",
-    summary: "Ancient Rome, the Vatican and the old centre on foot, with a slower last morning.",
+    summary: "Ancient Rome, the Vatican and the old center on foot, with a slower last morning.",
     intro:
       "Three full days, grouped so each one stays in one part of the city: the ancient centre, the Vatican, then the piazzas, Trastevere and the Jewish Quarter. Most of it is walkable from a stay near Piazza Navona or the Pantheon.",
     stayArea: "Rome historic centre",

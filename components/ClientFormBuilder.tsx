@@ -43,7 +43,7 @@ function whenSent(iso: string): string {
  * One client's answers, read on purpose rather than left lying open.
  *
  * Every response used to render in full, one under the next — so a passport
- * number, a date of birth and a Known Traveler Number for every traveller sat
+ * number, a date of birth and a Known Traveler Number for every traveler sat
  * open on the screen the whole time this page was. That is a lot of somebody
  * else's documents to have showing while you share a screen, hand the laptop
  * over, or simply walk away from it. A response is a row now; its answers open

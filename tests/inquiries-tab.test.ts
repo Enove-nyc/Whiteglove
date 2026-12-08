@@ -21,7 +21,7 @@ describe("enquiries are a view on the pipeline, not a fifth screen", () => {
   const dash = code("components/PipelineDashboard.tsx");
 
   it("is one of the pipeline's views", () => {
-    assert.match(dash, /\{ id: "inquiries", label: "Enquiries" \}/);
+    assert.match(dash, /\{ id: "inquiries", label: "Inquiries" \}/);
     assert.match(dash, /view === "inquiries" \? \(\s*<InquiriesPanel \/>/);
   });
 

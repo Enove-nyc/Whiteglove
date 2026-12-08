@@ -114,7 +114,7 @@ export default async function CemeteryPage({ params }: { params: Promise<{ cemet
         </div>
       </section>
 
-      {/* Directly under the hero, because recognising the place is the first
+      {/* Directly under the hero, because recognizing the place is the first
           thing a traveler needs — the gate, the path, the ohel. Renders
           nothing at all when no picture has been published. */}
       <PhotoGallery photos={cemetery.photos} heading="What it looks like" />
@@ -122,7 +122,7 @@ export default async function CemeteryPage({ params }: { params: Promise<{ cemet
       <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8">
         <div className="grid gap-10 lg:grid-cols-[.7fr_1.3fr]">
           <aside className="wg-card h-fit border border-[var(--gold-light)] bg-[#FAF8F3] p-5 sm:p-7 lg:sticky lg:top-28">
-            {/* The address is the headline inside this panel now, so the grey
+            {/* The address is the headline inside this panel now, so the gray
                 repeat of it that used to sit underneath is gone. */}
             <KeverCoordinates coordinates={cemetery.coordinates} address={cemetery.address} />
 
@@ -146,7 +146,7 @@ export default async function CemeteryPage({ params }: { params: Promise<{ cemet
                 {cemetery.accessContacts.map((contact) => (
                   <div key={`${contact.label}-${contact.phone ?? contact.email}`}>
                     <p className="font-[family-name:var(--font-display)] text-xl text-[var(--navy)]">{contact.label}</p>
-                    {/* Whose number it is. A traveller dialling a strange
+                    {/* Whose number it is. A traveler dialing a strange
                         country has to open with a name, and a number with
                         nobody attached to it is the reason he does not ring. */}
                     {contact.name && (

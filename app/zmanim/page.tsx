@@ -17,7 +17,7 @@ export const metadata = pageMetadata({
  * Halachic times for travel planning.
  *
  * WHY A PAGE. Candle-lighting warnings already live in the itinerary planner,
- * but travellers also ask for a day's zmanim at the place they are staying.
+ * but travelers also ask for a day's zmanim at the place they are staying.
  * This page answers that with a library calculation and clear attribution —
  * never as psak.
  */

@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
  * Nobody presses them — and the failure they catch is the quiet kind: a key
  * expires, an account runs out of credit, a service moves an endpoint, and one
  * feature stops while every screen goes on saying the variable is set. Nobody
- * notices until a traveller does.
+ * notices until a traveler does.
  *
  * FREE READS ONLY, and the ones this does not check are named on the screen —
  * see NOT_CHECKED in lib/health-checks.ts. A nightly job that spends money to

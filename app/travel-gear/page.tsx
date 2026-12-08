@@ -103,7 +103,7 @@ export default async function TravelGearPage() {
                     // disappear into the card and leave the product floating.
                     <div className="flex h-36 items-center justify-center border-b border-[var(--gold-light)] bg-[var(--cream)] p-4 sm:h-40">
                       {/* eslint-disable-next-line @next/next/no-img-element -- an
-                          owner-pasted external URL, not one next/image can optimise
+                          owner-pasted external URL, not one next/image can optimize
                           without an allow-listed host that changes with every item. */}
                       <img src={item.imageUrl} alt={item.name} className="max-h-full max-w-full object-contain" loading="lazy" />
                     </div>

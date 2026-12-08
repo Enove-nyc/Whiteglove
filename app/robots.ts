@@ -15,7 +15,7 @@ import { PRIVATE_PATHS } from "@/lib/private-paths";
  * whole site.
  *
  * NOT A SECURITY MEASURE, and it must not be mistaken for one. robots.txt is a
- * request that well-behaved crawlers honour; it is also a public list of where
+ * request that well-behaved crawlers honor; it is also a public list of where
  * the interesting things are. Everything under /admin and /account is behind a
  * real check of its own, and would be with or without this file.
  */

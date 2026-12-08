@@ -11,7 +11,7 @@ import { sameOrigin } from "@/lib/secure-access";
 export const dynamic = "force-dynamic";
 
 /**
- * The signed-in traveller's own wallet files, kept on the account so they
+ * The signed-in traveler's own wallet files, kept on the account so they
  * reach a second phone. Private to that account: the trip code alone opens
  * nothing here, and the account is read from the session cookie, never from
  * anything the request names.

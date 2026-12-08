@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
  * They were never the ones this is for.
  *
  * IT FAILS OPEN, EVERYWHERE. Cannot read the plan, cannot read the log, cannot
- * write the log — the copy is allowed. A traveller standing at a printer being
+ * write the log — the copy is allowed. A traveler standing at a printer being
  * told no because a store blinked is a worse failure than one extra copy on a
  * free account, and it is indistinguishable from the site being broken.
  */
