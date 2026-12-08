@@ -49,7 +49,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     new URL(BRAND_ORIGIN.kosher),
     publicPaths(await getVacationDestinations()).filter(
       ({ path }) =>
-        path !== "/android-beta" &&
         !isItineraryTemplateCatalogue(path) &&
         ((isGuidePath(path) && !path.startsWith("/alerts")) || isKosherDiscoveryPage(path) || isPublicPage(path)),
     ),
