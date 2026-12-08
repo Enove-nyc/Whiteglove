@@ -72,7 +72,7 @@ export default function MapKeyStatus() {
       fix: "In Google Cloud → Billing, link a billing account to that project. Google serves no map at all without one, even inside the free allowance.",
     },
     InvalidKeyMapError: {
-      what: "Google does not recognise this key at all.",
+      what: "Google does not recognize this key at all.",
       fix: "Copy the browser key again from Credentials (Maps JavaScript key only — not the Routes / driving-times key), put it in Vercel as NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY, and Redeploy. NEXT_PUBLIC_ values are baked in at build time.",
     },
   };
