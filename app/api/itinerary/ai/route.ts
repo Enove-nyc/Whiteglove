@@ -396,7 +396,7 @@ export async function POST(request: NextRequest) {
   if (!baseMessage) return reply({ available: false, reason: "Type a travel question first." });
 
   // Refused here, for nothing, instead of by the model for the price of a call.
-  // The traveller reads exactly what the model would have said.
+  // The traveler reads exactly what the model would have said.
   const askedQuestion = clean(body?.question || "", 500);
   if (askedQuestion && !looksLikeTravel(askedQuestion, Boolean(clean(body?.location || "", 160)))) {
     return reply({ available: true, text: offTopicMessage(brand), sources: [] });
@@ -407,7 +407,7 @@ export async function POST(request: NextRequest) {
    * HOW THIS TRAVELLER TRAVELS, when they have said and are signed in.
    *
    * The one piece of memory the assistant gets, and it is worth being precise
-   * about what it is: values the traveller ticked on /account, every one of
+   * about what it is: values the traveler ticked on /account, every one of
    * them from a fixed list, described by a single function they can read word
    * for word on that same screen (describeForAssistant). Nothing is inferred
    * from what they searched, opened or asked before, and no name, email,
