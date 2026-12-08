@@ -12,7 +12,7 @@ import { readTravelEssentials } from "@/lib/travel-essentials-store";
  * owner to tick a box to put eSIM links on the eSIM page is friction with no
  * decision inside it, and it is exactly how the transfers page shipped empty.
  *
- * SIDE BY SIDE AND EACH NAMED, because the traveller is choosing between them.
+ * SIDE BY SIDE AND EACH NAMED, because the traveler is choosing between them.
  * A provider with no name is not shown at all: two cards in one category are
  * told apart by their labels, and an unnamed one is indistinguishable from the
  * first. Same rule as offersFor, which is where it is enforced.
