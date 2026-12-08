@@ -195,7 +195,7 @@ export default async function SampleItineraryPage() {
               }
             />
             {/* The kosher wording says "yours" because that visitor is the
-                traveller. Here the person reading is the one BUILDING it, and
+                traveler. Here the person reading is the one BUILDING it, and
                 the document goes to somebody else — so the same four facts are
                 said about a live trip rather than about theirs. */}
             <GloveList
