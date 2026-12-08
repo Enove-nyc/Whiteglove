@@ -2,11 +2,15 @@ import { NextResponse, type NextRequest } from "next/server";
 import { DUFFEL_API_ORIGIN, duffelApiHeaders } from "@/lib/duffel-api";
 import { duffelBearer } from "@/lib/duffel-token";
 import { bookingSignature, equalBookingValue, getBookingOrigin, hasBookingAccess } from "@/lib/private-booking";
+import { DUFFEL_NOT_PUBLIC_MESSAGE, canUseDuffelOnBookingHost } from "@/lib/duffel-public";
 
 export async function POST(request: NextRequest) {
   const origin = getBookingOrigin(request.headers);
   if (!origin || request.headers.get("origin") !== origin || !(await hasBookingAccess(request))) {
     return NextResponse.json({ message: "Please unlock booking first." }, { status: 403 });
+  }
+  if (!(await canUseDuffelOnBookingHost(request))) {
+    return NextResponse.json({ message: DUFFEL_NOT_PUBLIC_MESSAGE }, { status: 403 });
   }
   const body = await request.json().catch(() => null);
   const match = typeof body?.receipt === "string" && /^(icu_[A-Za-z0-9]+)\.(\d{10})\.([a-f0-9]{64})$/.exec(body.receipt);
