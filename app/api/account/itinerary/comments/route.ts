@@ -7,6 +7,7 @@ import { othersToTell, readCollaborators } from "@/lib/trip-roles";
 import { isPhoneIdentity } from "@/lib/identity";
 import { addComment, commentStoreAvailable, deleteComment, findComment, readComments, setCommentDone } from "@/lib/trip-comment-store";
 import { type TripComment, commentProblem, mayDelete, mayResolve, whoWrote } from "@/lib/trip-comments";
+import { keepAlive } from "@/lib/keep-alive";
 
 /**
  * Notes on a shared trip.
@@ -77,9 +78,11 @@ export async function POST(request: NextRequest) {
   // Tell the owner, unless he wrote it himself. AFTER the save and never in
   // its way: the note is already stored, and losing somebody's question
   // because an email provider was down would be the worst possible trade.
-  // Nothing is awaited into the response for the same reason.
+  // Nothing is awaited into the response for the same reason. The email is
+  // handed to the Worker's ctx.waitUntil through keepAlive, so it is not
+  // cancelled when the response is sent.
   if (found.asker !== found.owner) {
-    void notifyOwner(found.owner, found.asker, written, request);
+    await keepAlive(notifyOwner(found.owner, found.asker, written, request));
   }
 
   return NextResponse.json({ ok: true, comments: await readComments(found.owner) });
