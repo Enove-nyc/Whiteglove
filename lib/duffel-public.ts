@@ -30,6 +30,7 @@ import { isValidAccessToken } from "@/lib/secure-access";
 import {
   BOOKING_COOKIE,
   BOOKING_ORIGIN,
+  bookingGuestPassOrigin,
   bookingIsPublic,
   bookingPassword,
   bookingSignature,
@@ -79,7 +80,7 @@ async function sessionCookieKind(request: BookingRequest): Promise<"owner" | "gu
   try {
     let signature: string | null;
     if (guestSession) {
-      if (origin !== BOOKING_ORIGIN) return null;
+      if (!bookingGuestPassOrigin(origin)) return null;
       const guest = await bookingStorage<string | null>("GET", BOOKING_GUEST_KEY);
       if (!guest?.startsWith(expires + ".")) return null;
       signature = await bookingSignature(`guest-access:${guest}`);

@@ -477,7 +477,7 @@ export const vacationDestinations: readonly VacationDestination[] = [
     bestFor: ["Short break", "Jewish history", "Museums"],
     suggestedLength: "2–4 days",
     overview:
-      "Amsterdam's Jewish history is in the old centre — the Portuguese Synagogue, the Jewish Museum, the Anne Frank House — and its Jewish life today is in Buitenveldert and Amstelveen, to the south. Those are different parts of town, and where you sleep should follow where you need to be on Shabbos.",
+      "Amsterdam's Jewish history is in the old center — the Portuguese Synagogue, the Jewish Museum, the Anne Frank House — and its Jewish life today is in Buitenveldert and Amstelveen, to the south. Those are different parts of town, and where you sleep should follow where you need to be on Shabbos.",
     whyVisit: [
       "The Esnoga, still lit by candles, and the Jewish Museum beside it.",
       "The Rijksmuseum, and a centre small enough to walk.",
