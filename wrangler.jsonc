@@ -16,7 +16,16 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "keep_vars": true,
   // Preview builds exercise the app without production storage or secrets.
-  "previews": {},
+  // PREVIEW-ONLY (production ignores this block). ADMIN_HOST makes this branch's
+  // stable preview address behave as the admin hostname, so the admin sign-in can
+  // be tested; the same preview's other (per-version) address is a public host,
+  // where /admin must answer 404. Its TEST-ONLY ADMIN_PASSWORD is a preview
+  // secret, never a production value. Remove this when the PR merges.
+  "previews": {
+    "vars": {
+      "ADMIN_HOST": "polish-neutral-ask-ai-whiteglove.whitegloveitineraries.workers.dev"
+    }
+  },
   // Files in .open-next/assets (/_next/static, the icons, photos, llms.txt and
   // the rest of public/) are answered by Cloudflare straight from the assets
   // store: the Worker does not run and spends no CPU on them (free plan, 10 ms).
