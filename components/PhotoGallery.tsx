@@ -43,7 +43,7 @@ export default function PhotoGallery({ photos, heading = "Pictures" }: { photos:
         {photos.map((photo) => (
           <figure key={photo.id} className="border border-[var(--gold-light)] bg-[#FAF8F3]">
             {/* eslint-disable-next-line @next/next/no-img-element -- an uploaded
-                blob served from /api/media; next/image cannot optimise it and
+                blob served from /api/media; next/image cannot optimize it and
                 would only add a second fetch. */}
             <img
               src={photo.url}
