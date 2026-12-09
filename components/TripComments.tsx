@@ -216,7 +216,7 @@ export default function TripComments({
               onChange={(e) => setBody(e.target.value)}
               maxLength={MAX_COMMENT}
               rows={3}
-              placeholder="The hotel is forty minutes from the shul…"
+              placeholder="The hotel is forty minutes from the restaurant…"
               className="mt-1.5 w-full rounded-md border border-[var(--gold-light)] bg-white px-3 py-2.5 text-sm text-[var(--navy)] focus:border-[var(--gold)] focus:outline-none focus:ring-2 focus:ring-[var(--gold-light)]"
             />
           </label>

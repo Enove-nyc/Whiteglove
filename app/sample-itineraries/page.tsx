@@ -1,4 +1,3 @@
-import DiscoveryPhotoCredits from "@/components/DiscoveryPhotoCredits";
 import ItineraryTemplateExplorer from "@/components/ItineraryTemplateExplorer";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
@@ -29,6 +28,5 @@ export default function SampleItinerariesPage() {
       <h1 className="mt-2 font-[family-name:var(--font-display)] text-4xl font-semibold sm:text-5xl">Itinerary templates</h1>
       <p className="mt-3 max-w-xl text-slate-600">Choose a destination and copy a ready-to-customize plan. Set your own dates or leave them undecided.</p>
       <ItineraryTemplateExplorer templates={templates} />
-      <DiscoveryPhotoCredits photoIds={templates.flatMap(template => template.photo ? [template.photo.creditId] : [])} />
     </section><Footer brand="itineraries" /></main>;
 }
