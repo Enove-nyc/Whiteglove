@@ -1499,7 +1499,7 @@ export default function CompanionApp({
     messages: travelerInvite ? "Family trip chat" : groupMode ? "Trip group chat" : advisorInbox ? "Messages" : liveChat ? (liveChat.side === "advisor" ? "Your client" : liveChat.advisorName) : "Advisor",
     alerts: familyNavigation ? "Updates" : "Changes",
     wallet: "Travel wallet",
-    profile: familyNavigation ? "Account" : "You",
+    profile: "You",
     pay: "Trip balance",
   };
   const kickers: Record<Screen, string> = {
@@ -1568,7 +1568,7 @@ export default function CompanionApp({
   // one and a dead scripted one side by side. This "Guide/Concierge" tab is
   // the showcase's own — kosher and Shabbos content, hasConcierge only.
   const conciergeTabScreen: Screen = !isGuideMode && usesRealChat ? "messages" : "chat";
-  const tabDefs: [Screen, string, IconName][] = [["home", travelerNav ? "Itinerary" : "Trip", "map-pin"]];
+  const tabDefs: [Screen, string, IconName][] = [["home", "Trip", "map-pin"]];
   if (hasConcierge && !familyNavigation)
     tabDefs.push(
       trip.previewAsClient
@@ -1577,13 +1577,13 @@ export default function CompanionApp({
         : [conciergeTabScreen, isGuideMode ? "Guide" : "Concierge", "sparkle"],
     );
   if (familyNavigation) {
-    tabDefs.push(["messages", "Chat", "chat"], ["wallet", "Wallet", "wallet"], ["alerts", "Updates", "flag"]);
+    tabDefs.push(["messages", "Messages", "chat"], ["wallet", "Wallet", "wallet"], ["profile", "You", "account"]);
   } else {
     if ((hasMessages || travelerNav) && conciergeTabScreen !== "messages") tabDefs.push(["messages", travelerNav || advisorInbox ? "Messages" : "Advisor", "chat"]);
     tabDefs.push(["wallet", "Wallet", "wallet"], ["profile", "You", "account"]);
   }
   const tabs = tabDefs.map(([id, label, icon]) => {
-    const on = st.screen === id || (id === "home" && (st.screen === "day" || st.screen === "activity" || (!familyNavigation && st.screen === "alerts")));
+    const on = st.screen === id || (id === "home" && (st.screen === "day" || st.screen === "activity" || st.screen === "alerts"));
     return { id, label, icon, on, badge: id === "messages" ? unread && st.screen !== "messages" : id === "alerts" && unreadAlerts.length > 0 && st.screen !== "alerts" };
   });
 
@@ -2614,7 +2614,7 @@ export default function CompanionApp({
   // trip, the bottom pill does it, the same as any other tab.
   // Embedded, the header always carries a back — on the home screen it exits the
   // trip (back to the advisor app), elsewhere it steps back a screen.
-  const canBack = embedded ? true : st.screen !== "home" && !(familyNavigation && ["messages", "wallet", "alerts"].includes(st.screen)) && !(advisorInbox && st.screen === "messages");
+  const canBack = embedded ? true : st.screen !== "home" && !(familyNavigation && ["messages", "wallet", "profile"].includes(st.screen)) && !(advisorInbox && st.screen === "messages");
 
   // Leave room for the keyboard while a message composer has focus.
   const bottomNav = !embedded && (desktopWeb || !(composerUp && st.screen === "messages")) && (
@@ -2658,9 +2658,18 @@ export default function CompanionApp({
     </nav>
   );
 
-  const accountButton = familyNavigation && (
-    <button type="button" aria-label="Account and help" aria-current={st.screen === "profile" ? "page" : undefined} onClick={() => go("profile")} className="wg-fade inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-current/25">
-      <Icon name="account" className="size-5" />
+  const notificationButton = (light: boolean) => (
+    <button type="button" onClick={() => go("alerts")}
+      aria-label={open || unreadAlerts.length > 0 ? "Notifications (unread trip changes)" : "Notifications"}
+      aria-current={st.screen === "alerts" ? "page" : undefined}
+      title="Notifications"
+      className="wg-fade"
+      style={{ position: "relative", border: light ? "1px solid rgba(21,32,74,.16)" : "1px solid rgba(255,255,255,.22)", background: light ? "#FFFDFC" : "rgba(255,255,255,.08)", width: 44, height: 44, borderRadius: 14, cursor: "pointer", display: "grid", placeItems: "center", padding: 0, flexShrink: 0, color: light ? INK : CREAM }}>
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+        <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+      </svg>
+      {(open || unreadAlerts.length > 0) && <span aria-hidden="true" style={{ position: "absolute", top: 2, right: 2, width: 11, height: 11, borderRadius: "50%", background: GOLD, border: `2px solid ${light ? "#FFFDFC" : NAVY}` }} />}
     </button>
   );
 
@@ -2678,21 +2687,15 @@ export default function CompanionApp({
           are cream, the eyebrow is the gold lightened for a dark ground, and
           the bell's badge is ringed in navy rather than cream so it still
           reads as a dot rather than a smudge. */}
-      <div style={{ flexShrink: 0, padding: "calc(20px + env(safe-area-inset-top)) 18px 12px", display: "flex", alignItems: "center", gap: 10, background: NAVY, color: CREAM, borderBottom: "1px solid rgba(255,255,255,.08)" }}>
+      <div style={{ flexShrink: 0, padding: "calc(20px + env(safe-area-inset-top)) 18px 12px", display: "flex", alignItems: "center", gap: 10, background: travelerNav ? "#FAF8F3" : NAVY, color: travelerNav ? INK : CREAM, borderBottom: travelerNav ? "1px solid rgba(21,32,74,.09)" : "1px solid rgba(255,255,255,.08)" }}>
         {canBack && (
-          <button onClick={back} aria-label="Back" className="wg-fade" style={{ border: "1px solid rgba(255,255,255,.22)", background: "rgba(255,255,255,.08)", width: 34, height: 34, borderRadius: 14, cursor: "pointer", fontSize: 15, color: CREAM, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>←</button>
+          <button onClick={back} aria-label="Back" className="wg-fade" style={{ border: "1px solid rgba(255,255,255,.22)", background: "rgba(255,255,255,.08)", width: 34, height: 34, borderRadius: 14, cursor: "pointer", fontSize: 15, color: travelerNav ? INK : CREAM, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>←</button>
         )}
         <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-          <div style={{ font: "600 9.5px/1 Inter,sans-serif", letterSpacing: ".14em", textTransform: "uppercase", color: GOLD_ON_DARK }}>{kickers[st.screen]}</div>
-          <div style={{ font: `400 19px/1.15 ${serif}`, letterSpacing: "-.01em", whiteSpace: familyNavigation && st.screen === "home" ? "normal" : "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{titles[st.screen]}</div>
+          <div style={{ font: "600 9.5px/1 Inter,sans-serif", letterSpacing: ".14em", textTransform: "uppercase", color: travelerNav ? "#6B4A1C" : GOLD_ON_DARK }}>{kickers[st.screen]}</div>
+          <div style={{ font: `400 19px/1.15 ${travelerNav ? "Georgia, serif" : serif}`, letterSpacing: "-.01em", whiteSpace: familyNavigation && st.screen === "home" ? "normal" : "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{titles[st.screen]}</div>
         </div>
-        {familyNavigation ? accountButton : <button onClick={() => go("alerts")} aria-label="Changes" title="Changes" className="wg-fade" style={{ position: "relative", border: "1px solid rgba(255,255,255,.22)", background: "rgba(255,255,255,.08)", width: 34, height: 34, borderRadius: 14, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, color: CREAM }}>
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-            <path d="M13.7 21a2 2 0 0 1-3.4 0" />
-          </svg>
-          {(open || unreadAlerts.length > 0) && <span style={{ position: "absolute", top: -3, right: -3, width: 11, height: 11, borderRadius: 14, background: GOLD, border: `2px solid ${NAVY}` }} />}
-        </button>}
+        {notificationButton(travelerNav)}
       </div>
       {/* Offline, and working from the saved copy — say so plainly, so a blank
           messages thread or a slow document reads as "no signal", not "broken".
@@ -2758,12 +2761,7 @@ export default function CompanionApp({
             <div style={{ font: "600 9.5px/1 Inter,sans-serif", letterSpacing: ".14em", textTransform: "uppercase", color: "#6B4A1C" }}>{kickers[st.screen]}</div>
             <div style={{ font: `400 20px/1.1 ${serif}`, letterSpacing: "-.01em" }}>{titles[st.screen]}</div>
           </div>
-          {travelerNav && familyNavigation && <div className="ml-auto">{accountButton}</div>}
-          {travelerNav && !familyNavigation && (
-            <button type="button" onClick={() => go("alerts")} aria-current={st.screen === "alerts" ? "page" : undefined} style={{ ...railBtn(st.screen === "alerts"), marginLeft: "auto", width: "auto", color: INK }}>
-              {open || unreadAlerts.length > 0 ? "Changes •" : "Changes"}
-            </button>
-          )}
+          {travelerNav && <div className="ml-auto">{notificationButton(true)}</div>}
         </div>
         {offline && (
           <div style={{ flexShrink: 0, padding: "7px 30px", background: "#FAF8F3", borderBottom: "1px solid rgba(21,32,74,.08)", display: "flex", alignItems: "center", gap: 7, font: "600 11.5px/1.3 Inter,sans-serif", color: "#6B4A1C" }}>
