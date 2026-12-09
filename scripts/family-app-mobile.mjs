@@ -22,7 +22,7 @@ try {
     const verifyNav = async () => {
       const rect = await nav.boundingBox();
       assert.ok(rect && Math.abs(rect.y + rect.height - height) < 2, "Navigation must stay at viewport bottom");
-      assert.equal((await nav.innerText()).replace(/\s+/g, " "), "Itinerary Chat Wallet Updates");
+      assert.equal((await nav.innerText()).replace(/\s+/g, " "), "Trip Messages Wallet You");
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "No horizontal page overflow");
     };
     await verifyNav();
@@ -42,7 +42,7 @@ try {
     await page.getByRole("button", { name: "First day", exact: true }).click();
     await page.getByRole("heading", { name: "Sunday 13 June" }).waitFor();
     await page.screenshot({ path: artifacts + "/itinerary-" + width + ".png" });
-    await nav.getByRole("button", { name: "Chat", exact: true }).click();
+    await nav.getByRole("button", { name: "Messages", exact: true }).click();
     await page.getByRole("heading", { name: "Family chat", exact: true }).waitFor();
     await verifyNav();
     await page.screenshot({ path: artifacts + "/chat-" + width + ".png" });
@@ -53,11 +53,11 @@ try {
     await page.getByRole("link", { name: /Sample boarding pass/ }).click();
     await page.getByRole("button", { name: /close/i }).first().waitFor();
     await page.getByRole("button", { name: /close/i }).first().click();
-    await nav.getByRole("button", { name: "Updates", exact: true }).click();
+    await page.getByRole("button", { name: /^Notifications/ }).click();
     await page.getByRole("heading", { name: "You’re all caught up" }).waitFor();
     await verifyNav();
     await page.screenshot({ path: artifacts + "/updates-" + width + ".png" });
-    await page.getByRole("button", { name: "Account and settings" }).click();
+    await nav.getByRole("button", { name: "You", exact: true }).click();
     await page.getByText("My packing checklist",{exact:false}).click();
     const checkbox = page.getByRole("checkbox").first();
     await checkbox.check();
@@ -65,7 +65,7 @@ try {
     await page.getByRole("link", { name: "Privacy policy" }).click();
     await page.getByRole("button", { name: "‹ Back" }).waitFor();
     await page.getByRole("button", { name: "‹ Back" }).click();
-    await page.getByRole("heading", { name: "Account", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "You", exact: true }).waitFor();
     await page.screenshot({ path: artifacts + "/account-" + width + ".png" });
     await page.getByRole("link", { name: "All trips", exact: false }).last().click();
     await page.getByRole("heading", { name: "Welcome", exact: true }).waitFor();
