@@ -117,7 +117,7 @@ const dedupe = (values: string[]) => [...new Set(values)];
  * Reporting-Endpoints header (set beside this one) defines, for the newer
  * browsers that have dropped report-uri. Both point at the same endpoint.
  */
-export function contentSecurityPolicy(reportPath: string): string {
+export function contentSecurityPolicy(reportPath: string, options: { tripVoice?: boolean } = {}): string {
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
     "base-uri": ["'self'"],
@@ -172,6 +172,8 @@ export function contentSecurityPolicy(reportPath: string): string {
       ...WIDGET_RUNTIME,
       ...CLOUDFLARE_ANALYTICS_CONNECT,
       ...DUFFEL_CARD,
+      // Keep LiveKit signaling off public and non-trip pages.
+      ...(options.tripVoice ? ["https://*.livekit.cloud", "wss://*.livekit.cloud"] : []),
     ]),
     "frame-src": dedupe([
       "'self'",

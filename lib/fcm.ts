@@ -122,7 +122,7 @@ export type FcmData = Record<string, string>;
 export type FcmSendOutcome = "sent" | "invalid" | "failed";
 
 export async function sendFcmMessage(
-  deviceToken: string, data: FcmData, collapseKey: string, accessToken: string, fetcher: typeof fetch = fetch,
+  deviceToken: string, data: FcmData, collapseKey: string, accessToken: string, fetcher: typeof fetch = fetch, ttlSeconds = 86_400,
 ): Promise<FcmSendOutcome> {
   const account = fcmServiceAccount();
   if (!account) return "failed";
@@ -132,7 +132,7 @@ export async function sendFcmMessage(
     // DATA-ONLY on purpose (push-server-needs.md §3): no notification block,
     // so the app's own handler always runs and builds the notification itself.
     body: JSON.stringify({
-      message: { token: deviceToken, data, android: { priority: "HIGH", ttl: "86400s", collapse_key: collapseKey } },
+      message: { token: deviceToken, data, android: { priority: "HIGH", ttl: String(Math.max(1, Math.min(86_400, Math.floor(ttlSeconds)))) + "s", collapse_key: collapseKey } },
     }),
     signal: AbortSignal.timeout(8000),
   }).catch(() => null);

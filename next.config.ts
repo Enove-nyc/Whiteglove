@@ -106,6 +106,11 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: contentSecurityPolicy(CSP_REPORT_PATH) },
         ],
       },
+      // Only trip viewer documents can connect to LiveKit for voice calls.
+      ...["/i/:shareId/app", "/t/:shareId/app"].map((source) => ({
+        source,
+        headers: [{ key: "Content-Security-Policy", value: contentSecurityPolicy(CSP_REPORT_PATH, { tripVoice: true }) }],
+      })),
       // Indexing protection also applies to redirects, files and other non-HTML
       // responses. This never grants access or changes API cache lifetimes.
       ...PRIVATE_PATHS.map((path) => ({

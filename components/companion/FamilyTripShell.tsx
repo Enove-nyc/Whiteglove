@@ -70,10 +70,10 @@ export function FamilyTripShell({ screen, title, tripTitle, preview, offline, un
 
 const eventIcon = (item: CompanionItem): IconName => item.event?.kind === "flight" ? "plane" : item.event?.kind === "lodging" ? "bed" : item.kind === "travel" ? "route" : item.kind === "meal" ? "map-pin" : item.kind === "sight" ? "map-pin" : "list";
 
-export function FamilySchedule({ title, dates, days, selected, today, isToday, items, next, current, timeZone, finished, preview, select, open, actions, extras, walletGroups, onWallet, openDocument }: {
+export function FamilySchedule({ title, dates, days, selected, today, isToday, items, next, current, timeZone, finished, preview, select, open, actions, overview, extras, walletGroups, onWallet, openDocument }: {
   title: string; dates: string; days: CompanionDay[]; selected: number; today: number; isToday: boolean; items: CompanionItem[];
   next: number | null; current: number | null; timeZone?: string; finished?: boolean; preview: boolean;
-  select: (day: number) => void; open: (day: number, item: number) => void; actions: (item: CompanionItem) => ReactNode; extras?: ReactNode; walletGroups: CompanionWalletGroup[]; onWallet: () => void; openDocument: (file: NonNullable<CompanionWalletRow["attachments"]>[number]) => ReactNode;
+  select: (day: number) => void; open: (day: number, item: number) => void; actions: (item: CompanionItem) => ReactNode; overview?: ReactNode; extras?: ReactNode; walletGroups: CompanionWalletGroup[]; onWallet: () => void; openDocument: (file: NonNullable<CompanionWalletRow["attachments"]>[number]) => ReactNode;
 }) {
   const day = days[selected] ?? days[0];
   const [showEarlier, setShowEarlier] = useState(false);
@@ -110,6 +110,7 @@ export function FamilySchedule({ title, dates, days, selected, today, isToday, i
       </div>}
     </section>
 
+    {!terms.length && overview}
     <section aria-label="Choose a day">
       <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-base font-bold">Schedule</h2><label className="ml-auto"><span className="sr-only">All days</span><select aria-label="All days" value={selected} onChange={e => select(Number(e.target.value))} className="min-h-11 max-w-[110px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold"><option value={selected}>All days</option>{days.map((d,i) => i !== selected ? <option key={i} value={i}>{d.name}</option> : null)}</select></label><button type="button" onClick={() => select(today)} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-[#15204A] hover:bg-slate-200">{preview || finished || !days[today]?.today ? "First day" : "Today"}</button></div>
       <div ref={dayStrip} className="relative flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
@@ -118,6 +119,7 @@ export function FamilySchedule({ title, dates, days, selected, today, isToday, i
     </section>
     <section aria-label="Daily itinerary">
       <div className="mb-3 flex items-center justify-between gap-2"><div><h2 className="text-lg font-bold">{isToday ? "Today · " : ""}{day.name}</h2><p className="mt-1 text-sm text-slate-600">Day {selected + 1} of {days.length}{items.some(item => item.timeZone && item.timeZone !== timeZone) ? " · Local times shown by event" : timeZone ? " · " + timeZone.replaceAll("_", " ") : ""}</p></div><div className="flex shrink-0 gap-1"><button type="button" aria-label="Previous day" disabled={selected===0} onClick={()=>select(selected-1)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-xl disabled:opacity-40">‹</button><button type="button" aria-label="Next day" disabled={selected===days.length-1} onClick={()=>select(selected+1)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-xl disabled:opacity-40">›</button></div></div>
+      {(day.weather || day.walk) && <div className="mb-3 flex flex-wrap gap-2">{day.weather && <span className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-[#15204A]">{day.weather}</span>}{day.walk && <span className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-[#15204A]">{day.walk}</span>}</div>}
       <button type="button" aria-expanded={mapOpen} onClick={() => setMapOpen(v => !v)} className="mb-3 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-left text-sm font-semibold"> {mapOpen ? "Hide daily locations" : "Daily map and directions"}</button>
       {mapOpen && <div className="mb-3 space-y-2 rounded-xl border border-slate-200 bg-white p-3">{markers.length > 0 && <AreaMap key={selected} center={null} centerName={null} markers={markers} height={280} loadKosher={false} tripOnly />}{items.filter(item => item.place && item.kind !== "travel").map((item,i) => <div key={i} className="border-b border-slate-100 pb-2 last:border-0"><p className="font-semibold">{item.title}</p><p className="text-sm text-slate-600">{item.place}</p>{actions(item)}</div>)}{!items.some(item => item.place && item.kind !== "travel") && <p className="text-sm text-slate-600">No locations listed for this day.</p>}</div>}
       {day.guideNote && <p className="mb-3 rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed">{day.guideNote}</p>}
@@ -163,12 +165,13 @@ export function AppSignOut() {
   return <><button type="button" onClick={() => void signOut()} disabled={busy} className="flex min-h-12 w-full items-center justify-center rounded-xl border border-red-200 bg-white px-4 font-semibold text-red-800 disabled:opacity-50">{busy ? "Signing out…" : "Sign out"}</button>{error && <p role="alert" className="text-sm text-red-800">{error}</p>}</>;
 }
 
-export function FamilyAccount({ name, preview, signedIn, onWallet, onUpdates, onAssistant, calendarHref, packingScope, personalCode }: {
-  name?: string; preview: boolean; signedIn: boolean; onWallet: () => void; onUpdates: () => void; onAssistant?: () => void; calendarHref?: string; packingScope?: string; personalCode?: string;
+export function FamilyAccount({ name, preview, signedIn, onWallet, onUpdates, onAssistant, calendarHref, packingScope, personalCode, profilePhoto, tripProfileDetails }: {
+  name?: string; preview: boolean; signedIn: boolean; onWallet: () => void; onUpdates: () => void; onAssistant?: () => void; calendarHref?: string; packingScope?: string; personalCode?: string; profilePhoto?: ReactNode; tripProfileDetails?: ReactNode;
 }) {
   const row = "flex min-h-14 w-full items-center justify-between gap-4 px-4 text-left text-sm font-semibold";
   return <div className="space-y-5 p-4">
     <section className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4"><span className="grid size-12 shrink-0 place-items-center rounded-full bg-[#e9edf7]"><Icon name="account" className="size-6" /></span><div><h2 className="font-bold">{preview ? "Sample traveler" : name || "Your account"}</h2><p className="text-sm text-slate-600">{preview ? "Explore the companion" : signedIn ? "Signed in" : "Viewing a shared trip"}</p></div></section>
+    {profilePhoto && <section className="rounded-xl border border-slate-200 bg-white p-4">{profilePhoto}</section>}
     {personalCode && <section className="rounded-xl border border-slate-200 bg-white p-4"><h2 className="font-bold">Your personal trip code</h2><p className="mt-1 text-sm text-slate-600">Use your own email on every device. Your chat identity and access stay the same. Do not share your personal code.</p><input aria-label="Your personal trip code" value={personalCode} readOnly onFocus={e=>e.target.select()} className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 px-3 font-mono text-sm"/></section>}
     <div><h2 className="mb-2 text-sm font-bold text-slate-600">Trip settings</h2><div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
       <Link href="/app?enter=1" className={row}>All trips <span aria-hidden="true">›</span></Link>
@@ -178,6 +181,7 @@ export function FamilyAccount({ name, preview, signedIn, onWallet, onUpdates, on
       {onAssistant && <button onClick={onAssistant} className={row}>Travel assistant <span aria-hidden="true">›</span></button>}
     </div></div>
     {(packingScope || preview) && <PersonalPackingChecklist key={packingScope ?? "sample"} scope={packingScope ?? "sample"} preview={preview} />}
+    {tripProfileDetails && <details className="rounded-xl border border-slate-200 bg-white p-4"><summary className="min-h-11 cursor-pointer text-sm font-semibold">Trip profile and guides</summary><div className="space-y-3">{tripProfileDetails}</div></details>}
     <div><h2 className="mb-2 text-sm font-bold text-slate-600">Help and about</h2><div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
       <Link href="/contact?app=1" className={row}>Contact support <span aria-hidden="true">›</span></Link>
       <Link href="/contact?app=1&amp;reason=app-feedback" className={row}>Suggest an improvement <span aria-hidden="true">›</span></Link>

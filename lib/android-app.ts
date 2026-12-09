@@ -44,3 +44,15 @@ export function isAndroidAppHeaders(get: (name: string) => string | null): boole
   const referer = get("referer")?.trim() ?? "";
   return ANDROID_APP_PACKAGES.some((pkg) => referer.startsWith(`android-app://${pkg}`));
 }
+
+/**
+ * THE ONE SWITCH FOR THE ANDROID APP'S PUBLIC LISTING.
+ *
+ * Leave this false until open testing is approved and the owner has reviewed
+ * the website preview. While false, preserve the existing Android page and
+ * links. Do not retire those URLs as part of the cleanup.
+ */
+export const ANDROID_APP_LIVE = false;
+
+/** The public Google Play listing of the traveler app. */
+export const ANDROID_PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.whitegloveitineraries.family";

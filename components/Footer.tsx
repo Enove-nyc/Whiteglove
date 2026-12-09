@@ -51,6 +51,7 @@ const ITINERARIES_LINKS = [
   { label: "Android beta", href: "/android-beta" },
   { label: "Contact", href: "/contact" },
   { label: "Terms", href: "/terms" },
+  { label: "Photo credits", href: "/terms#photo-credits" },
   { label: "Privacy", href: "/privacy" },
 ];
 

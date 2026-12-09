@@ -18,7 +18,7 @@ import { createHash } from "node:crypto";
 import { fcmAccessToken, fcmConfigured, sendFcmMessage, type FcmData, type FcmSendOutcome } from "@/lib/fcm";
 import { rcmd, rpipe } from "@/lib/traveler-identity";
 
-export const PUSH_TYPES = ["chat", "update", "flight", "checkin", "changes", "hotel", "daily"] as const;
+export const PUSH_TYPES = ["chat", "update", "flight", "checkin", "changes", "hotel", "daily", "call"] as const;
 export type PushType = (typeof PUSH_TYPES)[number];
 
 export type PushSettings = {
@@ -86,7 +86,7 @@ export function readRegistration(body: Record<string, unknown>, share: string, n
   if (token.length < 20 || token.length > 4096 || /\s/.test(token)) return null;
   const s = body.settings && typeof body.settings === "object" ? (body.settings as Record<string, unknown>) : {};
   const t = s.types && typeof s.types === "object" ? (s.types as Record<string, unknown>) : {};
-  const types = Object.fromEntries(PUSH_TYPES.map((k) => [k, t[k] !== false && (k !== "daily" || t[k] === true)])) as Record<PushType, boolean>;
+  const types = Object.fromEntries(PUSH_TYPES.map((k) => [k, (k === "daily" || k === "call") ? t[k] === true : t[k] !== false])) as Record<PushType, boolean>;
   const q = s.quietHours && typeof s.quietHours === "object" ? (s.quietHours as Record<string, unknown>) : null;
   const quietHours = q && typeof q.start === "string" && typeof q.end === "string" && HHMM.test(q.start) && HHMM.test(q.end) ? { start: q.start, end: q.end } : null;
   const zone = typeof body.timeZone === "string" && body.timeZone.length <= 64 && validTimeZone(body.timeZone) ? body.timeZone : "UTC";
@@ -262,4 +262,35 @@ export async function notifyTripUpdatePush(input: {
     type: "update", trip: t.reg.share || input.shareId, route, title: clip(input.title, 120), text: clip(input.summary, 300),
     rowId: route === "booking" ? input.rowId ?? "" : "",
   }), (t) => `update-${t.reg.share || input.shareId}`, fetcher);
+}
+
+const CALL_WORDS: Record<PushLocale, { title: string; text: string }> = {
+  en: { title: "Incoming trip call", text: "Open your trip to answer." },
+  es: { title: "Llamada del viaje", text: "Abra su viaje para responder." },
+  he: { title: "שיחה נכנסת מהטיול", text: "פתחו את הטיול כדי לענות." },
+};
+
+export function tripCallPushData(input: { shareId: string; callId: string; expiresAt: number; locale: PushLocale }): FcmData {
+  return { type: "call", trip: input.shareId, shareId: input.shareId, route: "chat", rowId: "",
+    callId: input.callId, expiresAt: new Date(input.expiresAt).toISOString(), ...CALL_WORDS[input.locale] };
+}
+
+/** Only a newly created invitation invokes this hook. No credentials or media go in a push. */
+export async function notifyTripCallPush(input: { group: string; senderId: string; callId: string; expiresAt: number },
+    fetcher: typeof fetch = fetch) {
+  if (process.env.WGI_CALL_PUSH !== "1" || !fcmConfigured() || input.expiresAt <= Date.now()) return;
+  // "call" is explicit opt-in; old registrations lack the key. The common
+  // selector honors quiet hours and prevents ringing the caller's devices.
+  const targets = (await pushTargets(input.group, "call", { exceptMemberId: input.senderId })).slice(0, 12);
+  if (!targets.length) return;
+  const access = await fcmAccessToken(fetcher);
+  if (!access) return;
+  await Promise.all(targets.map(async ({ token, reg }) => {
+    const ttl = Math.floor((input.expiresAt - Date.now()) / 1000);
+    if (!reg.share || ttl < 1) return;
+    // No per-call collapse key: FCM limits how many distinct ones a device can retain.
+    const result = await sendFcmMessage(token, tripCallPushData({ shareId: reg.share, callId: input.callId,
+      expiresAt: input.expiresAt, locale: localeOf(reg) }), "trip-call", access, fetcher, ttl);
+    if (result === "invalid") await forgetTokenEverywhere(token).catch(() => undefined);
+  }));
 }

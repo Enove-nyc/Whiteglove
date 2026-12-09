@@ -40,6 +40,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import PersonalTravelWallet from "@/components/companion/PersonalTravelWallet";
 import TripGroupChat from "@/components/companion/TripGroupChat";
+import { TripVoiceCall } from "@/components/companion/voice/TripVoiceCall";
 import { FamilyTripShell, FamilySchedule, FamilyAccount } from "@/components/companion/FamilyTripShell";
 import {
   COMPANION_DEMO_TRIP,
@@ -1684,10 +1685,9 @@ export default function CompanionApp({
     </div>
   );
 
-  const homeScreen = (
-    <div style={{ animation: "wgIn .28s ease both" }}>
-      {showNextCard && <>{nextCard}{nextActions}</>}
-      {!showNextCard && pictures?.cover && (
+  const tripPhotos = (showCover: boolean) => (
+    <>
+      {showCover && pictures?.cover && (
         // eslint-disable-next-line @next/next/no-img-element -- trip-code-protected attachment
         <img src={pictures.cover} alt="Trip cover photo" className="mx-auto mt-4 max-h-40 w-[calc(100%-2rem)] rounded-2xl object-cover" />
       )}
@@ -1705,6 +1705,13 @@ export default function CompanionApp({
           </ul>
         </details>
       )}
+    </>
+  );
+
+  const homeScreen = (
+    <div style={{ animation: "wgIn .28s ease both" }}>
+      {showNextCard && <>{nextCard}{nextActions}</>}
+      {tripPhotos(!showNextCard)}
       <div style={{ padding: "16px 20px 0", display: "flex", flexDirection: "column", gap: 7 }}>
         {/* Skipped when it would just repeat the header above it word for
             word — a trip with no name of its own reads as "Family trip" in
@@ -2463,6 +2470,20 @@ export default function CompanionApp({
     </div>
   );
 
+  const planningAnswers = trip.prefs.length > 0 && (
+    <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+      <div style={{ ...kicker(NAVY), paddingLeft: 4 }}>From your planning answers</div>
+      {trip.prefs.map((p, i) => (
+        <div key={i} style={{ padding: "15px 18px", borderRadius: 16, background: "#ffffff", border: "1px solid rgba(21,32,74,.08)", display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 14 }}>
+          <span style={{ font: "600 11px/1 Inter,sans-serif", letterSpacing: ".1em", textTransform: "uppercase", color: MUTED }}>{p.label}</span>
+          <span style={{ textAlign: "right", fontSize: 13.5, lineHeight: 1.4 }}>{p.value}</span>
+        </div>
+      ))}
+    </div>
+  );
+
+  const profilePhoto = personalWalletKey && !travelerPreview ? <TravelerProfilePhoto key={personalWalletKey} travelerKey={personalWalletKey} /> : null;
+
   const profileScreen = (
     <div style={{ padding: "16px 16px 28px", display: "flex", flexDirection: "column", gap: 16, animation: "wgIn .28s ease both" }}>
       <div style={{ padding: 20, borderRadius: 20, background: "#FAF8F3", display: "flex", alignItems: "center", gap: 14 }}>
@@ -2472,23 +2493,13 @@ export default function CompanionApp({
           <span style={{ fontSize: 13, color: "#57534e" }}>{trip.familyMeta}</span>
         </div>
       </div>
-      {personalWalletKey && !travelerPreview && <TravelerProfilePhoto key={personalWalletKey} travelerKey={personalWalletKey} />}
+      {profilePhoto}
       {calendarHref && (
         <a href={calendarHref} download className="inline-flex min-h-11 items-center self-start rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold text-[#15204A]">
           Download trip calendar
         </a>
       )}
-      {trip.prefs.length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
-          <div style={{ ...kicker(NAVY), paddingLeft: 4 }}>From your planning answers</div>
-          {trip.prefs.map((p, i) => (
-            <div key={i} style={{ padding: "15px 18px", borderRadius: 16, background: "#ffffff", border: "1px solid rgba(21,32,74,.08)", display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 14 }}>
-              <span style={{ font: "600 11px/1 Inter,sans-serif", letterSpacing: ".1em", textTransform: "uppercase", color: MUTED }}>{p.label}</span>
-              <span style={{ textAlign: "right", fontSize: 13.5, lineHeight: 1.4 }}>{p.value}</span>
-            </div>
-          ))}
-        </div>
-      )}
+      {planningAnswers}
       {guideSection}
       {/* Trip kind — Concierge or Guide — lives here on the phone, where the
           desktop showcase has it as a toolbar above the frame. Only when a
@@ -2563,7 +2574,10 @@ export default function CompanionApp({
     body = groupMode ? (
       familyChatAccess === "invite-required" ? (
         <section className="m-4 space-y-3 rounded-xl bg-white p-5 text-[#15204A]"><h2 className="text-lg font-bold">Your personal invitation is needed</h2><p className="text-sm leading-6 text-slate-600">This shared itinerary does not give access to family chat. {whoHref ? "Enter the personal code the organizer gave you, or sign in with the email they invited." : "Ask the trip organizer to email your own invitation, then sign in with that email on any device."}</p>{whoHref ? <Link href={whoHref} className="inline-flex min-h-11 items-center rounded-xl bg-[#15204A] px-4 font-semibold text-white">Who are you?</Link> : null}<Link href="/app?enter=1" className="inline-flex min-h-11 items-center font-semibold underline">Find my trips</Link></section>
-      ) : <TripGroupChat key={groupCode} code={groupCode} preview={travelerPreview} family={accountFamilyChat} memberId={familyMemberId} initialChannel={plansChannel ? "plans" : "general"} />
+      ) : <>
+        {familyNavigation && groupCode && familyMemberId && !travelerPreview ? <TripVoiceCall key={groupCode + familyMemberId} code={groupCode} /> : null}
+        <TripGroupChat key={groupCode} code={groupCode} preview={travelerPreview} family={accountFamilyChat} memberId={familyMemberId} initialChannel={plansChannel ? "plans" : "general"} />
+      </>
     ) : advisorInbox ? (
       <AdvisorInbox
         pendingShare={pendingShare}
@@ -2587,7 +2601,7 @@ export default function CompanionApp({
 
   // The traveler-facing application has its own navigation and viewport.
   // The organizer/advisor and marketing showcase retain their existing layout.
-  if (familyNavigation) {
+  if (familyNavigation || (!embedded && !advisorInbox && !hasConcierge)) {
     const selectDay = (day: number) => {
       setSt((state) => ({ ...state, screen: "home", selDay: day, prev: null }));
     };
@@ -2598,10 +2612,23 @@ export default function CompanionApp({
         const url = file.sampleUrl || (isClientViewer ? share && `/api/trip-file/${encodeURIComponent(share)}?id=${encodeURIComponent(file.id)}` : `/api/account/attachments?id=${encodeURIComponent(file.id)}`);
         return url ? <WalletDocLink url={url} fileId={walletScope ? `${walletScope}:${file.id}` : file.id} name={file.name} explicitDownload offlineCapable={!file.sampleUrl} /> : null;
       }}
-      extras={<>{coOrganizerEditHref&&<Link href={coOrganizerEditHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">Edit shared plans</Link>}{detailsHref&&<Link href={detailsHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">Complete traveler details</Link>}{(accountFamilyChat || travelerPreview) && <button type="button" onClick={() => {setPlansChannel(true);go("messages");}} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 font-semibold">Suggest an activity in Trip plans</button>}{trip.budget?.length ? <TripBudget rows={trip.budget} /> : null}{trip.payment && trip.payment.remainingCents > 0 ? <button type="button" onClick={() => go("pay")} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white font-semibold">View trip balance</button> : null}</>} />;
+      overview={tripPhotos(true)}
+      extras={<>
+        {trip.kosherTitle && <section className="rounded-xl border border-slate-200 bg-white p-4"><h3 className="text-sm font-bold">Eating today</h3><p className="mt-1 font-semibold">{trip.kosherTitle}</p>{trip.kosherNote && <p className="mt-1 text-sm text-slate-600">{trip.kosherNote}</p>}</section>}
+        {coOrganizerEditHref && <Link href={coOrganizerEditHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">Edit shared plans</Link>}
+        {detailsHref && <Link href={detailsHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">Complete traveler details</Link>}
+        {(accountFamilyChat || travelerPreview) && <button type="button" onClick={() => { setPlansChannel(true); go("messages"); }} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 font-semibold">Suggest an activity in Trip plans</button>}
+        {trip.budget?.length ? <TripBudget rows={trip.budget} /> : null}
+        {trip.payment && trip.payment.remainingCents > 0 && <button type="button" onClick={() => go("pay")} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white p-3 text-left font-semibold">
+          <span className="block">View trip balance</span>
+          <span className="text-sm font-normal text-slate-600">{currencyFmt(trip.payment.currency).format(
+            (trip.payment.nextDue ? Math.min(trip.payment.nextDue.amountCents, trip.payment.remainingCents) : trip.payment.remainingCents) / 100,
+          )}{trip.payment.nextDue?.dueDate && <> · Due {trip.payment.nextDue.dueDate}</>}</span>
+        </button>}
+      </>} />;
     const account = <FamilyAccount name={travelerName} preview={travelerPreview} signedIn={travelerInvite || accountSignedIn}
-      onWallet={() => go("wallet")} onUpdates={() => go("alerts")} calendarHref={calendarHref} packingScope={accountFamilyChat ? personalWalletKey : undefined} personalCode={travelerInvite && liveChat?.side === "client" ? groupCode : undefined} />;
-    const familyBody = st.screen === "home" || st.screen === "day" ? schedule : st.screen === "profile" ? account : body;
+      onWallet={() => go("wallet")} onUpdates={() => go("alerts")} calendarHref={calendarHref} packingScope={accountFamilyChat ? personalWalletKey : undefined} profilePhoto={profilePhoto} tripProfileDetails={trip.familyMeta || planningAnswers || guideSection ? <>{trip.familyMeta && <p className="text-sm text-slate-600">{trip.familyMeta}</p>}{planningAnswers}{guideSection}</> : undefined} personalCode={travelerInvite && liveChat?.side === "client" ? groupCode : undefined} />;
+    const familyBody = !familyNavigation ? body : (st.screen === "home" || st.screen === "day" ? schedule : st.screen === "profile" ? account : body);
     return <><style>{COMPANION_CSS}</style><FamilyTripShell screen={st.screen} title={titles[st.screen]} tripTitle={trip.tripTitle}
       preview={travelerPreview} offline={offline} unread={unread} updates={unreadAlerts.length > 0} go={go} back={back}
       scrollRef={screenScroll} hideTabs={composerUp && st.screen === "messages"} notice={topNotice}> {familyBody}</FamilyTripShell></>;
