@@ -15,27 +15,37 @@ import { forgetSignedIn } from "@/lib/use-signed-in";
 export type FamilyScreen = "home" | "day" | "activity" | "chat" | "messages" | "alerts" | "wallet" | "profile" | "pay";
 
 const destinations: { screen: FamilyScreen; name: string; icon: IconName }[] = [
-  { screen: "home", name: "Itinerary", icon: "list" },
-  { screen: "messages", name: "Chat", icon: "chat" },
+  { screen: "home", name: "Trip", icon: "map-pin" },
+  { screen: "messages", name: "Messages", icon: "chat" },
   { screen: "wallet", name: "Wallet", icon: "wallet" },
-  { screen: "alerts", name: "Updates", icon: "flag" },
+  { screen: "profile", name: "You", icon: "account" },
 ];
 
 export function FamilyTripShell({ screen, title, tripTitle, preview, offline, unread, updates, go, back, scrollRef, children, notice, hideTabs }: {
   screen: FamilyScreen; title: string; tripTitle: string; preview: boolean; offline: boolean; unread: boolean; updates: boolean;
   go: (screen: FamilyScreen) => void; back: () => void; scrollRef?: RefObject<HTMLDivElement | null>; children: ReactNode; notice?: ReactNode; hideTabs?: boolean;
 }) {
-  const nested = ["day", "activity", "profile", "pay"].includes(screen);
-  const active = ["day", "activity"].includes(screen) ? "home" : screen === "chat" ? "messages" : screen;
-  return <div className="wg-family-shell flex h-dvh min-h-0 flex-col overflow-hidden bg-[#f5f6f9] font-sans text-[#15204A]">
-    <header className="shrink-0 border-b border-slate-200 bg-white pt-[env(safe-area-inset-top)]">
+  const nested = ["day", "activity", "pay", "alerts"].includes(screen);
+  const active = ["day", "activity", "alerts"].includes(screen) ? "home" : screen === "chat" ? "messages" : screen;
+  return <div className="wg-family-shell flex h-dvh min-h-0 flex-col overflow-hidden bg-[#F7F4EE] font-sans text-[#292524]">
+    <header className="shrink-0 border-b border-[#E2D9CC] bg-[#F7F4EE] pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex min-h-16 w-full max-w-3xl items-center gap-2 px-3">
         {nested ? <button type="button" onClick={back} aria-label="Back" className="flex min-h-12 shrink-0 items-center gap-1 rounded-xl px-2 text-sm font-semibold hover:bg-slate-100"><span aria-hidden="true" className="text-2xl leading-none">‹</span> Back</button> : <Link href="/app?enter=1" prefetch={false} aria-label="All trips" className="flex min-h-12 shrink-0 items-center gap-1 rounded-xl px-2 text-sm font-semibold hover:bg-slate-100"><span aria-hidden="true" className="text-2xl leading-none">‹</span> Trips</Link>}
         <div className="min-w-0 flex-1 text-center">
-          <h1 className="truncate text-lg font-bold leading-tight">{screen === "home" ? "Itinerary" : screen === "wallet" ? "Wallet" : screen === "messages" ? "Family chat" : screen === "profile" ? "Account" : screen === "alerts" ? "Updates" : title}</h1>
+          <h1 className="truncate font-serif text-xl font-normal leading-tight">{screen === "home" ? "Family Trip" : screen === "wallet" ? "Wallet" : screen === "messages" ? "Family chat" : screen === "profile" ? "You" : screen === "alerts" ? "Changes" : title}</h1>
           {screen !== "home" && screen !== "profile" && <p className="block truncate text-xs text-slate-600">{tripTitle}</p>}
         </div>
-        {screen !== "profile" ? <button type="button" onClick={() => go("profile")} aria-label="Account and settings" className="grid size-12 shrink-0 place-items-center rounded-full hover:bg-slate-100"><span className="grid size-9 place-items-center rounded-full bg-[#e9edf7]"><Icon name="account" className="size-5" /></span></button> : <span className="size-12 shrink-0" />}
+        <button type="button" onClick={() => go("alerts")}
+          aria-label={updates ? "Notifications (unread trip changes)" : "Notifications"}
+          aria-current={screen === "alerts" ? "page" : undefined}
+          title="Notifications"
+          className="relative grid size-12 shrink-0 place-items-center rounded-xl border border-[#E2D9CC] bg-[#FFFDFC] hover:bg-[#EFE8DA]">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+            <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+          </svg>
+          {updates && <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-2.5 rounded-full border-2 border-[#FFFDFC] bg-[#A3782F]" />}
+        </button>
       </div>
       {preview && <p className="border-t border-slate-100 bg-[#f9f4e8] px-4 py-1.5 text-center text-xs font-medium text-[#6B4A1C]">Sample trip · Nothing is booked</p>}
       {!preview && notice}
@@ -44,13 +54,13 @@ export function FamilyTripShell({ screen, title, tripTitle, preview, offline, un
     <div ref={scrollRef} className={screen === "messages" ? "wg-scroll flex min-h-0 flex-1 flex-col overflow-hidden" : "wg-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain"}>
       <div className={screen === "messages" ? "mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col" : "mx-auto w-full max-w-3xl"}>{children}</div>
     </div>
-    {!hideTabs && <nav aria-label="Trip navigation" className="shrink-0 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]">
-      <div className="mx-auto grid max-w-3xl grid-cols-4">
+    {!hideTabs && <nav aria-label="Trip navigation" className="shrink-0 border-t border-[#E2D9CC] bg-[#FFFDFC] pb-[env(safe-area-inset-bottom)]">
+      <div className="mx-auto grid max-w-3xl grid-cols-4 gap-1 p-2">
       {destinations.map(({screen: destination, name, icon}) => {
         const selected = active === destination;
-        const badge = destination === "messages" ? unread : destination === "alerts" && updates;
-        return <button key={destination} type="button" onClick={() => go(destination)} aria-current={selected ? "page" : undefined} aria-label={badge ? name + " (unread)" : undefined} className={`relative flex min-h-[64px] flex-col items-center justify-center gap-1 px-2 py-2 text-[12px] ${selected ? "font-bold text-[#15204A]" : "font-medium text-slate-600"}`}>
-          <span className={`relative grid h-8 w-14 place-items-center rounded-full ${selected ? "bg-[#e5eaf5]" : ""}`}><Icon name={icon} className="size-[22px]" strokeWidth={selected ? 2.2 : 1.8} />{badge && <span className="absolute right-2 top-0 size-2.5 rounded-full border-2 border-white bg-[#b13f38]" />}</span>{name}
+        const badge = destination === "messages" && unread;
+        return <button key={destination} type="button" onClick={() => go(destination)} aria-current={selected ? "page" : undefined} aria-label={badge ? "Messages (unread messages)" : undefined} className={`relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-xs ${selected ? "bg-[#C6A15B] font-bold text-[#292524]" : "font-medium text-stone-700 hover:bg-[#F7F4EE]"}`}>
+          <span className="relative grid h-6 w-10 place-items-center"><Icon name={icon} className="size-[22px]" strokeWidth={selected ? 2.2 : 1.8} />{badge && <span className="absolute right-2 top-0 size-2.5 rounded-full border-2 border-white bg-[#b13f38]" />}</span>{name}
         </button>;
       })}
       </div>
@@ -85,7 +95,7 @@ export function FamilySchedule({ title, dates, days, selected, today, isToday, i
     <section className="rounded-2xl bg-[#15204A] p-4 text-white">
       <div className="flex items-start gap-3">
         <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10"><Icon name="suitcase" className="size-6 text-[#e8c985]" /></div>
-        <div className="min-w-0"><h2 className="text-xl font-bold leading-snug [overflow-wrap:anywhere]">{title}</h2><p className="mt-1 text-sm text-white/85">{dates}{finished ? " · Trip finished" : ""}</p></div>
+        <div className="min-w-0"><h2 className="font-serif text-2xl font-normal leading-snug [overflow-wrap:anywhere]">{title}</h2><p className="mt-1 text-sm text-white/85">{dates}{finished ? " · Trip finished" : ""}</p></div>
       </div>
     </section>
     {!terms.length && upcoming && <section className="rounded-xl border border-[#C6A15B] bg-white p-4"><p className="text-sm font-bold text-[#6B4A1C]">{current !== null ? "Happening now" : "Next up"}</p><button type="button" onClick={() => open(selected,current ?? next!)} className="mt-2 block min-h-11 w-full text-left"><strong className="block text-lg">{upcoming.title}</strong><span className="text-sm text-slate-600">{upcoming.time}{upcoming.timeZone ? " · " + upcoming.timeZone.replaceAll("_", " ") : ""} · {upcoming.place}</span></button>{actions(upcoming)}</section>}
