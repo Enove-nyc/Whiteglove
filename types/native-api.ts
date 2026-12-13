@@ -53,6 +53,11 @@ export type NativeTripResponse = {
   /** ISO timestamp of when the server built this payload. Not part of the ETag. */
   syncedAt: string;
   trip: NativeTrip;
+  /**
+   * Only with a traveler Bearer token: that traveler's own wallet, the same one the website opens.
+   * key = the website's wallet key ("traveler:<id>"); scope = SHA-256 hex of key (the x-wallet-scope / ?scope= value).
+   */
+  wallet?: { key: string; scope: string };
 };
 
 export type NativeTrip = {

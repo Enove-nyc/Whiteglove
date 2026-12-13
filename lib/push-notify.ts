@@ -90,7 +90,7 @@ export function isValidPushSubscription(v: unknown): v is { endpoint: string; ke
   return Boolean(keys && typeof keys.p256dh === "string" && typeof keys.auth === "string");
 }
 
-export type PushPayload = { title: string; body: string; url?: string };
+export type PushPayload = { title: string; body: string; url?: string; channel?: string };
 
 export type PushSendResult = {
   sent: number;
