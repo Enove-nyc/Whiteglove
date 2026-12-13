@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { liveKitConfig } from "../lib/livekit-token";
-import { callNoteFor } from "../components/companion/TripCallButton";
+import { callNoteFor, isMicrophoneError, usableConnection } from "../components/companion/TripCallButton";
+import { localDay, TRIP_COPY, CALL_COPY } from "../lib/trip-page-copy";
 
 const URL_OK = "wss://example-project.livekit.cloud";
 
@@ -25,7 +26,7 @@ test("web call button notes match app 2.0.5", () => {
   assert.equal(callNoteFor(500), "checkFailed");
   assert.equal(callNoteFor(502), "checkFailed");
   assert.equal(callNoteFor(409), "busy");
-  assert.equal(callNoteFor(200), "app");
+  assert.equal(callNoteFor(200), "ready");
   const src = readFileSync("lib/trip-page-copy.ts", "utf8");
   assert.match(src, /You’re offline\. Calls need an internet connection; try again when you’re back online\./);
   assert.match(src, /Couldn’t check whether calls are on\. Try again in a moment\./);
@@ -51,4 +52,25 @@ test("Hebrew text: chat bubbles, composer and support textarea use dir=auto", ()
 
 test("wrangler.jsonc carries no preview-only ADMIN_HOST", () => {
   assert.doesNotMatch(readFileSync("wrangler.jsonc", "utf8"), /ADMIN_HOST/);
+});
+
+test("browser calls: livekit-client only through a dynamic import, LiveKit Cloud URLs only, mic denial is its own note", () => {
+  const src = readFileSync("components/companion/TripCallButton.tsx", "utf8");
+  assert.match(src, /await import\("livekit-client"\)/);
+  assert.doesNotMatch(src, /^import .*livekit-client/m);
+  assert.ok(usableConnection({ url: "wss://p.livekit.cloud", token: "t", expiresAt: new Date(Date.now() + 60000).toISOString() }));
+  assert.equal(usableConnection({ url: "wss://evil.example.com", token: "t", expiresAt: new Date(Date.now() + 60000).toISOString() }), null);
+  assert.equal(usableConnection({ url: "wss://p.livekit.cloud", token: "t", expiresAt: new Date(Date.now() - 1).toISOString() }), null);
+  assert.equal(isMicrophoneError({ name: "NotAllowedError" }), true);
+  assert.equal(isMicrophoneError(new Error("x")), false);
+  for (const lang of ["en", "es", "he"] as const) for (const k of ["mute", "unmute", "hangUp", "microphone", "output"] as const) assert.ok(CALL_COPY[lang][k]);
+});
+
+test("trip content in ES/HE: localized day names, app 2.0.5 strings where the app has them", () => {
+  assert.equal(localDay({ date: "2027-06-13", dow: "Sun", name: "Sunday 13 June" }, "en").name, "Sunday 13 June");
+  assert.match(localDay({ date: "2027-06-13", dow: "Sun", name: "Sunday 13 June" }, "es").name, /domingo/);
+  assert.match(localDay({ date: "2027-06-13", dow: "Sun", name: "Sunday 13 June" }, "he").name, /ראשון/);
+  assert.equal(TRIP_COPY.es.nextUp, "A continuación");
+  assert.equal(TRIP_COPY.he.dayOf, "יום {n} מתוך {total}");
+  assert.equal(TRIP_COPY.es.privacy, "Política de privacidad");
 });

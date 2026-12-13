@@ -41,6 +41,7 @@ import Link from "next/link";
 import PersonalTravelWallet from "@/components/companion/PersonalTravelWallet";
 import TripGroupChat from "@/components/companion/TripGroupChat";
 import { FamilyTripShell, FamilySchedule, FamilyAccount } from "@/components/companion/FamilyTripShell";
+import { TRIP_COPY } from "@/lib/trip-page-copy";
 import {
   COMPANION_DEMO_TRIP,
   COMPANION_KIND,
@@ -1642,7 +1643,7 @@ export default function CompanionApp({
         url={url}
         fileId={walletScope ? `${walletScope}:${document.id}` : document.id}
         name={document.name}
-        label={event?.kind === "flight" ? "Open boarding pass" : "Open ticket"}
+        label={event?.kind === "flight" ? TRIP_COPY[callLang ?? "en"].openBoardingPass : TRIP_COPY[callLang ?? "en"].openTicket}
         explicitDownload={familyNavigation}
         offlineCapable={!document.sampleUrl}
       />}
