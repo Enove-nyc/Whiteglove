@@ -961,6 +961,7 @@ function MediaViewer({
 }
 
 export default function CompanionApp({
+  callLang,
   travelerGroupCode,
   travelerInvite = false,
   familyChatAccess,
@@ -990,6 +991,7 @@ export default function CompanionApp({
 }: {
   /** A traveler-owned group, with no advisor role. */
   travelerGroupCode?: string;
+  callLang?: "en" | "he" | "es";
   travelerInvite?: boolean;
   familyChatAccess?: "account" | "invite-required";
   familyMemberId?: string;
@@ -2603,6 +2605,7 @@ export default function CompanionApp({
       onWallet={() => go("wallet")} onUpdates={() => go("alerts")} calendarHref={calendarHref} packingScope={accountFamilyChat ? personalWalletKey : undefined} personalCode={travelerInvite && liveChat?.side === "client" ? groupCode : undefined} />;
     const familyBody = st.screen === "home" || st.screen === "day" ? schedule : st.screen === "profile" ? account : body;
     return <><style>{COMPANION_CSS}</style><FamilyTripShell screen={st.screen} title={titles[st.screen]} tripTitle={trip.tripTitle}
+      callCode={(accountFamilyChat || travelerInvite) && groupCode ? groupCode : undefined} callLang={callLang} personName={travelerName}
       preview={travelerPreview} offline={offline} unread={unread} updates={unreadAlerts.length > 0} go={go} back={back}
       scrollRef={screenScroll} hideTabs={composerUp && st.screen === "messages"} notice={topNotice}> {familyBody}</FamilyTripShell></>;
   }
@@ -4632,7 +4635,7 @@ function LiveChat({
             );
           } else {
             content = (
-              <div style={{ ...bubble, padding: "13px 15px", fontSize: 14, lineHeight: 1.5, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+              <div dir="auto" style={{ ...bubble, padding: "13px 15px", fontSize: 14, lineHeight: 1.5, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
                 {m.text}
                 {m.editedAt && <span style={{ marginLeft: 6, fontSize: 11, opacity: 0.7, fontStyle: "italic" }}>(edited)</span>}
               </div>
@@ -4989,6 +4992,7 @@ function LiveChat({
                 ref={draftRef}
                 rows={1}
                 value={draft}
+                dir="auto"
                 onChange={(e) => { setDraft(e.target.value); noteTyping(); }}
                 onFocus={() => { setComposerFocused(true); requestAnimationFrame(() => pinToBottomIfNear()); }}
                 onBlur={() => setComposerFocused(false)}
