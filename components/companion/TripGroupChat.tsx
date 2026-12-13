@@ -371,11 +371,11 @@ function SampleTripGroupChat({ initialChannel = "general" }: { initialChannel?: 
     plans: ["Shall we visit the gardens after breakfast?", "Sounds good. I’ll bring the walking map."],
   };
   return <section className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 text-[#15204A]" aria-label="Sample trip group chat">
-    <p className="text-xs leading-5 text-slate-600">Example conversation · Join your own trip to send messages.</p>
+    <p dir="auto" className="text-xs leading-5 text-slate-600">Example conversation · Join your own trip to send messages.</p>
     <ChannelButtons channel={channel} onChange={setChannel} />
     <h3 className="text-sm font-semibold">{TRIP_CHAT_CHANNELS.find(item => item.id === channel)!.label}</h3>
-    <div className="rounded-2xl bg-white p-4"><p className="text-xs font-semibold">Miriam · Sample</p><p className="mt-1 text-sm leading-6">{samples[channel][0]}</p></div>
-    <div className="ml-6 rounded-2xl bg-[#15204A] p-4 text-white"><p className="text-xs font-semibold">David · Sample</p><p className="mt-1 text-sm leading-6">{samples[channel][1]}</p></div>
+    <div className="rounded-2xl bg-white p-4"><p dir="auto" className="text-xs font-semibold">Miriam · Sample</p><p dir="auto" className="mt-1 text-sm leading-6">{samples[channel][0]}</p></div>
+    <div className="ml-6 rounded-2xl bg-[#15204A] p-4 text-white"><p dir="auto" className="text-xs font-semibold">David · Sample</p><p dir="auto" className="mt-1 text-sm leading-6">{samples[channel][1]}</p></div>
   </section>;
 }
 export default function TripGroupChat({ code, preview = false, family, memberId, initialChannel }: { code?: string; preview?: boolean; family?: boolean; memberId?: string; initialChannel?: "general" | "plans" }) {
