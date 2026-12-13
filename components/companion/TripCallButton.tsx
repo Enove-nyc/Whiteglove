@@ -3,13 +3,7 @@
 import { useState } from "react";
 import { Icon } from "@/components/icons/Icon";
 
-type Lang = "en" | "he" | "es";
-// offline / checkFailed / notYet / signin are the app 2.0.5 strings (native-app src/i18n/call-copy.ts), word for word.
-const COPY: Record<Lang, { call: string; notYet: string; busy: string; app: string; failed: string; working: string; offline: string; checkFailed: string; signin: string }> = {
-  en: { call: "Voice call", notYet: "Calls aren't available yet. You can still send a message.", busy: "This call is no longer available.", app: "You're on the call list. Open the White Glove Itineraries app to talk; calling from the browser comes next.", failed: "Couldn't reach the call service. Try again, or send a message.", working: "Connecting…", offline: "You’re offline. Calls need an internet connection; try again when you’re back online.", checkFailed: "Couldn’t check whether calls are on. Try again in a moment.", signin: "Sign in to call your trip group." },
-  es: { call: "Llamada de voz", notYet: "Las llamadas todavía no están disponibles. Puede enviar un mensaje.", busy: "Esta llamada ya no está disponible.", app: "Está en la llamada. Abra la app White Glove Itineraries para hablar; las llamadas desde el navegador llegarán después.", failed: "No se pudo conectar con el servicio de llamadas. Inténtelo de nuevo o envíe un mensaje.", working: "Conectando…", offline: "No tiene conexión. Las llamadas necesitan internet; inténtelo de nuevo cuando vuelva a estar en línea.", checkFailed: "No se pudo comprobar si las llamadas están activas. Inténtelo de nuevo en un momento.", signin: "Inicie sesión para llamar a su grupo del viaje." },
-  he: { call: "שיחה קולית", notYet: "שיחות עדיין לא זמינות. אפשר עדיין לשלוח הודעה.", busy: "השיחה כבר לא זמינה.", app: "נרשמת לשיחה. כדי לדבר, פתחו את האפליקציה White Glove Itineraries; שיחות מהדפדפן יגיעו בהמשך.", failed: "לא ניתן להתחבר לשירות השיחות. נסו שוב או שלחו הודעה.", working: "מתחברים…", offline: "אין חיבור לאינטרנט. שיחות דורשות חיבור; נסו שוב כשהחיבור יחזור.", checkFailed: "לא ניתן לבדוק כרגע אם השיחות פעילות. נסו שוב בעוד רגע.", signin: "יש להתחבר כדי להתקשר לקבוצת הטיול." },
-};
+import { CALL_COPY as COPY, type CallLang as Lang } from "@/lib/trip-page-copy";
 
 /** App 2.0.5 parity (NAT-021): which note a call answer gets. null = the request never reached the server (offline). */
 export function callNoteFor(status: number | null): "offline" | "notYet" | "busy" | "app" | "checkFailed" | "signin" | "failed" {
@@ -40,7 +34,7 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
       setNote(c[callNoteFor(res.status)]);
     } catch { setNote(c[callNoteFor(null)]); } finally { setBusy(false); }
   }
-  return <div dir={lang === "he" ? "rtl" : "ltr"} className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-4 py-2">
+  return <div dir={lang === "he" ? "rtl" : "ltr"} lang={lang} className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-4 py-2">
     <button type="button" data-testid="web-call-start" onClick={() => void start()} disabled={busy} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-300 px-4 text-sm font-bold text-[#15204A] disabled:opacity-60">
       <Icon name="phone" className="size-[18px]" /> {c.call}
     </button>

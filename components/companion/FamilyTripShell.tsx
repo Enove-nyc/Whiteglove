@@ -15,14 +15,8 @@ import { TripCallButton } from "./TripCallButton";
 
 export type FamilyScreen = "home" | "day" | "activity" | "chat" | "messages" | "alerts" | "wallet" | "profile" | "pay";
 
-type ShellLang = "en" | "es" | "he";
-type Tab = "home" | "messages" | "wallet" | "profile";
-/** App 2.0.5 tab names (native-app tab.trip/messages/wallet/you) and the trip-page chrome. */
-export const SHELL_COPY: Record<ShellLang, { tabs: Record<Tab, string>; home: string; chat: string; changes: string; back: string; trips: string; allTrips: string; notifications: string; unreadChanges: string; unreadMessages: string; sample: string; offline: string; nav: string }> = {
-  en: { tabs: { home: "Trip", messages: "Messages", wallet: "Wallet", profile: "You" }, home: "Family Trip", chat: "Family chat", changes: "Changes", back: "Back", trips: "Trips", allTrips: "All trips", notifications: "Notifications", unreadChanges: "Notifications (unread trip changes)", unreadMessages: "Messages (unread messages)", sample: "Sample trip · Nothing is booked", offline: "Offline · Showing your last saved trip", nav: "Trip navigation" },
-  es: { tabs: { home: "Viaje", messages: "Mensajes", wallet: "Billetera", profile: "Perfil" }, home: "Viaje familiar", chat: "Chat familiar", changes: "Cambios", back: "Atrás", trips: "Viajes", allTrips: "Todos los viajes", notifications: "Notificaciones", unreadChanges: "Notificaciones (cambios del viaje sin leer)", unreadMessages: "Mensajes (mensajes sin leer)", sample: "Viaje de ejemplo · No hay nada reservado", offline: "Sin conexión · Se muestra su último viaje guardado", nav: "Navegación del viaje" },
-  he: { tabs: { home: "הטיול", messages: "הודעות", wallet: "ארנק", profile: "הפרופיל שלי" }, home: "טיול משפחתי", chat: "צ׳אט משפחתי", changes: "שינויים", back: "חזרה", trips: "טיולים", allTrips: "כל הטיולים", notifications: "התראות", unreadChanges: "התראות (שינויים בטיול שלא נקראו)", unreadMessages: "הודעות (הודעות שלא נקראו)", sample: "טיול לדוגמה · שום דבר לא הוזמן", offline: "אין חיבור · מוצג הטיול האחרון שנשמר", nav: "ניווט בטיול" },
-};
+import { SHELL_COPY, type ShellLang, type ShellTab as Tab } from "@/lib/trip-page-copy";
+export { SHELL_COPY };
 
 const destinations: { screen: Tab; icon: IconName }[] = [
   { screen: "home", icon: "map-pin" },

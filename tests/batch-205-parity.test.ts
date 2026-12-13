@@ -26,16 +26,17 @@ test("web call button notes match app 2.0.5", () => {
   assert.equal(callNoteFor(502), "checkFailed");
   assert.equal(callNoteFor(409), "busy");
   assert.equal(callNoteFor(200), "app");
-  const src = readFileSync("components/companion/TripCallButton.tsx", "utf8");
+  const src = readFileSync("lib/trip-page-copy.ts", "utf8");
   assert.match(src, /You’re offline\. Calls need an internet connection; try again when you’re back online\./);
   assert.match(src, /Couldn’t check whether calls are on\. Try again in a moment\./);
 });
 
 test("trip tabs use the app 2.0.5 names in EN/ES/HE, bell opens updates, header shows the person", () => {
+  const copy = readFileSync("lib/trip-page-copy.ts", "utf8");
   const src = readFileSync("components/companion/FamilyTripShell.tsx", "utf8");
-  assert.match(src, /home: "Trip", messages: "Messages", wallet: "Wallet", profile: "You"/);
-  assert.match(src, /home: "Viaje", messages: "Mensajes", wallet: "Billetera", profile: "Perfil"/);
-  assert.match(src, /home: "הטיול", messages: "הודעות", wallet: "ארנק", profile: "הפרופיל שלי"/);
+  assert.match(copy, /home: "Trip", messages: "Messages", wallet: "Wallet", profile: "You"/);
+  assert.match(copy, /home: "Viaje", messages: "Mensajes", wallet: "Billetera", profile: "Perfil"/);
+  assert.match(copy, /home: "הטיול", messages: "הודעות", wallet: "ארנק", profile: "הפרופיל שלי"/);
   assert.match(src, /onClick=\{\(\) => go\("alerts"\)\}/);
   assert.match(src, /data-testid="header-person"/);
   assert.match(src, /dir=\{lang === "he" \? "rtl" : "ltr"\}/);
