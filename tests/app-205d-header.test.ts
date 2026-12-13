@@ -33,8 +33,8 @@ test("every tab shows the trip name with dates under it, never a person chip, gr
 
 test("the name is one line with an ellipsis and bidi-safe (dir=auto), the dates the same", () => {
   const html = shell({ tripTitle: "הטיול המשפחתי הגדול של משפחת כהן ברחבי אירופה בקיץ", dates: "12 – 17 בדצמבר 2026", callLang: "he" });
-  assert.match(html, /<h1 dir="auto"[^>]*class="[^"]*\btruncate\b[^"]*\[text-wrap:nowrap\]/); // globals.css sets text-wrap: balance on h1, which would otherwise undo nowrap
-  assert.match(html, /<p dir="auto" data-testid="header-trip-dates"[^>]*class="[^"]*\btruncate\b/);
+  assert.match(html, /<h1 dir="auto"[^>]*class="[^"]*\btruncate\b[^"]*"[^>]*style="[^"]*white-space:nowrap;text-wrap:nowrap/); // inline: globals.css sets text-wrap: balance on h1 outside any layer
+  assert.match(html, /<p dir="auto" data-testid="header-trip-dates"[^>]*class="[^"]*\btruncate\b[^"]*"[^>]*style="[^"]*white-space:nowrap;text-wrap:nowrap/);
   assert.match(html, /dir="rtl"/);
 });
 
