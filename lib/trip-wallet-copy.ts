@@ -8,7 +8,7 @@ import { TRIP_COPY, type CallLang } from "@/lib/trip-page-copy";
 
 export type WalletCopy = {
   title: string; subtitle: string; readiness: string; syncedAt: string; noSync: string; docsKept: string; saveTickets: string; emptyTrip: string; emptyShared: string;
-  groups: Record<string, string>; call: string; directions: string; refWord: string; confWord: string; booked: string; whereStaying: string;
+  groups: Record<string, string>; call: string; directions: string; confirmation: string; askAbout: string; openItinerary: string; lands: string; nextDay: string; when: string; where: string; onFoot: string; kindsOfStop: Record<string, string>; landAt: string; checkInAt: string; openDay: string; refNote: string; walkFrom: string; nothingScheduled: string; nothingPlanned: string; refWord: string; confWord: string; booked: string; whereStaying: string;
   personal: string; refresh: string; descAccount: string; descDevice: string; logIn: string; logInTail: string; docType: string; kinds: Record<string, string>;
   add: string; chooseFile: string; saving: string; checking: string; find: string; findPh: string; noMatch: string; savedAccount: string; onDevice: string; availableOffline: string;
   remove: string; removeQ: string; removeFile: string; keepIt: string; nothing: string; opening: string;
@@ -25,7 +25,7 @@ export const WALLET_COPY: Record<CallLang, WalletCopy> = {
     docsKept: "{kept} of {total} trip documents saved on this device",
     saveTickets: "Save tickets before going offline. Your personal wallet files are listed separately. Private files are visible only to you.",
     emptyTrip: "Your boarding passes, tickets, and confirmations will appear here when they’re added.", emptyShared: "Flights, stays, and reservations appear here as they are added to the trip.",
-    groups: { "Flights": "Flights", "Where you are staying": "Where you are staying", "Held for you": "Held for you" }, call: "Call", directions: "Directions", refWord: "ref", confWord: "conf", booked: "booked", whereStaying: "Where you are staying",
+    groups: { "Flights": "Flights", "Where you are staying": "Where you are staying", "Held for you": "Held for you" }, call: "Call", directions: "Directions", confirmation: "Confirmation", askAbout: "Ask about this", openItinerary: "Open itinerary", lands: "Lands", nextDay: "next day", when: "When", where: "Where", onFoot: "On foot", kindsOfStop: { travel: "Travel", sight: "On foot", meal: "Eating", rest: "Nothing planned", shabbos: "Shabbos" }, landAt: "Land at {place}", checkInAt: "Check in · {name}", openDay: "An open day", refNote: "Reference {ref}.", walkFrom: "{prefix}{n} min from the last stop", nothingScheduled: "Nothing scheduled.", nothingPlanned: "Nothing planned yet.", refWord: "ref", confWord: "conf", booked: "booked", whereStaying: "Where you are staying",
     personal: "Your personal wallet", refresh: "Refresh", descAccount: "Boarding passes, confirmations and tickets. Private to you. Files are kept offline on this device and can sync to your account.",
     descDevice: "Boarding passes, confirmations and tickets. Private to you, kept on this device.", logIn: "Log in", logInTail: " to save them to your account.", docType: "Document type",
     kinds: { "Boarding pass": "Boarding pass", "Hotel confirmation": "Hotel confirmation", "Entry ticket": "Entry ticket", "Other travel document": "Other travel document" },
@@ -47,7 +47,7 @@ export const WALLET_COPY: Record<CallLang, WalletCopy> = {
     docsKept: "{kept} de {total} documentos del viaje guardados en este dispositivo",
     saveTickets: "Guarde los boletos antes de quedarse sin conexión. Los archivos de su billetera personal aparecen por separado. Los archivos privados solo los ve usted.",
     emptyTrip: "Sus pases de abordar, boletos y confirmaciones aparecerán aquí cuando se agreguen.", emptyShared: "Los vuelos, alojamientos y reservas aparecerán aquí a medida que se agreguen al viaje.",
-    groups: { "Flights": "Vuelos", "Where you are staying": "Dónde se hospeda", "Held for you": "Reservado para usted" }, call: "Llamar", directions: "Indicaciones", refWord: "ref.", confWord: "conf.", booked: "reservado", whereStaying: "Dónde se hospeda",
+    groups: { "Flights": "Vuelos", "Where you are staying": "Dónde se hospeda", "Held for you": "Reservado para usted" }, call: "Llamar", directions: "Indicaciones", confirmation: "Confirmación", askAbout: "Preguntar sobre esto", openItinerary: "Abrir el itinerario", lands: "Aterriza", nextDay: "al día siguiente", when: "Cuándo", where: "Dónde", onFoot: "A pie", kindsOfStop: { travel: "Viaje", sight: "A pie", meal: "Comida", rest: "Nada planeado", shabbos: "Shabat" }, landAt: "Aterrizaje en {place}", checkInAt: "Entrada · {name}", openDay: "Día libre", refNote: "Referencia {ref}.", walkFrom: "{prefix}{n} min desde la última parada", nothingScheduled: "No hay nada programado.", nothingPlanned: "Todavía no hay nada planeado.", refWord: "ref.", confWord: "conf.", booked: "reservado", whereStaying: "Dónde se hospeda",
     personal: "Su billetera personal", refresh: "Actualizar", descAccount: "Pases de abordar, confirmaciones y boletos. Privados, solo para usted. Los archivos se guardan sin conexión en este dispositivo y pueden sincronizarse con su cuenta.",
     descDevice: "Pases de abordar, confirmaciones y boletos. Privados, solo para usted, y guardados en este dispositivo.", logIn: "Inicie sesión", logInTail: " para guardarlos en su cuenta.", docType: "Tipo de documento",
     kinds: { "Boarding pass": "Pase de abordar", "Hotel confirmation": "Confirmación de hotel", "Entry ticket": "Entrada", "Other travel document": "Otro documento de viaje" },
@@ -69,7 +69,7 @@ export const WALLET_COPY: Record<CallLang, WalletCopy> = {
     docsKept: "נשמרו במכשיר הזה {kept} מתוך {total} מסמכי טיול",
     saveTickets: "שמרו את הכרטיסים לפני שיוצאים לדרך בלי חיבור. קבצי הארנק האישי שלכם מופיעים בנפרד. קבצים פרטיים גלויים רק לכם.",
     emptyTrip: "כרטיסי העלייה למטוס, הכרטיסים והאישורים שלכם יופיעו כאן כשיתווספו.", emptyShared: "טיסות, מקומות לינה והזמנות יופיעו כאן כשיתווספו לטיול.",
-    groups: { "Flights": "טיסות", "Where you are staying": "איפה שוהים", "Held for you": "שמור עבורכם" }, call: "התקשרות", directions: "הוראות הגעה", refWord: "אסמכתה", confWord: "אישור", booked: "הוזמן", whereStaying: "איפה שוהים",
+    groups: { "Flights": "טיסות", "Where you are staying": "איפה שוהים", "Held for you": "שמור עבורכם" }, call: "התקשרות", directions: "הוראות הגעה", confirmation: "אישור ההזמנה", askAbout: "לשאול על זה", openItinerary: "פתיחת המסלול", lands: "נוחתת", nextDay: "למחרת", when: "מתי", where: "איפה", onFoot: "ברגל", kindsOfStop: { travel: "נסיעה", sight: "ברגל", meal: "אוכל", rest: "לא מתוכנן דבר", shabbos: "שבת" }, landAt: "נחיתה ב{place}", checkInAt: "צ׳ק־אין · {name}", openDay: "יום פנוי", refNote: "אסמכתה {ref}.", walkFrom: "{prefix}{n} דק׳ מהעצירה הקודמת", nothingScheduled: "לא מתוכנן דבר.", nothingPlanned: "עדיין לא מתוכנן דבר.", refWord: "אסמכתה", confWord: "אישור", booked: "הוזמן", whereStaying: "איפה שוהים",
     personal: "הארנק האישי שלכם", refresh: "רענון", descAccount: "כרטיסי עלייה למטוס, אישורים וכרטיסים. פרטיים, רק לכם. הקבצים נשמרים במכשיר הזה לשימוש בלי חיבור ויכולים להסתנכרן עם החשבון שלכם.",
     descDevice: "כרטיסי עלייה למטוס, אישורים וכרטיסים. פרטיים, רק לכם, ונשמרים במכשיר הזה.", logIn: "התחברו", logInTail: " כדי לשמור אותם בחשבון שלכם.", docType: "סוג המסמך",
     kinds: { "Boarding pass": "כרטיס עלייה למטוס", "Hotel confirmation": "אישור הזמנת מלון", "Entry ticket": "כרטיס כניסה", "Other travel document": "מסמך נסיעה אחר" },
@@ -147,7 +147,19 @@ export function formatTripRange(startISO: string | undefined, endISO: string | u
   const a = startISO ? dayDate(startISO) : null;
   const b = endISO ? dayDate(endISO) : null;
   if (!a || !b || Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return "";
-  return spaced(new Intl.DateTimeFormat(fmtLocale(lang), { ...opts, timeZone: "UTC" }).formatRange(a, b));
+  const f = new Intl.DateTimeFormat(fmtLocale(lang), { ...opts, timeZone: "UTC" });
+  if (lang !== "he") return spaced(f.formatRange(a, b));
+  // Hebrew writes a month with the prefix "ב" ("13 – 20 ביוני"). When a range crosses a month or a year, Intl drops it; put it back.
+  const parts = f.formatRangeToParts(a, b);
+  let out = "";
+  parts.forEach((part, i) => {
+    if (part.type === "month" && !out.endsWith("ב")) {
+      out = out.replace(/ $/, "") + " ב";
+    }
+    out += part.value;
+    void i;
+  });
+  return spaced(out);
 }
 
 /** The trip's date range for the page header: the same strings as formatTripRange. */
@@ -175,7 +187,9 @@ export function formatClockAt(iso: string, lang: CallLang): string {
 export function formatArriveNote(note: string | undefined, lang: CallLang): string {
   if (!note) return "";
   const m = /^Lands (\d{1,2}:\d{2})( next day)?$/.exec(note);
-  return m ? "Lands " + formatClock(m[1], lang) + (m[2] ?? "") : note;
+  if (!m) return note;
+  const c = WALLET_COPY[lang];
+  return c.lands + " " + formatClock(m[1], lang) + (m[2] ? " " + c.nextDay : "");
 }
 
 /** A calendar date with no time zone shift, in the page's locale. */
@@ -208,4 +222,37 @@ export function walletRef(row: { ref: string } & WalletRowRaw, lang: CallLang): 
   if (lang === "en" || !row.refKind) return row.ref;
   const c = WALLET_COPY[lang];
   return row.refKind === "booked" ? c.booked : (row.refKind === "ref" ? c.refWord : c.confWord) + " " + (row.refCode ?? "");
+}
+
+const fillCopy = (text: string, values: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_, k: string) => values[k] ?? "");
+
+/** Titles the site writes itself for flights, stays and open days, in the page's language. A title someone typed is returned unchanged. */
+export function localizeTitle(title: string, lang: CallLang): string {
+  if (lang === "en" || !title) return title;
+  const c = WALLET_COPY[lang];
+  let m = /^Land at (.+)$/.exec(title);
+  if (m) return fillCopy(c.landAt, { place: m[1] });
+  m = /^Check in · (.+)$/.exec(title);
+  if (m) return fillCopy(c.checkInAt, { name: m[1] === "Where you are staying" ? c.whereStaying : m[1] });
+  if (title === "An open day") return c.openDay;
+  if (title === "Shabbos") return c.kindsOfStop.shabbos;
+  return title;
+}
+
+/** Notes the site writes itself (a flight reference, an empty day) and the walking line, in the page's language. Other text is returned unchanged. */
+export function localizeNote(note: string | undefined, lang: CallLang): string {
+  if (!note || lang === "en") return note ?? "";
+  const c = WALLET_COPY[lang];
+  const m = /^Reference (.+)\.$/.exec(note);
+  if (m) return fillCopy(c.refNote, { ref: m[1] });
+  if (note === "Nothing scheduled.") return c.nothingScheduled;
+  if (note === "Nothing planned yet.") return c.nothingPlanned;
+  return note;
+}
+
+/** "≈8 min from the last stop" in the page's language. */
+export function localizeWalk(walk: string | undefined, lang: CallLang): string {
+  if (!walk || lang === "en") return walk ?? "";
+  const m = /^(≈?)(\d+) min from the last stop$/.exec(walk);
+  return m ? fillCopy(WALLET_COPY[lang].walkFrom, { prefix: m[1], n: m[2] }) : walk;
 }

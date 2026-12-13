@@ -14,7 +14,7 @@ import { forgetSignedIn } from "@/lib/use-signed-in";
 import { TripCallButton } from "./TripCallButton";
 import { TripLangContext, useTripCopy, useTripLang } from "./trip-lang";
 import { fill, localDay } from "@/lib/trip-page-copy";
-import { formatClock, formatTripRange, zoneName } from "@/lib/trip-wallet-copy";
+import { formatClock, formatTripRange, localizeTitle, zoneName } from "@/lib/trip-wallet-copy";
 
 /** globals.css sets text-wrap: balance on h1 and pretty on p outside any layer, which beats Tailwind's truncate; inline wins, so the name stays on one line with an ellipsis. */
 const NOWRAP = { whiteSpace: "nowrap", textWrap: "nowrap" } as const;
@@ -120,7 +120,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
   const upcoming = isToday ? items[current ?? next ?? -1] : undefined;
   const markers: MapMarker[] = items.flatMap((item,i) => {
     const point = coordinatesToPoint(item.coordinates);
-    return point && Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180 ? [{id:String(i), name:item.title, kind:item.event?.kind === "lodging" ? "stay" : "attraction", ...point}] : [];
+    return point && Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180 ? [{id:String(i), name:localizeTitle(item.title, lang), kind:item.event?.kind === "lodging" ? "stay" : "attraction", ...point}] : [];
   });
   const visibleFrom = isToday ? Math.max(0, current ?? next ?? 0) : 0;
   const dayStrip = useRef<HTMLDivElement>(null);
@@ -131,13 +131,13 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
         <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10"><Icon name="suitcase" className="size-6 text-[#e8c985]" /></div>
         <div className="min-w-0"><p dir="auto" className="text-base font-semibold text-white">{formatTripRange(days[0]?.date, days[days.length - 1]?.date, lang) || dates}{finished ? " · " + t.tripFinished : ""}</p></div></div>
     </section>
-    {!terms.length && upcoming && <section className="rounded-xl border border-[#C6A15B] bg-white p-4"><p className="text-sm font-bold text-[#6B4A1C]">{current !== null ? t.happeningNow : t.nextUp}</p><button type="button" onClick={() => open(selected,current ?? next!)} className="mt-2 block min-h-11 w-full text-start"><strong dir="auto" className="block text-lg">{upcoming.title}</strong><span dir="auto" className="text-sm text-slate-600">{formatClock(upcoming.time, lang)}{upcoming.timeZone ? " · " + upcoming.timeZone.replaceAll("_", " ") : ""} · {place(upcoming.place)}</span></button>{actions(upcoming)}</section>}
+    {!terms.length && upcoming && <section className="rounded-xl border border-[#C6A15B] bg-white p-4"><p className="text-sm font-bold text-[#6B4A1C]">{current !== null ? t.happeningNow : t.nextUp}</p><button type="button" onClick={() => open(selected,current ?? next!)} className="mt-2 block min-h-11 w-full text-start"><strong dir="auto" className="block text-lg">{localizeTitle(upcoming.title, lang)}</strong><span dir="auto" className="text-sm text-slate-600">{formatClock(upcoming.time, lang)}{upcoming.timeZone ? " · " + upcoming.timeZone.replaceAll("_", " ") : ""} · {place(upcoming.place)}</span></button>{actions(upcoming)}</section>}
     <section className="rounded-xl border border-slate-200 bg-white p-3">
       <label className="block text-sm font-bold" htmlFor="family-trip-search">{t.find}</label>
       <div className="mt-2 flex gap-2"><input id="family-trip-search" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={t.findPh} className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-base" /></div>
       {terms.length > 0 && <div className="mt-3 space-y-2" aria-live="polite">
         <p className="text-sm text-slate-600">{fill(t.results, { n: results.length + files.length })}</p>
-        {results.map(({item, di, i, day}) => <button key={di + ":" + i} type="button" onClick={() => open(di,i)} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-left"><strong className="block text-sm">{item.title}</strong><span className="text-xs text-slate-600">{day} · {formatClock(item.time, lang)} · {item.place}</span></button>)}
+        {results.map(({item, di, i, day}) => <button key={di + ":" + i} type="button" onClick={() => open(di,i)} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-left"><strong className="block text-sm">{localizeTitle(item.title, lang)}</strong><span className="text-xs text-slate-600">{day} · {formatClock(item.time, lang)} · {item.place}</span></button>)}
         <button type="button" onClick={onWallet} className="min-h-11 text-sm font-semibold underline">{t.findUploads}</button>
         {files.map(({file,title}) => <div key={file.id + title} className="rounded-lg bg-slate-50 p-3 text-left"><p className="text-xs text-slate-600">{title} · {t.wallet}</p>{openDocument(file)}</div>)}
       </div>}
@@ -152,7 +152,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
     <section aria-label={t.dailyItin}>
       <div className="mb-3 flex items-center justify-between gap-2"><div><h2 className="text-lg font-bold">{isToday ? t.today + " · " : ""}{dayOf(day).name}</h2><p className="mt-1 text-sm text-slate-600">{fill(t.dayOf, { n: selected + 1, total: days.length })}{items.some(item => item.timeZone && item.timeZone !== timeZone) ? " · " + t.localTimes : timeZone ? " · " + timeZone.replaceAll("_", " ") : ""}</p></div><div className="flex shrink-0 gap-1"><button type="button" aria-label={t.prevDay} disabled={selected===0} onClick={()=>select(selected-1)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-xl disabled:opacity-40"><span className="rtl:-scale-x-100">‹</span></button><button type="button" aria-label={t.nextDay} disabled={selected===days.length-1} onClick={()=>select(selected+1)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-xl disabled:opacity-40"><span className="rtl:-scale-x-100">›</span></button></div></div>
       <button type="button" aria-expanded={mapOpen} onClick={() => setMapOpen(v => !v)} className="mb-3 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-start text-sm font-semibold"> {mapOpen ? t.mapHide : t.mapShow}</button>
-      {mapOpen && <div className="mb-3 space-y-2 rounded-xl border border-slate-200 bg-white p-3">{markers.length > 0 && <AreaMap key={selected} center={null} centerName={null} markers={markers} height={280} loadKosher={false} tripOnly />}{items.filter(item => item.place && item.kind !== "travel").map((item,i) => <div key={i} className="border-b border-slate-100 pb-2 last:border-0"><p className="font-semibold">{item.title}</p><p className="text-sm text-slate-600">{item.place}</p>{actions(item)}</div>)}{!items.some(item => item.place && item.kind !== "travel") && <p className="text-sm text-slate-600">{t.noLocations}</p>}</div>}
+      {mapOpen && <div className="mb-3 space-y-2 rounded-xl border border-slate-200 bg-white p-3">{markers.length > 0 && <AreaMap key={selected} center={null} centerName={null} markers={markers} height={280} loadKosher={false} tripOnly />}{items.filter(item => item.place && item.kind !== "travel").map((item,i) => <div key={i} className="border-b border-slate-100 pb-2 last:border-0"><p className="font-semibold">{localizeTitle(item.title, lang)}</p><p className="text-sm text-slate-600">{item.place}</p>{actions(item)}</div>)}{!items.some(item => item.place && item.kind !== "travel") && <p className="text-sm text-slate-600">{t.noLocations}</p>}</div>}
       {day.guideNote && <p className="mb-3 rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed">{day.guideNote}</p>}
       {day.shabbosNote && <p className="mb-3 rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed">{day.shabbosNote}</p>}
       <div className="space-y-2">
@@ -166,7 +166,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#edf0f7]"><Icon name={eventIcon(item)} className="size-5" /></span>
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-slate-600">{formatClock(item.time, lang) || t.anytime}{item.time && item.timeZone && <span className="text-xs font-normal">{zoneName(item.timeZone, lang)}</span>}{status && <span className="rounded-full bg-[#f6eddb] px-2 py-0.5 text-[#6B4A1C]">{status}</span>}</span>
-                <span dir="auto" className="mt-1 block text-[15px] font-bold leading-snug">{item.title}</span>{item.place && <span dir="auto" className="mt-1 block text-sm leading-snug text-slate-600">{place(item.place)}</span>}
+                <span dir="auto" className="mt-1 block text-[15px] font-bold leading-snug">{localizeTitle(item.title, lang)}</span>{item.place && <span dir="auto" className="mt-1 block text-sm leading-snug text-slate-600">{place(item.place)}</span>}
               </span><span aria-hidden="true" className="self-center text-xl text-slate-500 rtl:-scale-x-100">›</span>
             </button>
             {links && <div className="border-t border-slate-100 px-4 py-1.5">{links}</div>}

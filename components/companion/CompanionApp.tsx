@@ -61,7 +61,7 @@ import { chatMediaUrl } from "@/lib/chat-media";
 import TravelDocumentPreview, { preparePdfViewer } from "@/components/companion/TravelDocumentPreview";
 import LocalTime from "@/components/companion/LocalTime";
 import { fill } from "@/lib/trip-page-copy";
-import { WALLET_COPY, formatArriveNote, formatClock, formatClockAt, formatStamp, formatTripRange, walletRef, walletSub } from "@/lib/trip-wallet-copy";
+import { WALLET_COPY, localizeNote, localizeTitle, localizeWalk, formatArriveNote, formatClock, formatClockAt, formatStamp, formatTripRange, walletRef, walletSub } from "@/lib/trip-wallet-copy";
 import { removeDocumentOffline, readDocumentOffline, saveDocumentOffline, readMessagesOffline, saveMessagesOffline } from "@/lib/offline-trip-store";
 
 /** The blue the app already uses for its own accents — map notes, the
@@ -1601,9 +1601,9 @@ export default function CompanionApp({
   // The activity detail rows, read off the stop itself rather than invented.
   // A flight's landing time rides with When, since it is a time, not a place.
   const actRows = [
-    act.time ? { label: "When", value: act.arriveNote ? `${formatClock(act.time, callLang ?? "en")} · ${formatArriveNote(act.arriveNote, callLang ?? "en")}` : formatClock(act.time, callLang ?? "en") } : null,
-    act.place ? { label: "Where", value: act.place } : null,
-    act.walk ? { label: "On foot", value: act.walk } : null,
+    act.time ? { label: familyNavigation ? WALLET_COPY[callLang ?? "en"].when : "When", value: act.arriveNote ? `${formatClock(act.time, callLang ?? "en")} · ${formatArriveNote(act.arriveNote, callLang ?? "en")}` : formatClock(act.time, callLang ?? "en") } : null,
+    act.place ? { label: familyNavigation ? WALLET_COPY[callLang ?? "en"].where : "Where", value: familyNavigation && act.place === "By air" ? TRIP_COPY[callLang ?? "en"].byAir : act.place } : null,
+    act.walk ? { label: familyNavigation ? WALLET_COPY[callLang ?? "en"].onFoot : "On foot", value: familyNavigation ? localizeWalk(act.walk, callLang ?? "en") : act.walk } : null,
   ].filter(Boolean) as { label: string; value: string }[];
   // Directions means walking to a real place — a flight's airline reference
   // or an open/Shabbos day's empty place is not one.
@@ -1638,9 +1638,9 @@ export default function CompanionApp({
     if (!address && (!document || !url) && !item.phone && !item.href) return null;
 
     return <div className="flex flex-wrap items-start gap-x-4 text-sm text-[#15204A]">
-      {item.phone && <a className="inline-flex min-h-11 items-center font-semibold" href={`tel:${item.phone.replace(/[^\d+]/g, "")}`}>Call</a>}
-      {item.href && <a className="inline-flex min-h-11 items-center font-semibold" href={item.href} target="_blank" rel="noreferrer">Confirmation</a>}
-      {address && <a className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`} target="_blank" rel="noreferrer">Directions</a>}
+      {item.phone && <a className="inline-flex min-h-11 items-center font-semibold" href={`tel:${item.phone.replace(/[^\d+]/g, "")}`}>{familyNavigation ? WALLET_COPY[callLang ?? "en"].call : "Call"}</a>}
+      {item.href && <a className="inline-flex min-h-11 items-center font-semibold" href={item.href} target="_blank" rel="noreferrer">{familyNavigation ? WALLET_COPY[callLang ?? "en"].confirmation : "Confirmation"}</a>}
+      {address && <a className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`} target="_blank" rel="noreferrer">{familyNavigation ? WALLET_COPY[callLang ?? "en"].directions : "Directions"}</a>}
       {document && url && <WalletDocLink
         url={url}
         fileId={walletScope ? `${walletScope}:${document.id}` : document.id}
@@ -2009,11 +2009,11 @@ export default function CompanionApp({
       )}
       <div style={{ padding: "18px 20px 28px", display: "flex", flexDirection: "column", gap: 16 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <span style={kicker("#6B4A1C")}>{act.time ? `${act.time} · ${actKind.label}` : actKind.label}</span>
-          <h2 style={{ margin: 0, font: `400 27px/1.08 ${serif}`, letterSpacing: "-.02em" }}>{act.title}</h2>
-          <span style={{ fontSize: 13.5, color: "#57534e" }}>{act.place}</span>
+          <span style={kicker("#6B4A1C")}>{(() => { const kindLabel = familyNavigation ? WALLET_COPY[callLang ?? "en"].kindsOfStop[act.kind] ?? actKind.label : actKind.label; return act.time ? `${familyNavigation ? formatClock(act.time, callLang ?? "en") : act.time} · ${kindLabel}` : kindLabel; })()}</span>
+          <h2 style={{ margin: 0, font: `400 27px/1.08 ${serif}`, letterSpacing: "-.02em" }}>{familyNavigation ? localizeTitle(act.title, callLang ?? "en") : act.title}</h2>
+          <span style={{ fontSize: 13.5, color: "#57534e" }}>{familyNavigation && act.place === "By air" ? TRIP_COPY[callLang ?? "en"].byAir : act.place}</span>
         </div>
-        {act.note && <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.55, color: INK, textWrap: "pretty" }}>{act.note}</p>}
+        {act.note && <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.55, color: INK, textWrap: "pretty" }}>{familyNavigation ? localizeNote(act.note, callLang ?? "en") : act.note}</p>}
         <div style={{ display: "flex", flexDirection: "column", gap: 1, borderRadius: 16, overflow: "hidden", border: "1px solid rgba(21,32,74,.09)" }}>
           {actRows.map((r, i) => (
             <div key={i} style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 14, padding: "14px 16px", background: "#ffffff" }}>
@@ -2031,7 +2031,7 @@ export default function CompanionApp({
               className="wg-press"
               style={{ border: 0, cursor: "pointer", background: GOLD, color: ON_GOLD, font: `400 14px/1 ${serif}`, padding: "13px 20px", borderRadius: 14, textDecoration: "none", display: "inline-flex", alignItems: "center" }}
             >
-              Directions
+              {familyNavigation ? WALLET_COPY[callLang ?? "en"].directions : "Directions"}
             </a>
           )}
           {act.phone && (
@@ -2040,7 +2040,7 @@ export default function CompanionApp({
               className="wg-warm"
               style={{ border: "1px solid rgba(21,32,74,.16)", background: "#ffffff", cursor: "pointer", font: `400 14px/1 ${serif}`, padding: "13px 20px", borderRadius: 14, color: INK, textDecoration: "none", display: "inline-flex", alignItems: "center" }}
             >
-              Call
+              {familyNavigation ? WALLET_COPY[callLang ?? "en"].call : "Call"}
             </a>
           )}
           {act.href && (
@@ -2051,7 +2051,7 @@ export default function CompanionApp({
               className="wg-warm"
               style={{ border: "1px solid rgba(21,32,74,.16)", background: "#ffffff", cursor: "pointer", font: `400 14px/1 ${serif}`, padding: "13px 20px", borderRadius: 14, color: INK, textDecoration: "none", display: "inline-flex", alignItems: "center" }}
             >
-              Confirmation
+              {familyNavigation ? WALLET_COPY[callLang ?? "en"].confirmation : "Confirmation"}
             </a>
           )}
           <button
@@ -2067,7 +2067,7 @@ export default function CompanionApp({
                 embedded in the advisor app) and "Ask about this" everywhere the
                 viewer is the traveler — a client link, a Gold member's own
                 trip, or the sample preview. */}
-            {advisorInbox || embedded ? "Comment on this" : "Ask about this"}
+            {advisorInbox || embedded ? "Comment on this" : familyNavigation ? WALLET_COPY[callLang ?? "en"].askAbout : "Ask about this"}
           </button>
         </div>
       </div>
@@ -2142,7 +2142,7 @@ export default function CompanionApp({
             {destinations.map(({ day, index, title }) => (
               <button key={`${day}-${index}`} type="button" onClick={() => openActivity(day, index)} className="min-h-11 self-start text-start text-sm font-semibold underline">{fill(wc.viewTitle, { title })}</button>
             ))}
-            {familyNavigation && destinations.length === 0 && <button type="button" onClick={() => go("home")} className="min-h-11 self-start text-sm font-semibold underline">Open itinerary</button>}
+            {familyNavigation && destinations.length === 0 && <button type="button" onClick={() => go("home")} className="min-h-11 self-start text-sm font-semibold underline">{wc.openItinerary}</button>}
           </div>
         );
       })}
@@ -2340,7 +2340,7 @@ export default function CompanionApp({
         </button>
       )}
       {walletGroups.length === 0 && (
-        <p style={{ margin: "4px 4px 0", fontSize: 13.5, lineHeight: 1.5, color: "#57534e", textWrap: "pretty" }}>{familyNavigation ? wc.emptyTrip : wc.emptyShared}</p>
+        <p style={{ margin: "4px 4px 0", fontSize: 13.5, lineHeight: 1.5, color: "#57534e", textWrap: "pretty" }}>{familyNavigation ? WALLET_COPY[callLang ?? "en"].emptyTrip : wc.emptyShared}</p>
       )}
       {walletGroups.map((g, gi) => (
         <div key={gi} style={{ display: "flex", flexDirection: "column", gap: 9 }}>
