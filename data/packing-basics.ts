@@ -43,11 +43,11 @@ export const PACKING_BASICS: readonly PackingBasic[] = [
   { id: "b-tickets", label: "Flight and hotel confirmations", category: "Documents" },
   { id: "b-insurance", label: "Travel insurance details", category: "Documents" },
   { id: "b-cards", label: "A second payment card, packed apart from the first", category: "Documents" },
-  { id: "b-licence", label: "Driving licence, if you are hiring a car", category: "Documents" },
+  { id: "b-licence", label: "Driver’s license, if you are renting a car", category: "Documents" },
   { id: "b-cash", label: "A little local currency for the first day", category: "Documents" },
 
   { id: "b-adapter", label: "Plug adapter for the country you are going to", category: "Electronics" },
-  { id: "b-powerbank", label: "Power bank, in hand luggage", category: "Electronics" },
+  { id: "b-powerbank", label: "Power bank, in your carry-on bag", category: "Electronics" },
   { id: "b-cables", label: "Charging cables for everything you are bringing", category: "Electronics" },
   { id: "b-headphones", label: "Headphones", category: "Electronics" },
 
