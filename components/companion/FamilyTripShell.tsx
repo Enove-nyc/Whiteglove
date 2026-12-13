@@ -14,7 +14,7 @@ import { forgetSignedIn } from "@/lib/use-signed-in";
 import { TripCallButton } from "./TripCallButton";
 import { TripLangContext, useTripCopy, useTripLang } from "./trip-lang";
 import { fill, localDay } from "@/lib/trip-page-copy";
-import { formatTripRange, zoneName } from "@/lib/trip-wallet-copy";
+import { formatClock, formatTripRange, zoneName } from "@/lib/trip-wallet-copy";
 
 /** globals.css sets text-wrap: balance on h1 and pretty on p outside any layer, which beats Tailwind's truncate; inline wins, so the name stays on one line with an ellipsis. */
 const NOWRAP = { whiteSpace: "nowrap", textWrap: "nowrap" } as const;
@@ -100,7 +100,7 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
 
 const eventIcon = (item: CompanionItem): IconName => item.event?.kind === "flight" ? "plane" : item.event?.kind === "lodging" ? "bed" : item.kind === "travel" ? "route" : item.kind === "meal" ? "map-pin" : item.kind === "sight" ? "map-pin" : "list";
 
-export function FamilySchedule({ title, dates, days, selected, today, isToday, items, next, current, timeZone, finished, preview, select, open, actions, extras, walletGroups, onWallet, openDocument }: {
+export function FamilySchedule({ title: _title, dates, days, selected, today, isToday, items, next, current, timeZone, finished, preview, select, open, actions, extras, walletGroups, onWallet, openDocument }: {
   title: string; dates: string; days: CompanionDay[]; selected: number; today: number; isToday: boolean; items: CompanionItem[];
   next: number | null; current: number | null; timeZone?: string; finished?: boolean; preview: boolean;
   select: (day: number) => void; open: (day: number, item: number) => void; actions: (item: CompanionItem) => ReactNode; extras?: ReactNode; walletGroups: CompanionWalletGroup[]; onWallet: () => void; openDocument: (file: NonNullable<CompanionWalletRow["attachments"]>[number]) => ReactNode;
@@ -129,16 +129,15 @@ export function FamilySchedule({ title, dates, days, selected, today, isToday, i
     <section className="rounded-2xl bg-[#15204A] p-4 text-white">
       <div className="flex items-start gap-3">
         <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10"><Icon name="suitcase" className="size-6 text-[#e8c985]" /></div>
-        <div className="min-w-0"><h2 className="font-serif text-2xl font-normal leading-snug [overflow-wrap:anywhere]">{title}</h2><p dir="auto" className="mt-1 text-sm text-white/85">{lang === "en" ? dates : formatTripRange(days[0]?.date, days[days.length - 1]?.date, lang) || dates}{finished ? " · " + t.tripFinished : ""}</p></div>
-      </div>
+        <div className="min-w-0"><p dir="auto" className="text-base font-semibold text-white">{formatTripRange(days[0]?.date, days[days.length - 1]?.date, lang) || dates}{finished ? " · " + t.tripFinished : ""}</p></div></div>
     </section>
-    {!terms.length && upcoming && <section className="rounded-xl border border-[#C6A15B] bg-white p-4"><p className="text-sm font-bold text-[#6B4A1C]">{current !== null ? t.happeningNow : t.nextUp}</p><button type="button" onClick={() => open(selected,current ?? next!)} className="mt-2 block min-h-11 w-full text-start"><strong dir="auto" className="block text-lg">{upcoming.title}</strong><span dir="auto" className="text-sm text-slate-600">{upcoming.time}{upcoming.timeZone ? " · " + upcoming.timeZone.replaceAll("_", " ") : ""} · {place(upcoming.place)}</span></button>{actions(upcoming)}</section>}
+    {!terms.length && upcoming && <section className="rounded-xl border border-[#C6A15B] bg-white p-4"><p className="text-sm font-bold text-[#6B4A1C]">{current !== null ? t.happeningNow : t.nextUp}</p><button type="button" onClick={() => open(selected,current ?? next!)} className="mt-2 block min-h-11 w-full text-start"><strong dir="auto" className="block text-lg">{upcoming.title}</strong><span dir="auto" className="text-sm text-slate-600">{formatClock(upcoming.time, lang)}{upcoming.timeZone ? " · " + upcoming.timeZone.replaceAll("_", " ") : ""} · {place(upcoming.place)}</span></button>{actions(upcoming)}</section>}
     <section className="rounded-xl border border-slate-200 bg-white p-3">
       <label className="block text-sm font-bold" htmlFor="family-trip-search">{t.find}</label>
       <div className="mt-2 flex gap-2"><input id="family-trip-search" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={t.findPh} className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-base" /></div>
       {terms.length > 0 && <div className="mt-3 space-y-2" aria-live="polite">
         <p className="text-sm text-slate-600">{fill(t.results, { n: results.length + files.length })}</p>
-        {results.map(({item, di, i, day}) => <button key={di + ":" + i} type="button" onClick={() => open(di,i)} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-left"><strong className="block text-sm">{item.title}</strong><span className="text-xs text-slate-600">{day} · {item.time} · {item.place}</span></button>)}
+        {results.map(({item, di, i, day}) => <button key={di + ":" + i} type="button" onClick={() => open(di,i)} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-left"><strong className="block text-sm">{item.title}</strong><span className="text-xs text-slate-600">{day} · {formatClock(item.time, lang)} · {item.place}</span></button>)}
         <button type="button" onClick={onWallet} className="min-h-11 text-sm font-semibold underline">{t.findUploads}</button>
         {files.map(({file,title}) => <div key={file.id + title} className="rounded-lg bg-slate-50 p-3 text-left"><p className="text-xs text-slate-600">{title} · {t.wallet}</p>{openDocument(file)}</div>)}
       </div>}
@@ -166,7 +165,7 @@ export function FamilySchedule({ title, dates, days, selected, today, isToday, i
             <button type="button" onClick={() => open(selected, i)} className="flex min-h-[86px] w-full items-start gap-3 p-3.5 text-start hover:bg-slate-50">
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#edf0f7]"><Icon name={eventIcon(item)} className="size-5" /></span>
               <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-slate-600">{item.time || t.anytime}{item.time && item.timeZone && <span className="text-xs font-normal">{zoneName(item.timeZone, lang)}</span>}{status && <span className="rounded-full bg-[#f6eddb] px-2 py-0.5 text-[#6B4A1C]">{status}</span>}</span>
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-slate-600">{formatClock(item.time, lang) || t.anytime}{item.time && item.timeZone && <span className="text-xs font-normal">{zoneName(item.timeZone, lang)}</span>}{status && <span className="rounded-full bg-[#f6eddb] px-2 py-0.5 text-[#6B4A1C]">{status}</span>}</span>
                 <span dir="auto" className="mt-1 block text-[15px] font-bold leading-snug">{item.title}</span>{item.place && <span dir="auto" className="mt-1 block text-sm leading-snug text-slate-600">{place(item.place)}</span>}
               </span><span aria-hidden="true" className="self-center text-xl text-slate-500 rtl:-scale-x-100">›</span>
             </button>

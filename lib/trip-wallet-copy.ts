@@ -120,44 +120,68 @@ const localeOf = (lang: CallLang) => TRIP_COPY[lang].locale;
 export function formatStamp(iso: string, lang: CallLang): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return new Intl.DateTimeFormat(lang === "en" ? undefined : localeOf(lang), { month: "short", day: "numeric", hour: lang === "en" ? "2-digit" : "numeric", minute: "2-digit" }).format(d);
+  return new Intl.DateTimeFormat(lang === "en" ? "en-US" : localeOf(lang), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", ...(lang === "en" ? { hour12: true } : {}) }).format(d);
 }
 
 /** A sync time in the viewer's own time zone (local=true) or, for the first paint on the server, in UTC with the zone named. */
 export function formatSync(iso: string, lang: CallLang, local: boolean): string {
   const d = new Date(/(?:Z|[+-]\d\d:?\d\d)$/i.test(iso) || !/T/.test(iso) ? iso : iso + "Z");
   if (Number.isNaN(d.getTime())) return "";
-  const locale = lang === "en" ? undefined : localeOf(lang);
-  return new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", ...(local ? {} : { timeZone: "UTC" }) }).format(d);
+  const locale = lang === "en" ? "en-US" : localeOf(lang);
+  return new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", ...(lang === "en" ? { hour12: true } : {}), ...(local ? {} : { timeZone: "UTC" }) }).format(d);
 }
 
 const dayDate = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(iso + "T12:00:00Z") : null);
 
-/** "13–20 de junio de 2027" from two ISO dates, with the page's locale (Intl formatRange). */
-export function formatTripRange(startISO: string | undefined, endISO: string | undefined, lang: CallLang): string {
-  const a = startISO ? dayDate(startISO) : null;
-  const b = endISO ? dayDate(endISO) : null;
-  if (!a || !b || Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return "";
-  const f = new Intl.DateTimeFormat(localeOf(lang), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-  return f.formatRange(a, b);
-}
+const SPACED_DASH = /[\s\u2009\u202f\u00a0]*[–\u2013-][\s\u2009\u202f\u00a0]*/g;
+/** English is always American on the trip pages; Spanish and Hebrew keep their own locale. */
+const fmtLocale = (lang: CallLang) => (lang === "en" ? "en-US" : localeOf(lang));
+const spaced = (s: string) => s.replace(SPACED_DASH, " – ");
 
 /**
- * The trip's date range for the page header, in the same strings as the app: EN "12 – 17 December 2026",
- * ES "12 – 17 de diciembre de 2026", HE "12 – 17 בדצמבר 2026". Empty when the trip has no usable dates.
+ * The one range formatter for the trip pages: EN "June 13 – 20, 2027", ES "13 – 20 de junio de 2027", HE "13 – 20 ביוני 2027".
+ * A range that crosses a month names both months in every language, and one that crosses a year names both years
+ * (EN "December 28, 2026 – January 3, 2027"). Empty when the trip has no usable dates.
  */
-export function formatHeaderRange(startISO: string | undefined, endISO: string | undefined, lang: CallLang): string {
+export function formatTripRange(startISO: string | undefined, endISO: string | undefined, lang: CallLang, opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "long", year: "numeric" }): string {
   const a = startISO ? dayDate(startISO) : null;
   const b = endISO ? dayDate(endISO) : null;
   if (!a || !b || Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return "";
-  const f = new Intl.DateTimeFormat(lang === "en" ? "en-GB" : localeOf(lang), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-  return f.formatRange(a, b).replace(/[\s\u2009\u202f\u00a0]*[–-][\s\u2009\u202f\u00a0]*/g, " – ");
+  return spaced(new Intl.DateTimeFormat(fmtLocale(lang), { ...opts, timeZone: "UTC" }).formatRange(a, b));
+}
+
+/** The trip's date range for the page header: the same strings as formatTripRange. */
+export function formatHeaderRange(startISO: string | undefined, endISO: string | undefined, lang: CallLang): string {
+  return formatTripRange(startISO, endISO, lang);
+}
+
+/** A clock time of day, "18:30", in the page's language: English "6:30 PM" (12-hour), Spanish and Hebrew as stored (24-hour). Anything that is not HH:MM is returned unchanged. */
+export function formatClock(time: string | undefined, lang: CallLang): string {
+  if (!time || lang !== "en") return time ?? "";
+  const m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(time);
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return time;
+  const h = Number(m[1]);
+  return `${h % 12 || 12}:${m[2]} ${h < 12 ? "AM" : "PM"}`;
+}
+
+/** A moment (ISO) as a clock time in the viewer's own zone: English "6:30 PM", Spanish and Hebrew in their locale. */
+export function formatClockAt(iso: string, lang: CallLang): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat(fmtLocale(lang), { hour: "numeric", minute: "2-digit", ...(lang === "en" ? { hour12: true } : {}) }).format(d);
+}
+
+/** A flight's landing note "Lands 08:55" / "Lands 08:55 next day" with the time in the page's clock; other notes unchanged. */
+export function formatArriveNote(note: string | undefined, lang: CallLang): string {
+  if (!note) return "";
+  const m = /^Lands (\d{1,2}:\d{2})( next day)?$/.exec(note);
+  return m ? "Lands " + formatClock(m[1], lang) + (m[2] ?? "") : note;
 }
 
 /** A calendar date with no time zone shift, in the page's locale. */
 export function formatDay(iso: string | undefined, lang: CallLang, opts: Intl.DateTimeFormatOptions): string {
   const d = iso ? dayDate(iso) : null;
-  return d && !Number.isNaN(d.getTime()) ? new Intl.DateTimeFormat(localeOf(lang), { ...opts, timeZone: "UTC" }).format(d) : "";
+  return d && !Number.isNaN(d.getTime()) ? new Intl.DateTimeFormat(fmtLocale(lang), { ...opts, timeZone: "UTC" }).format(d) : "";
 }
 
 /** The trip's time zone name in the page's language ("hora oriental"), falling back to the IANA id. */
@@ -172,15 +196,12 @@ export function zoneName(zone: string, lang: CallLang): string {
 export type WalletWhen = { date?: string; endDate?: string; time?: string; tail?: string[] };
 export type WalletRowRaw = { when?: WalletWhen; refKind?: "ref" | "conf" | "booked"; refCode?: string };
 
-/** The row's second line in the page language, rebuilt from its raw parts; English keeps the server text. */
+/** The row's second line in the page language, rebuilt from its raw parts (English in American formats, 12-hour times). A row without raw parts keeps the server text. */
 export function walletSub(row: { sub: string } & WalletRowRaw, lang: CallLang): string {
-  if (lang === "en" || !row.when) return row.sub;
+  if (!row.when) return row.sub;
   const w = row.when;
-  if (w.endDate) {
-    const o: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" };
-    return formatDay(w.date, lang, o) + " – " + formatDay(w.endDate, lang, o);
-  }
-  return [w.date ? formatDay(w.date, lang, { weekday: "short", day: "numeric", month: "short" }) : "", w.time ?? "", ...(w.tail ?? [])].filter(Boolean).join(" · ");
+  if (w.endDate) return formatTripRange(w.date, w.endDate, lang, { day: "numeric", month: "short" }) || row.sub;
+  return [w.date ? formatDay(w.date, lang, { weekday: "short", day: "numeric", month: "short" }) : "", formatClock(w.time, lang), ...(w.tail ?? [])].filter(Boolean).join(" · ");
 }
 
 export function walletRef(row: { ref: string } & WalletRowRaw, lang: CallLang): string {

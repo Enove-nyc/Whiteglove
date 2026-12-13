@@ -51,13 +51,14 @@ export function fill(text: string, values: Record<string, string | number>): str
   return text.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ""));
 }
 
-/** A day's short weekday and long name in the trip-page language, from its ISO date; English keeps the trip's own label. */
+/** A day's short weekday and long name in the trip-page language, from its ISO date (English: "Sunday, June 13"). */
 export function localDay(day: { date?: string; dow: string; name: string }, lang: CallLang): { dow: string; name: string } {
-  if (lang === "en" || !day.date || !/^\d{4}-\d{2}-\d{2}$/.test(day.date)) return { dow: day.dow, name: day.name };
+  if (!day.date || !/^\d{4}-\d{2}-\d{2}$/.test(day.date)) return { dow: day.dow, name: day.name };
   const d = new Date(day.date + "T12:00:00Z");
   if (Number.isNaN(d.getTime())) return { dow: day.dow, name: day.name };
-  const locale = TRIP_COPY[lang].locale;
-  return { dow: new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }).format(d), name: new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(d) };
+  // English is American: "Sunday, June 13". Spanish and Hebrew keep their locale order.
+  const locale = lang === "en" ? "en-US" : TRIP_COPY[lang].locale;
+  return { dow: new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }).format(d), name: new Intl.DateTimeFormat(locale, { weekday: "long", ...(lang === "en" ? { month: "long", day: "numeric" } : { day: "numeric", month: "long" }), timeZone: "UTC" }).format(d) };
 }
 
 export type ChatCopy = Record<"introFamily" | "introCode" | "offlineMember" | "offlineNone" | "opening" | "tryAgain" | "signInInvite" | "yourName" | "join" | "chattingAs" | "changeName" | "messages" | "you" | "report" | "reportMessage" | "reportTraveler" | "reportSent" | "noMessages" | "placeholder" | "messageLabel" | "send" | "sending" | "camera" | "takePhoto" | "choosePhoto" | "mic" | "stopRecording" | "recording" | "photoReady" | "voiceReady" | "photo" | "voiceNote" | "remove" | "retry"

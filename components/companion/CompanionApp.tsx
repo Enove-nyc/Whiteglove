@@ -41,7 +41,7 @@ import Link from "next/link";
 import PersonalTravelWallet from "@/components/companion/PersonalTravelWallet";
 import TripGroupChat from "@/components/companion/TripGroupChat";
 import { FamilyTripShell, FamilySchedule, FamilyAccount } from "@/components/companion/FamilyTripShell";
-import { TRIP_COPY } from "@/lib/trip-page-copy";
+import { TRIP_COPY, type CallLang } from "@/lib/trip-page-copy";
 import {
   COMPANION_DEMO_TRIP,
   COMPANION_KIND,
@@ -61,7 +61,7 @@ import { chatMediaUrl } from "@/lib/chat-media";
 import TravelDocumentPreview, { preparePdfViewer } from "@/components/companion/TravelDocumentPreview";
 import LocalTime from "@/components/companion/LocalTime";
 import { fill } from "@/lib/trip-page-copy";
-import { WALLET_COPY, formatHeaderRange, formatStamp, walletRef, walletSub } from "@/lib/trip-wallet-copy";
+import { WALLET_COPY, formatArriveNote, formatClock, formatClockAt, formatStamp, formatTripRange, walletRef, walletSub } from "@/lib/trip-wallet-copy";
 import { removeDocumentOffline, readDocumentOffline, saveDocumentOffline, readMessagesOffline, saveMessagesOffline } from "@/lib/offline-trip-store";
 
 /** The blue the app already uses for its own accents — map notes, the
@@ -191,9 +191,8 @@ const FAINT = "#6b625a";
 const ON_GOLD = NAVY;
 
 /** A message time, "8:24 AM" — shown small under each bubble, like a messenger. */
-function msgTime(at: string): string {
-  const d = new Date(at);
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+function msgTime(at: string, lang: CallLang = "en"): string {
+  return formatClockAt(at, lang);
 }
 
 // A currency code the payment carried empty or malformed used to throw a
@@ -1602,7 +1601,7 @@ export default function CompanionApp({
   // The activity detail rows, read off the stop itself rather than invented.
   // A flight's landing time rides with When, since it is a time, not a place.
   const actRows = [
-    act.time ? { label: "When", value: act.arriveNote ? `${act.time} · ${act.arriveNote}` : act.time } : null,
+    act.time ? { label: "When", value: act.arriveNote ? `${formatClock(act.time, callLang ?? "en")} · ${formatArriveNote(act.arriveNote, callLang ?? "en")}` : formatClock(act.time, callLang ?? "en") } : null,
     act.place ? { label: "Where", value: act.place } : null,
     act.walk ? { label: "On foot", value: act.walk } : null,
   ].filter(Boolean) as { label: string; value: string }[];
@@ -1719,7 +1718,7 @@ export default function CompanionApp({
           <h2 style={{ margin: 0, font: `400 29px/1.08 ${serif}`, letterSpacing: "-.02em" }}>{trip.tripTitle}</h2>
         )}
         <div style={{ display: "flex", alignItems: "center", gap: 9, flexWrap: "wrap", fontSize: 13, color: "#57534e" }}>
-          <span>{trip.tripDates}</span>
+          <span dir="auto">{familyNavigation ? formatTripRange(days[0]?.date, days[days.length - 1]?.date, callLang ?? "en") || trip.tripDates : trip.tripDates}</span>
           <span style={{ width: 4, height: 4, borderRadius: 14, background: "#a8a29e" }} />
           <span style={{ background: "#FAF8F3", color: "#1F2E5C", fontWeight: 600, padding: "4px 10px", borderRadius: 14, fontSize: 11.5 }}>
             {trip.tripFinished ? "Trip finished" : selIsToday ? "Today" : `Day ${curDay + 1} of ${trip.days.length}`}
@@ -2583,7 +2582,7 @@ export default function CompanionApp({
         places={shareablePlaces}
       />
     ) : liveChat ? (
-      <LiveChat chat={liveChat} subject={st.chatSubject} onSubjectUsed={() => setSt((s) => ({ ...s, chatSubject: null }))} places={shareablePlaces} onComposerFocus={setComposerUp} />
+      <LiveChat lang={callLang ?? "en"} chat={liveChat} subject={st.chatSubject} onSubjectUsed={() => setSt((s) => ({ ...s, chatSubject: null }))} places={shareablePlaces} onComposerFocus={setComposerUp} />
     ) : travelerNav ? (
       <p style={{ padding: "24px 20px", fontSize: 14, color: MUTED }}>Messaging is unavailable for this trip link.</p>
     ) : (
@@ -2607,7 +2606,7 @@ export default function CompanionApp({
         return url ? <WalletDocLink url={url} fileId={walletScope ? `${walletScope}:${file.id}` : file.id} name={file.name} explicitDownload offlineCapable={!file.sampleUrl} /> : null;
       }}
       extras={<>{coOrganizerEditHref&&<Link href={coOrganizerEditHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">{wc.editShared}</Link>}{detailsHref&&<Link href={detailsHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">{wc.completeDetails}</Link>}{(accountFamilyChat || travelerPreview) && <button type="button" onClick={() => {setPlansChannel(true);go("messages");}} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 font-semibold">{wc.suggestPlans}</button>}{trip.budget?.length ? <TripBudget rows={trip.budget} /> : null}{trip.payment && trip.payment.remainingCents > 0 ? <button type="button" onClick={() => go("pay")} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white font-semibold">{wc.viewBalance}</button> : null}</>} />;
-    const headerDates = formatHeaderRange(days[0]?.date, days[days.length - 1]?.date, tripLang) || (tripLang === "en" ? trip.tripDates : "");
+    const headerDates = formatTripRange(days[0]?.date, days[days.length - 1]?.date, tripLang) || (tripLang === "en" ? trip.tripDates : "");
     const account = <FamilyAccount name={travelerName} profileHref={accountSignedIn && !travelerPreview ? "/app/settings" : undefined} preview={travelerPreview} signedIn={travelerInvite || accountSignedIn}
       onWallet={() => go("wallet")} onUpdates={() => go("alerts")} calendarHref={calendarHref} packingScope={accountFamilyChat ? personalWalletKey : undefined} packingCode={groupCode} personalCode={travelerInvite && liveChat?.side === "client" ? groupCode : undefined} />;
     const familyBody = st.screen === "home" || st.screen === "day" ? schedule : st.screen === "profile" ? account : body;
@@ -3183,7 +3182,7 @@ function PollGlyph({ size = 16 }: { size?: number }) {
 /** "Today" / "Yesterday" / a short date — the divider between a run of
  *  messages sent on different days, the way any messaging app breaks up
  *  scrollback. */
-function dayLabel(iso: string): string {
+function dayLabel(iso: string, lang: CallLang = "en"): string {
   const d = new Date(iso);
   // A message with an unparseable timestamp would otherwise render an "Invalid
   // Date" divider; drop the divider instead, the same way msgTime guards.
@@ -3193,7 +3192,7 @@ function dayLabel(iso: string): string {
   const diffDays = Math.round((startOfDay(now) - startOfDay(d)) / 86400000);
   if (diffDays === 0) return "Today";
   if (diffDays === 1) return "Yesterday";
-  return d.toLocaleDateString(undefined, {
+  return d.toLocaleDateString(lang === "en" ? "en-US" : TRIP_COPY[lang].locale, {
     weekday: diffDays < 7 ? "long" : undefined,
     month: "short",
     day: "numeric",
@@ -3500,7 +3499,9 @@ function LiveChat({
   initialDraft,
   onInitialDraftUsed,
   onComposerFocus,
+  lang = "en",
 }: {
+  lang?: CallLang;
   chat: CompanionChat;
   /** A day or activity tapped through "Ask about this" — folded into the
    *  next message as a small reference, once, rather than opening a
@@ -4694,7 +4695,7 @@ function LiveChat({
             <Fragment key={m.at || i}>
               {showDivider && (
                 <div style={{ alignSelf: "center", margin: "6px 0 2px", font: "600 11px/1 Inter,sans-serif", color: FAINT, background: "rgba(21,32,74,.05)", padding: "5px 13px", borderRadius: 999 }}>
-                  {dayLabel(m.at)}
+                  {dayLabel(m.at, lang)}
                 </div>
               )}
               <div
@@ -4793,7 +4794,7 @@ function LiveChat({
                   read), not repeated down the thread. */}
               {!m.deletedAt && (
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "1px 5px 0", fontSize: 10.5, color: FAINT }}>
-                  {msgTime(m.at)}
+                  {msgTime(m.at, lang)}
                   {mine && m.at === lastMineAt && (
                     <span style={{ display: "inline-flex", color: seenRead ? GOLD : FAINT }}>
                       <Icon name={seenRead ? "check-check" : "check"} className="h-3 w-3" />
