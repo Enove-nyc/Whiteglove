@@ -61,7 +61,7 @@ import { chatMediaUrl } from "@/lib/chat-media";
 import TravelDocumentPreview, { preparePdfViewer } from "@/components/companion/TravelDocumentPreview";
 import LocalTime from "@/components/companion/LocalTime";
 import { fill } from "@/lib/trip-page-copy";
-import { WALLET_COPY, formatStamp, walletRef, walletSub } from "@/lib/trip-wallet-copy";
+import { WALLET_COPY, formatHeaderRange, formatStamp, walletRef, walletSub } from "@/lib/trip-wallet-copy";
 import { removeDocumentOffline, readDocumentOffline, saveDocumentOffline, readMessagesOffline, saveMessagesOffline } from "@/lib/offline-trip-store";
 
 /** The blue the app already uses for its own accents — map notes, the
@@ -2607,11 +2607,12 @@ export default function CompanionApp({
         return url ? <WalletDocLink url={url} fileId={walletScope ? `${walletScope}:${file.id}` : file.id} name={file.name} explicitDownload offlineCapable={!file.sampleUrl} /> : null;
       }}
       extras={<>{coOrganizerEditHref&&<Link href={coOrganizerEditHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">{wc.editShared}</Link>}{detailsHref&&<Link href={detailsHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">{wc.completeDetails}</Link>}{(accountFamilyChat || travelerPreview) && <button type="button" onClick={() => {setPlansChannel(true);go("messages");}} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 font-semibold">{wc.suggestPlans}</button>}{trip.budget?.length ? <TripBudget rows={trip.budget} /> : null}{trip.payment && trip.payment.remainingCents > 0 ? <button type="button" onClick={() => go("pay")} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white font-semibold">{wc.viewBalance}</button> : null}</>} />;
-    const account = <FamilyAccount name={travelerName} preview={travelerPreview} signedIn={travelerInvite || accountSignedIn}
+    const headerDates = formatHeaderRange(days[0]?.date, days[days.length - 1]?.date, tripLang) || (tripLang === "en" ? trip.tripDates : "");
+    const account = <FamilyAccount name={travelerName} profileHref={accountSignedIn && !travelerPreview ? "/app/settings" : undefined} preview={travelerPreview} signedIn={travelerInvite || accountSignedIn}
       onWallet={() => go("wallet")} onUpdates={() => go("alerts")} calendarHref={calendarHref} packingScope={accountFamilyChat ? personalWalletKey : undefined} packingCode={groupCode} personalCode={travelerInvite && liveChat?.side === "client" ? groupCode : undefined} />;
     const familyBody = st.screen === "home" || st.screen === "day" ? schedule : st.screen === "profile" ? account : body;
-    return <><style>{COMPANION_CSS}</style><FamilyTripShell screen={st.screen} title={titles[st.screen]} tripTitle={trip.tripTitle}
-      callCode={(accountFamilyChat || travelerInvite) && groupCode ? groupCode : undefined} callLang={callLang} personName={travelerName}
+    return <><style>{COMPANION_CSS}</style><FamilyTripShell screen={st.screen} tripTitle={trip.tripTitle} dates={headerDates}
+      callCode={(accountFamilyChat || travelerInvite) && groupCode ? groupCode : undefined} callLang={callLang}
       preview={travelerPreview} offline={offline} unread={unread} updates={unreadAlerts.length > 0} go={go} back={back}
       scrollRef={screenScroll} hideTabs={composerUp && st.screen === "messages"} notice={topNotice}> {familyBody}</FamilyTripShell></>;
   }
