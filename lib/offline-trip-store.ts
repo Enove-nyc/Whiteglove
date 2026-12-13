@@ -15,6 +15,8 @@
  * it must never be able to break the online path by failing.
  */
 
+import { fromStored, toStoredBytes } from "@/lib/idb-blob";
+
 const DB_NAME = "wg-offline";
 const DB_VERSION = 2;
 const TRIP_STORE = "trips";
@@ -175,23 +177,83 @@ export async function forgetAllOffline(): Promise<void> {
 // --- Wallet documents (boarding passes, confirmations) ---------------------
 
 /**
+ * Where a document goes when IndexedDB will not take it at all: the documents
+ * cache the service worker already owns (wg-offline-docs-v1), under a private
+ * path no page or worker ever requests. Signing out deletes that whole cache
+ * (lib/offline-forget.ts), so this fallback leaves nothing behind that the
+ * database copy would not. Name kept in step with OFFLINE_DOCS in public/sw.js.
+ */
+const DOC_CACHE = "wg-offline-docs-v1";
+const docCacheKey = (fileId: string) => `/__wg-offline-doc/${encodeURIComponent(fileId)}`;
+
+/** The fallback cache; only created when something is written to it. */
+async function docCache(create = false): Promise<Cache | null> {
+  try {
+    if (typeof caches === "undefined") return null;
+    if (!create && !(await caches.has(DOC_CACHE))) return null;
+    return await caches.open(DOC_CACHE);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Keep a wallet document's bytes on the device, keyed by its file id, so it
  * opens at the gate with no signal — no download step, it is simply already in
  * the wallet. Saved automatically in the background when the trip loads online.
+ *
+ * Stored as bytes plus type rather than as a Blob (lib/idb-blob.ts explains
+ * why: WebKit refuses Blobs in some storage modes, BUG-026). If IndexedDB will
+ * not take even that, the Cache API holds it instead. Resolves true only when
+ * the document can actually be read back.
  */
-export async function saveDocumentOffline(fileId: string, blob: Blob): Promise<void> {
-  if (!fileId) return;
-  await idbSet(DOC_STORE, fileId, blob);
+export async function saveDocumentOffline(fileId: string, blob: Blob): Promise<boolean> {
+  if (!fileId) return false;
+  let stored;
+  try {
+    stored = await toStoredBytes(blob);
+  } catch {
+    return false;
+  }
+  if (await idbSet(DOC_STORE, fileId, stored)) return true;
+  const cache = await docCache(true);
+  if (!cache) return false;
+  try {
+    await cache.put(
+      docCacheKey(fileId),
+      new Response(stored.bytes, { headers: { "content-type": stored.type, "cache-control": "private, no-store" } }),
+    );
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** The saved bytes for a document, or null if not on this device yet. */
 export async function readDocumentOffline(fileId: string): Promise<Blob | null> {
   if (!fileId) return null;
-  return idbGet<Blob>(DOC_STORE, fileId);
+  const saved = fromStored(await idbGet<unknown>(DOC_STORE, fileId));
+  if (saved) return saved;
+  const cache = await docCache();
+  if (!cache) return null;
+  try {
+    const response = await cache.match(docCacheKey(fileId));
+    if (!response) return null;
+    const type = response.headers.get("content-type") || "application/octet-stream";
+    return new Blob([await response.arrayBuffer()], { type });
+  } catch {
+    return null;
+  }
 }
 
 export async function removeDocumentOffline(fileId: string): Promise<void> {
   await idbDelete(DOC_STORE, fileId);
+  const cache = await docCache();
+  try {
+    await cache?.delete(docCacheKey(fileId));
+  } catch {
+    /* fail soft */
+  }
 }
 
 // --- Chat messages ---------------------------------------------------------

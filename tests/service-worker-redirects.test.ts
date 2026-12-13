@@ -34,6 +34,6 @@ describe("a navigation that redirects is handed back to the browser", () => {
   });
 
   it("the offline fallback is untouched: a page miss with no network still lands on /offline", () => {
-    assert.match(SW, /isNav \? caches\.match\("\/offline"\) : undefined/);
+    assert.match(SW, /return isNav \? offlinePage\(\) : Response\.error\(\);/);
   });
 });
