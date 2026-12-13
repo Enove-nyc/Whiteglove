@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons/Icon";
 import { CALL_COPY as COPY, fill, type CallLang as Lang } from "@/lib/trip-page-copy";
 
-type Note = "offline" | "notYet" | "busy" | "checkFailed" | "signin" | "failed" | "microphone";
+type Note = "offline" | "notYet" | "busy" | "checkFailed" | "signin" | "failed" | "microphone" | "ended";
 type Call = { id: string; state: "ringing" | "active" | "ended" | "declined"; incoming: boolean; expiresAt: string };
 type Connection = { url: string; token: string; expiresAt: string };
 type Phase = "checking" | "ready" | "incoming" | "connecting" | "inCall" | "off";
@@ -53,6 +53,7 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
   const room = useRef<LiveRoom | null>(null);
   const audio = useRef<HTMLDivElement>(null);
   const callId = useRef<string | null>(null);
+  const peak = useRef(0);
 
   async function request(action: "status" | "start" | "join" | "decline" | "end", id?: string): Promise<{ status: number | null; body: { call?: Call | null; connection?: Connection } }> {
     if (typeof navigator !== "undefined" && navigator.onLine === false) return { status: null, body: {} };
@@ -92,11 +93,16 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
   async function connect(join: Connection) {
     const lk = await import("livekit-client");
     const r = new lk.Room({ adaptiveStream: false, dynacast: false });
-    const count = () => setOthers(r.remoteParticipants.size);
+    peak.current = 0;
+    const count = () => { peak.current = Math.max(peak.current, r.remoteParticipants.size); setOthers(r.remoteParticipants.size); };
     r.on(lk.RoomEvent.TrackSubscribed, (track) => { if (track.kind === lk.Track.Kind.Audio) { const el = track.attach(); el.dataset.wgCallAudio = "1"; audio.current?.appendChild(el); } });
     r.on(lk.RoomEvent.TrackUnsubscribed, (track) => { track.detach().forEach(el => el.remove()); });
     r.on(lk.RoomEvent.ParticipantConnected, count);
-    r.on(lk.RoomEvent.ParticipantDisconnected, count);
+    // A two-person call ends for the person left when the other hangs up (like WhatsApp). Calls that ever had 3 or more stay open.
+    r.on(lk.RoomEvent.ParticipantDisconnected, () => {
+      count();
+      if (r.remoteParticipants.size === 0 && peak.current === 1 && room.current === (r as unknown as LiveRoom)) void hangUp("ended");
+    });
     r.on(lk.RoomEvent.Disconnected, () => { if (room.current === (r as unknown as LiveRoom)) { room.current = null; callId.current = null; setPhase("ready"); setCall(null); setOthers(0); } });
     await r.connect(join.url, join.token);
     room.current = r as unknown as LiveRoom;
@@ -128,10 +134,10 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
     catch (e) { setNote(isMicrophoneError(e) ? "microphone" : "failed"); setPhase("ready"); void request("end", id); callId.current = null; }
   }
 
-  async function hangUp() {
+  async function hangUp(reason?: "ended") {
     const r = room.current; room.current = null;
     const id = callId.current; callId.current = null;
-    setPhase("ready"); setCall(null); setOthers(0); setOutputs([]);
+    setPhase("ready"); setCall(null); setOthers(0); setOutputs([]); setNote(reason ?? null);
     if (r) await r.disconnect().catch(() => undefined);
     audio.current?.replaceChildren();
     if (id) await request("end", id);
