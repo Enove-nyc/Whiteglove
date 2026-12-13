@@ -41,6 +41,7 @@ import Link from "next/link";
 import PersonalTravelWallet from "@/components/companion/PersonalTravelWallet";
 import TripGroupChat from "@/components/companion/TripGroupChat";
 import { FamilyTripShell, FamilySchedule, FamilyAccount } from "@/components/companion/FamilyTripShell";
+import { TRIP_COPY } from "@/lib/trip-page-copy";
 import {
   COMPANION_DEMO_TRIP,
   COMPANION_KIND,
@@ -58,6 +59,9 @@ import { useDeviceClock } from "@/components/TripProgressStrip";
 import { followAlong, type FollowStop } from "@/lib/trip-progress";
 import { chatMediaUrl } from "@/lib/chat-media";
 import TravelDocumentPreview, { preparePdfViewer } from "@/components/companion/TravelDocumentPreview";
+import LocalTime from "@/components/companion/LocalTime";
+import { fill } from "@/lib/trip-page-copy";
+import { WALLET_COPY, formatStamp, walletRef, walletSub } from "@/lib/trip-wallet-copy";
 import { removeDocumentOffline, readDocumentOffline, saveDocumentOffline, readMessagesOffline, saveMessagesOffline } from "@/lib/offline-trip-store";
 
 /** The blue the app already uses for its own accents — map notes, the
@@ -961,6 +965,7 @@ function MediaViewer({
 }
 
 export default function CompanionApp({
+  callLang,
   travelerGroupCode,
   travelerInvite = false,
   familyChatAccess,
@@ -990,6 +995,7 @@ export default function CompanionApp({
 }: {
   /** A traveler-owned group, with no advisor role. */
   travelerGroupCode?: string;
+  callLang?: "en" | "he" | "es";
   travelerInvite?: boolean;
   familyChatAccess?: "account" | "invite-required";
   familyMemberId?: string;
@@ -1640,7 +1646,7 @@ export default function CompanionApp({
         url={url}
         fileId={walletScope ? `${walletScope}:${document.id}` : document.id}
         name={document.name}
-        label={event?.kind === "flight" ? "Open boarding pass" : "Open ticket"}
+        label={event?.kind === "flight" ? TRIP_COPY[callLang ?? "en"].openBoardingPass : TRIP_COPY[callLang ?? "en"].openTicket}
         explicitDownload={familyNavigation}
         offlineCapable={!document.sampleUrl}
       />}
@@ -2091,20 +2097,22 @@ export default function CompanionApp({
     </section>
   );
 
+  const tripLang = callLang ?? "en";
+  const wc = WALLET_COPY[tripLang];
   const alertsScreen = (
     <div style={{ padding: "16px 16px 28px", display: "flex", flexDirection: "column", gap: 14, animation: familyNavigation ? "none" : "wgIn .28s ease both" }}>
-      {travelerPreview && <section className="rounded-2xl border border-slate-200 bg-white p-6 text-center"><span className="mx-auto grid size-12 place-items-center rounded-full bg-[#e9edf7]"><Icon name="check" className="size-6" /></span><h2 className="mt-3 text-lg font-bold">You’re all caught up</h2><p className="mt-1 text-sm text-slate-600">On a real trip, changes and reminders appear here. This sample does not send notifications.</p></section>}
+      {travelerPreview && <section className="rounded-2xl border border-slate-200 bg-white p-6 text-center"><span className="mx-auto grid size-12 place-items-center rounded-full bg-[#e9edf7]"><Icon name="check" className="size-6" /></span><h2 className="mt-3 text-lg font-bold">{wc.caughtUp}</h2><p className="mt-1 text-sm text-slate-600">{wc.caughtUpSample}</p></section>}
       {/* Only where a client is looking at their own trip through a real
           share link — the subscription is keyed by that token (see
           savePushSubscription in lib/account-store.ts), and neither the
           advisor's own view nor the scripted demo has one. */}
       {isClientViewer && liveChat?.shareId && (!travelerInvite || liveChat.side === "client") && <NotifyControl shareId={liveChat.shareId} privateInvite={travelerInvite} pushPublicKey={pushPublicKey} />}
       {familyNavigation && !travelerPreview && <>
-        {!liveChat?.shareId && <p className="text-sm leading-6 text-stone-600">Open Updates to see changes when connected. Push notifications are available on supported individual invitations.</p>}
-        <button type="button" disabled={offline} className="min-h-11 self-start text-sm font-semibold underline disabled:opacity-50" onClick={() => router.refresh()}>Refresh itinerary</button>
-        {syncedAt && <p className="text-sm">Last synced <time dateTime={syncedAt}>{syncedAt.replace("T", " ").slice(0, 16)} UTC</time></p>}
-        {unread && <button type="button" className="min-h-11 self-start text-sm font-semibold underline" onClick={() => go("messages")}>Read your new message</button>}
-        {liveAlerts.length === 0 && !unread && <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center"><span className="mx-auto grid size-12 place-items-center rounded-full bg-[#e9edf7]"><Icon name="check" className="size-6" /></span><h2 className="mt-3 text-lg font-bold">You’re all caught up</h2><p className="mt-1 text-sm text-slate-600">Changes to your trip and new messages will appear here.</p></div>}
+        {!liveChat?.shareId && <p dir="auto" className="text-sm leading-6 text-stone-600">{wc.openUpdates}</p>}
+        <button type="button" disabled={offline} className="min-h-11 self-start text-sm font-semibold underline disabled:opacity-50" onClick={() => router.refresh()}>{wc.refreshItinerary}</button>
+        {syncedAt && <p dir="auto" className="text-sm"><LocalTime iso={syncedAt} lang={tripLang} template={wc.lastSynced} /></p>}
+        {unread && <button type="button" className="min-h-11 self-start text-sm font-semibold underline" onClick={() => go("messages")}>{wc.readNew}</button>}
+        {liveAlerts.length === 0 && !unread && <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center"><span className="mx-auto grid size-12 place-items-center rounded-full bg-[#e9edf7]"><Icon name="check" className="size-6" /></span><h2 className="mt-3 text-lg font-bold">{wc.caughtUp}</h2><p className="mt-1 text-sm text-slate-600">{wc.caughtUpBody}</p></div>}
       </>}
       {/* The advisor's own side of the trip: a way to send the traveler a line
           by hand. Shown only where the account actually serves clients
@@ -2127,13 +2135,13 @@ export default function CompanionApp({
         return (
           <div key={a.id} style={{ padding: "18px 18px", borderRadius: 20, background: unread ? "#FAF8F3" : "#ffffff", border: `1px solid ${unread ? "rgba(198, 161, 91,.28)" : "rgba(21,32,74,.08)"}`, display: "flex", flexDirection: "column", gap: 8 }}>
             <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={kicker(unread ? "#6B4A1C" : MUTED)}>{new Date(a.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
-              {unread && <span aria-label="New" style={{ width: 7, height: 7, borderRadius: 14, background: GOLD }} />}
+              <span style={kicker(unread ? "#6B4A1C" : MUTED)}>{formatStamp(a.createdAt, tripLang)}</span>
+              {unread && <span aria-label={wc.newLabel} style={{ width: 7, height: 7, borderRadius: 14, background: GOLD }} />}
             </span>
             <div style={{ font: `400 20px/1.15 ${serif}`, color: unread ? "#6B4A1C" : INK }}>{a.title}</div>
             <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: unread ? "#6B4A1C" : "#57534e", textWrap: "pretty" }}>{a.note}</p>
             {destinations.map(({ day, index, title }) => (
-              <button key={`${day}-${index}`} type="button" onClick={() => openActivity(day, index)} className="min-h-11 self-start text-left text-sm font-semibold underline">View {title}</button>
+              <button key={`${day}-${index}`} type="button" onClick={() => openActivity(day, index)} className="min-h-11 self-start text-start text-sm font-semibold underline">{fill(wc.viewTitle, { title })}</button>
             ))}
             {familyNavigation && destinations.length === 0 && <button type="button" onClick={() => go("home")} className="min-h-11 self-start text-sm font-semibold underline">Open itinerary</button>}
           </div>
@@ -2297,8 +2305,8 @@ export default function CompanionApp({
 
   const walletScreen = (
     <div style={{ padding: "16px 16px 28px", display: "flex", flexDirection: "column", gap: 16, animation: familyNavigation ? "none" : "wgIn .28s ease both" }}>
-      {familyNavigation && <section className="rounded-2xl bg-[#15204A] p-4 text-white"><div className="flex items-center gap-3"><Icon name="wallet" className="size-7 shrink-0 text-[#e8c985]" /><div><h2 className="text-lg font-bold">Travel documents</h2><p className="mt-1 text-sm text-white/85">Boarding passes, tickets and confirmations</p></div></div></section>}
-      {familyNavigation && !travelerPreview && <section className="rounded-xl border border-slate-200 bg-white p-4"><h3 className="font-bold">Offline readiness</h3><p className="mt-1 text-sm text-slate-600">{syncedAt ? "Itinerary last synced " + syncedAt.replace("T", " ").slice(0,16) + " UTC" : "No itinerary sync time available"}</p><p className="mt-2 text-sm font-semibold">{offlineDocs.kept} of {offlineDocs.total} trip documents saved on this device</p><p className="mt-1 text-sm leading-6 text-stone-600">Save tickets before going offline. Your personal wallet files are listed separately. Private files are visible only to you.</p></section>}
+      {familyNavigation && <section className="rounded-2xl bg-[#15204A] p-4 text-white"><div className="flex items-center gap-3"><Icon name="wallet" className="size-7 shrink-0 text-[#e8c985]" /><div><h2 className="text-lg font-bold">{wc.title}</h2><p className="mt-1 text-sm text-white/85">{wc.subtitle}</p></div></div></section>}
+      {familyNavigation && !travelerPreview && <section className="rounded-xl border border-slate-200 bg-white p-4"><h3 className="font-bold">{wc.readiness}</h3><p dir="auto" className="mt-1 text-sm text-slate-600">{syncedAt ? <LocalTime iso={syncedAt} lang={tripLang} template={wc.syncedAt} /> : wc.noSync}</p><p dir="auto" className="mt-2 text-sm font-semibold">{fill(wc.docsKept, { kept: offlineDocs.kept, total: offlineDocs.total })}</p><p dir="auto" className="mt-1 text-sm leading-6 text-stone-600">{wc.saveTickets}</p></section>}
       {personalWalletKey ? <PersonalTravelWallet key={personalWalletKey} tripKey={personalWalletKey} share={identityShare} /> : null}
       {!familyNavigation && offlineDocs.total > 0 && (() => {
         // Only promise "works with no signal" when every document is actually
@@ -2333,18 +2341,18 @@ export default function CompanionApp({
         </button>
       )}
       {walletGroups.length === 0 && (
-        <p style={{ margin: "4px 4px 0", fontSize: 13.5, lineHeight: 1.5, color: "#57534e", textWrap: "pretty" }}>{familyNavigation ? "Your boarding passes, tickets, and confirmations will appear here when they’re added." : "Flights, stays, and reservations appear here as they are added to the trip."}</p>
+        <p style={{ margin: "4px 4px 0", fontSize: 13.5, lineHeight: 1.5, color: "#57534e", textWrap: "pretty" }}>{familyNavigation ? wc.emptyTrip : wc.emptyShared}</p>
       )}
       {walletGroups.map((g, gi) => (
         <div key={gi} style={{ display: "flex", flexDirection: "column", gap: 9 }}>
-          <div style={{ ...kicker(NAVY), paddingLeft: 4 }}>{g.name}</div>
+          <div dir="auto" style={{ ...kicker(NAVY), paddingInlineStart: 4 }}>{wc.groups[g.name] ?? g.name}</div>
           {g.rows.map((r, i) => (
             <div key={i} style={{ padding: "16px 18px", borderRadius: 16, background: "#ffffff", border: "1px solid rgba(21,32,74,.08)", display: "flex", flexDirection: "column", gap: 5 }}>
               <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
-                <span style={{ fontSize: 15.5, fontWeight: 600, lineHeight: 1.25 }}>{r.title}</span>
-                <span style={{ flex: "none", font: "400 11.5px/1 ui-monospace,Menlo,monospace", color: MUTED }}>{r.ref}</span>
+                <span dir="auto" style={{ fontSize: 15.5, fontWeight: 600, lineHeight: 1.25 }}><bdi>{r.title === "Where you are staying" ? wc.whereStaying : r.title}</bdi></span>
+                <span style={{ flex: "none", font: "400 11.5px/1 ui-monospace,Menlo,monospace", color: MUTED }}><bdi>{walletRef(r, tripLang)}</bdi></span>
               </div>
-              {r.sub && <span style={{ fontSize: 12.5, lineHeight: 1.5, color: "#57534e", textWrap: "pretty" }}>{r.sub}</span>}
+              {r.sub && <span dir="auto" style={{ fontSize: 12.5, lineHeight: 1.5, color: "#57534e", textWrap: "pretty" }}>{walletSub(r, tripLang)}</span>}
               {(r.phone || r.address) && (
                 /* CALL AND DIRECTIONS ARE THE TWO THINGS SOMEBODY TAPS WHILE
                    STANDING IN A STREET, and they were 12.5px of underlined
@@ -2358,7 +2366,7 @@ export default function CompanionApp({
                       href={`tel:${r.phone.replace(/[^\d+]/g, "")}`}
                       style={{ ...TAP_INLINE, fontSize: 12.5, fontWeight: 600, color: "#1F2E5C", textDecoration: "underline" }}
                     >
-                      Call
+                      {wc.call}
                     </a>
                   )}
                   {r.address && (
@@ -2368,7 +2376,7 @@ export default function CompanionApp({
                       rel="noopener noreferrer"
                       style={{ ...TAP_INLINE, fontSize: 12.5, fontWeight: 600, color: "#1F2E5C", textDecoration: "underline" }}
                     >
-                      Directions
+                      {wc.directions}
                     </a>
                   )}
                 </div>
@@ -2598,11 +2606,12 @@ export default function CompanionApp({
         const url = file.sampleUrl || (isClientViewer ? share && `/api/trip-file/${encodeURIComponent(share)}?id=${encodeURIComponent(file.id)}` : `/api/account/attachments?id=${encodeURIComponent(file.id)}`);
         return url ? <WalletDocLink url={url} fileId={walletScope ? `${walletScope}:${file.id}` : file.id} name={file.name} explicitDownload offlineCapable={!file.sampleUrl} /> : null;
       }}
-      extras={<>{coOrganizerEditHref&&<Link href={coOrganizerEditHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">Edit shared plans</Link>}{detailsHref&&<Link href={detailsHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">Complete traveler details</Link>}{(accountFamilyChat || travelerPreview) && <button type="button" onClick={() => {setPlansChannel(true);go("messages");}} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 font-semibold">Suggest an activity in Trip plans</button>}{trip.budget?.length ? <TripBudget rows={trip.budget} /> : null}{trip.payment && trip.payment.remainingCents > 0 ? <button type="button" onClick={() => go("pay")} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white font-semibold">View trip balance</button> : null}</>} />;
+      extras={<>{coOrganizerEditHref&&<Link href={coOrganizerEditHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">{wc.editShared}</Link>}{detailsHref&&<Link href={detailsHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">{wc.completeDetails}</Link>}{(accountFamilyChat || travelerPreview) && <button type="button" onClick={() => {setPlansChannel(true);go("messages");}} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 font-semibold">{wc.suggestPlans}</button>}{trip.budget?.length ? <TripBudget rows={trip.budget} /> : null}{trip.payment && trip.payment.remainingCents > 0 ? <button type="button" onClick={() => go("pay")} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white font-semibold">{wc.viewBalance}</button> : null}</>} />;
     const account = <FamilyAccount name={travelerName} preview={travelerPreview} signedIn={travelerInvite || accountSignedIn}
       onWallet={() => go("wallet")} onUpdates={() => go("alerts")} calendarHref={calendarHref} packingScope={accountFamilyChat ? personalWalletKey : undefined} personalCode={travelerInvite && liveChat?.side === "client" ? groupCode : undefined} />;
     const familyBody = st.screen === "home" || st.screen === "day" ? schedule : st.screen === "profile" ? account : body;
     return <><style>{COMPANION_CSS}</style><FamilyTripShell screen={st.screen} title={titles[st.screen]} tripTitle={trip.tripTitle}
+      callCode={(accountFamilyChat || travelerInvite) && groupCode ? groupCode : undefined} callLang={callLang} personName={travelerName}
       preview={travelerPreview} offline={offline} unread={unread} updates={unreadAlerts.length > 0} go={go} back={back}
       scrollRef={screenScroll} hideTabs={composerUp && st.screen === "messages"} notice={topNotice}> {familyBody}</FamilyTripShell></>;
   }
@@ -2701,7 +2710,7 @@ export default function CompanionApp({
       {offline && (
         <div style={{ flexShrink: 0, padding: "7px 18px", background: "#FAF8F3", borderBottom: "1px solid rgba(21,32,74,.08)", display: "flex", alignItems: "center", gap: 7, font: "600 11.5px/1.3 Inter,sans-serif", color: "#6B4A1C" }}>
           <span aria-hidden="true">✈️</span>
-          <span>No connection — showing what was last loaded{syncedAt ? ` · ${syncedAt.replace("T", " ").slice(0, 16)} UTC` : ""}</span>
+          <span dir="auto">No connection — showing what was last loaded{syncedAt ? <> · <LocalTime iso={syncedAt} lang={tripLang} /></> : ""}</span>
         </div>
       )}
       {/* content */}
@@ -2767,7 +2776,7 @@ export default function CompanionApp({
         </div>
         {offline && (
           <div style={{ flexShrink: 0, padding: "7px 30px", background: "#FAF8F3", borderBottom: "1px solid rgba(21,32,74,.08)", display: "flex", alignItems: "center", gap: 7, font: "600 11.5px/1.3 Inter,sans-serif", color: "#6B4A1C" }}>
-            <span aria-hidden="true">✈️</span><span>Offline — showing your saved trip.{syncedAt ? ` Last loaded ${syncedAt.replace("T", " ").slice(0, 16)} UTC.` : ""}</span>
+            <span aria-hidden="true">✈️</span><span dir="auto">Offline — showing your saved trip.{syncedAt ? <> Last loaded <LocalTime iso={syncedAt} lang={tripLang} />.</> : ""}</span>
           </div>
         )}
         <div ref={screenScroll} className="wg-scroll" style={{ flex: 1, overflowY: "auto", overflowX: "hidden", display: "flex", flexDirection: "column" }}>
@@ -4632,7 +4641,7 @@ function LiveChat({
             );
           } else {
             content = (
-              <div style={{ ...bubble, padding: "13px 15px", fontSize: 14, lineHeight: 1.5, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+              <div dir="auto" style={{ ...bubble, padding: "13px 15px", fontSize: 14, lineHeight: 1.5, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
                 {m.text}
                 {m.editedAt && <span style={{ marginLeft: 6, fontSize: 11, opacity: 0.7, fontStyle: "italic" }}>(edited)</span>}
               </div>
@@ -4989,6 +4998,7 @@ function LiveChat({
                 ref={draftRef}
                 rows={1}
                 value={draft}
+                dir="auto"
                 onChange={(e) => { setDraft(e.target.value); noteTyping(); }}
                 onFocus={() => { setComposerFocused(true); requestAnimationFrame(() => pinToBottomIfNear()); }}
                 onBlur={() => setComposerFocused(false)}
