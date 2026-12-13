@@ -324,11 +324,26 @@ export async function middleware(request: NextRequest) {
   // Both products are active; only their actual public hosts select discovery.
   if (isRetiredKosherSubdomain(request.headers)) return new NextResponse("Not found", {status:404});
   const kosherHost = BRAND_HOSTS.kosher.includes((request.headers.get("host") ?? "").toLowerCase().split(":")[0]);
-  if (kosherHost && (pathname === "/android-beta" || isItineraryTemplateCatalogue(pathname))) {
+  // The Android beta page is gone. An old link goes to the home page of the
+  // itineraries site, where the app section says what the status is.
+  if (pathname === "/android-beta") {
+    return NextResponse.redirect(new URL("/", kosherHost ? BRAND_ORIGIN.itineraries : request.url), 308);
+  }
+  if (kosherHost && isItineraryTemplateCatalogue(pathname)) {
     return NextResponse.redirect(new URL(pathname + request.nextUrl.search, BRAND_ORIGIN.itineraries), 308);
   }
   if (kosherHost && request.headers.get("host")?.split(":")[0] === "whiteglovekoshertravel.com") {
     return NextResponse.redirect(new URL(pathname + request.nextUrl.search, "https://www.whiteglovekoshertravel.com"), 308);
+  }
+
+  // THE ADMIN LIVES ONLY ON ITS OWN HOSTNAME (owner, 8 December 2026). On the
+  // public hosts, www and the bare domain alike, /admin and everything under it
+  // answer the ordinary 404: no redirect to the admin host, no sign-in page, no
+  // hint that an admin exists here. This runs before the bare-domain redirect so
+  // the apex answers 404 itself instead of bouncing to www first. Only the exact
+  // segment counts: /admin.webmanifest is a different file.
+  if ((pathname === "/admin" || pathname.startsWith("/admin/")) && !isAdminHost(request)) {
+    return goneResponse();
   }
 
   // The bare domain is one address for the site, www is the other: send it to
@@ -400,6 +415,8 @@ export async function middleware(request: NextRequest) {
     }
     const route = kosherSiteRoute(pathname, fromPath);
     if (route) {
+      // The Kosher Travel archive is part of the admin, so it too answers only on the admin host.
+      if (!onAdminHost) return goneResponse();
       if (!(await isOwner(request))) {
         const login = new URL(onAdminHost ? "/login" : "/admin/login", request.url);
         login.searchParams.set("next", pathname);

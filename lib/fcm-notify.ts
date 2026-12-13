@@ -18,7 +18,7 @@ import { createHash } from "node:crypto";
 import { fcmAccessToken, fcmConfigured, sendFcmMessage, type FcmData, type FcmSendOutcome } from "@/lib/fcm";
 import { rcmd, rpipe } from "@/lib/traveler-identity";
 
-export const PUSH_TYPES = ["chat", "update", "flight", "checkin", "changes", "hotel", "daily"] as const;
+export const PUSH_TYPES = ["chat", "update", "flight", "checkin", "changes", "hotel", "daily", "call"] as const;
 export type PushType = (typeof PUSH_TYPES)[number];
 
 export type PushSettings = {
@@ -262,4 +262,18 @@ export async function notifyTripUpdatePush(input: {
     type: "update", trip: t.reg.share || input.shareId, route, title: clip(input.title, 120), text: clip(input.summary, 300),
     rowId: route === "booking" ? input.rowId ?? "" : "",
   }), (t) => `update-${t.reg.share || input.shareId}`, fetcher);
+}
+
+const CALL_WORDS: Record<PushLocale, string> = { en: "Trip voice call", he: "שיחה קולית מהטיול", es: "Llamada de voz del viaje" };
+
+/** App 2.0.4: someone on the trip started a voice call. Rings everyone else who allows "call" pushes (quiet hours respected). */
+export async function notifyTripCallPush(input: {
+  group: string; callerId: string; callerName: string; shareId: string; callId: string; expiresAt: string;
+}, fetcher: typeof fetch = fetch): Promise<{ sent: number; dropped: number; failed: number }> {
+  if (!fcmConfigured()) return { sent: 0, dropped: 0, failed: 0 };
+  const targets = await pushTargets(input.group, "call", { exceptMemberId: input.callerId });
+  return deliver(targets, (t) => ({
+    type: "call", trip: t.reg.share || input.shareId, route: "chat", title: clip(input.callerName || "Trip call", 120),
+    text: CALL_WORDS[localeOf(t.reg)], rowId: "", callId: input.callId, expiresAt: input.expiresAt,
+  }), (t) => "call-" + (t.reg.share || input.shareId), fetcher);
 }

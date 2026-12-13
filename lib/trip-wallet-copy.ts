@@ -1,0 +1,175 @@
+/**
+ * Wallet, packing checklist, updates and date copy for the trip page in EN/ES/HE.
+ * Kept in lib/ as data (the Hebrew lives here, not in components). App 2.0.5 strings are used where the app has them:
+ * wallet.group.flights, updates.caughtUp, offline.lastSync, pp.remove, tab names. The personal wallet, packing list and
+ * trip-plans shortcut exist only on the web, so those are written to match the app's wording and tone.
+ */
+import { TRIP_COPY, type CallLang } from "@/lib/trip-page-copy";
+
+export type WalletCopy = {
+  title: string; subtitle: string; readiness: string; syncedAt: string; noSync: string; docsKept: string; saveTickets: string; emptyTrip: string; emptyShared: string;
+  groups: Record<string, string>; call: string; directions: string; refWord: string; confWord: string; booked: string; whereStaying: string;
+  personal: string; refresh: string; descAccount: string; descDevice: string; logIn: string; logInTail: string; docType: string; kinds: Record<string, string>;
+  add: string; chooseFile: string; saving: string; checking: string; find: string; findPh: string; noMatch: string; savedAccount: string; onDevice: string; availableOffline: string;
+  remove: string; removeQ: string; removeFile: string; keepIt: string; nothing: string; opening: string;
+  errOpen: string; errAccount: string; errSaved: string; errRemove: string; savedDeviceProblem: string; noAccountSave: string; pdfOffline: string; savedBoth: string; savedDevice: string;
+  close: string; pageOf: string; prev: string; next: string; original: string; fit: string; larger: string; saveCopy: string; openingDoc: string; pdfFail: string; pdfViewerMissing: string; pageLabel: string;
+  packing: string; packingSample: string; packingPersonal: string; packingError: string; packingReset: string;
+  openUpdates: string; refreshItinerary: string; lastSynced: string; readNew: string; caughtUp: string; caughtUpBody: string; caughtUpSample: string; viewTitle: string; newLabel: string; changes: string;
+  suggestPlans: string; editShared: string; completeDetails: string; viewBalance: string; utc: string;
+};
+
+export const WALLET_COPY: Record<CallLang, WalletCopy> = {
+  en: {
+    title: "Travel documents", subtitle: "Boarding passes, tickets and confirmations", readiness: "Offline readiness", syncedAt: "Itinerary last synced {time}", noSync: "No itinerary sync time available",
+    docsKept: "{kept} of {total} trip documents saved on this device",
+    saveTickets: "Save tickets before going offline. Your personal wallet files are listed separately. Private files are visible only to you.",
+    emptyTrip: "Your boarding passes, tickets, and confirmations will appear here when they’re added.", emptyShared: "Flights, stays, and reservations appear here as they are added to the trip.",
+    groups: { "Flights": "Flights", "Where you are staying": "Where you are staying", "Held for you": "Held for you" }, call: "Call", directions: "Directions", refWord: "ref", confWord: "conf", booked: "booked", whereStaying: "Where you are staying",
+    personal: "Your personal wallet", refresh: "Refresh", descAccount: "Boarding passes, confirmations and tickets. Private to you. Files are kept offline on this device and can sync to your account.",
+    descDevice: "Boarding passes, confirmations and tickets. Private to you, kept on this device.", logIn: "Log in", logInTail: " to save them to your account.", docType: "Document type",
+    kinds: { "Boarding pass": "Boarding pass", "Hotel confirmation": "Hotel confirmation", "Entry ticket": "Entry ticket", "Other travel document": "Other travel document" },
+    add: "Add a PDF or photo · up to 15 MB", chooseFile: "Choose a file", saving: "Saving changes…", checking: "Checking your wallet…", find: "Find a personal document", findPh: "File name or document type", noMatch: "No matching personal documents.",
+    savedAccount: "Saved to account", onDevice: "On this device", availableOffline: "Available offline", remove: "Remove", removeQ: "Remove this file from your wallet?", removeFile: "Remove file", keepIt: "Keep it", nothing: "Nothing saved yet.", opening: "Opening your wallet…",
+    errOpen: "This device’s wallet could not be opened. Try again with device storage enabled.", errAccount: "The file was not saved to your account.", errSaved: "The file was not saved.", errRemove: "The file could not be removed. Please try again.",
+    savedDeviceProblem: "Saved on this device. {problem}", noAccountSave: "It was not saved to your account.", pdfOffline: "Saved on this device. Open it once with a connection to prepare the PDF viewer for offline use.",
+    savedBoth: "Saved on this device and to your account. You can open it without a connection.", savedDevice: "Saved on this device. You can open it without a connection.",
+    close: "Close document", pageOf: "Page {n} of {total}", prev: "Previous", next: "Next", original: "Original image", fit: "Fit to screen", larger: "View larger", saveCopy: "Save a copy", openingDoc: "Opening your document…",
+    pdfFail: "This PDF could not be displayed. Keep the original file available too.", pdfViewerMissing: "The PDF viewer is not available offline yet.", pageLabel: "Document page {n}",
+    packing: "My packing checklist", packingSample: "Try this sample checklist.", packingPersonal: "Personal checklist saved on this device. It is not shared or synced to other devices.", packingError: "This device could not save your checklist.", packingReset: "Reset checklist",
+    openUpdates: "Open Updates to see changes when connected. Push notifications are available on supported individual invitations.", refreshItinerary: "Refresh itinerary", lastSynced: "Last synced {time}", readNew: "Read your new message",
+    caughtUp: "You’re all caught up", caughtUpBody: "Changes to your trip and new messages will appear here.", caughtUpSample: "On a real trip, changes and reminders appear here. This sample does not send notifications.", viewTitle: "View {title}", newLabel: "New", changes: "Changes",
+    suggestPlans: "Suggest an activity in Trip plans", editShared: "Edit shared plans", completeDetails: "Complete traveler details", viewBalance: "View trip balance", utc: "UTC",
+  },
+  es: {
+    title: "Documentos de viaje", subtitle: "Pases de abordar, boletos y confirmaciones", readiness: "Preparado para usar sin conexión", syncedAt: "Itinerario sincronizado por última vez: {time}", noSync: "No hay hora de sincronización del itinerario",
+    docsKept: "{kept} de {total} documentos del viaje guardados en este dispositivo",
+    saveTickets: "Guarde los boletos antes de quedarse sin conexión. Los archivos de su billetera personal aparecen por separado. Los archivos privados solo los ve usted.",
+    emptyTrip: "Sus pases de abordar, boletos y confirmaciones aparecerán aquí cuando se agreguen.", emptyShared: "Los vuelos, alojamientos y reservas aparecerán aquí a medida que se agreguen al viaje.",
+    groups: { "Flights": "Vuelos", "Where you are staying": "Dónde se hospeda", "Held for you": "Reservado para usted" }, call: "Llamar", directions: "Indicaciones", refWord: "ref.", confWord: "conf.", booked: "reservado", whereStaying: "Dónde se hospeda",
+    personal: "Su billetera personal", refresh: "Actualizar", descAccount: "Pases de abordar, confirmaciones y boletos. Privados, solo para usted. Los archivos se guardan sin conexión en este dispositivo y pueden sincronizarse con su cuenta.",
+    descDevice: "Pases de abordar, confirmaciones y boletos. Privados, solo para usted, y guardados en este dispositivo.", logIn: "Inicie sesión", logInTail: " para guardarlos en su cuenta.", docType: "Tipo de documento",
+    kinds: { "Boarding pass": "Pase de abordar", "Hotel confirmation": "Confirmación de hotel", "Entry ticket": "Entrada", "Other travel document": "Otro documento de viaje" },
+    add: "Agregar un PDF o una foto · hasta 15 MB", chooseFile: "Elegir un archivo", saving: "Guardando los cambios…", checking: "Revisando su billetera…", find: "Buscar un documento personal", findPh: "Nombre del archivo o tipo de documento", noMatch: "No hay documentos personales que coincidan.",
+    savedAccount: "Guardado en la cuenta", onDevice: "En este dispositivo", availableOffline: "Disponible sin conexión", remove: "Quitar", removeQ: "¿Quitar este archivo de su billetera?", removeFile: "Quitar el archivo", keepIt: "Conservarlo", nothing: "Todavía no hay nada guardado.", opening: "Abriendo su billetera…",
+    errOpen: "No se pudo abrir la billetera de este dispositivo. Inténtelo de nuevo con el almacenamiento del dispositivo activado.", errAccount: "El archivo no se guardó en su cuenta.", errSaved: "El archivo no se guardó.", errRemove: "No se pudo quitar el archivo. Inténtelo de nuevo.",
+    savedDeviceProblem: "Guardado en este dispositivo. {problem}", noAccountSave: "No se guardó en su cuenta.", pdfOffline: "Guardado en este dispositivo. Ábralo una vez con conexión para preparar el visor de PDF para usarlo sin conexión.",
+    savedBoth: "Guardado en este dispositivo y en su cuenta. Puede abrirlo sin conexión.", savedDevice: "Guardado en este dispositivo. Puede abrirlo sin conexión.",
+    close: "Cerrar el documento", pageOf: "Página {n} de {total}", prev: "Anterior", next: "Siguiente", original: "Imagen original", fit: "Ajustar a la pantalla", larger: "Ver más grande", saveCopy: "Guardar una copia", openingDoc: "Abriendo su documento…",
+    pdfFail: "No se pudo mostrar este PDF. Conserve también el archivo original.", pdfViewerMissing: "El visor de PDF todavía no está disponible sin conexión.", pageLabel: "Página {n} del documento",
+    packing: "Mi lista de equipaje", packingSample: "Pruebe esta lista de ejemplo.", packingPersonal: "Lista personal guardada en este dispositivo. No se comparte ni se sincroniza con otros dispositivos.", packingError: "Este dispositivo no pudo guardar su lista.", packingReset: "Restablecer la lista",
+    openUpdates: "Abra Novedades para ver los cambios cuando tenga conexión. Las notificaciones push están disponibles con invitaciones individuales compatibles.", refreshItinerary: "Actualizar el itinerario", lastSynced: "Última sincronización: {time}", readNew: "Leer su mensaje nuevo",
+    caughtUp: "Está al día", caughtUpBody: "Los cambios en su viaje y los mensajes nuevos aparecerán aquí.", caughtUpSample: "En un viaje real, los cambios y recordatorios aparecen aquí. Este ejemplo no envía notificaciones.", viewTitle: "Ver {title}", newLabel: "Nuevo", changes: "Cambios",
+    suggestPlans: "Sugerir una actividad en Planes del viaje", editShared: "Editar los planes compartidos", completeDetails: "Completar los datos del viajero", viewBalance: "Ver el saldo del viaje", utc: "UTC",
+  },
+  he: {
+    title: "מסמכי נסיעה", subtitle: "כרטיסי עלייה למטוס, כרטיסים ואישורי הזמנה", readiness: "מוכנות לשימוש בלי חיבור", syncedAt: "המסלול סונכרן לאחרונה: {time}", noSync: "אין נתון על זמן הסנכרון האחרון של המסלול",
+    docsKept: "נשמרו במכשיר הזה {kept} מתוך {total} מסמכי טיול",
+    saveTickets: "שמרו את הכרטיסים לפני שיוצאים לדרך בלי חיבור. קבצי הארנק האישי שלכם מופיעים בנפרד. קבצים פרטיים גלויים רק לכם.",
+    emptyTrip: "כרטיסי העלייה למטוס, הכרטיסים והאישורים שלכם יופיעו כאן כשיתווספו.", emptyShared: "טיסות, מקומות לינה והזמנות יופיעו כאן כשיתווספו לטיול.",
+    groups: { "Flights": "טיסות", "Where you are staying": "איפה שוהים", "Held for you": "שמור עבורכם" }, call: "התקשרות", directions: "הוראות הגעה", refWord: "אסמכתה", confWord: "אישור", booked: "הוזמן", whereStaying: "איפה שוהים",
+    personal: "הארנק האישי שלכם", refresh: "רענון", descAccount: "כרטיסי עלייה למטוס, אישורים וכרטיסים. פרטיים, רק לכם. הקבצים נשמרים במכשיר הזה לשימוש בלי חיבור ויכולים להסתנכרן עם החשבון שלכם.",
+    descDevice: "כרטיסי עלייה למטוס, אישורים וכרטיסים. פרטיים, רק לכם, ונשמרים במכשיר הזה.", logIn: "התחברו", logInTail: " כדי לשמור אותם בחשבון שלכם.", docType: "סוג המסמך",
+    kinds: { "Boarding pass": "כרטיס עלייה למטוס", "Hotel confirmation": "אישור הזמנת מלון", "Entry ticket": "כרטיס כניסה", "Other travel document": "מסמך נסיעה אחר" },
+    add: "הוספת קובץ PDF או תמונה · עד 15MB", chooseFile: "בחירת קובץ", saving: "שומר שינויים…", checking: "בודק את הארנק שלכם…", find: "חיפוש מסמך אישי", findPh: "שם קובץ או סוג מסמך", noMatch: "לא נמצאו מסמכים אישיים תואמים.",
+    savedAccount: "נשמר בחשבון", onDevice: "במכשיר הזה", availableOffline: "זמין בלי חיבור", remove: "הסרה", removeQ: "להסיר את הקובץ הזה מהארנק שלכם?", removeFile: "הסרת הקובץ", keepIt: "להשאיר אותו", nothing: "עדיין לא נשמר דבר.", opening: "פותח את הארנק שלכם…",
+    errOpen: "לא ניתן היה לפתוח את הארנק במכשיר הזה. נסו שוב כשהאחסון במכשיר מופעל.", errAccount: "הקובץ לא נשמר בחשבון שלכם.", errSaved: "הקובץ לא נשמר.", errRemove: "לא ניתן היה להסיר את הקובץ. נסו שוב.",
+    savedDeviceProblem: "נשמר במכשיר הזה. {problem}", noAccountSave: "הוא לא נשמר בחשבון שלכם.", pdfOffline: "נשמר במכשיר הזה. פתחו אותו פעם אחת כשיש חיבור כדי להכין את הצופה ל-PDF לשימוש בלי חיבור.",
+    savedBoth: "נשמר במכשיר הזה ובחשבון שלכם. אפשר לפתוח אותו בלי חיבור.", savedDevice: "נשמר במכשיר הזה. אפשר לפתוח אותו בלי חיבור.",
+    close: "סגירת המסמך", pageOf: "עמוד {n} מתוך {total}", prev: "הקודם", next: "הבא", original: "התמונה המקורית", fit: "התאמה למסך", larger: "הגדלה", saveCopy: "שמירת עותק", openingDoc: "פותח את המסמך שלכם…",
+    pdfFail: "לא ניתן להציג את ה-PDF הזה. כדאי לשמור גם את הקובץ המקורי.", pdfViewerMissing: "הצופה ב-PDF עדיין לא זמין בלי חיבור.", pageLabel: "עמוד {n} במסמך",
+    packing: "רשימת האריזה שלי", packingSample: "נסו את רשימת הדוגמה הזו.", packingPersonal: "רשימה אישית שנשמרת במכשיר הזה. היא לא משותפת ולא מסונכרנת עם מכשירים אחרים.", packingError: "המכשיר הזה לא הצליח לשמור את הרשימה שלכם.", packingReset: "איפוס הרשימה",
+    openUpdates: "פתחו את העדכונים כדי לראות שינויים כשיש חיבור. התראות דחיפה זמינות בהזמנות אישיות נתמכות.", refreshItinerary: "רענון המסלול", lastSynced: "סנכרון אחרון: {time}", readNew: "קריאת ההודעה החדשה שלכם",
+    caughtUp: "אין עדכונים חדשים", caughtUpBody: "שינויים בטיול והודעות חדשות יופיעו כאן.", caughtUpSample: "בטיול אמיתי, שינויים ותזכורות יופיעו כאן. הדוגמה הזו לא שולחת התראות.", viewTitle: "הצגת {title}", newLabel: "חדש", changes: "שינויים",
+    suggestPlans: "הצעת פעילות בתוכניות הטיול", editShared: "עריכת התוכניות המשותפות", completeDetails: "השלמת פרטי הנוסע", viewBalance: "הצגת יתרת הטיול", utc: "UTC",
+  },
+};
+
+export type PackingCopy = { categories: Record<string, string>; items: Record<string, string> };
+export const PACKING_COPY: Record<"es" | "he", PackingCopy> = {
+  es: {
+    categories: { "Documents": "Documentos", "Electronics": "Electrónica", "Health and toiletries": "Salud y aseo", "Clothing": "Ropa", "Food and drink": "Comida y bebida" },
+    items: {
+      "b-passport": "Pasaporte y una foto del mismo guardada por separado", "b-visa": "Visa o permiso de entrada, si el país lo exige", "b-tickets": "Confirmaciones de vuelos y hoteles", "b-insurance": "Datos del seguro de viaje",
+      "b-cards": "Una segunda tarjeta de pago, guardada aparte de la primera", "b-licence": "Licencia de conducir, si va a alquilar un auto", "b-cash": "Un poco de moneda local para el primer día",
+      "b-adapter": "Adaptador de enchufe para el país al que va", "b-powerbank": "Batería externa, en el equipaje de mano", "b-cables": "Cables de carga para todo lo que lleve", "b-headphones": "Audífonos",
+      "b-meds": "Medicamentos, en su empaque original", "b-firstaid": "Botiquín pequeño", "b-sunscreen": "Protector solar", "b-toiletries": "Artículos de aseo en tamaño de viaje",
+      "b-weather": "Una capa extra para el clima de su destino", "b-walking": "Zapatos cómodos para caminar", "b-smart": "Un atuendo más formal", "b-laundry": "Una bolsa para la ropa sucia",
+      "b-snacks": "Bocadillos para el viaje", "b-bottle": "Botella de agua rellenable, vacía al pasar por seguridad",
+    },
+  },
+  he: {
+    categories: { "Documents": "מסמכים", "Electronics": "אלקטרוניקה", "Health and toiletries": "בריאות והיגיינה", "Clothing": "ביגוד", "Food and drink": "אוכל ושתייה" },
+    items: {
+      "b-passport": "דרכון, ותמונה שלו שמורה בנפרד", "b-visa": "ויזה או אישור כניסה, אם המדינה דורשת", "b-tickets": "אישורי טיסה ומלון", "b-insurance": "פרטי ביטוח נסיעות",
+      "b-cards": "כרטיס תשלום שני, ארוז בנפרד מהראשון", "b-licence": "רישיון נהיגה, אם שוכרים רכב", "b-cash": "קצת מטבע מקומי ליום הראשון",
+      "b-adapter": "מתאם לשקע של המדינה שנוסעים אליה", "b-powerbank": "סוללה ניידת, בתיק היד", "b-cables": "כבלי טעינה לכל מה שלוקחים", "b-headphones": "אוזניות",
+      "b-meds": "תרופות, באריזה המקורית", "b-firstaid": "ערכת עזרה ראשונה קטנה", "b-sunscreen": "קרם הגנה", "b-toiletries": "מוצרי היגיינה בגודל לנסיעות",
+      "b-weather": "שכבת לבוש מתאימה למזג האוויר ביעד", "b-walking": "נעלי הליכה נוחות", "b-smart": "תלבושת אחת אלגנטית יותר", "b-laundry": "שקית לכביסה",
+      "b-snacks": "חטיפים לדרך", "b-bottle": "בקבוק מים רב-פעמי, ריק בבדיקה הביטחונית",
+    },
+  },
+};
+
+const localeOf = (lang: CallLang) => TRIP_COPY[lang].locale;
+
+/** Local-time stamp for a message or alert: "Dec 13, 2:10 PM" in English, "13 dic, 14:10" in Spanish, "13 בדצמ׳, 14:10" in Hebrew. */
+export function formatStamp(iso: string, lang: CallLang): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat(lang === "en" ? undefined : localeOf(lang), { month: "short", day: "numeric", hour: lang === "en" ? "2-digit" : "numeric", minute: "2-digit" }).format(d);
+}
+
+/** A sync time in the viewer's own time zone (local=true) or, for the first paint on the server, in UTC with the zone named. */
+export function formatSync(iso: string, lang: CallLang, local: boolean): string {
+  const d = new Date(/(?:Z|[+-]\d\d:?\d\d)$/i.test(iso) || !/T/.test(iso) ? iso : iso + "Z");
+  if (Number.isNaN(d.getTime())) return "";
+  const locale = lang === "en" ? undefined : localeOf(lang);
+  return new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", ...(local ? {} : { timeZone: "UTC" }) }).format(d);
+}
+
+const dayDate = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(iso + "T12:00:00Z") : null);
+
+/** "13–20 de junio de 2027" from two ISO dates, with the page's locale (Intl formatRange). */
+export function formatTripRange(startISO: string | undefined, endISO: string | undefined, lang: CallLang): string {
+  const a = startISO ? dayDate(startISO) : null;
+  const b = endISO ? dayDate(endISO) : null;
+  if (!a || !b || Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return "";
+  const f = new Intl.DateTimeFormat(localeOf(lang), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  return f.formatRange(a, b);
+}
+
+/** A calendar date with no time zone shift, in the page's locale. */
+export function formatDay(iso: string | undefined, lang: CallLang, opts: Intl.DateTimeFormatOptions): string {
+  const d = iso ? dayDate(iso) : null;
+  return d && !Number.isNaN(d.getTime()) ? new Intl.DateTimeFormat(localeOf(lang), { ...opts, timeZone: "UTC" }).format(d) : "";
+}
+
+/** The trip's time zone name in the page's language ("hora oriental"), falling back to the IANA id. */
+export function zoneName(zone: string, lang: CallLang): string {
+  if (lang === "en") return zone.replaceAll("_", " ");
+  try {
+    const part = new Intl.DateTimeFormat(localeOf(lang), { timeZone: zone, timeZoneName: "longGeneric" }).formatToParts(new Date()).find(p => p.type === "timeZoneName");
+    return part?.value || zone.replaceAll("_", " ");
+  } catch { return zone.replaceAll("_", " "); }
+}
+
+export type WalletWhen = { date?: string; endDate?: string; time?: string; tail?: string[] };
+export type WalletRowRaw = { when?: WalletWhen; refKind?: "ref" | "conf" | "booked"; refCode?: string };
+
+/** The row's second line in the page language, rebuilt from its raw parts; English keeps the server text. */
+export function walletSub(row: { sub: string } & WalletRowRaw, lang: CallLang): string {
+  if (lang === "en" || !row.when) return row.sub;
+  const w = row.when;
+  if (w.endDate) {
+    const o: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" };
+    return formatDay(w.date, lang, o) + " – " + formatDay(w.endDate, lang, o);
+  }
+  return [w.date ? formatDay(w.date, lang, { weekday: "short", day: "numeric", month: "short" }) : "", w.time ?? "", ...(w.tail ?? [])].filter(Boolean).join(" · ");
+}
+
+export function walletRef(row: { ref: string } & WalletRowRaw, lang: CallLang): string {
+  if (lang === "en" || !row.refKind) return row.ref;
+  const c = WALLET_COPY[lang];
+  return row.refKind === "booked" ? c.booked : (row.refKind === "ref" ? c.refWord : c.confWord) + " " + (row.refCode ?? "");
+}

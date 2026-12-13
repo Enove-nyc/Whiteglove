@@ -10,8 +10,8 @@ const section = (from: string, to?: string) => {
   assert.ok(b > a, `missing end after: ${from}`);
   return src.slice(a, b);
 };
-const APP_203 = () => section("Android app 2.0.3</h4>", "Android 1.0.2 beta and the travel app in your browser</h4>");
-const OLDER = () => section("Android 1.0.2 beta and the travel app in your browser</h4>");
+const APP_203 = () => section("Android app 2.0.3</h4>", "Earlier Android versions and the travel app in your browser</h4>");
+const OLDER = () => section("Earlier Android versions and the travel app in your browser</h4>");
 
 describe("Travel app privacy: app permissions", () => {
   it("is dated for the 2.0.3 location update", () => {
@@ -62,11 +62,11 @@ describe("Travel app privacy: app permissions", () => {
     assert.ok(s.indexOf("<strong>Location (optional).</strong>") < s.indexOf("<strong>Camera and microphone.</strong>"));
   });
 
-  it("1.0.2 beta and the browser trip app keep voice notes and chat place-sharing on Google Maps", () => {
+  it("earlier Android versions and the browser trip app keep voice notes and chat place-sharing on Google Maps", () => {
     const s = OLDER();
     assert.ok(s.includes("only when you tap to record a voice note in a trip conversation"));
     assert.ok(s.includes("The app may ask for your location when you choose to share a place in a trip conversation."));
     assert.ok(s.includes("The map and address search in that screen are provided by Google Maps"));
-    assert.ok(s.includes("The Android 1.0.2 beta does not ask for the camera permission."));
+    assert.ok(s.includes("Earlier Android versions do not ask for the camera permission."));
   });
 });

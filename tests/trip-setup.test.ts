@@ -239,27 +239,37 @@ describe("the panel sits in front of the planner, not in its way", () => {
 });
 
 describe("the assistant asks about holidays first", () => {
+  const block = (name: string) => {
+    const start = ASSISTANT.indexOf(`const ${name}`);
+    return ASSISTANT.slice(start, ASSISTANT.indexOf("];", start));
+  };
+  const quoted = (source: string) => source.split("\n").filter((line) => line.trim().startsWith('"'));
+
   it("LEADS WITH VACATION PROMPTS", () => {
     // Whatever the examples say is what people believe the assistant is for.
-    // All three used to be about kevarim.
-    const examples = ASSISTANT.slice(ASSISTANT.indexOf("const EXAMPLES"), ASSISTANT.indexOf("];", ASSISTANT.indexOf("const EXAMPLES")));
-    const first = examples.split("\n").find((line) => line.trim().startsWith('"'));
-    assert.match(String(first), /vacation/i);
+    const examples = block("EXAMPLES");
+    assert.match(String(quoted(examples)[0]), /vacation/i);
     for (const prompt of [
-      "Find a kosher summer vacation for a family.",
+      "Find a beach vacation for a family.",
       "Plan four days in Rome for a couple.",
-      "Where is kosher food in Paris?",
-      "Compare Alpine destinations for kosher travelers.",
-      "Help me plan Shabbos in Paris.",
-      "Plan a three-day heritage journey in Poland.",
+      "What are the best things to do in Paris?",
+      "Compare Alpine destinations for a summer trip.",
+      "Where should I stay in Lisbon for a long weekend?",
+      "What is the best time of year to fly to Tokyo?",
     ]) {
-      assert.ok(ASSISTANT.includes(prompt), `missing prompt: ${prompt}`);
+      assert.ok(examples.includes(prompt), `missing prompt: ${prompt}`);
     }
   });
 
-  it("keeps a heritage prompt, last", () => {
-    const examples = ASSISTANT.slice(ASSISTANT.indexOf("const EXAMPLES"), ASSISTANT.indexOf("];", ASSISTANT.indexOf("const EXAMPLES")));
-    assert.ok(examples.indexOf("heritage journey in Poland") > examples.indexOf("kosher summer vacation"));
+  it("offers only ordinary travel questions on White Glove Itineraries", () => {
+    const examples = block("EXAMPLES");
+    assert.equal(quoted(examples).length, 6);
+    assert.doesNotMatch(examples, /kosher|shabbos|shabbat|jewish|zmanim|hechsher|eruv|glatt|heritage|kever|kashrus|minyan|mikva|shul/i);
+  });
+
+  it("keeps the Kosher Travel examples for the Kosher Travel site", () => {
+    assert.ok(block("KOSHER_EXAMPLES").includes("Find a kosher summer vacation for a family."));
+    assert.match(ASSISTANT, /itineraries \? EXAMPLES : KOSHER_EXAMPLES/);
   });
 
   it("shows at most three examples until More examples is opened", () => {

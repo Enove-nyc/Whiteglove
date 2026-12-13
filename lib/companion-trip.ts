@@ -309,6 +309,8 @@ function walletGroupsFor(itin: Itinerary): CompanionWalletGroup[] {
   const flightRows: CompanionWalletRow[] = itin.flights.map((f) => ({
     title: `${f.from} → ${f.to}`,
     ref: f.confirmation ? `ref ${f.confirmation}` : "",
+    ...(f.confirmation ? { refKind: "ref" as const, refCode: f.confirmation } : {}),
+    when: { date: f.date, time: f.departTime || undefined, tail: [f.airline].filter(Boolean) as string[] },
     sub: [fmt(f.date, { weekday: "short", day: "numeric", month: "short" }), f.departTime, f.airline]
       .filter(Boolean)
       .join(" · "),
@@ -323,6 +325,8 @@ function walletGroupsFor(itin: Itinerary): CompanionWalletGroup[] {
     .map((l) => ({
       title: l.name || "Where you are staying",
       ref: l.confirmation ? `conf ${l.confirmation}` : "",
+      ...(l.confirmation ? { refKind: "conf" as const, refCode: l.confirmation } : {}),
+      ...(l.checkIn && l.checkOut ? { when: { date: l.checkIn, endDate: l.checkOut } } : {}),
       sub:
         l.checkIn && l.checkOut
           ? `${fmt(l.checkIn, { day: "numeric", month: "short" })} – ${fmt(l.checkOut, { day: "numeric", month: "short" })}`
@@ -340,6 +344,8 @@ function walletGroupsFor(itin: Itinerary): CompanionWalletGroup[] {
     .map((a) => ({
       title: a.name,
       ref: a.bookedOnSite ? "booked" : "",
+      ...(a.bookedOnSite ? { refKind: "booked" as const } : {}),
+      when: { date: a.date || undefined, tail: [a.address].filter(Boolean) as string[] },
       sub: [a.date ? fmt(a.date, { weekday: "short", day: "numeric", month: "short" }) : "", a.address]
         .filter(Boolean)
         .join(" · "),

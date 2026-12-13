@@ -126,6 +126,10 @@ describe("what the customer-facing pages may say", () => {
     for (const path of FILES) {
       const text = prose(path);
       for (const [pattern, what] of WORKFLOW) {
+        // The one sanctioned "coming soon": the Android app status line
+        // (the owner asked for exactly that wording until the app is live;
+        // it is a store-availability notice, not an unfinished section).
+        if (path.replace(/\\/g, "/") === "components/AndroidAppStatus.tsx" && pattern.source.includes("coming soon")) continue;
         if (pattern.test(text)) broken.push(`${path} — ${what} (${pattern})`);
       }
     }
