@@ -13,10 +13,10 @@ const base = { preview: false, offline: false, unread: false, updates: false, go
 const shell = (props: Record<string, unknown>) => renderToStaticMarkup(createElement(FamilyTripShell, { ...base, screen: "home", tripTitle: "Paris: six days", ...props } as never));
 
 test("header dates use the app's strings in EN, ES and HE", () => {
-  assert.equal(formatHeaderRange("2026-12-12", "2026-12-17", "en"), "12 – 17 December 2026");
+  assert.equal(formatHeaderRange("2026-12-12", "2026-12-17", "en"), "December 12 – 17, 2026");
   assert.equal(formatHeaderRange("2026-12-12", "2026-12-17", "es"), "12 – 17 de diciembre de 2026");
   assert.equal(formatHeaderRange("2026-12-12", "2026-12-17", "he"), "12 – 17 בדצמבר 2026");
-  assert.match(formatHeaderRange("2026-12-30", "2027-01-03", "en"), /^30 December 2026 – 3 January 2027$/);
+  assert.match(formatHeaderRange("2026-12-30", "2027-01-03", "en"), /^December 30, 2026 – January 3, 2027$/);
   assert.equal(formatHeaderRange(undefined, "2026-12-17", "en"), "");
   assert.equal(formatHeaderRange("not a date", "2026-12-17", "es"), "");
 });
@@ -71,7 +71,7 @@ test("the You tab opens with the avatar and name, leading to the profile when th
 
 test("CompanionApp passes the trip dates and no person or tab title to the shell", () => {
   const app = readFileSync("components/companion/CompanionApp.tsx", "utf8");
-  assert.match(app, /formatHeaderRange\(days\[0\]\?\.date, days\[days\.length - 1\]\?\.date, tripLang\)/);
+  assert.match(app, /formatTripRange\(days\[0\]\?\.date, days\[days\.length - 1\]\?\.date, tripLang\)/);
   assert.match(app, /<FamilyTripShell screen=\{st\.screen\} tripTitle=\{trip\.tripTitle\} dates=\{headerDates\}/);
   assert.doesNotMatch(app, /personName=\{travelerName\}/);
   assert.match(app, /profileHref=\{accountSignedIn && !travelerPreview \? "\/app\/settings" : undefined\}/);

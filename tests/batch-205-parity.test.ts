@@ -68,7 +68,7 @@ test("browser calls: livekit-client only through a dynamic import, LiveKit Cloud
 });
 
 test("trip content in ES/HE: localized day names, app 2.0.5 strings where the app has them", () => {
-  assert.equal(localDay({ date: "2027-06-13", dow: "Sun", name: "Sunday 13 June" }, "en").name, "Sunday 13 June");
+  assert.equal(localDay({ date: "2027-06-13", dow: "Sun", name: "Sunday 13 June" }, "en").name, "Sunday, June 13");
   assert.match(localDay({ date: "2027-06-13", dow: "Sun", name: "Sunday 13 June" }, "es").name, /domingo/);
   assert.match(localDay({ date: "2027-06-13", dow: "Sun", name: "Sunday 13 June" }, "he").name, /ראשון/);
   assert.equal(TRIP_COPY.es.nextUp, "A continuación");

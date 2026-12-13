@@ -44,9 +44,9 @@ test("dates use Intl with the page locale", () => {
   assert.equal(noZone, formatSync("2026-12-13T19:10:00Z", "en", false));
 });
 
-test("wallet rows are rebuilt in the page language from raw parts; English keeps the server text", () => {
+test("wallet rows are rebuilt in the page language from raw parts; English uses American formats", () => {
   const flight = { sub: "Sun, Jun 13 · 18:30 · El Al", ref: "ref ABC123", refKind: "ref" as const, refCode: "ABC123", when: { date: "2027-06-13", time: "18:30", tail: ["El Al"] } };
-  assert.equal(walletSub(flight, "en"), flight.sub);
+  assert.equal(walletSub(flight, "en"), "Sun, Jun 13 · 6:30 PM · El Al");
   assert.equal(walletRef(flight, "en"), flight.ref);
   assert.doesNotMatch(walletSub(flight, "es"), /Jun|Sun/);
   assert.match(walletSub(flight, "es"), /18:30 · El Al/);
