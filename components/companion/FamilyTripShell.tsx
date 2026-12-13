@@ -14,6 +14,7 @@ import { forgetSignedIn } from "@/lib/use-signed-in";
 import { TripCallButton } from "./TripCallButton";
 import { TripLangContext, useTripCopy, useTripLang } from "./trip-lang";
 import { fill, localDay } from "@/lib/trip-page-copy";
+import { formatTripRange, zoneName } from "@/lib/trip-wallet-copy";
 
 export type FamilyScreen = "home" | "day" | "activity" | "chat" | "messages" | "alerts" | "wallet" | "profile" | "pay";
 
@@ -123,7 +124,7 @@ export function FamilySchedule({ title, dates, days, selected, today, isToday, i
     <section className="rounded-2xl bg-[#15204A] p-4 text-white">
       <div className="flex items-start gap-3">
         <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10"><Icon name="suitcase" className="size-6 text-[#e8c985]" /></div>
-        <div className="min-w-0"><h2 className="font-serif text-2xl font-normal leading-snug [overflow-wrap:anywhere]">{title}</h2><p className="mt-1 text-sm text-white/85">{dates}{finished ? " · " + t.tripFinished : ""}</p></div>
+        <div className="min-w-0"><h2 className="font-serif text-2xl font-normal leading-snug [overflow-wrap:anywhere]">{title}</h2><p dir="auto" className="mt-1 text-sm text-white/85">{lang === "en" ? dates : formatTripRange(days[0]?.date, days[days.length - 1]?.date, lang) || dates}{finished ? " · " + t.tripFinished : ""}</p></div>
       </div>
     </section>
     {!terms.length && upcoming && <section className="rounded-xl border border-[#C6A15B] bg-white p-4"><p className="text-sm font-bold text-[#6B4A1C]">{current !== null ? t.happeningNow : t.nextUp}</p><button type="button" onClick={() => open(selected,current ?? next!)} className="mt-2 block min-h-11 w-full text-start"><strong dir="auto" className="block text-lg">{upcoming.title}</strong><span dir="auto" className="text-sm text-slate-600">{upcoming.time}{upcoming.timeZone ? " · " + upcoming.timeZone.replaceAll("_", " ") : ""} · {place(upcoming.place)}</span></button>{actions(upcoming)}</section>}
@@ -160,7 +161,7 @@ export function FamilySchedule({ title, dates, days, selected, today, isToday, i
             <button type="button" onClick={() => open(selected, i)} className="flex min-h-[86px] w-full items-start gap-3 p-3.5 text-start hover:bg-slate-50">
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#edf0f7]"><Icon name={eventIcon(item)} className="size-5" /></span>
               <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-slate-600">{item.time || t.anytime}{item.time && item.timeZone && <span className="text-xs font-normal">{item.timeZone.replaceAll("_"," ")}</span>}{status && <span className="rounded-full bg-[#f6eddb] px-2 py-0.5 text-[#6B4A1C]">{status}</span>}</span>
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-slate-600">{item.time || t.anytime}{item.time && item.timeZone && <span className="text-xs font-normal">{zoneName(item.timeZone, lang)}</span>}{status && <span className="rounded-full bg-[#f6eddb] px-2 py-0.5 text-[#6B4A1C]">{status}</span>}</span>
                 <span dir="auto" className="mt-1 block text-[15px] font-bold leading-snug">{item.title}</span>{item.place && <span dir="auto" className="mt-1 block text-sm leading-snug text-slate-600">{place(item.place)}</span>}
               </span><span aria-hidden="true" className="self-center text-xl text-slate-500 rtl:-scale-x-100">›</span>
             </button>
