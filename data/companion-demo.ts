@@ -86,6 +86,10 @@ export type CompanionGuideItem = { title: string; note: string; tint: string };
 export type CompanionGuideSection = { name: string; items: CompanionGuideItem[] };
 
 export type CompanionWalletRow = {
+  /** Raw parts of the two lines below, so the page can rebuild them in the viewer's language (lib/trip-wallet-copy.ts). */
+  when?: { date?: string; endDate?: string; time?: string; tail?: string[] };
+  refKind?: "ref" | "conf" | "booked";
+  refCode?: string;
   title: string;
   ref: string;
   sub: string;
