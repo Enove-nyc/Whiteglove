@@ -30,12 +30,21 @@ import {
  *
  * These are not decoration: an empty box with a cursor in it gets typed into
  * by almost nobody, and whatever the examples say is what people believe the
- * assistant is for. All three used to be about kevarim, which taught every
- * visitor that this was a kevarim tool. Vacation planning comes first now, and
- * the heritage question is still there because it is still one of the things
- * this site is best at.
+ * assistant is for. On White Glove Itineraries it is a general travel
+ * assistant, so every example is an ordinary travel question: a vacation, a
+ * city, things to do, where to stay, when to fly.
  */
 const EXAMPLES = [
+  "Find a beach vacation for a family.",
+  "Plan four days in Rome for a couple.",
+  "What are the best things to do in Paris?",
+  "Compare Alpine destinations for a summer trip.",
+  "Where should I stay in Lisbon for a long weekend?",
+  "What is the best time of year to fly to Tokyo?",
+];
+
+/** The Kosher Travel site keeps the examples it has always had. */
+const KOSHER_EXAMPLES = [
   "Find a kosher summer vacation for a family.",
   "Plan four days in Rome for a couple.",
   "Where is kosher food in Paris?",
@@ -48,7 +57,7 @@ const VISIBLE_EXAMPLES = 3;
 
 export default function TravelAssistantBox({
   embedded = false,
-  examples = EXAMPLES,
+  examples: examplesProp,
   /** The page already shows the label above it, so the panel does not repeat it. */
   labelledOutside = false,
   /** A question handed over by the site assistant. See the note below. */
@@ -64,6 +73,7 @@ export default function TravelAssistantBox({
   // Which site this is. One line, and right on the first paint — see
   // components/useSiteBrand.ts.
   const itineraries = useIsItineraries();
+  const examples = examplesProp ?? (itineraries ? EXAMPLES : KOSHER_EXAMPLES);
   const [open, setOpen] = useState(embedded || Boolean(initialAsk));
   const [question, setQuestion] = useState(initialAsk);
   const [answer, setAnswer] = useState<string | null>(null);

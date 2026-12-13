@@ -163,6 +163,8 @@ export function contentSecurityPolicy(reportPath: string): string {
       "https://assets.duffel.com",
     ]),
     "font-src": ["'self'", "data:", "https://fonts.gstatic.com"],
+    // The staged voice-note preview plays a blob: URL made in the browser; sent voice notes come from the site itself.
+    "media-src": ["'self'", "blob:", "data:"],
     "connect-src": dedupe([
       "'self'",
       "https://photon.komoot.io",
@@ -172,6 +174,9 @@ export function contentSecurityPolicy(reportPath: string): string {
       ...WIDGET_RUNTIME,
       ...CLOUDFLARE_ANALYTICS_CONNECT,
       ...DUFFEL_CARD,
+      // Trip voice calls (browser): LiveKit Cloud signaling (wss) and its region/validate requests (https).
+      "wss://*.livekit.cloud",
+      "https://*.livekit.cloud",
     ]),
     "frame-src": dedupe([
       "'self'",

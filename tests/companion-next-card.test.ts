@@ -21,7 +21,7 @@ describe("what is next is the first thing on the screen", () => {
   it("the decorative panel gives way to it while a trip is running", () => {
     const next = FAMILY.indexOf("{!terms.length && upcoming &&");
     const search = FAMILY.indexOf('htmlFor="family-trip-search"');
-    const day = FAMILY.indexOf('aria-label="Choose a day"');
+    const day = FAMILY.indexOf('aria-label={t.chooseDay}');
     assert.ok(next >= 0 && next < search && next < day, "upcoming activity precedes search and the day strip");
   });
 

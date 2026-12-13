@@ -57,12 +57,13 @@ export const dynamic = "force-dynamic";
  * the advisor, the same one link opens — a traveler-scoped link changes what
  * is SEEN, not who the conversation is with.
  */
-export default async function TravelerAppPage({ params, searchParams }: { params: Promise<{ shareId: string }>; searchParams: Promise<{ screen?: string }> }) {
+export default async function TravelerAppPage({ params, searchParams }: { params: Promise<{ shareId: string }>; searchParams: Promise<{ screen?: string; lang?: string }> }) {
   const { shareId } = await params;
   // A dead or downgraded traveler link (revoked, dates removed, or the trip lost its days) must not dump the family on the
   // marketing homepage with no way back in. Send them to /app, which shows a
   // "have a code?" field they can retry from — the same recovery /i uses.
-  const { screen } = await searchParams;
+  const { screen, lang } = await searchParams;
+  const callLang = lang === "he" || lang === "es" ? lang : "en";
   const jar = await cookies();
   const viewer = await getCurrentAccountSummary(jar.get(accountCookieName())?.value);
   // With personal codes on, the traveler who entered their code in this
@@ -127,7 +128,7 @@ export default async function TravelerAppPage({ params, searchParams }: { params
   return (
     <main>
       {!organizer && <ClientCodeMemory path={`/t/${shareId}/app`} />}
-      <CompanionApp trip={trip} accountSignedIn={Boolean(viewer)} chat={hasClientFeatures ? chat : undefined} personalWalletKey={organizer ? undefined : shared.walletKey} calendarHref={`/t/${encodeURIComponent(shareId)}/calendar`} travelerGroupCode={shared.internalChatKey ? shareId : undefined} pictures={tripPictureUrls(shared.pictures, shareId)} travelerInvite={shared.privateInvite} familyChatAccess={shared.privateInvite ? "account" : "invite-required"} coOrganizerEditHref={shared.privateInvite&&shared.traveler.participantRole==="co-organizer" ? `/t/${encodeURIComponent(shareId)}/edit`:undefined} detailsHref={assigned ? `/form/${encodeURIComponent(shareId)}`:undefined} identityShare={byCode ? shareId : undefined} familyMemberId={byCode && codeHolder ? codeHolder.participantId : shared.privateInvite && viewer ? familyChatMember(shared.ownerEmail, shared.tripId, viewer.email, organizer ? viewer.name ?? "Trip organizer" : shared.traveler.name).id : undefined} travelerName={organizer ? viewer?.name : byCode && codeHolder ? codeHolder.name : shared.traveler.name} tripTimeZone={timeZone} pushPublicKey={process.env.VAPID_PUBLIC_KEY} syncedAt={new Date().toISOString()} initialScreen={screen === "alerts" ? "alerts" : screen === "messages" || organizer ? "messages" : undefined} />
+      <CompanionApp callLang={callLang} trip={trip} accountSignedIn={Boolean(viewer)} chat={hasClientFeatures ? chat : undefined} personalWalletKey={organizer ? undefined : shared.walletKey} calendarHref={`/t/${encodeURIComponent(shareId)}/calendar`} travelerGroupCode={shared.internalChatKey ? shareId : undefined} pictures={tripPictureUrls(shared.pictures, shareId)} travelerInvite={shared.privateInvite} familyChatAccess={shared.privateInvite ? "account" : "invite-required"} coOrganizerEditHref={shared.privateInvite&&shared.traveler.participantRole==="co-organizer" ? `/t/${encodeURIComponent(shareId)}/edit`:undefined} detailsHref={assigned ? `/form/${encodeURIComponent(shareId)}`:undefined} identityShare={byCode ? shareId : undefined} familyMemberId={byCode && codeHolder ? codeHolder.participantId : shared.privateInvite && viewer ? familyChatMember(shared.ownerEmail, shared.tripId, viewer.email, organizer ? viewer.name ?? "Trip organizer" : shared.traveler.name).id : undefined} travelerName={organizer ? viewer?.name : byCode && codeHolder ? codeHolder.name : shared.traveler.name} tripTimeZone={timeZone} pushPublicKey={process.env.VAPID_PUBLIC_KEY} syncedAt={new Date().toISOString()} initialScreen={screen === "alerts" ? "alerts" : screen === "messages" || organizer ? "messages" : undefined} />
     </main>
   );
 }

@@ -131,7 +131,7 @@ export default function SupportForm() {
         </div>
         <label className="block">
           <span className={caption}>Your message *</span>
-          <textarea value={message} onChange={(e) => setMessage(e.target.value.slice(0, 2000))} required maxLength={2000} className={`${inputClass} min-h-[140px] resize-y`} />
+          <textarea dir="auto" value={message} onChange={(e) => setMessage(e.target.value.slice(0, 2000))} required maxLength={2000} className={`${inputClass} min-h-[140px] resize-y`} />
           <span className="mt-1.5 block text-xs text-stone-500">{message.length} / 2,000</span>
         </label>
         <div>

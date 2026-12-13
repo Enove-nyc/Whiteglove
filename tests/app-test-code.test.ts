@@ -31,7 +31,7 @@ describe("the test code", () => {
   });
 
   it("opens the same itinerary /sample-itinerary prints, pinned to its first day", () => {
-    const fn = ROUTE.slice(ROUTE.indexOf("async function sampleApp()"));
+    const fn = ROUTE.slice(ROUTE.indexOf("async function sampleApp("));
     assert.match(fn, /buildCompanionFromItinerary\(SAMPLE_ITINERARY, \{/);
     assert.match(fn, /today: SAMPLE_ITINERARY\.startDate,/);
   });
@@ -40,7 +40,7 @@ describe("the test code", () => {
     // The rule for every code without a second person behind it. CompanionApp
     // draws the Messages tab, its badge and its polling from the chat prop
     // alone, so passing none removes all of them together.
-    const fn = ROUTE.slice(ROUTE.indexOf("async function sampleApp()"));
+    const fn = ROUTE.slice(ROUTE.indexOf("async function sampleApp("));
     assert.match(fn, /travelerPreview/);
     assert.doesNotMatch(fn, /travelerGroupCode=/);
     assert.doesNotMatch(fn, /chat=/);
@@ -50,12 +50,12 @@ describe("the test code", () => {
     // A real code is written to a cookie by ClientCodeMemory so a client's app
     // reopens their trip. A code typed once to look at the app must not become
     // what the app opens for the next six months.
-    const fn = ROUTE.slice(ROUTE.indexOf("async function sampleApp()"));
+    const fn = ROUTE.slice(ROUTE.indexOf("async function sampleApp("));
     assert.doesNotMatch(fn, /ClientCodeMemory/);
   });
 
   it("says it is a sample, above the app rather than over it", () => {
-    const fn = ROUTE.slice(ROUTE.indexOf("async function sampleApp()"));
+    const fn = ROUTE.slice(ROUTE.indexOf("async function sampleApp("));
     assert.match(fn, /Sample<\/span> — a made-up/);
     assert.match(fn, /Nothing here is booked\./);
   });

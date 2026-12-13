@@ -1,0 +1,171 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Icon } from "@/components/icons/Icon";
+import { CALL_COPY as COPY, fill, type CallLang as Lang } from "@/lib/trip-page-copy";
+
+type Note = "offline" | "notYet" | "busy" | "checkFailed" | "signin" | "failed" | "microphone" | "ended";
+type Call = { id: string; state: "ringing" | "active" | "ended" | "declined"; incoming: boolean; expiresAt: string };
+type Connection = { url: string; token: string; expiresAt: string };
+type Phase = "checking" | "ready" | "incoming" | "connecting" | "inCall" | "off";
+type LiveRoom = { disconnect: () => Promise<void>; localParticipant: { setMicrophoneEnabled: (on: boolean) => Promise<unknown> }; remoteParticipants: Map<string, unknown>; switchActiveDevice: (kind: MediaDeviceKind, id: string) => Promise<unknown>; startAudio: () => Promise<void> };
+
+/** App 2.0.5 parity (NAT-021): which note a call answer gets. null = the request never reached the server (offline). */
+export function callNoteFor(status: number | null): "offline" | "notYet" | "busy" | "ready" | "checkFailed" | "signin" | "failed" {
+  if (status === null) return "offline";
+  if (status === 503 || status === 404) return "notYet";
+  if (status === 409) return "busy";
+  if (status >= 200 && status < 300) return "ready";
+  if (status === 401 || status === 403) return "signin";
+  if (status >= 500) return "checkFailed";
+  return "failed";
+}
+
+/** A microphone error from getUserMedia or LiveKit, in the app's words (core.ts callError). */
+export function isMicrophoneError(e: unknown): boolean {
+  const name = e && typeof e === "object" && "name" in e ? String((e as { name?: unknown }).name) : "";
+  return name === "NotAllowedError" || name === "NotFoundError" || name === "SecurityError" || name === "PermissionDeniedError";
+}
+
+/** Only a LiveKit Cloud wss URL with a live token is ever opened (the app's audioConnection check). */
+export function usableConnection(c?: Connection): Connection | null {
+  try {
+    if (!c || typeof c.url !== "string" || typeof c.token !== "string" || !c.token || !(Date.parse(c.expiresAt) > Date.now())) return null;
+    const u = new URL(c.url);
+    return u.protocol === "wss:" && u.hostname.endsWith(".livekit.cloud") && !u.port && !u.username && !u.password ? c : null;
+  } catch { return null; }
+}
+
+/**
+ * Trip voice calls in the browser, in the same LiveKit rooms as app 2.0.5 (the server names the room from the trip
+ * group and the call id: lib/trip-call-store.ts roomName). POST /api/trip-group/calls status/start/join/decline/end.
+ * livekit-client is loaded with a dynamic import only when a call is joined, so no page pays for it up front.
+ */
+export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lang }) {
+  const c = COPY[lang] ?? COPY.en;
+  const [phase, setPhase] = useState<Phase>("checking");
+  const [note, setNote] = useState<Note | null>(null);
+  const [call, setCall] = useState<Call | null>(null);
+  const [muted, setMuted] = useState(false);
+  const [others, setOthers] = useState(0);
+  const [outputs, setOutputs] = useState<{ id: string; label: string }[]>([]);
+  const [output, setOutput] = useState("");
+  const room = useRef<LiveRoom | null>(null);
+  const audio = useRef<HTMLDivElement>(null);
+  const callId = useRef<string | null>(null);
+  const peak = useRef(0);
+
+  async function request(action: "status" | "start" | "join" | "decline" | "end", id?: string): Promise<{ status: number | null; body: { call?: Call | null; connection?: Connection } }> {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return { status: null, body: {} };
+    try {
+      const res = await fetch("/api/trip-group/calls", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, action, ...(id ? { callId: id } : {}) }) });
+      return { status: res.status, body: await res.json().catch(() => ({})) };
+    } catch { return { status: null, body: {} }; }
+  }
+
+  function show(status: number | null) {
+    const n = callNoteFor(status);
+    if (n === "ready") { setNote(null); return true; }
+    setNote(n); setPhase(n === "busy" || n === "failed" ? "ready" : "off"); return false;
+  }
+
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const r = await request("status");
+      if (!live) return;
+      if (!show(r.status)) return;
+      const open = r.body.call && ["ringing", "active"].includes(r.body.call.state) && Date.parse(r.body.call.expiresAt) > Date.now() ? r.body.call : null;
+      setCall(open); setPhase(open ? "incoming" : "ready");
+    })();
+    return () => { live = false; const r = room.current; room.current = null; if (r) { void r.disconnect(); if (callId.current) void request("end", callId.current); } };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code]);
+
+  async function micAllowed(): Promise<boolean> {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach(t => t.stop());
+      return true;
+    } catch (e) { setNote(isMicrophoneError(e) ? "microphone" : "failed"); return false; }
+  }
+
+  async function connect(join: Connection) {
+    const lk = await import("livekit-client");
+    const r = new lk.Room({ adaptiveStream: false, dynacast: false });
+    peak.current = 0;
+    const count = () => { peak.current = Math.max(peak.current, r.remoteParticipants.size); setOthers(r.remoteParticipants.size); };
+    r.on(lk.RoomEvent.TrackSubscribed, (track) => { if (track.kind === lk.Track.Kind.Audio) { const el = track.attach(); el.dataset.wgCallAudio = "1"; audio.current?.appendChild(el); } });
+    r.on(lk.RoomEvent.TrackUnsubscribed, (track) => { track.detach().forEach(el => el.remove()); });
+    r.on(lk.RoomEvent.ParticipantConnected, count);
+    // A two-person call ends for the person left when the other hangs up (like WhatsApp). Calls that ever had 3 or more stay open.
+    r.on(lk.RoomEvent.ParticipantDisconnected, () => {
+      count();
+      if (r.remoteParticipants.size === 0 && peak.current === 1 && room.current === (r as unknown as LiveRoom)) void hangUp("ended");
+    });
+    r.on(lk.RoomEvent.Disconnected, () => { if (room.current === (r as unknown as LiveRoom)) { room.current = null; callId.current = null; setPhase("ready"); setCall(null); setOthers(0); } });
+    await r.connect(join.url, join.token);
+    room.current = r as unknown as LiveRoom;
+    await r.localParticipant.setMicrophoneEnabled(true);
+    await r.startAudio().catch(() => undefined);
+    count();
+    if (typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype) {
+      const devices = await lk.Room.getLocalDevices("audiooutput", false).catch(() => [] as MediaDeviceInfo[]);
+      setOutputs(devices.map((d, i) => ({ id: d.deviceId, label: d.label || c.output + " " + (i + 1) })));
+    }
+  }
+
+  async function begin(existing?: Call) {
+    setNote(null); setPhase("connecting");
+    if (typeof navigator !== "undefined" && navigator.onLine === false) { setNote("offline"); setPhase("ready"); return; }
+    if (!(await micAllowed())) { setPhase(existing ? "incoming" : "ready"); return; }
+    let id = existing?.id;
+    if (!id) {
+      const s = await request("start");
+      if (!show(s.status) || !s.body.call) { if (s.status && s.status < 300) setNote("failed"); return; }
+      id = s.body.call.id; setCall(s.body.call);
+    }
+    const j = await request("join", id);
+    if (!show(j.status)) return;
+    const conn = usableConnection(j.body.connection);
+    if (!conn) { setNote("notYet"); setPhase("off"); return; }
+    callId.current = id;
+    try { await connect(conn); setMuted(false); setPhase("inCall"); }
+    catch (e) { setNote(isMicrophoneError(e) ? "microphone" : "failed"); setPhase("ready"); void request("end", id); callId.current = null; }
+  }
+
+  async function hangUp(reason?: "ended") {
+    const r = room.current; room.current = null;
+    const id = callId.current; callId.current = null;
+    setPhase("ready"); setCall(null); setOthers(0); setOutputs([]); setNote(reason ?? null);
+    if (r) await r.disconnect().catch(() => undefined);
+    audio.current?.replaceChildren();
+    if (id) await request("end", id);
+  }
+
+  async function decline() { if (call) await request("decline", call.id); setCall(null); setPhase("ready"); }
+  async function toggleMute() { const r = room.current; if (!r) return; await r.localParticipant.setMicrophoneEnabled(muted).catch(() => undefined); setMuted(!muted); }
+  async function chooseOutput(id: string) { setOutput(id); await room.current?.switchActiveDevice("audiooutput", id).catch(() => undefined); }
+
+  const pill = "inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-bold disabled:opacity-60";
+  return <div dir={lang === "he" ? "rtl" : "ltr"} lang={lang} data-testid="web-call" data-phase={phase} className="border-b border-slate-200 bg-white px-4 py-2">
+    {phase === "inCall" ? <div data-testid="web-call-screen" className="flex flex-wrap items-center gap-3">
+      <span className="inline-flex items-center gap-2 text-sm font-bold text-[#15204A]"><span aria-hidden="true" className="size-2.5 rounded-full bg-emerald-500" />{others > 0 ? c.active : c.ringing}</span>
+      {others > 0 && <span className="text-xs text-slate-600">{fill(c.others, { n: others + 1 })}</span>}
+      <div className="ms-auto flex flex-wrap items-center gap-2">
+        <button type="button" data-testid="web-call-mute" aria-pressed={muted} onClick={() => void toggleMute()} className={pill + (muted ? " border-amber-400 bg-amber-50 text-amber-900" : " border-slate-300 text-[#15204A]")}><Icon name="microphone" className="size-[18px]" /> {muted ? c.unmute : c.mute}</button>
+        {outputs.length > 1 && <label className="text-xs"><span className="sr-only">{c.output}</span><select aria-label={c.output} value={output} onChange={e => void chooseOutput(e.target.value)} className="min-h-11 max-w-[11rem] rounded-full border border-slate-300 bg-white px-3 text-sm">{outputs.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}</select></label>}
+        <button type="button" data-testid="web-call-hangup" onClick={() => void hangUp()} className={pill + " border-red-700 bg-red-700 text-white"}><Icon name="phone" className="size-[18px] rotate-[135deg]" /> {c.hangUp}</button>
+      </div>
+    </div> : <div className="flex flex-wrap items-center gap-3">
+      {phase === "incoming" && call ? <>
+        <button type="button" data-testid="web-call-join" onClick={() => void begin(call)} className={pill + " border-emerald-700 bg-emerald-700 text-white"}><Icon name="phone" className="size-[18px]" /> {c.join}</button>
+        <button type="button" onClick={() => void decline()} className={pill + " border-slate-300 text-[#15204A]"}>{c.decline}</button>
+      </> : <button type="button" data-testid="web-call-start" aria-label={c.start} onClick={() => void begin()} disabled={phase === "checking" || phase === "connecting" || phase === "off"} className={pill + " border-slate-300 text-[#15204A]"}>
+        <Icon name="phone" className="size-[18px]" /> {c.call}
+      </button>}
+      <p role="status" className="min-w-40 flex-1 text-[13px] text-slate-600">{phase === "connecting" ? c.working : note ? c[note] : phase === "ready" ? c.ready : ""}</p>
+    </div>}
+    <div ref={audio} hidden aria-hidden="true" />
+  </div>;
+}

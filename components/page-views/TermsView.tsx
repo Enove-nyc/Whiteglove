@@ -4,6 +4,7 @@ import { pageMetadata } from "@/lib/seo";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
 import PageBlocks from "@/components/PageBlocks";
+import PhotoCredits from "@/components/PhotoCredits";
 import { resolvePage } from "@/lib/pages";
 import { contactEmailFor } from "@/lib/site-words";
 import { BRAND_DOMAIN, BRAND_NAME, type SiteBrand } from "@/lib/site-brand-core";
@@ -38,6 +39,8 @@ export default async function TermsView({ brand, inApp = false }: { brand: SiteB
       <main className="min-h-screen bg-[var(--cream)]">
         {inApp ? <AppUtilityHeader title="Terms of use" /> : <Navbar />}
         <PageBlocks blocks={page.blocks} />
+        {/* Outside the owner's edit on purpose: the licenses require these credits to stay. */}
+        <div className="mx-auto max-w-3xl px-5 pb-12 sm:px-8 sm:pb-16"><PhotoCredits /></div>
         {!inApp && <Footer />}
       </main>
     );
@@ -160,6 +163,8 @@ export default async function TermsView({ brand, inApp = false }: { brand: SiteB
             <a href={`mailto:${contactEmail}`} className="font-semibold text-[var(--navy)] underline decoration-[var(--gold)] decoration-2 underline-offset-4">{contactEmail}</a>.
           </p>
         </Section>
+
+        <PhotoCredits />
       </article>
       {!inApp && <Footer />}
     </main>
