@@ -93,12 +93,12 @@ try {
     await page.getByRole("textbox",{name:"Trip code or link"}).fill(a);
     await page.getByRole("button",{name:"Open trip",exact:true}).click();
     await page.waitForURL("**/t/"+a+"/app");
-    await page.getByRole("navigation",{name:"Trip navigation"}).getByRole("button",{name:/Chat/}).click();
+    await page.getByRole("navigation",{name:"Trip navigation"}).getByRole("button",{name:/^Messages/}).click();
     await page.getByText("Chatting as Alice",{exact:true}).waitFor();
     assert.equal(await page.getByText("Your name in this trip",{exact:true}).count(),0);
     await page.getByText("Organizer reply",{exact:true}).waitFor();
     assert.equal(await page.getByText("You",{exact:true}).count(),2);
-    await page.getByRole("button",{name:"Account and settings"}).click();
+    await page.getByRole("navigation",{name:"Trip navigation"}).getByRole("button",{name:"You",exact:true}).click();
     assert.equal(await page.getByLabel("Your personal trip code").inputValue(),a);
     await context.close();
   }
