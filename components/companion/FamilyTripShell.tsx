@@ -35,34 +35,36 @@ export function personInitials(name?: string): string {
   return ((parts[0][0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] ?? "" : "")).toUpperCase();
 }
 
-export function FamilyTripShell({ screen, title, tripTitle, preview, offline, unread, updates, go, back, scrollRef, children, notice, hideTabs, callCode, callLang, personName }: {
-  callCode?: string; callLang?: "en" | "he" | "es"; personName?: string;
-  screen: FamilyScreen; title: string; tripTitle: string; preview: boolean; offline: boolean; unread: boolean; updates: boolean;
+export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, unread, updates, go, back, scrollRef, children, notice, hideTabs, callCode, callLang }: {
+  callCode?: string; callLang?: "en" | "he" | "es";
+  screen: FamilyScreen; tripTitle: string; /** Localized date range under the trip name, e.g. "12 – 17 December 2026". */ dates?: string; preview: boolean; offline: boolean; unread: boolean; updates: boolean;
   go: (screen: FamilyScreen) => void; back: () => void; scrollRef?: RefObject<HTMLDivElement | null>; children: ReactNode; notice?: ReactNode; hideTabs?: boolean;
 }) {
   const nested = ["day", "activity", "pay", "alerts"].includes(screen);
   const active = ["day", "activity", "alerts"].includes(screen) ? "home" : screen === "chat" ? "messages" : screen;
   const lang: ShellLang = callLang === "es" || callLang === "he" ? callLang : "en";
   const t = SHELL_COPY[lang];
-  const person = personName?.trim();
-  const initials = personInitials(person);
+  const name = tripTitle?.trim() || t.brand;
+  const range = tripTitle?.trim() ? dates?.trim() : "";
+  const headerButton = "relative grid size-12 shrink-0 place-items-center rounded-xl border border-[#E2D9CC] bg-[#FFFDFC] hover:bg-[#EFE8DA]";
   return <div dir={lang === "he" ? "rtl" : "ltr"} lang={lang} className="wg-family-shell flex h-dvh min-h-0 flex-col overflow-hidden bg-[#F7F4EE] font-sans text-[#292524]">
     <header className="shrink-0 border-b border-[#E2D9CC] bg-[#F7F4EE] pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex min-h-16 w-full max-w-3xl items-center gap-2 px-3">
-        {nested ? <button type="button" onClick={back} aria-label={t.back} className="flex min-h-12 shrink-0 items-center gap-1 rounded-xl px-2 text-sm font-semibold hover:bg-slate-100"><span aria-hidden="true" className="text-2xl leading-none rtl:-scale-x-100">‹</span> {t.back}</button> : <Link href="/app?enter=1" prefetch={false} aria-label={t.allTrips} className="flex min-h-12 shrink-0 items-center gap-1 rounded-xl px-2 text-sm font-semibold hover:bg-slate-100"><span aria-hidden="true" className="text-2xl leading-none rtl:-scale-x-100">‹</span> {t.trips}</Link>}
-        <div className="min-w-0 flex-1 text-center">
-          <h1 className="truncate font-serif text-xl font-normal leading-tight">{screen === "home" ? t.home : screen === "wallet" ? t.tabs.wallet : screen === "messages" ? t.chat : screen === "profile" ? t.tabs.profile : screen === "alerts" ? t.changes : title}</h1>
-          {screen !== "home" && screen !== "profile" && <p dir="auto" className="block truncate text-xs text-slate-600">{tripTitle}</p>}
+        {nested && <button type="button" onClick={back} aria-label={t.back} className="grid size-12 shrink-0 place-items-center rounded-xl hover:bg-slate-100"><span aria-hidden="true" className="text-3xl leading-none rtl:-scale-x-100">‹</span></button>}
+        <div className="min-w-0 flex-1 py-2" data-testid="header-trip">
+          <h1 dir="auto" title={name} data-testid="header-trip-name" className="block truncate text-start font-serif text-xl font-normal leading-tight">{name}</h1>
+          {range && <p dir="auto" data-testid="header-trip-dates" className="block truncate text-start text-xs text-slate-600">{range}</p>}
         </div>
-        {person && <button type="button" onClick={() => go("profile")} data-testid="header-person" aria-label={t.tabs.profile + ": " + person} className="flex min-h-12 max-w-[11rem] shrink-0 items-center gap-2 rounded-xl px-1.5 hover:bg-[#EFE8DA]">
-          <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-[#15204A] text-xs font-bold text-white">{initials}</span>
-          <span dir="auto" className="hidden truncate text-sm font-semibold sm:block">{person}</span>
-        </button>}
-        <button type="button" onClick={() => go("alerts")}
+        <Link href="/app?enter=1" prefetch={false} id="open-switcher" data-testid="open-switcher" aria-label={t.allTrips} title={t.allTrips} className={headerButton}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 8h15" /><path d="m15 4 4 4-4 4" /><path d="M20 16H5" /><path d="m9 12-4 4 4 4" />
+          </svg>
+        </Link>
+        <button type="button" id="open-trip-notifications" data-testid="open-trip-notifications" onClick={() => go("alerts")}
           aria-label={updates ? t.unreadChanges : t.notifications}
           aria-current={screen === "alerts" ? "page" : undefined}
           title={t.notifications}
-          className="relative grid size-12 shrink-0 place-items-center rounded-xl border border-[#E2D9CC] bg-[#FFFDFC] hover:bg-[#EFE8DA]">
+          className={headerButton}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
             <path d="M13.7 21a2 2 0 0 1-3.4 0" />
@@ -76,7 +78,7 @@ export function FamilyTripShell({ screen, title, tripTitle, preview, offline, un
       {screen === "messages" && callCode && <TripCallButton code={callCode} lang={callLang} />}
     </header>
     <div ref={scrollRef} className={screen === "messages" ? "wg-scroll flex min-h-0 flex-1 flex-col overflow-hidden" : "wg-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain"}>
-      <div className={screen === "messages" ? "mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col" : "mx-auto w-full max-w-3xl"}><TripLangContext.Provider value={lang}>{children}</TripLangContext.Provider></div>
+      <div className={screen === "messages" ? "mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col" : "mx-auto w-full max-w-3xl"}><TripLangContext.Provider value={lang}>{screen === "alerts" && <h2 className="px-4 pt-4 font-serif text-xl font-normal">{t.changes}</h2>}{children}</TripLangContext.Provider></div>
     </div>
     {!hideTabs && <nav aria-label={t.nav} className="shrink-0 border-t border-[#E2D9CC] bg-[#FFFDFC] pb-[env(safe-area-inset-bottom)]">
       <div className="mx-auto grid max-w-3xl grid-cols-4 gap-1 p-2">
@@ -193,14 +195,21 @@ export function AppSignOut() {
   return <><button type="button" onClick={() => void signOut()} disabled={busy} className="flex min-h-12 w-full items-center justify-center rounded-xl border border-red-200 bg-white px-4 font-semibold text-red-800 disabled:opacity-50">{busy ? t.signingOut : t.signOut}</button>{error && <p role="alert" className="text-sm text-red-800">{error}</p>}</>;
 }
 
-export function FamilyAccount({ name, preview, signedIn, onWallet, onUpdates, onAssistant, calendarHref, packingScope, packingCode, personalCode }: {
-  name?: string; preview: boolean; signedIn: boolean; onWallet: () => void; onUpdates: () => void; onAssistant?: () => void; calendarHref?: string; packingScope?: string; packingCode?: string; personalCode?: string;
+export function FamilyAccount({ name, profileHref, preview, signedIn, onWallet, onUpdates, onAssistant, calendarHref, packingScope, packingCode, personalCode }: {
+  name?: string; /** Where the avatar-and-name row leads (the profile); omitted when this traveler has no profile page. */ profileHref?: string; preview: boolean; signedIn: boolean; onWallet: () => void; onUpdates: () => void; onAssistant?: () => void; calendarHref?: string; packingScope?: string; packingCode?: string; personalCode?: string;
 }) {
   const t = useTripCopy();
   const row = "flex min-h-14 w-full items-center justify-between gap-4 px-4 text-start text-sm font-semibold";
   const chev = <span aria-hidden="true" className="rtl:-scale-x-100">›</span>;
   return <div className="space-y-5 p-4">
-    <section className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4"><span className="grid size-12 shrink-0 place-items-center rounded-full bg-[#e9edf7]"><Icon name="account" className="size-6" /></span><div><h2 className="font-bold">{preview ? t.sampleTraveler : name || t.yourAccount}</h2><p className="text-sm text-slate-600">{preview ? t.explore : signedIn ? t.signedIn : t.viewingShared}</p></div></section>
+    {(() => {
+      const shown = preview ? t.sampleTraveler : name?.trim() || t.yourAccount;
+      const inner = <><span aria-hidden="true" data-testid="you-avatar" className="grid size-14 shrink-0 place-items-center rounded-full bg-[#15204A] text-lg font-bold text-white">{preview || !name?.trim() ? <Icon name="account" className="size-7" /> : personInitials(name)}</span>
+        <span className="min-w-0 flex-1"><span dir="auto" data-testid="you-name" className="block truncate font-serif text-2xl font-normal leading-tight text-[#15204A]">{shown}</span><span dir="auto" className="mt-0.5 block truncate text-sm text-slate-600">{profileHref ? t.editProfile : preview ? t.explore : signedIn ? t.signedIn : t.viewingShared}</span></span>
+        {profileHref && chev}</>;
+      const box = "flex min-h-[4.5rem] items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4";
+      return profileHref ? <Link href={profileHref} prefetch={false} data-testid="you-profile" className={box + " hover:bg-[#F7F4EE]"}>{inner}</Link> : <section className={box}>{inner}</section>;
+    })()}
     {personalCode && <section className="rounded-xl border border-slate-200 bg-white p-4"><h2 className="font-bold">{t.personalCodeTitle}</h2><p className="mt-1 text-sm text-slate-600">{t.personalCodeBody}</p><input aria-label={t.personalCodeTitle} value={personalCode} readOnly onFocus={e=>e.target.select()} className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 px-3 font-mono text-sm"/></section>}
     <div><h2 className="mb-2 text-sm font-bold text-slate-600">{t.tripSettings}</h2><div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
       <Link href="/app?enter=1" className={row}>{t.allTrips} {chev}</Link>

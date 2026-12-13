@@ -142,6 +142,18 @@ export function formatTripRange(startISO: string | undefined, endISO: string | u
   return f.formatRange(a, b);
 }
 
+/**
+ * The trip's date range for the page header, in the same strings as the app: EN "12 – 17 December 2026",
+ * ES "12 – 17 de diciembre de 2026", HE "12 – 17 בדצמבר 2026". Empty when the trip has no usable dates.
+ */
+export function formatHeaderRange(startISO: string | undefined, endISO: string | undefined, lang: CallLang): string {
+  const a = startISO ? dayDate(startISO) : null;
+  const b = endISO ? dayDate(endISO) : null;
+  if (!a || !b || Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return "";
+  const f = new Intl.DateTimeFormat(lang === "en" ? "en-GB" : localeOf(lang), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  return f.formatRange(a, b).replace(/[\s\u2009\u202f\u00a0]*[–-][\s\u2009\u202f\u00a0]*/g, " – ");
+}
+
 /** A calendar date with no time zone shift, in the page's locale. */
 export function formatDay(iso: string | undefined, lang: CallLang, opts: Intl.DateTimeFormatOptions): string {
   const d = iso ? dayDate(iso) : null;
