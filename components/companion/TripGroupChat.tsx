@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore }
 import { readMessagesOffline, saveMessagesOffline } from "@/lib/offline-trip-store";
 import type { TripGroupMessage } from "@/lib/trip-group-store";
 import { TripChatMediaComposer, TripChatMessageBody, type TripChatSendReply } from "@/components/companion/TripChatMedia";
+import { useTripCopy } from "@/components/companion/trip-lang";
 import { MAX_CHANNEL_LABEL, TRIP_CHAT_CHANNELS, type TripChatChannel, type TripChatChannelInfo } from "@/lib/trip-chat-channels";
 
 const DEFAULT_CHANNELS: TripChatChannelInfo[] = TRIP_CHAT_CHANNELS.map(({ id, label }) => ({ id, label }));
@@ -207,10 +208,11 @@ function LegacyChannelTripGroupChat({ code, channel, label, draft, onDraftChange
 }
 
 function ChannelButtons({ channel, onChange }: { channel: TripChatChannel; onChange: (value: TripChatChannel) => void }) {
+  const t = useTripCopy();
   return <div role="group" aria-label="Chat channels" className="flex shrink-0 gap-2 overflow-x-auto border-b border-slate-200 bg-white px-3 py-2 [scrollbar-width:none]">
     {TRIP_CHAT_CHANNELS.map(item => <button key={item.id} type="button" aria-pressed={channel === item.id}
       onClick={() => onChange(item.id)}
-      className={`min-h-11 shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${channel === item.id ? "border-[#15204A] bg-[#15204A] text-white" : "border-stone-300 bg-white text-[#15204A]"}`}>{item.label}</button>)}
+      className={`min-h-11 shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${channel === item.id ? "border-[#15204A] bg-[#15204A] text-white" : "border-stone-300 bg-white text-[#15204A]"}`}>{t.channels[item.id] ?? item.label}</button>)}
   </div>;
 }
 function LiveTripGroupChat({ code, family, memberId, initialChannel = "general" }: { code: string; family?: boolean; memberId?: string; initialChannel?: "general" | "plans" }) {
@@ -364,18 +366,14 @@ function ChannelTripGroupChat({ code, family, memberId, channel, draft, onDraftC
 
 function SampleTripGroupChat({ initialChannel = "general" }: { initialChannel?: "general" | "plans" }) {
   const [channel, setChannel] = useState<TripChatChannel>(initialChannel);
-  const samples: Record<TripChatChannel, [string, string]> = {
-    general: ["Let’s meet by the hotel entrance before we head out.", "On my way. I have the tickets in my wallet."],
-    hotels: ["Our rooms are booked under the family name.", "I’ll ask reception about the connecting rooms."],
-    flights: ["Our flight leaves at 10:30 tomorrow.", "Let’s meet at the check-in desk at 07:30."],
-    plans: ["Shall we visit the gardens after breakfast?", "Sounds good. I’ll bring the walking map."],
-  };
+  const t = useTripCopy();
+  const samples = t.samples;
   return <section className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 text-[#15204A]" aria-label="Sample trip group chat">
-    <p dir="auto" className="text-xs leading-5 text-slate-600">Example conversation · Join your own trip to send messages.</p>
+    <p dir="auto" className="text-xs leading-5 text-slate-600">{t.example}</p>
     <ChannelButtons channel={channel} onChange={setChannel} />
-    <h3 className="text-sm font-semibold">{TRIP_CHAT_CHANNELS.find(item => item.id === channel)!.label}</h3>
-    <div className="rounded-2xl bg-white p-4"><p dir="auto" className="text-xs font-semibold">Miriam · Sample</p><p dir="auto" className="mt-1 text-sm leading-6">{samples[channel][0]}</p></div>
-    <div className="ml-6 rounded-2xl bg-[#15204A] p-4 text-white"><p dir="auto" className="text-xs font-semibold">David · Sample</p><p dir="auto" className="mt-1 text-sm leading-6">{samples[channel][1]}</p></div>
+    <h3 className="text-sm font-semibold">{t.channels[channel] ?? TRIP_CHAT_CHANNELS.find(item => item.id === channel)!.label}</h3>
+    <div className="rounded-2xl bg-white p-4"><p dir="auto" className="text-xs font-semibold">Miriam · {t.sampleTag}</p><p dir="auto" className="mt-1 text-sm leading-6">{samples[channel][0]}</p></div>
+    <div className="ms-6 rounded-2xl bg-[#15204A] p-4 text-white"><p dir="auto" className="text-xs font-semibold">David · {t.sampleTag}</p><p dir="auto" className="mt-1 text-sm leading-6">{samples[channel][1]}</p></div>
   </section>;
 }
 export default function TripGroupChat({ code, preview = false, family, memberId, initialChannel }: { code?: string; preview?: boolean; family?: boolean; memberId?: string; initialChannel?: "general" | "plans" }) {
