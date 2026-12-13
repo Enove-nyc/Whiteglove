@@ -199,7 +199,7 @@ function LegacyChannelTripGroupChat({ code, channel, label, draft, onDraftChange
     </form> : member ? <>
       <div className="text-sm text-stone-600">{ct.chattingAs} {member.name} <button type="button" onClick={() => { setName(member.name); setNeedsName(true); }} className="min-h-11 px-2 underline">{ct.changeName}</button></div>
       <ol aria-label={ct.messages} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain py-2">{messages.map((message) => <li key={message.id} dir="auto" className={`max-w-[92%] rounded-2xl px-4 py-3 [unicode-bidi:plaintext] ${message.memberId === member.id ? "self-end bg-[#15204A] text-white" : "self-start bg-white"}`}>
-        <p className="text-xs font-semibold">{message.memberId === member.id ? ct.you : names[message.memberId] ?? message.name}</p><TripChatMessageBody message={message} code={code} mine={message.memberId === member.id} /><time dateTime={message.at} className="mt-1 block text-xs opacity-80">{formatStamp(message.at, lang)}</time>
+        <p className="text-xs font-semibold">{message.memberId === member.id ? ct.you : names[message.memberId] ?? message.name}</p><TripChatMessageBody message={message} code={code} mine={message.memberId === member.id} /><time dateTime={message.at} className="mt-1 block text-xs opacity-80"><bdi>{formatStamp(message.at, lang)}</bdi></time>
       </li>)}<li aria-hidden="true"><div ref={endOfMessages} /></li></ol>
       {!messages.length && !loading ? <p className="text-sm text-stone-600">{ct.noMessages}</p> : null}
       <div className="mt-auto shrink-0"><TripChatMediaComposer code={code} channel={channel} disabled={busy || offline} onSent={applySent} draft={draft} onDraftChange={onDraftChange} onSendText={() => void send()} textBusy={busy} /></div>
@@ -347,7 +347,7 @@ function ChannelTripGroupChat({ code, family, memberId, channel, draft, onDraftC
     </form> : member ? <>
       <div className="text-sm text-stone-600">{ct.chattingAs} {member.name} {!family && <button type="button" onClick={() => { setName(member.name); setNeedsName(true); }} className="min-h-11 px-2 underline">{ct.changeName}</button>}</div>
       <ol aria-label={ct.messages} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain py-2">{messages.map((message) => <li key={message.id} dir="auto" className={`max-w-[92%] rounded-2xl px-4 py-3 [unicode-bidi:plaintext] ${message.memberId === member.id ? "self-end bg-[#15204A] text-white" : "self-start bg-white"}`}>
-        <p className="text-xs font-semibold">{message.memberId === member.id ? ct.you : names[message.memberId] ?? message.name}</p><TripChatMessageBody message={message} code={code} mine={message.memberId === member.id} /><time dateTime={message.at} className="mt-1 block text-xs opacity-80">{formatStamp(message.at, lang)}</time>
+        <p className="text-xs font-semibold">{message.memberId === member.id ? ct.you : names[message.memberId] ?? message.name}</p><TripChatMessageBody message={message} code={code} mine={message.memberId === member.id} /><time dateTime={message.at} className="mt-1 block text-xs opacity-80"><bdi>{formatStamp(message.at, lang)}</bdi></time>
         {family && message.memberId !== member.id && <details className="mt-1">
           <summary className="flex min-h-11 cursor-pointer items-center text-xs underline">{ct.report}</summary>
           <div className="flex flex-wrap gap-x-3">
