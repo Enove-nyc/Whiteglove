@@ -23,7 +23,7 @@ export type SupportMessage = {
   at: string;
   type: SupportType;
   message: string;
-  locale: "en" | "he";
+  locale: "en" | "he" | "es";
   diagnostics: SupportDiagnostics | null;
   photoMediaId?: string;
   /** Website account or email sign-in, when known. */
