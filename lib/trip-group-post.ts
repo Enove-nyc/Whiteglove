@@ -20,8 +20,8 @@ export async function postTripGroupMessage(access: Granted, code: string, channe
     // A push failure (or no request scope, in tests) must never fail a sent message.
     try {
       afterResponse(async () => {
-        await notifyFamilyChat(family.ownerEmail, family.tripId, senderEmail).catch(() => undefined);
-        await notifyTripChatPush({ group: member.group, senderId: member.id, senderName: member.name, shareId: code, message: sent.message }).catch(() => undefined);
+        await notifyFamilyChat(family.ownerEmail, family.tripId, senderEmail, channel).catch(() => undefined);
+        await notifyTripChatPush({ group: member.group, senderId: member.id, senderName: member.name, shareId: code, channel, message: sent.message }).catch(() => undefined);
       });
     } catch { /* no push this time */ }
   }

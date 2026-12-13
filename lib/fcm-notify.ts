@@ -14,6 +14,7 @@
  * Everything here is best effort: a push is how somebody hears sooner, never
  * the record, so no failure here ever fails the request that triggered it.
  */
+import { isTripChatChannel } from "@/lib/trip-chat-channels";
 import { createHash } from "node:crypto";
 import { fcmAccessToken, fcmConfigured, sendFcmMessage, type FcmData, type FcmSendOutcome } from "@/lib/fcm";
 import { rcmd, rpipe } from "@/lib/traveler-identity";
@@ -234,15 +235,18 @@ function clip(text: string, max: number): string {
 /** A new trip-group message: everyone on the trip but the sender. */
 export async function notifyTripChatPush(input: {
   group: string; senderId: string; senderName: string; shareId: string;
+  /** The chat channel the message went to (general, hotels, flights, plans or a custom c + 10 hex id). */
+  channel?: string;
   message: { text: string; kind?: "image" | "audio" };
 }, fetcher: typeof fetch = fetch): Promise<{ sent: number; dropped: number; failed: number }> {
   if (!fcmConfigured()) return { sent: 0, dropped: 0, failed: 0 };
+  const channel = isTripChatChannel(input.channel) ? input.channel : "general";
   const targets = await pushTargets(input.group, "chat", { exceptMemberId: input.senderId });
   return deliver(targets, (t) => {
     const share = t.reg.share || input.shareId;
     const text = input.message.kind ? MEDIA_WORDS[localeOf(t.reg)][input.message.kind] : input.message.text;
-    return { type: "chat", trip: share, route: "chat", title: clip(input.senderName || "Trip chat", 120), text: clip(text, 300), rowId: "" };
-  }, (t) => `chat-${t.reg.share || input.shareId}`, fetcher);
+    return { type: "chat", trip: share, route: "chat", channel, title: clip(input.senderName || "Trip chat", 120), text: clip(text, 300), rowId: "" };
+  }, (t) => `chat-${t.reg.share || input.shareId}${channel === "general" ? "" : `-${channel}`}`, fetcher);
 }
 
 /**
