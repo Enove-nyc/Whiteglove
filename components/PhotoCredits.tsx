@@ -17,9 +17,9 @@ export default function PhotoCredits() {
           link to the original and a link to its license. We resized, cropped and converted them to WebP, and say so
           for each. A copy we adapted is shared under the same license as the original.
         </p>
-        <ul className="grid gap-4 sm:grid-cols-2">
+        <ul className="grid gap-4 sm:grid-cols-2" style={{ listStyle: "none", margin: 0, paddingLeft: 0 }}>
           {PUBLIC_PHOTO_CREDITS.map((credit) => (
-            <li key={credit.id} id={`photo-${credit.id}`} className="scroll-mt-28 break-words rounded-xl border border-[var(--gold-light)] bg-white p-4 text-sm leading-6">
+            <li key={credit.id} id={`photo-${credit.id}`} className="scroll-mt-28 break-words rounded-xl border border-[var(--gold-light)] bg-white p-4 text-sm leading-6" style={{ marginTop: 0 }}>
               <p className="text-xs font-bold uppercase tracking-[0.1em] text-stone-500">{credit.where}</p>
               <a href={credit.sourcePage} target="_blank" rel="noreferrer" className="mt-1 block font-semibold text-[var(--navy)] underline underline-offset-2">{credit.title}</a>
               <p className="mt-1">By {credit.author}</p>
