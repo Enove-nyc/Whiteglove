@@ -5,7 +5,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FamilyTripShell, FamilyAccount } from "../components/companion/FamilyTripShell";
 import { formatHeaderRange } from "../lib/trip-wallet-copy";
-import { SHELL_COPY, TRIP_COPY } from "../lib/trip-page-copy";
+import { SHELL_COPY, TRIP_COPY, CALL_COPY } from "../lib/trip-page-copy";
+import { callNoteFor } from "../components/companion/TripCallButton";
+import { etagFor, resolveNativeShare, type NativeShareLoaders } from "../lib/native-trip-access";
 
 const base = { preview: false, offline: false, unread: false, updates: false, go: () => {}, back: () => {}, children: null };
 const shell = (props: Record<string, unknown>) => renderToStaticMarkup(createElement(FamilyTripShell, { ...base, screen: "home", tripTitle: "Paris: six days", ...props } as never));
@@ -31,7 +33,7 @@ test("every tab shows the trip name with dates under it, never a person chip, gr
 
 test("the name is one line with an ellipsis and bidi-safe (dir=auto), the dates the same", () => {
   const html = shell({ tripTitle: "הטיול המשפחתי הגדול של משפחת כהן ברחבי אירופה בקיץ", dates: "12 – 17 בדצמבר 2026", callLang: "he" });
-  assert.match(html, /<h1 dir="auto"[^>]*class="[^"]*\btruncate\b/);
+  assert.match(html, /<h1 dir="auto"[^>]*class="[^"]*\btruncate\b[^"]*\[text-wrap:nowrap\]/); // globals.css sets text-wrap: balance on h1, which would otherwise undo nowrap
   assert.match(html, /<p dir="auto" data-testid="header-trip-dates"[^>]*class="[^"]*\btruncate\b/);
   assert.match(html, /dir="rtl"/);
 });
@@ -73,4 +75,34 @@ test("CompanionApp passes the trip dates and no person or tab title to the shell
   assert.match(app, /<FamilyTripShell screen=\{st\.screen\} tripTitle=\{trip\.tripTitle\} dates=\{headerDates\}/);
   assert.doesNotMatch(app, /personName=\{travelerName\}/);
   assert.match(app, /profileHref=\{accountSignedIn && !travelerPreview \? "\/app\/settings" : undefined\}/);
+});
+
+test("NAT-031: the organizer's verified bearer opens their own self code; a traveler's, or none, still does not", async () => {
+  const itinerary = { title: "Mine" } as never;
+  const loaders: NativeShareLoaders = {
+    wholeTrip: async (_id, email) => (email === "owner@example.com" ? { ownerEmail: "owner@example.com", itinerary } : null),
+    travelerTrip: async () => null,
+    shareKind: async () => "self",
+    isRevoked: async () => false,
+  };
+  const none = await resolveNativeShare("SELFCODE1", {}, loaders);
+  assert.deepEqual(none, { ok: false, status: 401, code: "signin_required" });
+  const route = readFileSync("app/api/native/v1/trips/[shareId]/route.ts", "utf8");
+  assert.match(route, /who\.traveler\.role === "organizer" && !who\.traveler\.travelerId && !viewer\.sessionEmail\) viewer\.sessionEmail = who\.traveler\.ownerEmail/);
+  // the route hands the verified organizer's account to the resolver, as the website session cookie would
+  const viaOrganizer = await resolveNativeShare("SELFCODE1", { sessionEmail: "owner@example.com" }, loaders);
+  assert.equal(viaOrganizer.ok, true);
+  const other = await resolveNativeShare("SELFCODE1", { sessionEmail: "someone@example.com" }, loaders);
+  assert.deepEqual(other, { ok: false, status: 404, code: "not_found" }); // someone else's account never opens it
+  assert.ok((await etagFor({})).startsWith("W/"));
+});
+
+test("call button: always pressable and says the app's offline message in EN/ES/HE", () => {
+  assert.equal(callNoteFor(null), "offline");
+  assert.equal(CALL_COPY.en.offline, "You’re offline. Calls need an internet connection; try again when you’re back online.");
+  assert.equal(CALL_COPY.es.offline, "No tiene conexión. Las llamadas necesitan internet; inténtelo de nuevo cuando vuelva a estar en línea.");
+  assert.equal(CALL_COPY.he.offline, "אין חיבור לאינטרנט. שיחות דורשות חיבור; נסו שוב כשהחיבור יחזור.");
+  const src = readFileSync("components/companion/TripCallButton.tsx", "utf8");
+  assert.doesNotMatch(src, /disabled=\{[^}]*phase === "off"/);
+  assert.match(src, /const wasOff = phase === "off"/);
 });

@@ -116,8 +116,16 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
   }
 
   async function begin(existing?: Call) {
+    // Like the app, the button is always pressable. When calls couldn't start (offline, not available yet, sign-in), pressing says why.
+    const wasOff = phase === "off";
     setNote(null); setPhase("connecting");
-    if (typeof navigator !== "undefined" && navigator.onLine === false) { setNote("offline"); setPhase("ready"); return; }
+    if (typeof navigator !== "undefined" && navigator.onLine === false) { setNote("offline"); setPhase(wasOff ? "off" : "ready"); return; }
+    if (wasOff) {
+      const r = await request("status");
+      if (!show(r.status)) return;
+      const open = r.body.call && ["ringing", "active"].includes(r.body.call.state) && Date.parse(r.body.call.expiresAt) > Date.now() ? r.body.call : null;
+      setCall(open); setPhase(open ? "incoming" : "ready"); return;
+    }
     if (!(await micAllowed())) { setPhase(existing ? "incoming" : "ready"); return; }
     let id = existing?.id;
     if (!id) {
@@ -161,7 +169,7 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
       {phase === "incoming" && call ? <>
         <button type="button" data-testid="web-call-join" onClick={() => void begin(call)} className={pill + " border-emerald-700 bg-emerald-700 text-white"}><Icon name="phone" className="size-[18px]" /> {c.join}</button>
         <button type="button" onClick={() => void decline()} className={pill + " border-slate-300 text-[#15204A]"}>{c.decline}</button>
-      </> : <button type="button" data-testid="web-call-start" aria-label={c.start} onClick={() => void begin()} disabled={phase === "checking" || phase === "connecting" || phase === "off"} className={pill + " border-slate-300 text-[#15204A]"}>
+      </> : <button type="button" data-testid="web-call-start" aria-label={c.start} onClick={() => void begin()} disabled={phase === "checking" || phase === "connecting"} className={pill + " border-slate-300 text-[#15204A]"}>
         <Icon name="phone" className="size-[18px]" /> {c.call}
       </button>}
       <p role="status" className="min-w-40 flex-1 text-[13px] text-slate-600">{phase === "connecting" ? c.working : note ? c[note] : phase === "ready" ? c.ready : ""}</p>

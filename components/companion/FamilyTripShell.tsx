@@ -52,8 +52,8 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
       <div className="mx-auto flex min-h-16 w-full max-w-3xl items-center gap-2 px-3">
         {nested && <button type="button" onClick={back} aria-label={t.back} className="grid size-12 shrink-0 place-items-center rounded-xl hover:bg-slate-100"><span aria-hidden="true" className="text-3xl leading-none rtl:-scale-x-100">‹</span></button>}
         <div className="min-w-0 flex-1 py-2" data-testid="header-trip">
-          <h1 dir="auto" title={name} data-testid="header-trip-name" className="block truncate text-start font-serif text-xl font-normal leading-tight">{name}</h1>
-          {range && <p dir="auto" data-testid="header-trip-dates" className="block truncate text-start text-xs text-slate-600">{range}</p>}
+          <h1 dir="auto" title={name} data-testid="header-trip-name" className="block truncate text-start font-serif text-xl font-normal leading-tight [text-wrap:nowrap]">{name}</h1>
+          {range && <p dir="auto" data-testid="header-trip-dates" className="block truncate text-start text-xs text-slate-600 [text-wrap:nowrap]">{range}</p>}
         </div>
         <Link href="/app?enter=1" prefetch={false} id="open-switcher" data-testid="open-switcher" aria-label={t.allTrips} title={t.allTrips} className={headerButton}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -205,7 +205,7 @@ export function FamilyAccount({ name, profileHref, preview, signedIn, onWallet, 
     {(() => {
       const shown = preview ? t.sampleTraveler : name?.trim() || t.yourAccount;
       const inner = <><span aria-hidden="true" data-testid="you-avatar" className="grid size-14 shrink-0 place-items-center rounded-full bg-[#15204A] text-lg font-bold text-white">{preview || !name?.trim() ? <Icon name="account" className="size-7" /> : personInitials(name)}</span>
-        <span className="min-w-0 flex-1"><span dir="auto" data-testid="you-name" className="block truncate font-serif text-2xl font-normal leading-tight text-[#15204A]">{shown}</span><span dir="auto" className="mt-0.5 block truncate text-sm text-slate-600">{profileHref ? t.editProfile : preview ? t.explore : signedIn ? t.signedIn : t.viewingShared}</span></span>
+        <span className="min-w-0 flex-1"><span dir="auto" data-testid="you-name" className="block truncate font-serif text-2xl font-normal leading-tight text-[#15204A] [text-wrap:nowrap]">{shown}</span><span dir="auto" className="mt-0.5 block truncate text-sm text-slate-600 [text-wrap:nowrap]">{profileHref ? t.editProfile : preview ? t.explore : signedIn ? t.signedIn : t.viewingShared}</span></span>
         {profileHref && chev}</>;
       const box = "flex min-h-[4.5rem] items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4";
       return profileHref ? <Link href={profileHref} prefetch={false} data-testid="you-profile" className={box + " hover:bg-[#F7F4EE]"}>{inner}</Link> : <section className={box}>{inner}</section>;
