@@ -4,7 +4,8 @@ import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore }
 import { readMessagesOffline, saveMessagesOffline } from "@/lib/offline-trip-store";
 import type { TripGroupMessage } from "@/lib/trip-group-store";
 import { TripChatMediaComposer, TripChatMessageBody, type TripChatSendReply } from "@/components/companion/TripChatMedia";
-import { useTripCopy } from "@/components/companion/trip-lang";
+import { useTripCopy, useTripLang } from "@/components/companion/trip-lang";
+import { CHAT_COPY } from "@/lib/trip-page-copy";
 import { MAX_CHANNEL_LABEL, TRIP_CHAT_CHANNELS, type TripChatChannel, type TripChatChannelInfo } from "@/lib/trip-chat-channels";
 
 const DEFAULT_CHANNELS: TripChatChannelInfo[] = TRIP_CHAT_CHANNELS.map(({ id, label }) => ({ id, label }));
@@ -95,6 +96,7 @@ function LegacyLiveTripGroupChat({ code }: { code: string }) {
 }
 function LegacyChannelTripGroupChat({ code, channel, label, draft, onDraftChange, onJoined, onGone }: { code: string; channel: TripChatChannel; label: string; draft: string; onDraftChange: (value: string) => void; onJoined: (member: { id: string; name: string }) => void; onGone: () => void }) {
   const id = useId();
+  const ct = CHAT_COPY[useTripLang()];
   const [messages, setMessages] = useState<TripGroupMessage[]>([]);
   const [member, setMember] = useState<ChatReply["member"]>();
   const [needsName, setNeedsName] = useState(false);
@@ -185,24 +187,20 @@ function LegacyChannelTripGroupChat({ code, channel, label, draft, onDraftChange
     if (data.names) setNames(data.names); setMessages(data.messages ?? []); rememberConversation(cacheKey, { ...data, member: data.member ?? member }); cursor.current = data.messages?.at(-1)?.id; quietSince.current = Date.now(); window.requestAnimationFrame(() => endOfMessages.current?.scrollIntoView({ block: "nearest" }));
   }
   return <section className="flex min-h-0 flex-1 flex-col gap-3 p-4 text-[#15204A]" aria-labelledby={`${id}-heading`}>
-    <div><h2 id={`${id}-heading`} className="text-lg font-semibold">{label}</h2><p className="mt-1 text-sm leading-6 text-stone-600">A conversation for everyone with this trip’s code. Your display name is chosen by you.</p></div>
-    {offline && <p role="status" className="rounded-xl bg-stone-100 p-3 text-sm">{member ? "Offline. Saved messages are readable here; reconnect to send." : "Offline. Open this chat while connected to save messages for later."}</p>}
-    {loading ? <p role="status">Opening the conversation…</p> : null}
-    {error ? <p role="alert" className="rounded-xl bg-white p-3 text-sm text-red-800">{error} <button type="button" onClick={() => void refresh()} className="min-h-11 px-2 font-semibold underline">Try again</button></p> : null}
+    <div><h2 id={`${id}-heading`} className="text-lg font-semibold">{label}</h2><p className="mt-1 text-sm leading-6 text-stone-600">{ct.introCode}</p></div>
+    {offline && <p role="status" className="rounded-xl bg-stone-100 p-3 text-sm">{member ? ct.offlineMember : ct.offlineNone}</p>}
+    {loading ? <p role="status">{ct.opening}</p> : null}
+    {error ? <p role="alert" className="rounded-xl bg-white p-3 text-sm text-red-800">{error} <button type="button" onClick={() => void refresh()} className="min-h-11 px-2 font-semibold underline">{ct.tryAgain}</button></p> : null}
     {needsName ? <form onSubmit={(event) => { event.preventDefault(); void join(); }} className="rounded-2xl bg-white p-4">
-      <label htmlFor={`${id}-name`} className="block text-sm font-semibold">Your name in this trip</label><input id={`${id}-name`} value={name} onChange={(event) => setName(event.target.value)} maxLength={60} autoComplete="given-name" required className="mt-2 min-h-11 w-full rounded-xl border border-stone-300 px-3" />
-      <button disabled={busy || offline || !name.trim()} className="mt-3 min-h-11 rounded-xl bg-[#15204A] px-5 text-white disabled:opacity-50">Join the conversation</button>
+      <label htmlFor={`${id}-name`} className="block text-sm font-semibold">{ct.yourName}</label><input id={`${id}-name`} value={name} onChange={(event) => setName(event.target.value)} maxLength={60} autoComplete="given-name" required className="mt-2 min-h-11 w-full rounded-xl border border-stone-300 px-3" />
+      <button disabled={busy || offline || !name.trim()} className="mt-3 min-h-11 rounded-xl bg-[#15204A] px-5 text-white disabled:opacity-50">{ct.join}</button>
     </form> : member ? <>
-      <div className="text-sm text-stone-600">Chatting as {member.name} <button type="button" onClick={() => { setName(member.name); setNeedsName(true); }} className="min-h-11 px-2 underline">Change name</button></div>
-      <ol aria-label="Trip messages" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain py-2">{messages.map((message) => <li key={message.id} className={`max-w-[92%] rounded-2xl px-4 py-3 ${message.memberId === member.id ? "self-end bg-[#15204A] text-white" : "self-start bg-white"}`}>
-        <p className="text-xs font-semibold">{message.memberId === member.id ? "You" : names[message.memberId] ?? message.name}</p><TripChatMessageBody message={message} code={code} mine={message.memberId === member.id} /><time dateTime={message.at} className="mt-1 block text-xs opacity-80">{new Date(message.at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</time>
+      <div className="text-sm text-stone-600">{ct.chattingAs} {member.name} <button type="button" onClick={() => { setName(member.name); setNeedsName(true); }} className="min-h-11 px-2 underline">{ct.changeName}</button></div>
+      <ol aria-label={ct.messages} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain py-2">{messages.map((message) => <li key={message.id} dir="auto" className={`max-w-[92%] rounded-2xl px-4 py-3 [unicode-bidi:plaintext] ${message.memberId === member.id ? "self-end bg-[#15204A] text-white" : "self-start bg-white"}`}>
+        <p className="text-xs font-semibold">{message.memberId === member.id ? ct.you : names[message.memberId] ?? message.name}</p><TripChatMessageBody message={message} code={code} mine={message.memberId === member.id} /><time dateTime={message.at} className="mt-1 block text-xs opacity-80">{new Date(message.at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</time>
       </li>)}<li aria-hidden="true"><div ref={endOfMessages} /></li></ol>
-      {!messages.length && !loading ? <p className="text-sm text-stone-600">No messages yet. Start the conversation with your travel group.</p> : null}
-      <div className="mt-auto shrink-0"><TripChatMediaComposer code={code} channel={channel} disabled={busy || offline} onSent={applySent} />
-      <form onSubmit={(event) => { event.preventDefault(); void send(); }} className="flex shrink-0 items-end gap-2 rounded-2xl border border-slate-200 bg-white p-2">
-        <label htmlFor={`${id}-message`} className="sr-only">Message your trip group</label><textarea dir="auto" id={`${id}-message`} value={draft} onChange={(event) => onDraftChange(event.target.value)} maxLength={2000} rows={2} disabled={busy} placeholder="Write a message…" className="min-h-12 min-w-0 flex-1 resize-none rounded-xl border border-slate-200 p-3 text-base" />
-        <button disabled={busy || offline || !draft.trim()} className="min-h-12 shrink-0 rounded-xl bg-[#15204A] px-4 font-semibold text-white disabled:opacity-50">{busy ? "Sending…" : "Send"}</button>
-      </form></div>
+      {!messages.length && !loading ? <p className="text-sm text-stone-600">{ct.noMessages}</p> : null}
+      <div className="mt-auto shrink-0"><TripChatMediaComposer code={code} channel={channel} disabled={busy || offline} onSent={applySent} draft={draft} onDraftChange={onDraftChange} onSendText={() => void send()} textBusy={busy} /></div>
     </> : null}
   </section>;
 }
@@ -226,6 +224,7 @@ function LiveTripGroupChat({ code, family, memberId, initialChannel = "general" 
 }
 function ChannelTripGroupChat({ code, family, memberId, channel, draft, onDraftChange }: { code: string; family?: boolean; memberId?: string; channel: TripChatChannel; draft: string; onDraftChange: (value: string) => void }) {
   const id = useId();
+  const ct = CHAT_COPY[useTripLang()];
   const [messages, setMessages] = useState<TripGroupMessage[]>([]);
   const [member, setMember] = useState<ChatReply["member"]>();
   const [needsName, setNeedsName] = useState(false);
@@ -328,38 +327,34 @@ function ChannelTripGroupChat({ code, family, memberId, channel, draft, onDraftC
     setReported("");
     try {
       await request("report", { messageId, reportKind });
-      setReported("Report sent to White Glove for review.");
+      setReported(ct.reportSent);
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "The report could not be sent. Try again.");
     }
   }
   return <section className="flex min-h-0 flex-1 flex-col gap-2 p-3 text-[#15204A]" aria-labelledby={`${id}-heading`}>
-    <div className="shrink-0"><h2 id={`${id}-heading`} className="sr-only">{label}</h2><p className="text-xs leading-5 text-slate-600">{family ? "Everyone invited to this trip can read and send messages here. You are identified by your signed-in account on every device." : "A conversation for everyone with this trip’s code. Your display name is chosen by you."}</p></div>
+    <div className="shrink-0"><h2 id={`${id}-heading`} className="sr-only">{label}</h2><p className="text-xs leading-5 text-slate-600">{family ? ct.introFamily : ct.introCode}</p></div>
     {reported && <p role="status" className="text-sm">{reported}</p>}
-    {offline && <p role="status" className="rounded-xl bg-stone-100 p-3 text-sm">{member ? "Offline. Saved messages are readable here; reconnect to send." : "Offline. Open this chat while connected to save messages for later."}</p>}
-    {loading ? <p role="status">Opening the conversation…</p> : null}
-    {error ? <p role="alert" className="rounded-xl bg-white p-3 text-sm text-red-800">{error} <button type="button" onClick={() => void refresh()} className="min-h-11 px-2 font-semibold underline">Try again</button></p> : null}
-    {needsName && family ? <p role="alert" className="rounded-xl bg-white p-4 text-sm">Sign in with your personal invitation to access this conversation.</p> : needsName ? <form onSubmit={(event) => { event.preventDefault(); void join(); }} className="rounded-2xl bg-white p-4">
-      <label htmlFor={`${id}-name`} className="block text-sm font-semibold">Your name in this trip</label><input id={`${id}-name`} value={name} onChange={(event) => setName(event.target.value)} maxLength={60} autoComplete="given-name" required className="mt-2 min-h-11 w-full rounded-xl border border-stone-300 px-3" />
-      <button disabled={busy || offline || !name.trim()} className="mt-3 min-h-11 rounded-xl bg-[#15204A] px-5 text-white disabled:opacity-50">Join the conversation</button>
+    {offline && <p role="status" className="rounded-xl bg-stone-100 p-3 text-sm">{member ? ct.offlineMember : ct.offlineNone}</p>}
+    {loading ? <p role="status">{ct.opening}</p> : null}
+    {error ? <p role="alert" className="rounded-xl bg-white p-3 text-sm text-red-800">{error} <button type="button" onClick={() => void refresh()} className="min-h-11 px-2 font-semibold underline">{ct.tryAgain}</button></p> : null}
+    {needsName && family ? <p role="alert" className="rounded-xl bg-white p-4 text-sm">{ct.signInInvite}</p> : needsName ? <form onSubmit={(event) => { event.preventDefault(); void join(); }} className="rounded-2xl bg-white p-4">
+      <label htmlFor={`${id}-name`} className="block text-sm font-semibold">{ct.yourName}</label><input id={`${id}-name`} value={name} onChange={(event) => setName(event.target.value)} maxLength={60} autoComplete="given-name" required className="mt-2 min-h-11 w-full rounded-xl border border-stone-300 px-3" />
+      <button disabled={busy || offline || !name.trim()} className="mt-3 min-h-11 rounded-xl bg-[#15204A] px-5 text-white disabled:opacity-50">{ct.join}</button>
     </form> : member ? <>
-      <div className="text-sm text-stone-600">Chatting as {member.name} {!family && <button type="button" onClick={() => { setName(member.name); setNeedsName(true); }} className="min-h-11 px-2 underline">Change name</button>}</div>
-      <ol aria-label="Trip messages" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain py-2">{messages.map((message) => <li key={message.id} className={`max-w-[92%] rounded-2xl px-4 py-3 ${message.memberId === member.id ? "self-end bg-[#15204A] text-white" : "self-start bg-white"}`}>
-        <p className="text-xs font-semibold">{message.memberId === member.id ? "You" : names[message.memberId] ?? message.name}</p><TripChatMessageBody message={message} code={code} mine={message.memberId === member.id} /><time dateTime={message.at} className="mt-1 block text-xs opacity-80">{new Date(message.at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</time>
+      <div className="text-sm text-stone-600">{ct.chattingAs} {member.name} {!family && <button type="button" onClick={() => { setName(member.name); setNeedsName(true); }} className="min-h-11 px-2 underline">{ct.changeName}</button>}</div>
+      <ol aria-label={ct.messages} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain py-2">{messages.map((message) => <li key={message.id} dir="auto" className={`max-w-[92%] rounded-2xl px-4 py-3 [unicode-bidi:plaintext] ${message.memberId === member.id ? "self-end bg-[#15204A] text-white" : "self-start bg-white"}`}>
+        <p className="text-xs font-semibold">{message.memberId === member.id ? ct.you : names[message.memberId] ?? message.name}</p><TripChatMessageBody message={message} code={code} mine={message.memberId === member.id} /><time dateTime={message.at} className="mt-1 block text-xs opacity-80">{new Date(message.at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</time>
         {family && message.memberId !== member.id && <details className="mt-1">
-          <summary className="flex min-h-11 cursor-pointer items-center text-xs underline">Report</summary>
+          <summary className="flex min-h-11 cursor-pointer items-center text-xs underline">{ct.report}</summary>
           <div className="flex flex-wrap gap-x-3">
-            <button type="button" className="min-h-11 text-xs underline" onClick={() => void report(message.id, "message")}>Report message</button>
-            <button type="button" className="min-h-11 text-xs underline" onClick={() => void report(message.id, "traveler")}>Report traveler</button>
+            <button type="button" className="min-h-11 text-xs underline" onClick={() => void report(message.id, "message")}>{ct.reportMessage}</button>
+            <button type="button" className="min-h-11 text-xs underline" onClick={() => void report(message.id, "traveler")}>{ct.reportTraveler}</button>
           </div>
         </details>}
       </li>)}<li aria-hidden="true"><div ref={endOfMessages} /></li></ol>
-      {!messages.length && !loading ? <p className="text-sm text-stone-600">No messages yet. Start the conversation with your travel group.</p> : null}
-      <div className="mt-auto shrink-0"><TripChatMediaComposer code={code} channel={channel} disabled={busy || offline} onSent={applySent} />
-      <form onSubmit={(event) => { event.preventDefault(); void send(); }} className="flex shrink-0 items-end gap-2 rounded-2xl border border-slate-200 bg-white p-2">
-        <label htmlFor={`${id}-message`} className="sr-only">Message your trip group</label><textarea dir="auto" id={`${id}-message`} value={draft} onChange={(event) => onDraftChange(event.target.value)} maxLength={2000} rows={2} disabled={busy} placeholder="Write a message…" className="min-h-12 min-w-0 flex-1 resize-none rounded-xl border border-slate-200 p-3 text-base" />
-        <button disabled={busy || offline || !draft.trim()} className="min-h-12 shrink-0 rounded-xl bg-[#15204A] px-4 font-semibold text-white disabled:opacity-50">{busy ? "Sending…" : "Send"}</button>
-      </form></div>
+      {!messages.length && !loading ? <p className="text-sm text-stone-600">{ct.noMessages}</p> : null}
+      <div className="mt-auto shrink-0"><TripChatMediaComposer code={code} channel={channel} disabled={busy || offline} onSent={applySent} draft={draft} onDraftChange={onDraftChange} onSendText={() => void send()} textBusy={busy} /></div>
     </> : null}
   </section>;
 }

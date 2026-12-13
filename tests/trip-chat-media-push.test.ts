@@ -179,7 +179,10 @@ test("both chats store media private to their conversation, and the web passes ?
   assert.doesNotMatch(app, /\/api\/media\?id=/);
   assert.match(app, /chatMediaUrl\(m\.mediaId, chat\.shareId\)/);
   const ui = readFileSync("components/companion/TripChatMedia.tsx", "utf8");
-  for (const label of ["Attach photo", "Take photo", "Voice note", "Stop recording", "Couldn’t load this. Tap to try again."]) assert.ok(ui.includes(label), label);
+  const copy = readFileSync("lib/trip-page-copy.ts", "utf8");
+  for (const label of ["Take a photo", "Choose a photo", "Record a voice note", "Stop recording", "Couldn’t load this. Tap to try again."]) assert.ok(copy.includes(label), label);
+  for (const key of ["t.camera", "t.takePhoto", "t.choosePhoto", "t.mic", "t.stopRecording", "t.loadFail"]) assert.ok(ui.includes(key), key);
+  assert.doesNotMatch(ui, /Attach photo|🎙/);
   assert.match(ui, /capture="environment"/);
   assert.match(ui, /"X-WGI-Client-Message-Id": staged\.clientMessageId/);
   assert.match(ui, /fetch\("\/api\/trip-group\/media"/);

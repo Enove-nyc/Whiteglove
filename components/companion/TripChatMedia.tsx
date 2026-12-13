@@ -12,6 +12,9 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { chatMediaUrl } from "@/lib/chat-media";
 import type { TripGroupMessage } from "@/lib/trip-group-store";
+import { Icon } from "@/components/icons/Icon";
+import { CHAT_COPY } from "@/lib/trip-page-copy";
+import { useTripLang } from "@/components/companion/trip-lang";
 
 const IMAGE_LIMIT = 2 * 1024 * 1024;
 const AUDIO_LIMIT = 2 * 1024 * 1024;
@@ -36,22 +39,23 @@ function formatDuration(ms: number | undefined): string {
 export function TripChatMessageBody({ message, code, mine }: { message: TripGroupMessage; code: string; mine: boolean }) {
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
-  const caption = message.text ? <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6">{message.text}</p> : null;
-  if (!message.kind || !message.mediaId) return <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6">{message.text}</p>;
+  const t = CHAT_COPY[useTripLang()];
+  const caption = message.text ? <p dir="auto" className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 [unicode-bidi:plaintext]">{message.text}</p> : null;
+  if (!message.kind || !message.mediaId) return <p dir="auto" className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 [unicode-bidi:plaintext]">{message.text}</p>;
   const url = `${chatMediaUrl(message.mediaId, code)}${attempt ? `&r=${attempt}` : ""}`;
-  const retry = <button type="button" onClick={() => { setFailed(false); setAttempt((n) => n + 1); }} className={`mt-1 min-h-11 text-left text-sm underline ${mine ? "text-white" : "text-red-800"}`}>Couldn’t load this. Tap to try again.</button>;
+  const retry = <button type="button" onClick={() => { setFailed(false); setAttempt((n) => n + 1); }} className={`mt-1 min-h-11 text-start text-sm underline ${mine ? "text-white" : "text-red-800"}`}>{t.loadFail}</button>;
   if (message.kind === "image") {
     return <div className="mt-1">
-      {failed ? retry : <a href={url} target="_blank" rel="noreferrer" aria-label="Open photo full size">
+      {failed ? retry : <a href={url} target="_blank" rel="noreferrer" aria-label={t.openPhoto}>
         {/* eslint-disable-next-line @next/next/no-img-element -- private, per-viewer file; next/image would cache it */}
-        <img key={attempt} src={url} alt={message.text || "Photo"} loading="lazy" onError={() => setFailed(true)} className="max-h-72 w-auto max-w-full rounded-xl object-cover" />
+        <img key={attempt} src={url} alt={message.text || t.photo} loading="lazy" onError={() => setFailed(true)} className="max-h-72 w-auto max-w-full rounded-xl object-cover" />
       </a>}
       {caption}
     </div>;
   }
   return <div className="mt-1">
     {failed ? retry : <div className="flex flex-wrap items-center gap-2">
-      <audio key={attempt} controls preload="metadata" src={url} onError={() => setFailed(true)} className="h-10 max-w-full" aria-label={`Voice note ${formatDuration(message.durationMs)}`} />
+      <audio key={attempt} controls preload="metadata" src={url} onError={() => setFailed(true)} className="h-10 max-w-full" aria-label={`${t.voiceNoteLabel} ${formatDuration(message.durationMs)}`} />
       {message.durationMs ? <span className="text-xs opacity-80">{formatDuration(message.durationMs)}</span> : null}
     </div>}
     {caption}
@@ -92,22 +96,25 @@ async function compressImage(file: Blob, maxBytes: number): Promise<Blob> {
   return file;
 }
 
-function sendFailure(status: number, data: TripChatSendReply): string {
+function sendFailure(status: number, data: TripChatSendReply, t: (typeof CHAT_COPY)["en"]): string {
   if (data.error) return data.error;
-  if (status === 413) return "That's too big to send. Try a shorter voice note or another photo.";
-  if (status === 429) return "That's a lot at once. Wait a little and try again.";
-  if (status === 401 || status === 403) return "Your sign-in has ended. Sign in again to send photos and voice notes.";
-  return "Something went wrong on our side. Nothing was sent; try again in a moment.";
+  if (status === 413) return t.e413;
+  if (status === 429) return t.e429;
+  if (status === 401 || status === 403) return t.e401;
+  return t.e500;
 }
 
 /**
  * Attach (photo from a file or the camera) and a tap-to-record voice note.
  * `onSent` gets the same reply as a text send, so the chat updates the same way.
  */
-export function TripChatMediaComposer({ code, channel, disabled, onSent }: {
+export function TripChatMediaComposer({ code, channel, disabled, onSent, draft, onDraftChange, onSendText, textBusy }: {
   code: string; channel: string; disabled?: boolean; onSent: (data: TripChatSendReply) => void;
+  draft: string; onDraftChange: (value: string) => void; onSendText: () => void; textBusy?: boolean;
 }) {
   const id = useId();
+  const t = CHAT_COPY[useTripLang()];
+  const [menu, setMenu] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -129,20 +136,20 @@ export function TripChatMediaComposer({ code, channel, disabled, onSent }: {
   async function pickImage(file: File | null | undefined) {
     if (!file || sending) return;
     setNote("");
-    if (!/^image\//.test(file.type)) { setNote("That is not a picture. Choose a JPG, PNG or WEBP photo."); return; }
+    if (!/^image\//.test(file.type)) { setNote(t.notPicture); return; }
     const accepted = /^image\/(jpeg|png|webp)$/i;
     let blob: Blob = file;
     if (file.size > IMAGE_LIMIT * 0.95 || !accepted.test(file.type)) {
       try { blob = await compressImage(file, Math.floor(IMAGE_LIMIT * 0.95)); } catch { /* checked below */ }
     }
-    if (!accepted.test(blob.type)) { setNote("That image format isn't supported here. Try a JPG or PNG."); return; }
-    if (blob.size > IMAGE_LIMIT) { setNote("That picture is too large (2 MB at most)."); return; }
+    if (!accepted.test(blob.type)) { setNote(t.badFormat); return; }
+    if (blob.size > IMAGE_LIMIT) { setNote(t.tooLarge); return; }
     setStaged({ kind: "image", blob, previewUrl: URL.createObjectURL(blob), clientMessageId: newClientId() });
   }
 
   async function startRecording() {
     if (sending || recording) return;
-    if (!canRecord) { setNote("This browser can't record a voice note."); return; }
+    if (!canRecord) { setNote(t.noRecord); return; }
     setNote("");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -156,8 +163,8 @@ export function TripChatMediaComposer({ code, channel, disabled, onSent }: {
         const type = (recorder.mimeType || "audio/webm").split(";")[0];
         const blob = new Blob(chunksRef.current, { type });
         chunksRef.current = [];
-        if (blob.size === 0) { setNote("Nothing was recorded. Try again and speak after tapping Record."); return; }
-        if (blob.size > AUDIO_LIMIT) { setNote("That voice note is too long to send (2 MB at most). Try a shorter one."); return; }
+        if (blob.size === 0) { setNote(t.silent); return; }
+        if (blob.size > AUDIO_LIMIT) { setNote(t.voiceTooLong); return; }
         setStaged({ kind: "audio", blob, previewUrl: URL.createObjectURL(blob), durationMs, clientMessageId: newClientId() });
       };
       recorderRef.current = recorder;
@@ -168,10 +175,10 @@ export function TripChatMediaComposer({ code, channel, disabled, onSent }: {
       stopTimer.current = window.setTimeout(() => stopRecording(), MAX_RECORDING_MS);
     } catch (err) {
       const name = err instanceof DOMException ? err.name : "";
-      if (name === "NotAllowedError" || name === "SecurityError") setNote("Microphone access is off. Allow the microphone for this site in your browser settings, then try again.");
-      else if (name === "NotReadableError" || name === "AbortError") setNote("The microphone is busy in another app. Close anything using it and try again.");
-      else if (name === "NotFoundError") setNote("No microphone was found on this device.");
-      else setNote("Couldn't reach the microphone. Check this site's microphone permission.");
+      if (name === "NotAllowedError" || name === "SecurityError") setNote(t.micOff);
+      else if (name === "NotReadableError" || name === "AbortError") setNote(t.micBusy);
+      else if (name === "NotFoundError") setNote(t.micNone);
+      else setNote(t.micFail);
     }
   }
 
@@ -196,41 +203,48 @@ export function TripChatMediaComposer({ code, channel, disabled, onSent }: {
         },
       });
       const data = (await response.json().catch(() => ({}))) as TripChatSendReply;
-      if (!response.ok) { setNote(`Not sent. ${sendFailure(response.status, data)}`); return; }
+      if (!response.ok) { setNote(`${t.notSent} ${sendFailure(response.status, data, t)}`); return; }
       setStaged(null);
       onSent(data);
     } catch {
-      setNote("No connection. Nothing was sent; try again when you're back online.");
+      setNote(t.noConnection);
     } finally {
       setSending(false);
     }
   }
 
   const busy = disabled || sending;
+  const hasText = draft.trim().length > 0;
+  const round = "grid size-11 shrink-0 place-items-center rounded-full disabled:opacity-50";
   return <div className="shrink-0">
     {note ? <p role="alert" className="mb-2 rounded-xl bg-white p-3 text-sm text-red-800">{note}</p> : null}
-    {staged ? <div className="mb-2 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2" aria-label={staged.kind === "image" ? "Photo ready to send" : "Voice note ready to send"}>
+    {staged ? <div className="mb-2 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2" aria-label={staged.kind === "image" ? t.photoReady : t.voiceReady}>
       {staged.kind === "image"
         // eslint-disable-next-line @next/next/no-img-element -- a local object URL preview
-        ? <img src={staged.previewUrl} alt="Photo to send" className="h-16 w-16 rounded-lg object-cover" />
-        : <audio controls src={staged.previewUrl} className="h-10 max-w-[220px]" aria-label="Voice note to send" />}
-      <span className="text-sm text-stone-600">{staged.kind === "image" ? "Photo" : `Voice note ${formatDuration(staged.durationMs)}`}</span>
-      <div className="ml-auto flex gap-2">
-        <button type="button" onClick={() => { setStaged(null); setNote(""); }} disabled={sending} className="min-h-11 rounded-xl px-3 text-sm underline">Remove</button>
-        <button type="button" onClick={() => void sendStaged()} disabled={busy} className="min-h-11 rounded-xl bg-[#15204A] px-4 text-sm font-semibold text-white disabled:opacity-50">{sending ? "Sending…" : note ? "Try again" : "Send"}</button>
+        ? <img src={staged.previewUrl} alt={t.photoToSend} className="h-16 w-16 rounded-lg object-cover" />
+        : <audio controls src={staged.previewUrl} className="h-10 max-w-[220px]" aria-label={t.voiceNoteToSend} />}
+      <span className="text-sm text-stone-600">{staged.kind === "image" ? t.photo : t.voiceNote + " " + formatDuration(staged.durationMs)}</span>
+      <div className="ms-auto flex gap-2">
+        <button type="button" onClick={() => { setStaged(null); setNote(""); }} disabled={sending} className="min-h-11 rounded-xl px-3 text-sm underline">{t.remove}</button>
+        <button type="button" onClick={() => void sendStaged()} disabled={busy} className="min-h-11 rounded-xl bg-[#15204A] px-4 text-sm font-semibold text-white disabled:opacity-50">{sending ? t.sending : note ? t.retry : t.send}</button>
       </div>
     </div> : null}
-    <div className="mb-2 flex flex-wrap items-center gap-2">
-      <input ref={fileRef} id={`${id}-photo`} type="file" accept="image/jpeg,image/png,image/webp,image/*" className="sr-only" tabIndex={-1}
-        onChange={(e) => { void pickImage(e.target.files?.[0]); e.target.value = ""; }} />
-      <input ref={cameraRef} id={`${id}-camera`} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1}
-        onChange={(e) => { void pickImage(e.target.files?.[0]); e.target.value = ""; }} />
-      <button type="button" disabled={busy || recording} onClick={() => fileRef.current?.click()} className="min-h-11 rounded-full border border-stone-300 bg-white px-4 text-sm font-semibold text-[#15204A] disabled:opacity-50">Attach photo</button>
-      <button type="button" disabled={busy || recording} onClick={() => cameraRef.current?.click()} className="min-h-11 rounded-full border border-stone-300 bg-white px-4 text-sm font-semibold text-[#15204A] disabled:opacity-50">Take photo</button>
+    {recording ? <p role="status" className="mb-2 text-sm text-red-800">{t.recording}</p> : null}
+    <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/*" className="sr-only" tabIndex={-1} onChange={(e) => { void pickImage(e.target.files?.[0]); e.target.value = ""; setMenu(false); }} />
+    <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} onChange={(e) => { void pickImage(e.target.files?.[0]); e.target.value = ""; setMenu(false); }} />
+    <form onSubmit={(event) => { event.preventDefault(); if (hasText && !busy) onSendText(); }} className="relative flex shrink-0 items-end gap-2 rounded-2xl border border-slate-200 bg-white p-2">
+      {menu && <div role="menu" aria-label={t.camera} className="absolute bottom-full start-2 z-10 mb-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
+        <button type="button" role="menuitem" onClick={() => cameraRef.current?.click()} className="flex min-h-11 w-full items-center px-4 text-start text-sm font-semibold">{t.takePhoto}</button>
+        <button type="button" role="menuitem" onClick={() => fileRef.current?.click()} className="flex min-h-11 w-full items-center border-t border-slate-100 px-4 text-start text-sm font-semibold">{t.choosePhoto}</button>
+      </div>}
+      <button type="button" data-testid="chat-camera" disabled={busy || recording} onClick={() => setMenu(v => !v)} aria-label={t.camera} title={t.camera} aria-haspopup="menu" aria-expanded={menu} className={round + " text-[#15204A] hover:bg-slate-100"}><Icon name="camera" className="size-[22px]" /></button>
+      <label htmlFor={id + "-message"} className="sr-only">{t.messageLabel}</label>
+      <textarea id={id + "-message"} dir="auto" value={draft} onChange={(event) => onDraftChange(event.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (hasText && !busy) onSendText(); } }} maxLength={2000} rows={1} disabled={textBusy} placeholder={t.placeholder} className="min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-slate-200 p-2.5 text-base [unicode-bidi:plaintext]" />
       {recording
-        ? <button type="button" onClick={stopRecording} aria-pressed="true" className="min-h-11 rounded-full bg-red-700 px-4 text-sm font-semibold text-white">● Stop recording</button>
-        : <button type="button" disabled={busy || !canRecord} onClick={() => void startRecording()} title={canRecord ? "Tap to record, tap again to stop" : "This browser can't record a voice note"} className="min-h-11 rounded-full border border-stone-300 bg-white px-4 text-sm font-semibold text-[#15204A] disabled:opacity-50">🎙 Voice note</button>}
-      {recording ? <span role="status" className="text-sm text-red-800">Recording… tap Stop when you’re done (2 minutes at most).</span> : null}
-    </div>
+        ? <button type="button" data-testid="chat-stop" onClick={stopRecording} aria-label={t.stopRecording} title={t.stopRecording} className={round + " bg-red-700 text-white"}><Icon name="stop" className="size-5" /></button>
+        : hasText
+          ? <button type="submit" data-testid="chat-send" disabled={busy} aria-label={textBusy ? t.sending : t.send} title={t.send} className={round + " bg-[#C6A15B] text-[#292524]"}><Icon name="send" className="size-5" /></button>
+          : <button type="button" data-testid="chat-mic" disabled={busy || !canRecord} onClick={() => void startRecording()} aria-label={t.mic} title={canRecord ? t.mic : t.noRecord} className={round + " bg-[#C6A15B] text-[#292524]"}><Icon name="microphone" className="size-5" /></button>}
+    </form>
   </div>;
 }
