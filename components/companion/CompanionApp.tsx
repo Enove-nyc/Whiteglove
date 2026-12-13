@@ -2710,7 +2710,7 @@ export default function CompanionApp({
       {offline && (
         <div style={{ flexShrink: 0, padding: "7px 18px", background: "#FAF8F3", borderBottom: "1px solid rgba(21,32,74,.08)", display: "flex", alignItems: "center", gap: 7, font: "600 11.5px/1.3 Inter,sans-serif", color: "#6B4A1C" }}>
           <span aria-hidden="true">✈️</span>
-          <span>No connection — showing what was last loaded{syncedAt ? ` · ${syncedAt.replace("T", " ").slice(0, 16)} UTC` : ""}</span>
+          <span dir="auto">No connection — showing what was last loaded{syncedAt ? <> · <LocalTime iso={syncedAt} lang={tripLang} /></> : ""}</span>
         </div>
       )}
       {/* content */}
@@ -2776,7 +2776,7 @@ export default function CompanionApp({
         </div>
         {offline && (
           <div style={{ flexShrink: 0, padding: "7px 30px", background: "#FAF8F3", borderBottom: "1px solid rgba(21,32,74,.08)", display: "flex", alignItems: "center", gap: 7, font: "600 11.5px/1.3 Inter,sans-serif", color: "#6B4A1C" }}>
-            <span aria-hidden="true">✈️</span><span>Offline — showing your saved trip.{syncedAt ? ` Last loaded ${syncedAt.replace("T", " ").slice(0, 16)} UTC.` : ""}</span>
+            <span aria-hidden="true">✈️</span><span dir="auto">Offline — showing your saved trip.{syncedAt ? <> Last loaded <LocalTime iso={syncedAt} lang={tripLang} />.</> : ""}</span>
           </div>
         )}
         <div ref={screenScroll} className="wg-scroll" style={{ flex: 1, overflowY: "auto", overflowX: "hidden", display: "flex", flexDirection: "column" }}>
