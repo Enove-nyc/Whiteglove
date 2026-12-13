@@ -90,7 +90,7 @@ export const CLOSURE_HTML = `<!doctype html>
 <main>
   <p class="eyebrow">White Glove Kosher Travel</p>
   <h1>We have closed.</h1>
-  <p>Thank you for travelling with us.</p>
+  <p>Thank you for traveling with us.</p>
   <p>If you planned a trip here, your itineraries are waiting on White Glove Itineraries. Sign in there with the same email and password you used on this site.</p>
   <div class="actions">
     <a class="button primary" href="${ITINERARIES}/login">Sign in to White Glove Itineraries</a>
