@@ -172,6 +172,9 @@ export function contentSecurityPolicy(reportPath: string): string {
       ...WIDGET_RUNTIME,
       ...CLOUDFLARE_ANALYTICS_CONNECT,
       ...DUFFEL_CARD,
+      // Trip voice calls (browser): LiveKit Cloud signaling (wss) and its region/validate requests (https).
+      "wss://*.livekit.cloud",
+      "https://*.livekit.cloud",
     ]),
     "frame-src": dedupe([
       "'self'",
