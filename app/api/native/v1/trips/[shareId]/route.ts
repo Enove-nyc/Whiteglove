@@ -6,7 +6,9 @@ import {
   getSharedTraveler,
   readSessionEmail,
   readShareOpens,
+  travelerWalletKey,
 } from "@/lib/account-store";
+import { personalWalletScope } from "@/lib/personal-travel-wallet";
 import { emptyItinerary } from "@/data/itinerary";
 import { getNativeTraveler, grantOf, travelerCodesEnabled } from "@/lib/traveler-identity";
 import { SAMPLE_ITINERARY, SAMPLE_TRIP_CODE } from "@/data/sample-itinerary";
@@ -78,8 +80,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     await noteShareOpened(shareId, result.share.ownerEmail);
   }
 
-  const body = buildNativeTripResponse(itinerary, { shareId, kind, timeZone: tripTimeZone(itinerary) });
-  if (!body) return fail(404, "not_found");
+  const built = buildNativeTripResponse(itinerary, { shareId, kind, timeZone: tripTimeZone(itinerary) });
+  if (!built) return fail(404, "not_found");
+  // The signed-in traveler's own wallet (same key as the website), only for the traveler the bearer proved.
+  const walletKey = viewer.grant ? await travelerWalletKey(viewer.grant).catch(() => null) : null;
+  const body = walletKey ? { ...built, wallet: { key: walletKey, scope: await personalWalletScope(walletKey) } } : built;
   const etag = await etagFor({ ...body, syncedAt: undefined });
   if (etagMatches(request.headers.get("if-none-match"), etag)) {
     return new NextResponse(null, { status: 304, headers: { ...NO_STORE, etag } });

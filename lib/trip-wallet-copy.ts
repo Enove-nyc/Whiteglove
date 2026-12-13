@@ -14,7 +14,7 @@ export type WalletCopy = {
   remove: string; removeQ: string; removeFile: string; keepIt: string; nothing: string; opening: string;
   errOpen: string; errAccount: string; errSaved: string; errRemove: string; savedDeviceProblem: string; noAccountSave: string; pdfOffline: string; savedBoth: string; savedDevice: string;
   close: string; pageOf: string; prev: string; next: string; original: string; fit: string; larger: string; saveCopy: string; openingDoc: string; pdfFail: string; pdfViewerMissing: string; pageLabel: string;
-  packing: string; packingSample: string; packingPersonal: string; packingError: string; packingReset: string;
+  packing: string; packingSample: string; packingPersonal: string; packingShared: string; packingSynced: string; packingSyncing: string; packingPending: string; packingError: string; packingReset: string;
   openUpdates: string; refreshItinerary: string; lastSynced: string; readNew: string; caughtUp: string; caughtUpBody: string; caughtUpSample: string; viewTitle: string; newLabel: string; changes: string;
   suggestPlans: string; editShared: string; completeDetails: string; viewBalance: string; utc: string;
 };
@@ -36,6 +36,7 @@ export const WALLET_COPY: Record<CallLang, WalletCopy> = {
     savedBoth: "Saved on this device and to your account. You can open it without a connection.", savedDevice: "Saved on this device. You can open it without a connection.",
     close: "Close document", pageOf: "Page {n} of {total}", prev: "Previous", next: "Next", original: "Original image", fit: "Fit to screen", larger: "View larger", saveCopy: "Save a copy", openingDoc: "Opening your document…",
     pdfFail: "This PDF could not be displayed. Keep the original file available too.", pdfViewerMissing: "The PDF viewer is not available offline yet.", pageLabel: "Document page {n}",
+    packingShared: "Your own checklist. Only you see it, and it stays the same in the travel app and on the website.", packingSynced: "Synced with the travel app.", packingSyncing: "Syncing…", packingPending: "Saved on this device. It will sync when you’re back online.", 
     packing: "My packing checklist", packingSample: "Try this sample checklist.", packingPersonal: "Personal checklist saved on this device. It is not shared or synced to other devices.", packingError: "This device could not save your checklist.", packingReset: "Reset checklist",
     openUpdates: "Open Updates to see changes when connected. Push notifications are available on supported individual invitations.", refreshItinerary: "Refresh itinerary", lastSynced: "Last synced {time}", readNew: "Read your new message",
     caughtUp: "You’re all caught up", caughtUpBody: "Changes to your trip and new messages will appear here.", caughtUpSample: "On a real trip, changes and reminders appear here. This sample does not send notifications.", viewTitle: "View {title}", newLabel: "New", changes: "Changes",
@@ -57,6 +58,7 @@ export const WALLET_COPY: Record<CallLang, WalletCopy> = {
     savedBoth: "Guardado en este dispositivo y en su cuenta. Puede abrirlo sin conexión.", savedDevice: "Guardado en este dispositivo. Puede abrirlo sin conexión.",
     close: "Cerrar el documento", pageOf: "Página {n} de {total}", prev: "Anterior", next: "Siguiente", original: "Imagen original", fit: "Ajustar a la pantalla", larger: "Ver más grande", saveCopy: "Guardar una copia", openingDoc: "Abriendo su documento…",
     pdfFail: "No se pudo mostrar este PDF. Conserve también el archivo original.", pdfViewerMissing: "El visor de PDF todavía no está disponible sin conexión.", pageLabel: "Página {n} del documento",
+    packingShared: "Su propia lista. Solo usted la ve, y es la misma en la app de viaje y en el sitio web.", packingSynced: "Sincronizada con la app de viaje.", packingSyncing: "Sincronizando…", packingPending: "Guardada en este dispositivo. Se sincronizará cuando vuelva a tener conexión.", 
     packing: "Mi lista de equipaje", packingSample: "Pruebe esta lista de ejemplo.", packingPersonal: "Lista personal guardada en este dispositivo. No se comparte ni se sincroniza con otros dispositivos.", packingError: "Este dispositivo no pudo guardar su lista.", packingReset: "Restablecer la lista",
     openUpdates: "Abra Novedades para ver los cambios cuando tenga conexión. Las notificaciones push están disponibles con invitaciones individuales compatibles.", refreshItinerary: "Actualizar el itinerario", lastSynced: "Última sincronización: {time}", readNew: "Leer su mensaje nuevo",
     caughtUp: "Está al día", caughtUpBody: "Los cambios en su viaje y los mensajes nuevos aparecerán aquí.", caughtUpSample: "En un viaje real, los cambios y recordatorios aparecen aquí. Este ejemplo no envía notificaciones.", viewTitle: "Ver {title}", newLabel: "Nuevo", changes: "Cambios",
@@ -78,6 +80,7 @@ export const WALLET_COPY: Record<CallLang, WalletCopy> = {
     savedBoth: "נשמר במכשיר הזה ובחשבון שלכם. אפשר לפתוח אותו בלי חיבור.", savedDevice: "נשמר במכשיר הזה. אפשר לפתוח אותו בלי חיבור.",
     close: "סגירת המסמך", pageOf: "עמוד {n} מתוך {total}", prev: "הקודם", next: "הבא", original: "התמונה המקורית", fit: "התאמה למסך", larger: "הגדלה", saveCopy: "שמירת עותק", openingDoc: "פותח את המסמך שלכם…",
     pdfFail: "לא ניתן להציג את ה-PDF הזה. כדאי לשמור גם את הקובץ המקורי.", pdfViewerMissing: "הצופה ב-PDF עדיין לא זמין בלי חיבור.", pageLabel: "עמוד {n} במסמך",
+    packingShared: "הרשימה האישית שלכם. רק אתם רואים אותה, והיא זהה באפליקציית הטיול ובאתר.", packingSynced: "מסונכרן עם אפליקציית הטיול.", packingSyncing: "מסנכרן…", packingPending: "נשמר במכשיר הזה. יסונכרן כשהחיבור יחזור.", 
     packing: "רשימת האריזה שלי", packingSample: "נסו את רשימת הדוגמה הזו.", packingPersonal: "רשימה אישית שנשמרת במכשיר הזה. היא לא משותפת ולא מסונכרנת עם מכשירים אחרים.", packingError: "המכשיר הזה לא הצליח לשמור את הרשימה שלכם.", packingReset: "איפוס הרשימה",
     openUpdates: "פתחו את העדכונים כדי לראות שינויים כשיש חיבור. התראות דחיפה זמינות בהזמנות אישיות נתמכות.", refreshItinerary: "רענון המסלול", lastSynced: "סנכרון אחרון: {time}", readNew: "קריאת ההודעה החדשה שלכם",
     caughtUp: "אין עדכונים חדשים", caughtUpBody: "שינויים בטיול והודעות חדשות יופיעו כאן.", caughtUpSample: "בטיול אמיתי, שינויים ותזכורות יופיעו כאן. הדוגמה הזו לא שולחת התראות.", viewTitle: "הצגת {title}", newLabel: "חדש", changes: "שינויים",

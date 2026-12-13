@@ -3004,7 +3004,7 @@ export async function readInvitePushSubscriptions(shareId: string, organizerEmai
   return await readJson<PushSubscriptionRecord[]>(invitePushKey(shareId)) ?? [];
 }
 
-export async function notifyFamilyChat(owner: string, tripId: string, sender: string) {
+export async function notifyFamilyChat(owner: string, tripId: string, sender: string, channel = "general") {
   const trip = withTrips(await getAccountData(owner)).trips.find((item) => item.id === tripId);
   if (!trip) return;
   const tokens = Object.entries(trip.travelerShares ?? {}).flatMap(([id, token]) => {
@@ -3030,9 +3030,20 @@ export async function notifyFamilyChat(owner: string, tripId: string, sender: st
     if (devices.length) await sendPushToSubscriptions(devices, {
       title: "New family trip message",
       body: "Open White Glove to read your trip chat.",
-      url: `/t/${encodeURIComponent(token)}/app?screen=messages`,
+      url: `/t/${encodeURIComponent(token)}/app?screen=messages${channel === "general" ? "" : `&channel=${encodeURIComponent(channel)}`}`,
+      channel,
     });
   }
+}
+
+/**
+ * The wallet key the website uses for this traveler's own wallet (getSharedTraveler's walletKey), for the app,
+ * so both open the same files. Only ever computed for the traveler the request proved to be.
+ */
+export async function travelerWalletKey(grant: TravelerGrant): Promise<string | null> {
+  const trip = withTrips(await getAccountData(grant.ownerEmail)).trips.find((item) => item.id === grant.tripId);
+  const door = trip?.travelerWalletKeys?.[grant.travelerId] ?? trip?.travelerShares?.[grant.travelerId];
+  return door ? `traveler:${door}` : null;
 }
 
 export async function hasInvitePushSubscription(shareId: string, viewerEmail: string, endpoint: string): Promise<boolean> {
