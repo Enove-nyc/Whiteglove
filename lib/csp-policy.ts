@@ -163,6 +163,8 @@ export function contentSecurityPolicy(reportPath: string): string {
       "https://assets.duffel.com",
     ]),
     "font-src": ["'self'", "data:", "https://fonts.gstatic.com"],
+    // The staged voice-note preview plays a blob: URL made in the browser; sent voice notes come from the site itself.
+    "media-src": ["'self'", "blob:", "data:"],
     "connect-src": dedupe([
       "'self'",
       "https://photon.komoot.io",
