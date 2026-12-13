@@ -115,6 +115,8 @@ export function TripChatMediaComposer({ code, channel, disabled, onSent, draft, 
   const id = useId();
   const t = CHAT_COPY[useTripLang()];
   const [menu, setMenu] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const cameraButtonRef = useRef<HTMLButtonElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -132,6 +134,19 @@ export function TripChatMediaComposer({ code, channel, disabled, onSent, draft, 
     if (recorderRef.current && recorderRef.current.state !== "inactive") recorderRef.current.stop();
   }, []);
   useEffect(() => () => { if (staged) URL.revokeObjectURL(staged.previewUrl); }, [staged]);
+  // The take/choose menu closes on Escape (focus back on the camera button) and on a tap anywhere else.
+  useEffect(() => {
+    if (!menu) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setMenu(false); cameraButtonRef.current?.focus(); } };
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (target && (menuRef.current?.contains(target) || cameraButtonRef.current?.contains(target))) return;
+      setMenu(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("pointerdown", onDown); };
+  }, [menu]);
 
   async function pickImage(file: File | null | undefined) {
     if (!file || sending) return;
@@ -149,6 +164,7 @@ export function TripChatMediaComposer({ code, channel, disabled, onSent, draft, 
 
   async function startRecording() {
     if (sending || recording) return;
+    setMenu(false);
     if (!canRecord) { setNote(t.noRecord); return; }
     setNote("");
     try {
@@ -233,11 +249,11 @@ export function TripChatMediaComposer({ code, channel, disabled, onSent, draft, 
     <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/*" className="sr-only" tabIndex={-1} onChange={(e) => { void pickImage(e.target.files?.[0]); e.target.value = ""; setMenu(false); }} />
     <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} onChange={(e) => { void pickImage(e.target.files?.[0]); e.target.value = ""; setMenu(false); }} />
     <form onSubmit={(event) => { event.preventDefault(); if (hasText && !busy) onSendText(); }} className="relative flex shrink-0 items-end gap-2 rounded-2xl border border-slate-200 bg-white p-2">
-      {menu && <div role="menu" aria-label={t.camera} className="absolute bottom-full start-2 z-10 mb-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
+      {menu && <div ref={menuRef} role="menu" aria-label={t.camera} className="absolute bottom-full start-2 z-10 mb-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
         <button type="button" role="menuitem" onClick={() => cameraRef.current?.click()} className="flex min-h-11 w-full items-center px-4 text-start text-sm font-semibold">{t.takePhoto}</button>
         <button type="button" role="menuitem" onClick={() => fileRef.current?.click()} className="flex min-h-11 w-full items-center border-t border-slate-100 px-4 text-start text-sm font-semibold">{t.choosePhoto}</button>
       </div>}
-      <button type="button" data-testid="chat-camera" disabled={busy || recording} onClick={() => setMenu(v => !v)} aria-label={t.camera} title={t.camera} aria-haspopup="menu" aria-expanded={menu} className={round + " text-[#15204A] hover:bg-slate-100"}><Icon name="camera" className="size-[22px]" /></button>
+      <button ref={cameraButtonRef} type="button" data-testid="chat-camera" disabled={busy || recording} onClick={() => setMenu(v => !v)} aria-label={t.camera} title={t.camera} aria-haspopup="menu" aria-expanded={menu} className={round + " text-[#15204A] hover:bg-slate-100"}><Icon name="camera" className="size-[22px]" /></button>
       <label htmlFor={id + "-message"} className="sr-only">{t.messageLabel}</label>
       <textarea id={id + "-message"} dir="auto" value={draft} onChange={(event) => onDraftChange(event.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (hasText && !busy) onSendText(); } }} maxLength={2000} rows={1} disabled={textBusy} placeholder={t.placeholder} className="min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-slate-200 p-2.5 text-base [unicode-bidi:plaintext]" />
       {recording

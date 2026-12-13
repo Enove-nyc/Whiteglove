@@ -384,13 +384,14 @@ describe("trip chat media, push and deletion", { skip: !available && "redis-serv
         return call.body.includes("dina-dead-token") ? new Response('{"error":{"details":[{"errorCode":"UNREGISTERED"}]}}', { status: 404 }) : new Response("{}", { status: 200 });
       });
       const group = await I.tripGroup(OWNER, "trip1");
-      const out = await notifyTripChatPush({ group, senderId: moshe.participant.id, senderName: "Moshe Cohen", shareId: TRIP_SHARE, message: { text: "", kind: "audio" } }, fetcher);
+      const out = await notifyTripChatPush({ group, senderId: moshe.participant.id, senderName: "Moshe Cohen", shareId: TRIP_SHARE, channel: "hotels", message: { text: "", kind: "audio" } }, fetcher);
       const sends = calls.filter((c) => c.url.includes("fcm.googleapis.com"));
       // Dina's shared phone is also Moshe's: skipped. Only her dead token was tried, and dropped.
       assert.equal(sends.length, 1);
       assert.deepEqual(out, { sent: 0, dropped: 1, failed: 0 });
       const data = JSON.parse(sends[0].body).message.data;
-      assert.deepEqual(Object.keys(data).sort(), ["route", "rowId", "text", "title", "trip", "type"]);
+      assert.deepEqual(Object.keys(data).sort(), ["channel", "route", "rowId", "text", "title", "trip", "type"]);
+      assert.equal(data.channel, "hotels");
       assert.equal(data.text, "Voice note");
       assert.equal(data.type, "chat");
       const dinaReg = await lb.raw(["HKEYS", `white-glove:fcm:reg:${group}:${dina.participant.id}`]) as string[];
