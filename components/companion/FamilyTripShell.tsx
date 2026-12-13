@@ -193,8 +193,8 @@ export function AppSignOut() {
   return <><button type="button" onClick={() => void signOut()} disabled={busy} className="flex min-h-12 w-full items-center justify-center rounded-xl border border-red-200 bg-white px-4 font-semibold text-red-800 disabled:opacity-50">{busy ? t.signingOut : t.signOut}</button>{error && <p role="alert" className="text-sm text-red-800">{error}</p>}</>;
 }
 
-export function FamilyAccount({ name, preview, signedIn, onWallet, onUpdates, onAssistant, calendarHref, packingScope, personalCode }: {
-  name?: string; preview: boolean; signedIn: boolean; onWallet: () => void; onUpdates: () => void; onAssistant?: () => void; calendarHref?: string; packingScope?: string; personalCode?: string;
+export function FamilyAccount({ name, preview, signedIn, onWallet, onUpdates, onAssistant, calendarHref, packingScope, packingCode, personalCode }: {
+  name?: string; preview: boolean; signedIn: boolean; onWallet: () => void; onUpdates: () => void; onAssistant?: () => void; calendarHref?: string; packingScope?: string; packingCode?: string; personalCode?: string;
 }) {
   const t = useTripCopy();
   const row = "flex min-h-14 w-full items-center justify-between gap-4 px-4 text-start text-sm font-semibold";
@@ -209,7 +209,7 @@ export function FamilyAccount({ name, preview, signedIn, onWallet, onUpdates, on
       {calendarHref && <a href={calendarHref} download className={row}>{t.calendar} {chev}</a>}
       {onAssistant && <button onClick={onAssistant} className={row}>{t.assistant} {chev}</button>}
     </div></div>
-    {(packingScope || preview) && <PersonalPackingChecklist key={packingScope ?? "sample"} scope={packingScope ?? "sample"} preview={preview} />}
+    {(packingScope || preview) && <PersonalPackingChecklist key={packingScope ?? "sample"} scope={packingScope ?? "sample"} preview={preview} code={packingScope ? packingCode : undefined} />}
     <div><h2 className="mb-2 text-sm font-bold text-slate-600">{t.help}</h2><div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
       <Link href="/contact?app=1" className={row}>{t.contact} {chev}</Link>
       <Link href="/contact?app=1&amp;reason=app-feedback" className={row}>{t.suggest} {chev}</Link>
