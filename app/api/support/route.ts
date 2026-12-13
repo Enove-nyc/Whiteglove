@@ -65,7 +65,8 @@ export async function POST(request: NextRequest) {
     if (!SUPPORT_TYPES.includes(type)) return refuse("bad_type", "Choose what this is about.");
     const message = typeof body.message === "string" ? body.message.trim() : "";
     if (!message || message.length > 2000) return refuse("bad_message", "Write a message of up to 2,000 characters.");
-    const locale = body.locale === "he" ? "he" : body.locale === "en" || body.locale === undefined ? "en" : null;
+    // "en" (or left out), "he" and "es" (Spanish, since the 2.0.3 bug-fix round).
+    const locale = body.locale === "he" || body.locale === "es" ? body.locale : body.locale === "en" || body.locale === undefined ? "en" : null;
     if (!locale) return refuse("bad_locale", "Unknown language.");
     const diagnostics = readDiagnostics(body.diagnostics);
     if (diagnostics === undefined) return refuse("bad_diagnostics", "The device details couldn't be read.");
