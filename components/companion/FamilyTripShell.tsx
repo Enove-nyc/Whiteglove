@@ -14,7 +14,10 @@ import { forgetSignedIn } from "@/lib/use-signed-in";
 import { TripCallButton } from "./TripCallButton";
 import { TripLangContext, useTripCopy, useTripLang } from "./trip-lang";
 import { fill, localDay } from "@/lib/trip-page-copy";
-import { formatTripRange, zoneName } from "@/lib/trip-wallet-copy";
+import { formatClock, formatTripRange, localizeTitle, zoneName } from "@/lib/trip-wallet-copy";
+
+/** globals.css sets text-wrap: balance on h1 and pretty on p outside any layer, which beats Tailwind's truncate; inline wins, so the name stays on one line with an ellipsis. */
+const NOWRAP = { whiteSpace: "nowrap", textWrap: "nowrap" } as const;
 
 export type FamilyScreen = "home" | "day" | "activity" | "chat" | "messages" | "alerts" | "wallet" | "profile" | "pay";
 
@@ -35,34 +38,36 @@ export function personInitials(name?: string): string {
   return ((parts[0][0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] ?? "" : "")).toUpperCase();
 }
 
-export function FamilyTripShell({ screen, title, tripTitle, preview, offline, unread, updates, go, back, scrollRef, children, notice, hideTabs, callCode, callLang, personName }: {
-  callCode?: string; callLang?: "en" | "he" | "es"; personName?: string;
-  screen: FamilyScreen; title: string; tripTitle: string; preview: boolean; offline: boolean; unread: boolean; updates: boolean;
+export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, unread, updates, go, back, scrollRef, children, notice, hideTabs, callCode, callLang }: {
+  callCode?: string; callLang?: "en" | "he" | "es";
+  screen: FamilyScreen; tripTitle: string; /** Localized date range under the trip name, e.g. "12 – 17 December 2026". */ dates?: string; preview: boolean; offline: boolean; unread: boolean; updates: boolean;
   go: (screen: FamilyScreen) => void; back: () => void; scrollRef?: RefObject<HTMLDivElement | null>; children: ReactNode; notice?: ReactNode; hideTabs?: boolean;
 }) {
   const nested = ["day", "activity", "pay", "alerts"].includes(screen);
   const active = ["day", "activity", "alerts"].includes(screen) ? "home" : screen === "chat" ? "messages" : screen;
   const lang: ShellLang = callLang === "es" || callLang === "he" ? callLang : "en";
   const t = SHELL_COPY[lang];
-  const person = personName?.trim();
-  const initials = personInitials(person);
+  const name = tripTitle?.trim() || t.brand;
+  const range = tripTitle?.trim() ? dates?.trim() : "";
+  const headerButton = "relative grid size-12 shrink-0 place-items-center rounded-xl border border-[#E2D9CC] bg-[#FFFDFC] hover:bg-[#EFE8DA]";
   return <div dir={lang === "he" ? "rtl" : "ltr"} lang={lang} className="wg-family-shell flex h-dvh min-h-0 flex-col overflow-hidden bg-[#F7F4EE] font-sans text-[#292524]">
     <header className="shrink-0 border-b border-[#E2D9CC] bg-[#F7F4EE] pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex min-h-16 w-full max-w-3xl items-center gap-2 px-3">
-        {nested ? <button type="button" onClick={back} aria-label={t.back} className="flex min-h-12 shrink-0 items-center gap-1 rounded-xl px-2 text-sm font-semibold hover:bg-slate-100"><span aria-hidden="true" className="text-2xl leading-none rtl:-scale-x-100">‹</span> {t.back}</button> : <Link href="/app?enter=1" prefetch={false} aria-label={t.allTrips} className="flex min-h-12 shrink-0 items-center gap-1 rounded-xl px-2 text-sm font-semibold hover:bg-slate-100"><span aria-hidden="true" className="text-2xl leading-none rtl:-scale-x-100">‹</span> {t.trips}</Link>}
-        <div className="min-w-0 flex-1 text-center">
-          <h1 className="truncate font-serif text-xl font-normal leading-tight">{screen === "home" ? t.home : screen === "wallet" ? t.tabs.wallet : screen === "messages" ? t.chat : screen === "profile" ? t.tabs.profile : screen === "alerts" ? t.changes : title}</h1>
-          {screen !== "home" && screen !== "profile" && <p dir="auto" className="block truncate text-xs text-slate-600">{tripTitle}</p>}
+        {nested && <button type="button" onClick={back} aria-label={t.back} className="grid size-12 shrink-0 place-items-center rounded-xl hover:bg-slate-100"><span aria-hidden="true" className="text-3xl leading-none rtl:-scale-x-100">‹</span></button>}
+        <div className="min-w-0 flex-1 py-2" data-testid="header-trip">
+          <h1 dir="auto" title={name} data-testid="header-trip-name" className="block truncate text-start font-serif text-xl font-normal leading-tight" style={NOWRAP}>{name}</h1>
+          {range && <p dir="auto" data-testid="header-trip-dates" className="block truncate text-start text-xs text-slate-600" style={NOWRAP}>{range}</p>}
         </div>
-        {person && <button type="button" onClick={() => go("profile")} data-testid="header-person" aria-label={t.tabs.profile + ": " + person} className="flex min-h-12 max-w-[11rem] shrink-0 items-center gap-2 rounded-xl px-1.5 hover:bg-[#EFE8DA]">
-          <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-[#15204A] text-xs font-bold text-white">{initials}</span>
-          <span dir="auto" className="hidden truncate text-sm font-semibold sm:block">{person}</span>
-        </button>}
-        <button type="button" onClick={() => go("alerts")}
+        <Link href="/app?enter=1" prefetch={false} id="open-switcher" data-testid="open-switcher" aria-label={t.allTrips} title={t.allTrips} className={headerButton}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 8h15" /><path d="m15 4 4 4-4 4" /><path d="M20 16H5" /><path d="m9 12-4 4 4 4" />
+          </svg>
+        </Link>
+        <button type="button" id="open-trip-notifications" data-testid="open-trip-notifications" onClick={() => go("alerts")}
           aria-label={updates ? t.unreadChanges : t.notifications}
           aria-current={screen === "alerts" ? "page" : undefined}
           title={t.notifications}
-          className="relative grid size-12 shrink-0 place-items-center rounded-xl border border-[#E2D9CC] bg-[#FFFDFC] hover:bg-[#EFE8DA]">
+          className={headerButton}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
             <path d="M13.7 21a2 2 0 0 1-3.4 0" />
@@ -76,7 +81,7 @@ export function FamilyTripShell({ screen, title, tripTitle, preview, offline, un
       {screen === "messages" && callCode && <TripCallButton code={callCode} lang={callLang} />}
     </header>
     <div ref={scrollRef} className={screen === "messages" ? "wg-scroll flex min-h-0 flex-1 flex-col overflow-hidden" : "wg-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain"}>
-      <div className={screen === "messages" ? "mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col" : "mx-auto w-full max-w-3xl"}><TripLangContext.Provider value={lang}>{children}</TripLangContext.Provider></div>
+      <div className={screen === "messages" ? "mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col" : "mx-auto w-full max-w-3xl"}><TripLangContext.Provider value={lang}>{screen === "alerts" && <h2 className="px-4 pt-4 font-serif text-xl font-normal">{t.changes}</h2>}{children}</TripLangContext.Provider></div>
     </div>
     {!hideTabs && <nav aria-label={t.nav} className="shrink-0 border-t border-[#E2D9CC] bg-[#FFFDFC] pb-[env(safe-area-inset-bottom)]">
       <div className="mx-auto grid max-w-3xl grid-cols-4 gap-1 p-2">
@@ -95,7 +100,7 @@ export function FamilyTripShell({ screen, title, tripTitle, preview, offline, un
 
 const eventIcon = (item: CompanionItem): IconName => item.event?.kind === "flight" ? "plane" : item.event?.kind === "lodging" ? "bed" : item.kind === "travel" ? "route" : item.kind === "meal" ? "map-pin" : item.kind === "sight" ? "map-pin" : "list";
 
-export function FamilySchedule({ title, dates, days, selected, today, isToday, items, next, current, timeZone, finished, preview, select, open, actions, extras, walletGroups, onWallet, openDocument }: {
+export function FamilySchedule({ title: _title, dates, days, selected, today, isToday, items, next, current, timeZone, finished, preview, select, open, actions, extras, walletGroups, onWallet, openDocument }: {
   title: string; dates: string; days: CompanionDay[]; selected: number; today: number; isToday: boolean; items: CompanionItem[];
   next: number | null; current: number | null; timeZone?: string; finished?: boolean; preview: boolean;
   select: (day: number) => void; open: (day: number, item: number) => void; actions: (item: CompanionItem) => ReactNode; extras?: ReactNode; walletGroups: CompanionWalletGroup[]; onWallet: () => void; openDocument: (file: NonNullable<CompanionWalletRow["attachments"]>[number]) => ReactNode;
@@ -115,7 +120,7 @@ export function FamilySchedule({ title, dates, days, selected, today, isToday, i
   const upcoming = isToday ? items[current ?? next ?? -1] : undefined;
   const markers: MapMarker[] = items.flatMap((item,i) => {
     const point = coordinatesToPoint(item.coordinates);
-    return point && Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180 ? [{id:String(i), name:item.title, kind:item.event?.kind === "lodging" ? "stay" : "attraction", ...point}] : [];
+    return point && Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180 ? [{id:String(i), name:localizeTitle(item.title, lang), kind:item.event?.kind === "lodging" ? "stay" : "attraction", ...point}] : [];
   });
   const visibleFrom = isToday ? Math.max(0, current ?? next ?? 0) : 0;
   const dayStrip = useRef<HTMLDivElement>(null);
@@ -124,16 +129,15 @@ export function FamilySchedule({ title, dates, days, selected, today, isToday, i
     <section className="rounded-2xl bg-[#15204A] p-4 text-white">
       <div className="flex items-start gap-3">
         <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10"><Icon name="suitcase" className="size-6 text-[#e8c985]" /></div>
-        <div className="min-w-0"><h2 className="font-serif text-2xl font-normal leading-snug [overflow-wrap:anywhere]">{title}</h2><p dir="auto" className="mt-1 text-sm text-white/85">{lang === "en" ? dates : formatTripRange(days[0]?.date, days[days.length - 1]?.date, lang) || dates}{finished ? " · " + t.tripFinished : ""}</p></div>
-      </div>
+        <div className="min-w-0"><p dir="auto" className="text-base font-semibold text-white">{formatTripRange(days[0]?.date, days[days.length - 1]?.date, lang) || dates}{finished ? " · " + t.tripFinished : ""}</p></div></div>
     </section>
-    {!terms.length && upcoming && <section className="rounded-xl border border-[#C6A15B] bg-white p-4"><p className="text-sm font-bold text-[#6B4A1C]">{current !== null ? t.happeningNow : t.nextUp}</p><button type="button" onClick={() => open(selected,current ?? next!)} className="mt-2 block min-h-11 w-full text-start"><strong dir="auto" className="block text-lg">{upcoming.title}</strong><span dir="auto" className="text-sm text-slate-600">{upcoming.time}{upcoming.timeZone ? " · " + upcoming.timeZone.replaceAll("_", " ") : ""} · {place(upcoming.place)}</span></button>{actions(upcoming)}</section>}
+    {!terms.length && upcoming && <section className="rounded-xl border border-[#C6A15B] bg-white p-4"><p className="text-sm font-bold text-[#6B4A1C]">{current !== null ? t.happeningNow : t.nextUp}</p><button type="button" onClick={() => open(selected,current ?? next!)} className="mt-2 block min-h-11 w-full text-start"><strong dir="auto" className="block text-lg">{localizeTitle(upcoming.title, lang)}</strong><span dir="auto" className="text-sm text-slate-600">{formatClock(upcoming.time, lang)}{upcoming.timeZone ? " · " + upcoming.timeZone.replaceAll("_", " ") : ""} · {place(upcoming.place)}</span></button>{actions(upcoming)}</section>}
     <section className="rounded-xl border border-slate-200 bg-white p-3">
       <label className="block text-sm font-bold" htmlFor="family-trip-search">{t.find}</label>
       <div className="mt-2 flex gap-2"><input id="family-trip-search" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={t.findPh} className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-base" /></div>
       {terms.length > 0 && <div className="mt-3 space-y-2" aria-live="polite">
         <p className="text-sm text-slate-600">{fill(t.results, { n: results.length + files.length })}</p>
-        {results.map(({item, di, i, day}) => <button key={di + ":" + i} type="button" onClick={() => open(di,i)} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-left"><strong className="block text-sm">{item.title}</strong><span className="text-xs text-slate-600">{day} · {item.time} · {item.place}</span></button>)}
+        {results.map(({item, di, i, day}) => <button key={di + ":" + i} type="button" onClick={() => open(di,i)} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-left"><strong className="block text-sm">{localizeTitle(item.title, lang)}</strong><span className="text-xs text-slate-600">{day} · {formatClock(item.time, lang)} · {item.place}</span></button>)}
         <button type="button" onClick={onWallet} className="min-h-11 text-sm font-semibold underline">{t.findUploads}</button>
         {files.map(({file,title}) => <div key={file.id + title} className="rounded-lg bg-slate-50 p-3 text-left"><p className="text-xs text-slate-600">{title} · {t.wallet}</p>{openDocument(file)}</div>)}
       </div>}
@@ -148,7 +152,7 @@ export function FamilySchedule({ title, dates, days, selected, today, isToday, i
     <section aria-label={t.dailyItin}>
       <div className="mb-3 flex items-center justify-between gap-2"><div><h2 className="text-lg font-bold">{isToday ? t.today + " · " : ""}{dayOf(day).name}</h2><p className="mt-1 text-sm text-slate-600">{fill(t.dayOf, { n: selected + 1, total: days.length })}{items.some(item => item.timeZone && item.timeZone !== timeZone) ? " · " + t.localTimes : timeZone ? " · " + timeZone.replaceAll("_", " ") : ""}</p></div><div className="flex shrink-0 gap-1"><button type="button" aria-label={t.prevDay} disabled={selected===0} onClick={()=>select(selected-1)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-xl disabled:opacity-40"><span className="rtl:-scale-x-100">‹</span></button><button type="button" aria-label={t.nextDay} disabled={selected===days.length-1} onClick={()=>select(selected+1)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-xl disabled:opacity-40"><span className="rtl:-scale-x-100">›</span></button></div></div>
       <button type="button" aria-expanded={mapOpen} onClick={() => setMapOpen(v => !v)} className="mb-3 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-start text-sm font-semibold"> {mapOpen ? t.mapHide : t.mapShow}</button>
-      {mapOpen && <div className="mb-3 space-y-2 rounded-xl border border-slate-200 bg-white p-3">{markers.length > 0 && <AreaMap key={selected} center={null} centerName={null} markers={markers} height={280} loadKosher={false} tripOnly />}{items.filter(item => item.place && item.kind !== "travel").map((item,i) => <div key={i} className="border-b border-slate-100 pb-2 last:border-0"><p className="font-semibold">{item.title}</p><p className="text-sm text-slate-600">{item.place}</p>{actions(item)}</div>)}{!items.some(item => item.place && item.kind !== "travel") && <p className="text-sm text-slate-600">{t.noLocations}</p>}</div>}
+      {mapOpen && <div className="mb-3 space-y-2 rounded-xl border border-slate-200 bg-white p-3">{markers.length > 0 && <AreaMap key={selected} center={null} centerName={null} markers={markers} height={280} loadKosher={false} tripOnly />}{items.filter(item => item.place && item.kind !== "travel").map((item,i) => <div key={i} className="border-b border-slate-100 pb-2 last:border-0"><p className="font-semibold">{localizeTitle(item.title, lang)}</p><p className="text-sm text-slate-600">{item.place}</p>{actions(item)}</div>)}{!items.some(item => item.place && item.kind !== "travel") && <p className="text-sm text-slate-600">{t.noLocations}</p>}</div>}
       {day.guideNote && <p className="mb-3 rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed">{day.guideNote}</p>}
       {day.shabbosNote && <p className="mb-3 rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed">{day.shabbosNote}</p>}
       <div className="space-y-2">
@@ -161,8 +165,8 @@ export function FamilySchedule({ title, dates, days, selected, today, isToday, i
             <button type="button" onClick={() => open(selected, i)} className="flex min-h-[86px] w-full items-start gap-3 p-3.5 text-start hover:bg-slate-50">
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#edf0f7]"><Icon name={eventIcon(item)} className="size-5" /></span>
               <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-slate-600">{item.time || t.anytime}{item.time && item.timeZone && <span className="text-xs font-normal">{zoneName(item.timeZone, lang)}</span>}{status && <span className="rounded-full bg-[#f6eddb] px-2 py-0.5 text-[#6B4A1C]">{status}</span>}</span>
-                <span dir="auto" className="mt-1 block text-[15px] font-bold leading-snug">{item.title}</span>{item.place && <span dir="auto" className="mt-1 block text-sm leading-snug text-slate-600">{place(item.place)}</span>}
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-slate-600">{formatClock(item.time, lang) || t.anytime}{item.time && item.timeZone && <span className="text-xs font-normal">{zoneName(item.timeZone, lang)}</span>}{status && <span className="rounded-full bg-[#f6eddb] px-2 py-0.5 text-[#6B4A1C]">{status}</span>}</span>
+                <span dir="auto" className="mt-1 block text-[15px] font-bold leading-snug">{localizeTitle(item.title, lang)}</span>{item.place && <span dir="auto" className="mt-1 block text-sm leading-snug text-slate-600">{place(item.place)}</span>}
               </span><span aria-hidden="true" className="self-center text-xl text-slate-500 rtl:-scale-x-100">›</span>
             </button>
             {links && <div className="border-t border-slate-100 px-4 py-1.5">{links}</div>}
@@ -193,14 +197,21 @@ export function AppSignOut() {
   return <><button type="button" onClick={() => void signOut()} disabled={busy} className="flex min-h-12 w-full items-center justify-center rounded-xl border border-red-200 bg-white px-4 font-semibold text-red-800 disabled:opacity-50">{busy ? t.signingOut : t.signOut}</button>{error && <p role="alert" className="text-sm text-red-800">{error}</p>}</>;
 }
 
-export function FamilyAccount({ name, preview, signedIn, onWallet, onUpdates, onAssistant, calendarHref, packingScope, packingCode, personalCode }: {
-  name?: string; preview: boolean; signedIn: boolean; onWallet: () => void; onUpdates: () => void; onAssistant?: () => void; calendarHref?: string; packingScope?: string; packingCode?: string; personalCode?: string;
+export function FamilyAccount({ name, profileHref, preview, signedIn, onWallet, onUpdates, onAssistant, calendarHref, packingScope, packingCode, personalCode }: {
+  name?: string; /** Where the avatar-and-name row leads (the profile); omitted when this traveler has no profile page. */ profileHref?: string; preview: boolean; signedIn: boolean; onWallet: () => void; onUpdates: () => void; onAssistant?: () => void; calendarHref?: string; packingScope?: string; packingCode?: string; personalCode?: string;
 }) {
   const t = useTripCopy();
   const row = "flex min-h-14 w-full items-center justify-between gap-4 px-4 text-start text-sm font-semibold";
   const chev = <span aria-hidden="true" className="rtl:-scale-x-100">›</span>;
   return <div className="space-y-5 p-4">
-    <section className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4"><span className="grid size-12 shrink-0 place-items-center rounded-full bg-[#e9edf7]"><Icon name="account" className="size-6" /></span><div><h2 className="font-bold">{preview ? t.sampleTraveler : name || t.yourAccount}</h2><p className="text-sm text-slate-600">{preview ? t.explore : signedIn ? t.signedIn : t.viewingShared}</p></div></section>
+    {(() => {
+      const shown = preview ? t.sampleTraveler : name?.trim() || t.yourAccount;
+      const inner = <><span aria-hidden="true" data-testid="you-avatar" className="grid size-14 shrink-0 place-items-center rounded-full bg-[#15204A] text-lg font-bold text-white">{preview || !name?.trim() ? <Icon name="account" className="size-7" /> : personInitials(name)}</span>
+        <span className="min-w-0 flex-1"><span dir="auto" data-testid="you-name" className="block truncate font-serif text-2xl font-normal leading-tight text-[#15204A]">{shown}</span><span dir="auto" className="mt-0.5 block truncate text-sm text-slate-600">{profileHref ? t.editProfile : preview ? t.explore : signedIn ? t.signedIn : t.viewingShared}</span></span>
+        {profileHref && chev}</>;
+      const box = "flex min-h-[4.5rem] items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4";
+      return profileHref ? <Link href={profileHref} prefetch={false} data-testid="you-profile" className={box + " hover:bg-[#F7F4EE]"}>{inner}</Link> : <section className={box}>{inner}</section>;
+    })()}
     {personalCode && <section className="rounded-xl border border-slate-200 bg-white p-4"><h2 className="font-bold">{t.personalCodeTitle}</h2><p className="mt-1 text-sm text-slate-600">{t.personalCodeBody}</p><input aria-label={t.personalCodeTitle} value={personalCode} readOnly onFocus={e=>e.target.select()} className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 px-3 font-mono text-sm"/></section>}
     <div><h2 className="mb-2 text-sm font-bold text-slate-600">{t.tripSettings}</h2><div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
       <Link href="/app?enter=1" className={row}>{t.allTrips} {chev}</Link>

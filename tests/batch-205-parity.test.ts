@@ -32,14 +32,15 @@ test("web call button notes match app 2.0.5", () => {
   assert.match(src, /Couldn’t check whether calls are on\. Try again in a moment\./);
 });
 
-test("trip tabs use the app 2.0.5 names in EN/ES/HE, bell opens updates, header shows the person", () => {
+test("trip tabs use the app 2.0.5 names in EN/ES/HE, bell opens updates, header shows the trip name (no person chip)", () => {
   const copy = readFileSync("lib/trip-page-copy.ts", "utf8");
   const src = readFileSync("components/companion/FamilyTripShell.tsx", "utf8");
   assert.match(copy, /home: "Trip", messages: "Messages", wallet: "Wallet", profile: "You"/);
   assert.match(copy, /home: "Viaje", messages: "Mensajes", wallet: "Billetera", profile: "Perfil"/);
   assert.match(copy, /home: "הטיול", messages: "הודעות", wallet: "ארנק", profile: "הפרופיל שלי"/);
   assert.match(src, /onClick=\{\(\) => go\("alerts"\)\}/);
-  assert.match(src, /data-testid="header-person"/);
+  assert.doesNotMatch(src, /header-person/);
+  assert.match(src, /data-testid="header-trip-name"/);
   assert.match(src, /dir=\{lang === "he" \? "rtl" : "ltr"\}/);
   assert.doesNotMatch(src, /"Itinerary"|"Updates"/);
 });
@@ -67,7 +68,7 @@ test("browser calls: livekit-client only through a dynamic import, LiveKit Cloud
 });
 
 test("trip content in ES/HE: localized day names, app 2.0.5 strings where the app has them", () => {
-  assert.equal(localDay({ date: "2027-06-13", dow: "Sun", name: "Sunday 13 June" }, "en").name, "Sunday 13 June");
+  assert.equal(localDay({ date: "2027-06-13", dow: "Sun", name: "Sunday 13 June" }, "en").name, "Sunday, June 13");
   assert.match(localDay({ date: "2027-06-13", dow: "Sun", name: "Sunday 13 June" }, "es").name, /domingo/);
   assert.match(localDay({ date: "2027-06-13", dow: "Sun", name: "Sunday 13 June" }, "he").name, /ראשון/);
   assert.equal(TRIP_COPY.es.nextUp, "A continuación");

@@ -39,7 +39,7 @@ describe("Directions only appears for a real place, never a flight", () => {
 describe("a landing time rides with When, not Where", () => {
   it("the activity screen's When row folds in arriveNote instead of leaving it in place", () => {
     const rows = APP.slice(APP.indexOf("const actRows"), APP.indexOf("actHasDirections ="));
-    assert.match(rows, /label: "When", value: act\.arriveNote \? `\$\{act\.time\} · \$\{act\.arriveNote\}` : act\.time/);
+    assert.match(rows, /label: familyNavigation \? WALLET_COPY\[callLang \?\? "en"\]\.when : "When", value: act\.arriveNote \? `\$\{formatClock\(act\.time, callLang \?\? "en"\)\} · \$\{formatArriveNote\(act\.arriveNote, callLang \?\? "en"\)\}` : formatClock\(act\.time, callLang \?\? "en"\)/);
   });
 });
 

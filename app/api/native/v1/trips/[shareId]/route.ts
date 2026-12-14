@@ -67,6 +67,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const who = await getNativeTraveler(request, shareId);
     if (!who.ok) return fail(who.status === 410 ? 410 : who.status === 403 ? 404 : 401, who.status === 410 ? "link_expired" : who.status === 403 ? "not_found" : "signin_required", { identityError: who.error });
     viewer.grant = grantOf(who.traveler);
+    // The organizer signs in by email and holds no traveler door, so there is no grant. The token proves the account that owns this trip
+    // (mayUseShare checked the trip), so it stands for that account's session here: the organizer's own "self" code opens (NAT-031).
+    if (who.traveler.role === "organizer" && !who.traveler.travelerId && !viewer.sessionEmail) viewer.sessionEmail = who.traveler.ownerEmail;
   }
   let kind: "i" | "t" = "i";
   let itinerary;
