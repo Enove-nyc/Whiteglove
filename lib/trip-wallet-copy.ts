@@ -198,13 +198,35 @@ export function formatDay(iso: string | undefined, lang: CallLang, opts: Intl.Da
   return d && !Number.isNaN(d.getTime()) ? new Intl.DateTimeFormat(fmtLocale(lang), { ...opts, timeZone: "UTC" }).format(d) : "";
 }
 
-/** The trip's time zone name in the page's language ("hora oriental"), falling back to the IANA id. */
+/** A time zone shown in plain words, never as a raw IANA id ("America/New_York") or an offset ("GMT+00:00"), following the app's zoneName (2.0.5). */
+const ZONE_TAG = (lang: CallLang) => (lang === "en" ? "en-US" : localeOf(lang));
+const ZONE_KNOWN: Record<string, Record<CallLang, string>> = {
+  "America/New_York": { en: "Eastern Time", es: "hora oriental", he: "שעון החוף המזרחי" },
+  "America/Toronto": { en: "Eastern Time", es: "hora oriental", he: "שעון החוף המזרחי" },
+  "America/Chicago": { en: "Central Time", es: "hora central", he: "שעון מרכז ארה״ב" },
+  "America/Denver": { en: "Mountain Time", es: "hora de las Montañas", he: "שעון ההרים" },
+  "America/Phoenix": { en: "Mountain Time", es: "hora de las Montañas", he: "שעון ההרים" },
+  "America/Los_Angeles": { en: "Pacific Time", es: "hora del Pacífico", he: "שעון החוף המערבי" },
+  "Europe/London": { en: "United Kingdom Time", es: "hora del Reino Unido", he: "שעון בריטניה" },
+  "Europe/Rome": { en: "Central European Time", es: "hora de Europa central", he: "שעון מרכז אירופה" },
+  "Europe/Paris": { en: "Central European Time", es: "hora de Europa central", he: "שעון מרכז אירופה" },
+  "Europe/Madrid": { en: "Central European Time", es: "hora de Europa central", he: "שעון מרכז אירופה" },
+  "Asia/Jerusalem": { en: "Israel Time", es: "hora de Israel", he: "שעון ישראל" },
+};
+const UTC_IDS = new Set(["UTC", "Etc/UTC", "Etc/GMT", "GMT", "Etc/UCT", "Etc/Universal", "Etc/Zulu", "Etc/GMT+0", "Etc/GMT-0", "Etc/GMT0", "Zulu", "UCT", "Universal"]);
+const UTC_NAME: Record<CallLang, string> = { en: "UTC", es: "hora universal", he: "שעון אוניברסלי" };
+const isOffsetOnly = (s: string) => /^(GMT|UTC)[+\-−]?\d*(:\d+)?$/.test(s.replace(/[\u200E\u200F\u061C\u2066-\u2069]/g, "").trim());
+
 export function zoneName(zone: string, lang: CallLang): string {
-  if (lang === "en") return zone.replaceAll("_", " ");
-  try {
-    const part = new Intl.DateTimeFormat(localeOf(lang), { timeZone: zone, timeZoneName: "longGeneric" }).formatToParts(new Date()).find(p => p.type === "timeZoneName");
-    return part?.value || zone.replaceAll("_", " ");
-  } catch { return zone.replaceAll("_", " "); }
+  if (!zone) return "";
+  if (UTC_IDS.has(zone)) return UTC_NAME[lang];
+  for (const style of ["longGeneric", "long"] as const) {
+    try {
+      const part = new Intl.DateTimeFormat(ZONE_TAG(lang), { timeZone: zone, timeZoneName: style }).formatToParts(new Date()).find(p => p.type === "timeZoneName")?.value;
+      if (part && !isOffsetOnly(part) && !part.includes("/")) return part;
+    } catch { /* this runtime can't name it this way */ }
+  }
+  return ZONE_KNOWN[zone]?.[lang] ?? (zone.split("/").pop() ?? zone).replaceAll("_", " ");
 }
 
 export type WalletWhen = { date?: string; endDate?: string; time?: string; tail?: string[] };
@@ -231,12 +253,12 @@ export function localizeTitle(title: string, lang: CallLang): string {
   if (lang === "en" || !title) return title;
   const c = WALLET_COPY[lang];
   let m = /^Land at (.+)$/.exec(title);
-  if (m) return fillCopy(c.landAt, { place: m[1] });
+  if (m) return isolateLatin(fillCopy(c.landAt, { place: m[1] }), lang);
   m = /^Check in · (.+)$/.exec(title);
-  if (m) return fillCopy(c.checkInAt, { name: m[1] === "Where you are staying" ? c.whereStaying : m[1] });
-  if (title === "An open day") return c.openDay;
-  if (title === "Shabbos") return c.kindsOfStop.shabbos;
-  return title;
+  if (m) return isolateLatin(fillCopy(c.checkInAt, { name: m[1] === "Where you are staying" ? c.whereStaying : m[1] }), lang);
+  if (title === "An open day") return isolateLatin(c.openDay, lang);
+  if (title === "Shabbos") return isolateLatin(c.kindsOfStop.shabbos, lang);
+  return isolateLatin(title, lang);
 }
 
 /** Notes the site writes itself (a flight reference, an empty day) and the walking line, in the page's language. Other text is returned unchanged. */
@@ -247,7 +269,7 @@ export function localizeNote(note: string | undefined, lang: CallLang): string {
   if (m) return fillCopy(c.refNote, { ref: m[1] });
   if (note === "Nothing scheduled.") return c.nothingScheduled;
   if (note === "Nothing planned yet.") return c.nothingPlanned;
-  return note;
+  return isolateLatin(note, lang);
 }
 
 /** "≈8 min from the last stop" in the page's language. */
@@ -255,4 +277,19 @@ export function localizeWalk(walk: string | undefined, lang: CallLang): string {
   if (!walk || lang === "en") return walk ?? "";
   const m = /^(≈?)(\d+) min from the last stop$/.exec(walk);
   return m ? fillCopy(WALLET_COPY[lang].walkFrom, { prefix: m[1], n: m[2] }) : walk;
+}
+
+/**
+ * NAT-034 parity: in Hebrew, keep each Latin run (a name, address or title in Latin letters) in its own order,
+ * including apostrophes, "&", brackets and punctuation inside it ("Place d'Armes, 78000 Versailles", "[TEST] Paris").
+ * Each run is wrapped in a first-strong isolate (U+2068 ... U+2069). Text with no Hebrew, and other languages, is unchanged.
+ */
+const HEBREW_LETTER = /[\u0590-\u05FF]/;
+const LATIN_RUN = /[[(]?[A-Za-z\u00C0-\u024F0-9](?:[A-Za-z\u00C0-\u024F0-9'’‘"“”&.,:;!?/+#@()[\]\-\u2013\u2014\u00A0°% ]*[A-Za-z\u00C0-\u024F0-9°%)\]'’"”])?/g;
+export function isolateLatin(text: string | undefined, lang: CallLang): string {
+  if (!text || lang !== "he" || !HEBREW_LETTER.test(text) || text.includes("\u2068")) return text ?? "";
+  return text.replace(LATIN_RUN, (m) => {
+    const trimmed = m.replace(/\s+$/, "");
+    return "\u2068" + trimmed + "\u2069" + m.slice(trimmed.length);
+  });
 }
