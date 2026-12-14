@@ -97,7 +97,7 @@ test("the flight note Lands and the other flight and activity labels are transla
 
 test("titles, notes and walking lines the site writes itself are translated; typed text is left alone", () => {
   assert.equal(localizeTitle("Land at FCO", "es"), "Aterrizaje en FCO");
-  assert.equal(localizeTitle("Land at FCO", "he"), "נחיתה בFCO");
+  assert.equal(localizeTitle("Land at FCO", "he"), "נחיתה ב\u2068FCO\u2069");
   assert.equal(localizeTitle("Check in · Hotel Roma", "es"), "Entrada · Hotel Roma");
   assert.equal(localizeTitle("Check in · Where you are staying", "he"), "צ׳ק־אין · איפה שוהים");
   assert.equal(localizeTitle("An open day", "es"), "Día libre");
