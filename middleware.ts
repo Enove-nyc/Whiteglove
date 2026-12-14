@@ -21,7 +21,7 @@ import { isDirectoryApi, isPublicPage, isKosherDiscoveryPage, isItineraryTemplat
 import { BRAND_HEADER, BRAND_HOSTS, BRAND_ORIGIN, brandFromRequestHeaders } from "@/lib/site-brand-core";
 import { KOSHER_SITE_PREFIX, kosherSiteRoute, refererPath } from "@/lib/kosher-site-archive";
 import { isRetiredKosherSubdomain } from "@/lib/kosher-closure";
-import { isAndroidAppHeaders } from "@/lib/android-app";
+import { ANDROID_PLAY_STORE_URL, isAndroidAppHeaders } from "@/lib/android-app";
 import { isMainstreamPath } from "@/lib/mainstream-property-check";
 import { getBookingOrigin, hasBookingAccess } from "@/lib/private-booking";
 import { prefersMarkdown } from "@/lib/markdown-request";
@@ -324,10 +324,9 @@ export async function middleware(request: NextRequest) {
   // Both products are active; only their actual public hosts select discovery.
   if (isRetiredKosherSubdomain(request.headers)) return new NextResponse("Not found", {status:404});
   const kosherHost = BRAND_HOSTS.kosher.includes((request.headers.get("host") ?? "").toLowerCase().split(":")[0]);
-  // The Android beta page is gone. An old link goes to the home page of the
-  // itineraries site, where the app section says what the status is.
+  // The Android beta page is gone. An old link goes, permanently, to the app's Google Play listing.
   if (pathname === "/android-beta") {
-    return NextResponse.redirect(new URL("/", kosherHost ? BRAND_ORIGIN.itineraries : request.url), 308);
+    return NextResponse.redirect(ANDROID_PLAY_STORE_URL, 301);
   }
   if (kosherHost && isItineraryTemplateCatalogue(pathname)) {
     return NextResponse.redirect(new URL(pathname + request.nextUrl.search, BRAND_ORIGIN.itineraries), 308);

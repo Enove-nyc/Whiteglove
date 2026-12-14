@@ -1,7 +1,7 @@
 import { BRAND_CONTACT_EMAIL, BRAND_NAME, BRAND_ORIGIN } from "@/lib/site-brand-core";
 
-export const ITINERARIES_TITLE = "Travel Itinerary Planner | White Glove Itineraries";
-export const ITINERARIES_DESCRIPTION = "Build a day-by-day travel itinerary with flights, hotels and activities. Start from scratch or copy a sample trip, then print it or save it as a PDF.";
+export const ITINERARIES_TITLE = "Book Flights, Hotels and More | White Glove Itineraries";
+export const ITINERARIES_DESCRIPTION = "Book flights, hotels and more with our travel partners, then keep every booking and travel document together in your trip, with the companion app for everyone traveling.";
 
 /** Public product facts only; never read sessions, trip stores or customer documents. */
 export function itinerariesStructuredData() {
