@@ -39,7 +39,7 @@ test("dates use Intl with the page locale", () => {
   assert.match(zoneName("America/New_York", "es"), /orient/i);
   assert.equal(zoneName("America/New_York", "en"), "Eastern Time");
   const utc = formatSync("2026-12-13T19:10:00Z", "es", false);
-  assert.match(utc, /UTC/);
+  assert.match(utc, /hora universal/); // UTC is named in plain words, not "GMT+00:00"
   const noZone = formatSync("2026-12-13T19:10:00", "en", false); // zone-less ISO is read as UTC
   assert.equal(noZone, formatSync("2026-12-13T19:10:00Z", "en", false));
 });

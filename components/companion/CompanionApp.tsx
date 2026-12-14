@@ -61,7 +61,7 @@ import { chatMediaUrl } from "@/lib/chat-media";
 import TravelDocumentPreview, { preparePdfViewer } from "@/components/companion/TravelDocumentPreview";
 import LocalTime from "@/components/companion/LocalTime";
 import { fill } from "@/lib/trip-page-copy";
-import { WALLET_COPY, localizeNote, localizeTitle, isolateLatin, localizeWalk, formatArriveNote, formatClock, formatClockAt, formatStamp, formatTripRange, walletRef, walletSub } from "@/lib/trip-wallet-copy";
+import { WALLET_COPY, localizeNote, localizeTitle, detailKindLabel, isolateLatin, localizeWalk, formatArriveNote, formatClock, formatClockAt, formatStamp, formatTripRange, walletRef, walletSub } from "@/lib/trip-wallet-copy";
 import { removeDocumentOffline, readDocumentOffline, saveDocumentOffline, readMessagesOffline, saveMessagesOffline } from "@/lib/offline-trip-store";
 
 /** The blue the app already uses for its own accents — map notes, the
@@ -2009,7 +2009,7 @@ export default function CompanionApp({
       )}
       <div style={{ padding: "18px 20px 28px", display: "flex", flexDirection: "column", gap: 16 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <span style={kicker("#6B4A1C")}>{(() => { const kindLabel = familyNavigation ? WALLET_COPY[callLang ?? "en"].kindsOfStop[act.kind] ?? actKind.label : actKind.label; return act.time ? `${familyNavigation ? formatClock(act.time, callLang ?? "en") : act.time} · ${kindLabel}` : kindLabel; })()}</span>
+          <span style={kicker("#6B4A1C")}>{(() => { const kindLabel = familyNavigation ? detailKindLabel(act, callLang ?? "en") : actKind.label; return !kindLabel ? (familyNavigation && act.time ? formatClock(act.time, callLang ?? "en") : "") : act.time ? `${familyNavigation ? formatClock(act.time, callLang ?? "en") : act.time} · ${kindLabel}` : kindLabel; })()}</span>
           <h2 dir="auto" style={{ margin: 0, font: `400 27px/1.08 ${serif}`, letterSpacing: "-.02em" }}>{isolateLatin(familyNavigation ? localizeTitle(act.title, callLang ?? "en") : act.title, callLang ?? "en")}</h2>
           {!(act.place && actRows.some(r => r.value === act.place)) && <span dir="auto" style={{ fontSize: 13.5, color: "#57534e" }}>{familyNavigation && act.place === "By air" ? TRIP_COPY[callLang ?? "en"].byAir : act.place}</span>}
         </div>

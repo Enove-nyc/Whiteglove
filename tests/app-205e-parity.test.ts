@@ -77,3 +77,49 @@ describe("batch 205e: Google Play button and homepage wording", () => {
     }
   });
 });
+
+describe("PR 549 follow-up: wallet sync line zone", () => {
+  it("names the viewer's own zone in plain words in EN, ES and HE, never a raw offset", async () => {
+    const { formatSync, viewerZone, zoneName } = await import("@/lib/trip-wallet-copy");
+    for (const lang of ["en", "es", "he"] as const) {
+      const local = formatSync("2026-12-14T22:42:00Z", lang, true);
+      assert.ok(local.endsWith(" " + zoneName(viewerZone(), lang)), lang + ": " + local);
+      assert.doesNotMatch(local, /GMT[+\-−]?\d|UTC[+\-−]\d/, lang + ": " + local);
+      const server = formatSync("2026-12-14T22:42:00Z", lang, false);
+      assert.doesNotMatch(server, /GMT/, lang + ": " + server);
+    }
+    assert.equal(zoneName("America/New_York", "en"), "Eastern Time");
+    assert.match(zoneName("America/New_York", "es"), /hora oriental/);
+    assert.match(zoneName("America/New_York", "he"), /המזרחי/);
+  });
+});
+
+describe("PR 549 follow-up: detail screen eyebrow", () => {
+  const stay = { kind: "rest", title: "Check in · A hotel on the lakefront in Bellagio", event: { kind: "lodging" } };
+  const flight = { kind: "travel", title: "New York (JFK) → Milan (MXP)", event: { kind: "flight" } };
+  const land = { kind: "travel", title: "Land at Milan (MXP)" };
+  const activity = { kind: "sight", title: "Lake Como by boat", event: { kind: "activity" } };
+  it("labels a stay check-in as a hotel check-in, not 'Nothing planned'", async () => {
+    const { detailKindLabel } = await import("@/lib/trip-wallet-copy");
+    assert.equal(detailKindLabel(stay, "en"), "Stay");
+    assert.equal(detailKindLabel(stay, "es"), "Registro en el hotel");
+    assert.equal(detailKindLabel(stay, "he"), "צ׳ק־אין במלון");
+    assert.equal(detailKindLabel({ kind: "rest", title: "Check in · Hotel" }, "en"), "Stay");
+  });
+  it("labels flights and landings as flights, and activities as activities", async () => {
+    const { detailKindLabel } = await import("@/lib/trip-wallet-copy");
+    assert.deepEqual(["en", "es", "he"].map(l => detailKindLabel(flight, l as "en")), ["Flight", "Vuelo", "טיסה"]);
+    assert.deepEqual(["en", "es", "he"].map(l => detailKindLabel(land, l as "en")), ["Flight", "Vuelo", "טיסה"]);
+    assert.deepEqual(["en", "es", "he"].map(l => detailKindLabel(activity, l as "en")), ["Activity", "Actividad", "פעילות"]);
+  });
+  it("keeps open days, meals and Shabbos, and shows nothing for an unknown kind", async () => {
+    const { detailKindLabel } = await import("@/lib/trip-wallet-copy");
+    assert.equal(detailKindLabel({ kind: "rest", title: "An open day" }, "en"), "Nothing planned");
+    assert.equal(detailKindLabel({ kind: "meal" }, "es"), "Comida");
+    assert.equal(detailKindLabel({ kind: "shabbos" }, "he"), "שבת");
+    assert.equal(detailKindLabel({ kind: "mystery" }, "en"), "");
+  });
+  it("is used by the detail screen", () => {
+    assert.match(readFileSync("components/companion/CompanionApp.tsx", "utf8"), /familyNavigation \? detailKindLabel\(act, callLang \?\? "en"\)/);
+  });
+});

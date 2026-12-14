@@ -8,7 +8,7 @@ import { TRIP_COPY, type CallLang } from "@/lib/trip-page-copy";
 
 export type WalletCopy = {
   title: string; subtitle: string; readiness: string; syncedAt: string; noSync: string; docsKept: string; saveTickets: string; emptyTrip: string; emptyShared: string;
-  groups: Record<string, string>; call: string; directions: string; confirmation: string; askAbout: string; openItinerary: string; lands: string; nextDay: string; when: string; where: string; onFoot: string; kindsOfStop: Record<string, string>; landAt: string; checkInAt: string; openDay: string; refNote: string; walkFrom: string; nothingScheduled: string; nothingPlanned: string; refWord: string; confWord: string; booked: string; whereStaying: string;
+  groups: Record<string, string>; call: string; directions: string; confirmation: string; askAbout: string; openItinerary: string; lands: string; nextDay: string; when: string; where: string; onFoot: string; kindsOfStop: Record<string, string>; kindStay: string; kindFlight: string; kindActivity: string; landAt: string; checkInAt: string; openDay: string; refNote: string; walkFrom: string; nothingScheduled: string; nothingPlanned: string; refWord: string; confWord: string; booked: string; whereStaying: string;
   personal: string; refresh: string; descAccount: string; descDevice: string; logIn: string; logInTail: string; docType: string; kinds: Record<string, string>;
   add: string; chooseFile: string; saving: string; checking: string; find: string; findPh: string; noMatch: string; savedAccount: string; onDevice: string; availableOffline: string;
   remove: string; removeQ: string; removeFile: string; keepIt: string; nothing: string; opening: string;
@@ -40,7 +40,7 @@ export const WALLET_COPY: Record<CallLang, WalletCopy> = {
     packing: "My packing checklist", packingSample: "Try this sample checklist.", packingPersonal: "Personal checklist saved on this device. It is not shared or synced to other devices.", packingError: "This device could not save your checklist.", packingReset: "Reset checklist",
     openUpdates: "Open Updates to see changes when connected. Push notifications are available on supported individual invitations.", refreshItinerary: "Refresh itinerary", lastSynced: "Last synced {time}", readNew: "Read your new message",
     caughtUp: "You’re all caught up", caughtUpBody: "Changes to your trip and new messages will appear here.", caughtUpSample: "On a real trip, changes and reminders appear here. This sample does not send notifications.", viewTitle: "View {title}", newLabel: "New", changes: "Changes",
-    suggestPlans: "Suggest an activity in Trip plans", editShared: "Edit shared plans", completeDetails: "Complete traveler details", viewBalance: "View trip balance", utc: "UTC",
+    suggestPlans: "Suggest an activity in Trip plans", editShared: "Edit shared plans", completeDetails: "Complete traveler details", viewBalance: "View trip balance", utc: "UTC", kindStay: "Stay", kindFlight: "Flight", kindActivity: "Activity",
   },
   es: {
     title: "Documentos de viaje", subtitle: "Pases de abordar, boletos y confirmaciones", readiness: "Preparado para usar sin conexión", syncedAt: "Itinerario sincronizado por última vez: {time}", noSync: "No hay hora de sincronización del itinerario",
@@ -62,7 +62,7 @@ export const WALLET_COPY: Record<CallLang, WalletCopy> = {
     packing: "Mi lista de equipaje", packingSample: "Pruebe esta lista de ejemplo.", packingPersonal: "Lista personal guardada en este dispositivo. No se comparte ni se sincroniza con otros dispositivos.", packingError: "Este dispositivo no pudo guardar su lista.", packingReset: "Restablecer la lista",
     openUpdates: "Abra Novedades para ver los cambios cuando tenga conexión. Las notificaciones push están disponibles con invitaciones individuales compatibles.", refreshItinerary: "Actualizar el itinerario", lastSynced: "Última sincronización: {time}", readNew: "Leer su mensaje nuevo",
     caughtUp: "Está al día", caughtUpBody: "Los cambios en su viaje y los mensajes nuevos aparecerán aquí.", caughtUpSample: "En un viaje real, los cambios y recordatorios aparecen aquí. Este ejemplo no envía notificaciones.", viewTitle: "Ver {title}", newLabel: "Nuevo", changes: "Cambios",
-    suggestPlans: "Sugerir una actividad en Planes del viaje", editShared: "Editar los planes compartidos", completeDetails: "Completar los datos del viajero", viewBalance: "Ver el saldo del viaje", utc: "UTC",
+    suggestPlans: "Sugerir una actividad en Planes del viaje", editShared: "Editar los planes compartidos", completeDetails: "Completar los datos del viajero", viewBalance: "Ver el saldo del viaje", utc: "UTC", kindStay: "Registro en el hotel", kindFlight: "Vuelo", kindActivity: "Actividad",
   },
   he: {
     title: "מסמכי נסיעה", subtitle: "כרטיסי עלייה למטוס, כרטיסים ואישורי הזמנה", readiness: "מוכנות לשימוש בלי חיבור", syncedAt: "המסלול סונכרן לאחרונה: {time}", noSync: "אין נתון על זמן הסנכרון האחרון של המסלול",
@@ -84,7 +84,7 @@ export const WALLET_COPY: Record<CallLang, WalletCopy> = {
     packing: "רשימת האריזה שלי", packingSample: "נסו את רשימת הדוגמה הזו.", packingPersonal: "רשימה אישית שנשמרת במכשיר הזה. היא לא משותפת ולא מסונכרנת עם מכשירים אחרים.", packingError: "המכשיר הזה לא הצליח לשמור את הרשימה שלכם.", packingReset: "איפוס הרשימה",
     openUpdates: "פתחו את העדכונים כדי לראות שינויים כשיש חיבור. התראות דחיפה זמינות בהזמנות אישיות נתמכות.", refreshItinerary: "רענון המסלול", lastSynced: "סנכרון אחרון: {time}", readNew: "קריאת ההודעה החדשה שלכם",
     caughtUp: "אין עדכונים חדשים", caughtUpBody: "שינויים בטיול והודעות חדשות יופיעו כאן.", caughtUpSample: "בטיול אמיתי, שינויים ותזכורות יופיעו כאן. הדוגמה הזו לא שולחת התראות.", viewTitle: "הצגת {title}", newLabel: "חדש", changes: "שינויים",
-    suggestPlans: "הצעת פעילות בתוכניות הטיול", editShared: "עריכת התוכניות המשותפות", completeDetails: "השלמת פרטי הנוסע", viewBalance: "הצגת יתרת הטיול", utc: "UTC",
+    suggestPlans: "הצעת פעילות בתוכניות הטיול", editShared: "עריכת התוכניות המשותפות", completeDetails: "השלמת פרטי הנוסע", viewBalance: "הצגת יתרת הטיול", utc: "UTC", kindStay: "צ׳ק־אין במלון", kindFlight: "טיסה", kindActivity: "פעילות",
   },
 };
 
@@ -123,12 +123,17 @@ export function formatStamp(iso: string, lang: CallLang): string {
   return new Intl.DateTimeFormat(lang === "en" ? "en-US" : localeOf(lang), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", ...(lang === "en" ? { hour12: true } : {}) }).format(d);
 }
 
-/** A sync time in the viewer's own time zone (local=true) or, for the first paint on the server, in UTC with the zone named. */
+/** The viewer's own IANA time zone, from Intl ("America/New_York"); "UTC" when the runtime cannot say. */
+export function viewerZone(): string {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; }
+}
+
+/** A sync time in the viewer's own time zone (local=true) or, for the first paint on the server, in UTC, followed by the friendly zone name in every language ("Dec 14, 2026, 5:42 PM Eastern Time"). */
 export function formatSync(iso: string, lang: CallLang, local: boolean): string {
   const d = new Date(/(?:Z|[+-]\d\d:?\d\d)$/i.test(iso) || !/T/.test(iso) ? iso : iso + "Z");
   if (Number.isNaN(d.getTime())) return "";
   const locale = lang === "en" ? "en-US" : localeOf(lang);
-  return new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", ...(lang === "en" ? { hour12: true } : {}), ...(local ? {} : { timeZone: "UTC" }) }).format(d);
+  return new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", ...(lang === "en" ? { hour12: true } : {}), ...(local ? {} : { timeZone: "UTC" }) }).format(d) + " " + zoneName(local ? viewerZone() : "UTC", lang);
 }
 
 const dayDate = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(iso + "T12:00:00Z") : null);
@@ -292,4 +297,20 @@ export function isolateLatin(text: string | undefined, lang: CallLang): string {
     const trimmed = m.replace(/\s+$/, "");
     return "\u2068" + trimmed + "\u2069" + m.slice(trimmed.length);
   });
+}
+
+/**
+ * The category shown above a detail screen's title. Stay check-ins are stored as "rest" stops, so they are told apart
+ * by their lodging event; flights and landings read as flights; activities read as activities instead of "On foot".
+ * Returns "" when no category fits, so the screen shows no eyebrow.
+ */
+export function detailKindLabel(item: { kind: string; title?: string; event?: { kind?: string } }, lang: CallLang): string {
+  const c = WALLET_COPY[lang];
+  if (item.event?.kind === "lodging" || /^Check in · /.test(item.title ?? "")) return c.kindStay;
+  if (item.event?.kind === "flight" || item.kind === "travel") return c.kindFlight;
+  if (item.event?.kind === "activity" || item.kind === "sight") return c.kindActivity;
+  if (item.kind === "meal") return c.kindsOfStop.meal;
+  if (item.kind === "shabbos") return c.kindsOfStop.shabbos;
+  if (item.kind === "rest") return c.kindsOfStop.rest;
+  return "";
 }
