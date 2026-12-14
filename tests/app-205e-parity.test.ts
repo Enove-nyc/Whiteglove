@@ -55,7 +55,7 @@ describe("batch 205e: Hebrew Latin runs", () => {
 describe("batch 205e: stay detail shows its place once", () => {
   it("hides the line under the title when the Where row repeats it", () => {
     const src = readFileSync("components/companion/CompanionApp.tsx", "utf8");
-    assert.match(src, /!\(act\.place && actRows\.some\(r => r\.value === act\.place\)\)/);
+    assert.match(src, /!subtitleRepeatsRow\(act\.place, actRows\)/);
   });
 });
 
@@ -121,5 +121,28 @@ describe("PR 549 follow-up: detail screen eyebrow", () => {
   });
   it("is used by the detail screen", () => {
     assert.match(readFileSync("components/companion/CompanionApp.tsx", "utf8"), /familyNavigation \? detailKindLabel\(act, callLang \?\? "en"\)/);
+  });
+});
+
+describe("P549-01: landing detail repeats 'By air' under the title in ES/HE", () => {
+  it("hides the subtitle when the Where row shows the same raw place, whatever the language", async () => {
+    const { subtitleRepeatsRow } = await import("@/lib/trip-wallet-copy");
+    const { TRIP_COPY } = await import("@/lib/trip-page-copy");
+    for (const lang of ["en", "es", "he"] as const) {
+      // the landing's Where row: raw "By air", shown translated
+      const rows = [{ raw: undefined }, { raw: "By air" }];
+      assert.equal(subtitleRepeatsRow("By air", rows), true, lang);
+      assert.equal(subtitleRepeatsRow("Bellagio, Lake Como", [{ raw: "Bellagio, Lake Como" }]), true, lang);
+      assert.equal(subtitleRepeatsRow("Bellagio, Lake Como", [{ raw: "Lenno" }]), false, lang);
+      assert.equal(subtitleRepeatsRow("", rows), false, lang);
+    }
+    assert.equal(TRIP_COPY.es.byAir, "En avión");
+    assert.equal(TRIP_COPY.he.byAir, "בטיסה");
+  });
+  it("the detail screen uses the raw comparison, not the translated label", () => {
+    const src = readFileSync("components/companion/CompanionApp.tsx", "utf8");
+    assert.match(src, /!subtitleRepeatsRow\(act\.place, actRows\)/);
+    assert.doesNotMatch(src, /actRows\.some\(r => r\.value === act\.place\)/);
+    assert.match(src, /byAir : act\.place, raw: act\.place \}/);
   });
 });

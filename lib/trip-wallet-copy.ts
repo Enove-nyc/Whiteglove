@@ -314,3 +314,11 @@ export function detailKindLabel(item: { kind: string; title?: string; event?: { 
   if (item.kind === "rest") return c.kindsOfStop.rest;
   return "";
 }
+
+/**
+ * True when the line under a detail screen's title would repeat a detail row. It compares the raw place with the raw
+ * value behind each row, never the displayed labels, which are translated ("By air" is "En avión" / "בטיסה") (P549-01).
+ */
+export function subtitleRepeatsRow(place: string | undefined, rows: { raw?: string }[]): boolean {
+  return Boolean(place) && rows.some(r => r.raw === place);
+}
