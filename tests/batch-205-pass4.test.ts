@@ -69,7 +69,7 @@ test("the wallet uses our own translated file button over a hidden input, not th
   const w = src("components/companion/PersonalTravelWallet.tsx");
   assert.match(w, /type="file"[^>]*className="hidden"/);
   assert.match(w, /data-testid="wallet-choose-file"/);
-  assert.match(w, /wc\.chooseFile/);
+  assert.match(w, /wc\.addDoc/); // parity 2.0.7: the button is a single Add icon whose label is wc.addDoc
   assert.doesNotMatch(w, /file:mr-3/);
   assert.match(w, /<bdi>\{document\.name\}<\/bdi>/);
 });
@@ -78,7 +78,7 @@ test("two-person call ends for the one left; calls that had 3+ stay open", () =>
   const b = src("components/companion/TripCallButton.tsx");
   assert.match(b, /RoomEvent\.ParticipantDisconnected, \(\) => \{/);
   assert.match(b, /r\.remoteParticipants\.size === 0 && peak\.current === 1/);
-  assert.match(b, /peak\.current = Math\.max\(peak\.current, r\.remoteParticipants\.size\)/);
+  assert.match(b, /peak\.current = Math\.max\(peak\.current, n\)/);
   assert.match(b, /void hangUp\("ended"\)/);
   assert.match(b, /if \(id\) await request\("end", id\)/);
   for (const lang of ["en", "es", "he"] as const) assert.ok(CALL_COPY[lang].ended.length > 3, lang);

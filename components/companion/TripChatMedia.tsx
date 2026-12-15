@@ -10,11 +10,13 @@
  * that says no) shows a sentence a person can act on.
  */
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { fill } from "@/lib/trip-page-copy";
 import { chatMediaUrl } from "@/lib/chat-media";
 import type { TripGroupMessage } from "@/lib/trip-group-store";
 import { Icon } from "@/components/icons/Icon";
 import { CHAT_COPY } from "@/lib/trip-page-copy";
 import { useTripLang } from "@/components/companion/trip-lang";
+import { CALL_ENTRIES_HEADER } from "@/lib/trip-chat-call-entries-client";
 
 const IMAGE_LIMIT = 2 * 1024 * 1024;
 const AUDIO_LIMIT = 2 * 1024 * 1024;
@@ -125,12 +127,23 @@ export function TripChatMediaComposer({ code, channel, disabled, onSent, draft, 
   const stopTimer = useRef(0);
   const [staged, setStaged] = useState<Staged | null>(null);
   const [recording, setRecording] = useState(false);
+  // What happens when the recorder stops: "review" (the stop button: listen first), "send" (the send arrow) or "discard" (the trash).
+  const afterStop = useRef<"review" | "send" | "discard">("review");
+  const [elapsed, setElapsed] = useState(0);
+  const sendRef = useRef<(item?: Staged) => Promise<void>>(async () => {});
   const [sending, setSending] = useState(false);
   const [note, setNote] = useState("");
   const canRecord = useSyncExternalStore(noSubscribe, recorderSupported, () => false);
 
+  // The live timer on the recording bar.
+  useEffect(() => {
+    if (!recording) return;
+    const tick = window.setInterval(() => setElapsed(Math.min(MAX_RECORDING_MS, Date.now() - startedAt.current)), 500);
+    return () => window.clearInterval(tick);
+  }, [recording]);
   useEffect(() => () => {
     window.clearTimeout(stopTimer.current);
+    afterStop.current = "discard";
     if (recorderRef.current && recorderRef.current.state !== "inactive") recorderRef.current.stop();
   }, []);
   useEffect(() => () => { if (staged) URL.revokeObjectURL(staged.previewUrl); }, [staged]);
@@ -175,16 +188,24 @@ export function TripChatMediaComposer({ code, channel, disabled, onSent, draft, 
       recorder.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
       recorder.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
+        const how = afterStop.current;
+        afterStop.current = "review";
+        if (how === "discard") { chunksRef.current = []; return; }
         const durationMs = Math.min(MAX_RECORDING_MS, Date.now() - startedAt.current);
         const type = (recorder.mimeType || "audio/webm").split(";")[0];
         const blob = new Blob(chunksRef.current, { type });
         chunksRef.current = [];
         if (blob.size === 0) { setNote(t.silent); return; }
         if (blob.size > AUDIO_LIMIT) { setNote(t.voiceTooLong); return; }
-        setStaged({ kind: "audio", blob, previewUrl: URL.createObjectURL(blob), durationMs, clientMessageId: newClientId() });
+        const clip: Staged = { kind: "audio", blob, previewUrl: "", durationMs, clientMessageId: newClientId() };
+        // The send arrow sends straight away, like the app; the stop button keeps the review step.
+        if (how === "send") void sendRef.current(clip);
+        else setStaged({ ...clip, previewUrl: URL.createObjectURL(blob) });
       };
       recorderRef.current = recorder;
       startedAt.current = Date.now();
+      afterStop.current = "review";
+      setElapsed(0);
       recorder.start();
       setRecording(true);
       // Two minutes is the cap the app uses too; stop by itself there.
@@ -205,29 +226,37 @@ export function TripChatMediaComposer({ code, channel, disabled, onSent, draft, 
     setRecording(false);
   }
 
-  async function sendStaged() {
-    if (!staged || sending) return;
+  /** Stop the recorder and then review it (stop), send it at once (send arrow) or throw it away (trash). */
+  function finishRecording(how: "review" | "send" | "discard") { afterStop.current = how; stopRecording(); }
+
+  async function sendStaged(item: Staged | null = staged) {
+    if (!item || sending) return;
+    const target = item;
     setSending(true); setNote("");
     try {
       // The raw bytes, never base64: POST /api/trip-group/media streams them to storage.
       const response = await fetch("/api/trip-group/media", {
-        method: "POST", cache: "no-store", body: staged.blob,
+        method: "POST", cache: "no-store", body: target.blob,
         headers: {
-          "Content-Type": staged.blob.type || (staged.kind === "image" ? "image/jpeg" : "audio/webm"),
-          "X-WGI-Trip": code, "X-WGI-Channel": channel, "X-WGI-Client-Message-Id": staged.clientMessageId,
-          ...(staged.durationMs ? { "X-WGI-Duration-Ms": String(staged.durationMs) } : {}),
+          "Content-Type": target.blob.type || (target.kind === "image" ? "image/jpeg" : "audio/webm"),
+          "X-WGI-Trip": code, "X-WGI-Channel": channel, ...CALL_ENTRIES_HEADER, "X-WGI-Client-Message-Id": target.clientMessageId,
+          ...(target.durationMs ? { "X-WGI-Duration-Ms": String(target.durationMs) } : {}),
         },
       });
       const data = (await response.json().catch(() => ({}))) as TripChatSendReply;
-      if (!response.ok) { setNote(`${t.notSent} ${sendFailure(response.status, data, t)}`); return; }
+      if (!response.ok) { keepForRetry(target); setNote(`${t.notSent} ${sendFailure(response.status, data, t)}`); return; }
       setStaged(null);
       onSent(data);
     } catch {
+      keepForRetry(target);
       setNote(t.noConnection);
     } finally {
       setSending(false);
     }
   }
+  /** A recording sent straight from the bar is not staged yet; when the send fails it is, so the retry arrow can try again. */
+  function keepForRetry(item: Staged) { if (!item.previewUrl) setStaged({ ...item, previewUrl: URL.createObjectURL(item.blob) }); }
+  useEffect(() => { sendRef.current = sendStaged; });
 
   const busy = disabled || sending;
   const hasText = draft.trim().length > 0;
@@ -240,15 +269,24 @@ export function TripChatMediaComposer({ code, channel, disabled, onSent, draft, 
         ? <img src={staged.previewUrl} alt={t.photoToSend} className="h-16 w-16 rounded-lg object-cover" />
         : <audio controls src={staged.previewUrl} className="h-10 max-w-[220px]" aria-label={t.voiceNoteToSend} />}
       <span className="text-sm text-stone-600">{staged.kind === "image" ? t.photo : t.voiceNote + " " + formatDuration(staged.durationMs)}</span>
+      {/* Icons, not words (app 2.0.6, NAT-049): a trash can to throw it away and a send arrow, each with its spoken label. */}
       <div className="ms-auto flex gap-2">
-        <button type="button" onClick={() => { setStaged(null); setNote(""); }} disabled={sending} className="min-h-11 rounded-xl px-3 text-sm underline">{t.remove}</button>
-        <button type="button" onClick={() => void sendStaged()} disabled={busy} className="min-h-11 rounded-xl bg-[#15204A] px-4 text-sm font-semibold text-white disabled:opacity-50">{sending ? t.sending : note ? t.retry : t.send}</button>
+        <button type="button" data-testid="chat-staged-remove" onClick={() => { setStaged(null); setNote(""); }} disabled={sending} aria-label={staged.kind === "image" ? t.removePhoto : t.discardVoice} title={staged.kind === "image" ? t.removePhoto : t.discardVoice} className="grid size-11 shrink-0 place-items-center rounded-full border border-slate-200 bg-white text-[#15204A] disabled:opacity-50"><Icon name="trash" className="size-5" strokeWidth={2} /></button>
+        <button type="button" data-testid="chat-staged-send" onClick={() => void sendStaged()} disabled={busy} aria-label={sending ? t.sending : note ? t.retry : staged.kind === "image" ? t.sendPhoto : t.sendVoice} title={staged.kind === "image" ? t.sendPhoto : t.sendVoice} className={"grid size-11 shrink-0 place-items-center rounded-full bg-[#15204A] text-white disabled:opacity-50" + (sending ? " animate-pulse" : "")}><Icon name="send" className="size-5 rtl:-scale-x-100" strokeWidth={2} /></button>
       </div>
     </div> : null}
-    {recording ? <p role="status" className="mb-2 text-sm text-red-800">{t.recording}</p> : null}
     <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/*" className="sr-only" tabIndex={-1} onChange={(e) => { void pickImage(e.target.files?.[0]); e.target.value = ""; setMenu(false); }} />
     <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} onChange={(e) => { void pickImage(e.target.files?.[0]); e.target.value = ""; setMenu(false); }} />
     <form onSubmit={(event) => { event.preventDefault(); if (hasText && !busy) onSendText(); }} className="relative flex shrink-0 items-end gap-2 rounded-2xl border border-slate-200 bg-white p-2">
+      {recording ? <div data-testid="chat-recording" className="flex min-h-11 w-full items-center gap-2">
+        {/* The recording bar (app 2.0.6, NAT-049): a red dot and the time on one side, a trash can (throw it away), a stop square (listen first) and a send arrow (send now) on the other. */}
+        <span aria-hidden="true" className="ms-2 size-3 shrink-0 animate-pulse rounded-full bg-red-700" />
+        <span role="status" className="sr-only">{t.recording}</span>
+        <span aria-hidden="true" data-testid="chat-recording-time" className="min-w-0 flex-1 text-sm font-semibold text-red-800"><bdi dir="ltr" className="tabular-nums">{fill(t.recordingStatus, { time: formatDuration(elapsed) || "0:00", max: formatDuration(MAX_RECORDING_MS) })}</bdi></span>
+        <button type="button" data-testid="chat-voice-discard" onClick={() => finishRecording("discard")} aria-label={t.discardVoice} title={t.discardVoice} className={round + " border border-slate-200 bg-white text-[#15204A]"}><Icon name="trash" className="size-5" strokeWidth={2} /></button>
+        <button type="button" data-testid="chat-stop" onClick={() => finishRecording("review")} aria-label={t.stopRecording} title={t.stopRecording} className={round + " bg-red-700 text-white"}><Icon name="stop" className="size-5" /></button>
+        <button type="button" data-testid="chat-voice-send" onClick={() => finishRecording("send")} aria-label={t.sendVoice} title={t.sendVoice} className={round + " bg-[#C6A15B] text-[#292524]"}><Icon name="send" className="size-5 rtl:-scale-x-100" strokeWidth={2} /></button>
+      </div> : <>
       {menu && <div ref={menuRef} role="menu" aria-label={t.camera} className="absolute bottom-full start-2 z-10 mb-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
         <button type="button" role="menuitem" onClick={() => cameraRef.current?.click()} className="flex min-h-11 w-full items-center px-4 text-start text-sm font-semibold">{t.takePhoto}</button>
         <button type="button" role="menuitem" onClick={() => fileRef.current?.click()} className="flex min-h-11 w-full items-center border-t border-slate-100 px-4 text-start text-sm font-semibold">{t.choosePhoto}</button>
@@ -256,11 +294,10 @@ export function TripChatMediaComposer({ code, channel, disabled, onSent, draft, 
       <button ref={cameraButtonRef} type="button" data-testid="chat-camera" disabled={busy || recording} onClick={() => setMenu(v => !v)} aria-label={t.camera} title={t.camera} aria-haspopup="menu" aria-expanded={menu} className={round + " text-[#15204A] hover:bg-slate-100"}><Icon name="camera" className="size-[22px]" /></button>
       <label htmlFor={id + "-message"} className="sr-only">{t.messageLabel}</label>
       <textarea id={id + "-message"} dir="auto" value={draft} onChange={(event) => onDraftChange(event.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (hasText && !busy) onSendText(); } }} maxLength={2000} rows={1} disabled={textBusy} placeholder={t.placeholder} className="min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-slate-200 p-2.5 text-base [unicode-bidi:plaintext]" />
-      {recording
-        ? <button type="button" data-testid="chat-stop" onClick={stopRecording} aria-label={t.stopRecording} title={t.stopRecording} className={round + " bg-red-700 text-white"}><Icon name="stop" className="size-5" /></button>
-        : hasText
-          ? <button type="submit" data-testid="chat-send" disabled={busy} aria-label={textBusy ? t.sending : t.send} title={t.send} className={round + " bg-[#C6A15B] text-[#292524]"}><Icon name="send" className="size-5" /></button>
+      {hasText
+          ? <button type="submit" data-testid="chat-send" disabled={busy} aria-label={textBusy ? t.sending : t.send} title={t.send} className={round + " bg-[#C6A15B] text-[#292524]"}><Icon name="send" className="size-5 rtl:-scale-x-100" /></button>
           : <button type="button" data-testid="chat-mic" disabled={busy || !canRecord} onClick={() => void startRecording()} aria-label={t.mic} title={canRecord ? t.mic : t.noRecord} className={round + " bg-[#C6A15B] text-[#292524]"}><Icon name="microphone" className="size-5" /></button>}
+      </>}
     </form>
   </div>;
 }

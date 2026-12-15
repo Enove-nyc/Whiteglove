@@ -148,7 +148,7 @@ describe("PR 550 follow-up: ringing lasts about 90 seconds and stays open while 
     assert.equal(ringPollOutcome(429, null), "keep");
     const src = readFileSync("components/companion/TripCallButton.tsx", "utf8");
     assert.match(src, /setInterval\(/);
-    assert.match(src, /setNote\("noAnswer"\)/);
+    assert.match(src, /setNote\(declined \? "declined" : "noAnswer"\)/);
     assert.match(src, /<p role="status" dir="auto"/);
     assert.equal(CALL_COPY.en.noAnswer, "No answer");
     assert.equal(CALL_COPY.es.noAnswer, "Sin respuesta");

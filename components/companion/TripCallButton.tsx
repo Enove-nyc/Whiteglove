@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons/Icon";
 import { CALL_COPY as COPY, fill, type CallLang as Lang } from "@/lib/trip-page-copy";
+import { createCallSounds, readCallSoundsOn, type CallSounds } from "@/lib/trip-call-sounds";
 
-type Note = "offline" | "notYet" | "busy" | "checkFailed" | "signin" | "failed" | "microphone" | "ended" | "noAnswer";
+type Note = "offline" | "notYet" | "busy" | "checkFailed" | "signin" | "failed" | "microphone" | "ended" | "noAnswer" | "declined";
 type Call = { id: string; state: "ringing" | "active" | "ended" | "declined"; incoming: boolean; expiresAt: string };
 type Connection = { url: string; token: string; expiresAt: string };
 type Phase = "checking" | "ready" | "incoming" | "connecting" | "inCall" | "off";
@@ -67,8 +68,21 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
   const audio = useRef<HTMLDivElement>(null);
   const callId = useRef<string | null>(null);
   const peak = useRef(0);
+  const lastOthers = useRef(0);
+  // Call sounds (app 2.0.9): Web Audio, made on the Call / Join tap, stopped on hang up, page hide and unmount.
+  const [soundsOn, setSoundsOn] = useState(true);
+  const soundsRef = useRef<CallSounds | null>(null);
+  const S = (): CallSounds => (soundsRef.current ??= createCallSounds());
+  useEffect(() => {
+    queueMicrotask(() => setSoundsOn(readCallSoundsOn()));
+    const stop = () => soundsRef.current?.stopAll();
+    window.addEventListener("pagehide", stop);
+    window.addEventListener("beforeunload", stop);
+    return () => { window.removeEventListener("pagehide", stop); window.removeEventListener("beforeunload", stop); soundsRef.current?.close(); soundsRef.current = null; };
+  }, []);
+  function toggleSounds() { const next = !soundsOn; setSoundsOn(next); S().setEnabled(next); }
 
-  async function request(action: "status" | "start" | "join" | "decline" | "end", id?: string): Promise<{ status: number | null; body: { call?: Call | null; connection?: Connection } }> {
+  async function request(action: "status" | "start" | "join" | "decline" | "end", id?: string): Promise<{ status: number | null; body: { call?: Call | null; connection?: Connection; lastCall?: { callId: string; reason: "declined" | "missed" | "ended"; endedAt: string } } }> {
     if (typeof navigator !== "undefined" && navigator.onLine === false) return { status: null, body: {} };
     try {
       const res = await fetch("/api/trip-group/calls", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, action, ...(id ? { callId: id } : {}) }) });
@@ -108,7 +122,9 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
         if (!live || callId.current !== id || peak.current > 0) return;
         if (ringPollOutcome(r.status, r.body.call) !== "noAnswer") return;
         const lr = room.current; room.current = null; callId.current = null;
-        setPhase("ready"); setCall(null); setOthers(0); setOutputs([]); setNote("noAnswer");
+        const declined = r.body.lastCall?.reason === "declined";
+        S().stopRingback(); if (declined) S().busy(); else S().end();
+        setPhase("ready"); setCall(null); setOthers(0); setOutputs([]); setNote(declined ? "declined" : "noAnswer");
         if (lr) await lr.disconnect().catch(() => undefined);
         audio.current?.replaceChildren();
         void request("end", id);
@@ -130,7 +146,14 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
     const lk = await import("livekit-client");
     const r = new lk.Room({ adaptiveStream: false, dynacast: false });
     peak.current = 0;
-    const count = () => { peak.current = Math.max(peak.current, r.remoteParticipants.size); setOthers(r.remoteParticipants.size); };
+    lastOthers.current = 0;
+    const count = () => {
+      const n = r.remoteParticipants.size;
+      peak.current = Math.max(peak.current, n); setOthers(n);
+      // The first other person joins: ringback stops and the connect chime plays once.
+      if (n > 0) { S().stopRingback(); if (lastOthers.current === 0) S().connect(); }
+      lastOthers.current = n;
+    };
     r.on(lk.RoomEvent.TrackSubscribed, (track) => { if (track.kind === lk.Track.Kind.Audio) { const el = track.attach(); el.dataset.wgCallAudio = "1"; audio.current?.appendChild(el); } });
     r.on(lk.RoomEvent.TrackUnsubscribed, (track) => { track.detach().forEach(el => el.remove()); });
     r.on(lk.RoomEvent.ParticipantConnected, count);
@@ -139,12 +162,14 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
       count();
       if (r.remoteParticipants.size === 0 && peak.current === 1 && room.current === (r as unknown as LiveRoom)) void hangUp("ended");
     });
-    r.on(lk.RoomEvent.Disconnected, () => { if (room.current === (r as unknown as LiveRoom)) { room.current = null; callId.current = null; setPhase("ready"); setCall(null); setOthers(0); } });
+    r.on(lk.RoomEvent.Disconnected, () => { if (room.current === (r as unknown as LiveRoom)) { room.current = null; callId.current = null; S().stopRingback(); S().end(); setPhase("ready"); setCall(null); setOthers(0); } });
     await r.connect(join.url, join.token);
     room.current = r as unknown as LiveRoom;
     await r.localParticipant.setMicrophoneEnabled(true);
     await r.startAudio().catch(() => undefined);
     count();
+    // Nobody else is here yet: the caller hears ringback until someone joins (it stops on join, hang up, no answer or page hide).
+    if (r.remoteParticipants.size === 0) S().startRingback();
     if (typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype) {
       const devices = await lk.Room.getLocalDevices("audiooutput", false).catch(() => [] as MediaDeviceInfo[]);
       setOutputs(devices.map((d, i) => ({ id: d.deviceId, label: d.label || c.output + " " + (i + 1) })));
@@ -153,6 +178,7 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
 
   async function begin(existing?: Call) {
     // Like the app, the button is always pressable. When calls couldn't start (offline, not available yet, sign-in), pressing says why.
+    S().unlock(); // inside the tap: browsers only allow audio after one
     const wasOff = phase === "off";
     setNote(null); setPhase("connecting");
     if (typeof navigator !== "undefined" && navigator.onLine === false) { setNote("offline"); setPhase(wasOff ? "off" : "ready"); return; }
@@ -170,6 +196,7 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
       id = s.body.call.id; setCall(s.body.call);
     }
     const j = await request("join", id);
+    if (j.status === 409) S().busy(); // the call was gone when joining: busy tone
     if (!show(j.status)) return;
     const conn = usableConnection(j.body.connection);
     if (!conn) { setNote("notYet"); setPhase("off"); return; }
@@ -181,6 +208,7 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
   async function hangUp(reason?: "ended") {
     const r = room.current; room.current = null;
     const id = callId.current; callId.current = null;
+    S().stopRingback(); S().end(); // own hang up, the other side ending, a drop: the end tone
     setPhase("ready"); setCall(null); setOthers(0); setOutputs([]); setNote(reason ?? null);
     if (r) await r.disconnect().catch(() => undefined);
     audio.current?.replaceChildren();
@@ -189,14 +217,18 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
 
   async function decline() { if (call) await request("decline", call.id); setCall(null); setPhase("ready"); }
   async function toggleMute() { const r = room.current; if (!r) return; await r.localParticipant.setMicrophoneEnabled(muted).catch(() => undefined); setMuted(!muted); }
-  async function chooseOutput(id: string) { setOutput(id); await room.current?.switchActiveDevice("audiooutput", id).catch(() => undefined); }
+  async function chooseOutput(id: string) { setOutput(id); S().setSink(id); await room.current?.switchActiveDevice("audiooutput", id).catch(() => undefined); }
 
+  const soundsToggle = <button type="button" role="switch" aria-checked={soundsOn} data-testid="web-call-sounds" data-on={soundsOn ? "1" : "0"} title={c.sounds} onClick={toggleSounds} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-300 px-3 text-[13px] font-semibold text-[#15204A]">
+    <span aria-hidden="true" className={"relative inline-block h-5 w-9 shrink-0 rounded-full transition-colors " + (soundsOn ? "bg-emerald-600" : "bg-slate-300")}><span className={"absolute top-0.5 size-4 rounded-full bg-white shadow transition-all " + (soundsOn ? "start-[18px]" : "start-0.5")} /></span>{c.sounds}
+  </button>;
   const pill = "inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-bold disabled:opacity-60";
   return <div dir={lang === "he" ? "rtl" : "ltr"} lang={lang} data-testid="web-call" data-phase={phase} className="border-b border-slate-200 bg-white px-4 py-2">
     {phase === "inCall" ? <div data-testid="web-call-screen" className="flex flex-wrap items-center gap-3">
       <span className="inline-flex items-center gap-2 text-sm font-bold text-[#15204A]"><span aria-hidden="true" className="size-2.5 rounded-full bg-emerald-500" />{others > 0 ? c.active : c.ringing}</span>
       {others > 0 && <span className="text-xs text-slate-600">{fill(c.others, { n: others + 1 })}</span>}
       <div className="ms-auto flex flex-wrap items-center gap-2">
+        {soundsToggle}
         <button type="button" data-testid="web-call-mute" aria-pressed={muted} onClick={() => void toggleMute()} className={pill + (muted ? " border-amber-400 bg-amber-50 text-amber-900" : " border-slate-300 text-[#15204A]")}><Icon name="microphone" className="size-[18px]" /> {muted ? c.unmute : c.mute}</button>
         {outputs.length > 1 && <label className="text-xs"><span className="sr-only">{c.output}</span><select aria-label={c.output} value={output} onChange={e => void chooseOutput(e.target.value)} className="min-h-11 max-w-[11rem] rounded-full border border-slate-300 bg-white px-3 text-sm">{outputs.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}</select></label>}
         <button type="button" data-testid="web-call-hangup" onClick={() => void hangUp()} className={pill + " border-red-700 bg-red-700 text-white"}><Icon name="phone" className="size-[18px] rotate-[135deg]" /> {c.hangUp}</button>
@@ -209,6 +241,8 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
         <Icon name="phone" className="size-[18px]" /> {c.call}
       </button>}
       <p role="status" dir="auto" className="min-w-40 flex-1 text-[13px] text-slate-600">{phase === "connecting" ? c.working : note ? c[note] : phase === "ready" ? c.ready : ""}</p>
+      {(note === "declined" || note === "noAnswer") && phase === "ready" ? <button type="button" data-testid="web-call-retry" onClick={() => void begin()} className={pill + " border-slate-300 text-[#15204A]"}>{c.tryAgain}</button> : null}
+      {soundsToggle}
     </div>}
     <div ref={audio} hidden aria-hidden="true" />
   </div>;

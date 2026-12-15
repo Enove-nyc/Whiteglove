@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PersonalTravelDocument } from "@/lib/personal-travel-wallet";
 import { useTripLang } from "@/components/companion/trip-lang";
+import { Icon } from "@/components/icons/Icon";
 import { fill } from "@/lib/trip-page-copy";
 import { WALLET_COPY } from "@/lib/trip-wallet-copy";
 
@@ -76,7 +77,7 @@ export default function TravelDocumentPreview({ document, onClose }: { document:
   }, [document.blob]);
   return <dialog dir={lang === "he" ? "rtl" : "ltr"} lang={lang} aria-label={document.name} ref={dialog} onCancel={onClose} className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none border-0 bg-[#FAF8F3] p-0 text-[#15204A] backdrop:bg-black/70">
     <div className="flex h-full flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-stone-200 bg-white px-4 py-2"><h2 dir="auto" className="min-w-0 truncate text-sm font-semibold"><bdi>{document.name}</bdi></h2><button type="button" autoFocus onClick={onClose} className="min-h-11 shrink-0 rounded-xl px-4 font-semibold">{wc.close}</button></header>
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-stone-200 bg-white px-4 py-2"><h2 dir="auto" className="min-w-0 truncate text-sm font-semibold"><bdi>{document.name}</bdi></h2><button type="button" autoFocus data-testid="document-close" onClick={onClose} aria-label={wc.close} title={wc.close} className="grid size-11 shrink-0 place-items-center rounded-full text-[#15204A] hover:bg-stone-100"><Icon name="close" className="size-5" strokeWidth={2} /></button></header>
       {document.blob.type === "application/pdf" ? (
         <PdfPage blob={document.blob} pageNumber={page} zoomed={zoomed} onPages={setPages} />
       ) : (

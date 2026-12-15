@@ -7,7 +7,7 @@ import { resolveTripGroupAccess } from "@/lib/trip-group-access";
 import { identityKey } from "@/lib/identity";
 import { groupKey } from "@/lib/trip-group-identity";
 import { rcmd } from "@/lib/traveler-identity";
-import { declineCallWithChange, endCallWithChange, endDeclinedCall, everyoneDeclined, extendRing, joinCallWithChange, roomName, startCall, viewFor, type Cmd, type StoredCall } from "@/lib/trip-call-store";
+import { declineCallWithChange, endCallWithChange, endDeclinedCall, everyoneDeclined, extendRing, joinCallWithChange, readLastCall, roomName, startCall, viewFor, type Cmd, type StoredCall } from "@/lib/trip-call-store";
 
 
 /**
@@ -61,7 +61,12 @@ export async function handleTripCall(request: NextRequest, deps: { cmd?: Cmd; en
   const cmd: Cmd = deps.cmd ?? (rcmd as Cmd);
   try {
     // The caller checking the status keeps a ringing call open (about 90 seconds from this check).
-    if (action === "status") return reply({ ok: true, call: viewFor(await extendRing(cmd, member.group, member.id), member.id) });
+    if (action === "status") {
+      const view = viewFor(await extendRing(cmd, member.group, member.id), member.id);
+      // App 2.0.9: with no open call, tell the caller how their last call ended (for about a minute). `call` stays null, so older apps read it as "no call".
+      const lastCall = view ? null : await readLastCall(cmd, member.group, member.id);
+      return reply({ ok: true, call: view, ...(lastCall ? { lastCall } : {}) });
+    }
     if (action === "start") {
       const { call, created } = await startCall(cmd, member.group, member.id, Date.now(), member.name);
       if (created) {

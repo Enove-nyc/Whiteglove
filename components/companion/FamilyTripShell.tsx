@@ -19,6 +19,9 @@ import { formatClock, formatTripRange, isolateLatin, localizeTitle, zoneName } f
 /** globals.css sets text-wrap: balance on h1 and pretty on p outside any layer, which beats Tailwind's truncate; inline wins, so the name stays on one line with an ellipsis. */
 const NOWRAP = { whiteSpace: "nowrap", textWrap: "nowrap" } as const;
 
+/** Bottom padding for whatever scrolls under the floating tab bar: its height (about 5.25rem) plus the gap under it and the phone's safe area. */
+export const TAB_BAR_CLEARANCE = "pb-[calc(6.5rem+env(safe-area-inset-bottom))]";
+
 export type FamilyScreen = "home" | "day" | "activity" | "chat" | "messages" | "alerts" | "wallet" | "profile" | "pay";
 
 import { SHELL_COPY, type ShellLang, type ShellTab as Tab } from "@/lib/trip-page-copy";
@@ -50,7 +53,7 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
   const name = isolateLatin(tripTitle?.trim() || t.brand, lang);
   const range = tripTitle?.trim() ? dates?.trim() : "";
   const headerButton = "relative grid size-12 shrink-0 place-items-center rounded-xl border border-[#E2D9CC] bg-[#FFFDFC] hover:bg-[#EFE8DA]";
-  return <div dir={lang === "he" ? "rtl" : "ltr"} lang={lang} className="wg-family-shell flex h-dvh min-h-0 flex-col overflow-hidden bg-[#F7F4EE] font-sans text-[#292524]">
+  return <div dir={lang === "he" ? "rtl" : "ltr"} lang={lang} className="wg-family-shell relative flex h-dvh min-h-0 flex-col overflow-hidden bg-[#F7F4EE] font-sans text-[#292524]">
     <header className="shrink-0 border-b border-[#E2D9CC] bg-[#F7F4EE] pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex min-h-16 w-full max-w-3xl items-center gap-2 px-3">
         {nested && <button type="button" onClick={back} aria-label={t.back} className="grid size-12 shrink-0 place-items-center rounded-xl hover:bg-slate-100"><span aria-hidden="true" className="text-3xl leading-none rtl:-scale-x-100">‹</span></button>}
@@ -81,15 +84,16 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
       {screen === "messages" && callCode && <TripCallButton code={callCode} lang={callLang} />}
     </header>
     <div ref={scrollRef} className={screen === "messages" ? "wg-scroll flex min-h-0 flex-1 flex-col overflow-hidden" : "wg-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain"}>
-      <div className={screen === "messages" ? "mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col" : "mx-auto w-full max-w-3xl"}><TripLangContext.Provider value={lang}>{screen === "alerts" && <h2 className="px-4 pt-4 font-serif text-xl font-normal">{t.changes}</h2>}{children}</TripLangContext.Provider></div>
+      <div className={(screen === "messages" ? "mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col" : "mx-auto w-full max-w-3xl") + (hideTabs ? "" : " " + TAB_BAR_CLEARANCE)}><TripLangContext.Provider value={lang}>{screen === "alerts" && <h2 className="px-4 pt-4 font-serif text-xl font-normal">{t.changes}</h2>}{children}</TripLangContext.Provider></div>
     </div>
-    {!hideTabs && <nav aria-label={t.nav} className="shrink-0 border-t border-[#E2D9CC] bg-[#FFFDFC] pb-[env(safe-area-inset-bottom)]">
-      <div className="mx-auto grid max-w-3xl grid-cols-4 gap-1 p-2">
+    {/* The tab bar floats over the page as a rounded card (app 2.0.7): about 28px corners, 12 to 16px side margins, a soft shadow, and the phone's bottom and side safe areas kept clear. Everything it covers has bottom padding (TAB_BAR_CLEARANCE) so nothing is hidden behind it. */}
+    {!hideTabs && <nav aria-label={t.nav} data-testid="trip-tab-bar" className="pointer-events-none absolute inset-x-0 bottom-0 z-20 pb-[max(0.75rem,calc(env(safe-area-inset-bottom)+0.25rem))] ps-[max(0.75rem,env(safe-area-inset-left))] pe-[max(0.75rem,env(safe-area-inset-right))] sm:px-4">
+      <div className="pointer-events-auto mx-auto grid max-w-md grid-cols-4 gap-1 rounded-[28px] border border-[#E2D9CC] bg-[#FFFDFC] p-2 shadow-[0_10px_30px_rgba(21,32,74,0.18),0_2px_8px_rgba(21,32,74,0.08)]">
       {destinations.map(({screen: destination, icon}) => {
         const name = t.tabs[destination];
         const selected = active === destination;
         const badge = destination === "messages" && unread;
-        return <button key={destination} type="button" onClick={() => go(destination)} aria-current={selected ? "page" : undefined} aria-label={badge ? t.unreadMessages : undefined} className={`relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-xs ${selected ? "bg-[#C6A15B] font-bold text-[#292524]" : "font-medium text-stone-700 hover:bg-[#F7F4EE]"}`}>
+        return <button key={destination} type="button" onClick={() => go(destination)} aria-current={selected ? "page" : undefined} aria-label={badge ? t.unreadMessages : undefined} className={`relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-[20px] px-1 py-2 text-xs ${selected ? "bg-[#C6A15B] font-bold text-[#292524]" : "font-medium text-stone-700 hover:bg-[#F7F4EE]"}`}>
           <span className="relative grid h-6 w-10 place-items-center"><Icon name={icon} className="size-[22px]" strokeWidth={selected ? 2.2 : 1.8} />{badge && <span className="absolute right-2 top-0 size-2.5 rounded-full border-2 border-white bg-[#b13f38]" />}</span>{name}
         </button>;
       })}

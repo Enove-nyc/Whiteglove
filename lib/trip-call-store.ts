@@ -241,10 +241,44 @@ export async function writeCallHistory(cmd: Cmd, group: string, call: StoredCall
   } catch { return false; }
 }
 
-/** The call is over for everyone: write its history entry (once), then delete it. */
+/** The call is over for everyone: write its history entry (once), keep a short "last call" note for the caller, then delete it. */
 async function finishCall(cmd: Cmd, group: string, call: StoredCall, now: number, how: "over" | "expired" | "declined") {
   await writeCallHistory(cmd, group, call, how, now);
+  await writeLastCall(cmd, group, call, how, now);
   await cmd(["DEL", key(group)]);
+}
+
+/* ---- why the call ended, for the caller's next status check (app 2.0.9) ------------------------------------------ */
+
+/** How long after a call ends the caller's status check still answers with it. */
+export const LAST_CALL_SECONDS = 60;
+export type LastCallReason = "declined" | "missed" | "ended";
+/** Extra field on the status reply; the `call` field stays null when there is no open call, so older apps are unaffected. */
+export type LastCallView = { callId: string; reason: LastCallReason; endedAt: string };
+type LastCallNote = LastCallView & { startedBy: string };
+const lastKey = (group: string) => "white-glove:trip-call-last:" + group;
+
+/** The same word the chat's history row uses: "declined", "ended" (someone answered) or "missed" (nobody did, or the caller cancelled). */
+export function lastCallReason(call: StoredCall, how: "over" | "expired" | "declined", now: number): LastCallReason {
+  const text = callHistoryEntry(call, how, now).text;
+  return text === "declined" ? "declined" : text.startsWith("ended") ? "ended" : "missed";
+}
+async function writeLastCall(cmd: Cmd, group: string, call: StoredCall, how: "over" | "expired" | "declined", now: number) {
+  try {
+    const note: LastCallNote = { callId: call.id, reason: lastCallReason(call, how, now), endedAt: new Date(now).toISOString(), startedBy: call.startedBy };
+    await cmd(["SET", lastKey(group), JSON.stringify(note), "EX", LAST_CALL_SECONDS]);
+  } catch { /* best effort: the call itself is already over */ }
+}
+/** The call that just ended, for the member who started it, for LAST_CALL_SECONDS after it ended; otherwise null. */
+export async function readLastCall(cmd: Cmd, group: string, memberId: string, now = Date.now()): Promise<LastCallView | null> {
+  try {
+    const raw = await cmd<string | null>(["GET", lastKey(group)]);
+    if (!raw) return null;
+    const note = JSON.parse(raw) as LastCallNote;
+    if (note.startedBy !== memberId) return null;
+    if (now - Date.parse(note.endedAt) > LAST_CALL_SECONDS * 1000) return null;
+    return { callId: note.callId, reason: note.reason, endedAt: note.endedAt };
+  } catch { return null; }
 }
 
 export const roomName = (group: string, callId: string) => "wgi-" + group.slice(0, 40) + "-" + callId;
