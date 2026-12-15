@@ -236,7 +236,7 @@ describe("the chat opens at the latest message and stays there", () => {
     assert.equal((chat.match(/ref=\{stick\.listRef\} onScroll=\{stick\.onScroll\} onLoadCapture=\{stick\.onMediaLoad\} onLoadedMetadataCapture=\{stick\.onMediaLoad\}/g) ?? []).length, 2);
     assert.doesNotMatch(chat, /firstLoad|endOfMessages/, "the old first-load-only scrollIntoView is gone");
     assert.match(hook, /const pinned = useRef\(true\)/, "starts pinned, so the first messages land at the bottom");
-    assert.match(hook, /useLayoutEffect\(\(\) => \{ if \(pinned\.current\) snap\(\); \}, \[version, snap\]\)/);
+    assert.match(hook, /useLayoutEffect\(\(\) => \{[\s\S]{0,200}if \(pinned\.current\) \{ snap\(\);[\s\S]{0,120}\}, \[version, total, snap\]\)/);
     assert.match(hook, /new ResizeObserver\(\(\) => \{ if \(pinned\.current\) snap\(\); \}\)/);
     assert.match(hook, /pinned\.current = near;\s*setAway\(!near\)/, "scrolling up lets go");
   });
@@ -249,8 +249,20 @@ describe("the chat opens at the latest message and stays there", () => {
     assert.match(chat, /<LegacyChannelTripGroupChat key=\{current\.id\}/);
   });
   it("offers a jump to latest only while scrolled up, labeled in three languages", () => {
-    assert.match(chat, /stick\.away && messages\.length \? <button[\s\S]{0,200}aria-label=\{ct\.jumpLatest\} title=\{ct\.jumpLatest\}/);
+    assert.match(chat, /stick\.away && messages\.length \? <button[\s\S]{0,200}aria-label=\{stick\.unseen \? ct\.jumpLatestNew\.replace\("\{n\}", String\(stick\.unseen\)\) : ct\.jumpLatest\}/);
     assert.equal(new Set(LANGS.map((l) => CHAT_COPY[l].jumpLatest)).size, 3);
     assert.match(CHAT_COPY.he.jumpLatest, /[\u0590-\u05FF]/);
+  });
+  it("2.0.8: the jump button counts the messages that arrived while scrolled up, in three languages", () => {
+    const hook = src("components/companion/useStickToBottom.ts");
+    assert.match(chat, /useStickToBottom\(messages\.length \+ ":"[^\n]*, messages\.length\)/);
+    assert.equal((chat.match(/data-testid="chat-jump-count"/g) ?? []).length, 2);
+    // counts only while not pinned, resets when the reader reaches the bottom or jumps
+    assert.match(hook, /if \(pinned\.current\) \{ snap\(\); setUnseen\(0\); \} else if \(added > 0\) setUnseen\(\(n\) => n \+ added\)/);
+    assert.match(hook, /if \(near\) setUnseen\(0\)/);
+    assert.match(hook, /pinned\.current = true; setAway\(false\); setUnseen\(0\)/);
+    for (const l of LANGS) assert.match(CHAT_COPY[l].jumpLatestNew, /\{n\}/);
+    assert.equal(new Set(LANGS.map((l) => CHAT_COPY[l].jumpLatestNew)).size, 3);
+    assert.match(CHAT_COPY.he.jumpLatestNew, /[\u0590-\u05FF]/);
   });
 });

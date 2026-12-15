@@ -78,7 +78,7 @@ test("two-person call ends for the one left; calls that had 3+ stay open", () =>
   const b = src("components/companion/TripCallButton.tsx");
   assert.match(b, /RoomEvent\.ParticipantDisconnected, \(\) => \{/);
   assert.match(b, /r\.remoteParticipants\.size === 0 && peak\.current === 1/);
-  assert.match(b, /peak\.current = Math\.max\(peak\.current, r\.remoteParticipants\.size\)/);
+  assert.match(b, /peak\.current = Math\.max\(peak\.current, n\)/);
   assert.match(b, /void hangUp\("ended"\)/);
   assert.match(b, /if \(id\) await request\("end", id\)/);
   for (const lang of ["en", "es", "he"] as const) assert.ok(CALL_COPY[lang].ended.length > 3, lang);

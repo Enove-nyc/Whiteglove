@@ -111,7 +111,7 @@ function LegacyChannelTripGroupChat({ code, channel, label, draft, onDraftChange
   const [name, setName] = useState("");
   const cursor = useRef<string | undefined>(undefined);
   // Opens on the newest message, follows new ones while the reader is at the bottom, and lets go when they scroll up.
-  const stick = useStickToBottom(messages.length + ":" + (messages.at(-1)?.id ?? "") + ":" + (member?.id ?? ""));
+  const stick = useStickToBottom(messages.length + ":" + (messages.at(-1)?.id ?? "") + ":" + (member?.id ?? ""), messages.length);
   const joined = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -203,7 +203,7 @@ function LegacyChannelTripGroupChat({ code, channel, label, draft, onDraftChange
       <div className="text-sm text-stone-600">{ct.chattingAs} {member.name} <button type="button" data-testid="chat-change-name" onClick={() => { setName(member.name); setNeedsName(true); }} aria-label={ct.changeNameLabel} title={ct.changeName} className="inline-grid size-11 place-items-center rounded-full align-middle text-[#15204A] hover:bg-stone-100"><Icon name="pencil" className="size-[18px]" strokeWidth={2} /></button></div>
       <div className="relative flex min-h-0 flex-1 flex-col"><ol ref={stick.listRef} onScroll={stick.onScroll} onLoadCapture={stick.onMediaLoad} onLoadedMetadataCapture={stick.onMediaLoad} aria-label={ct.messages} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain py-2">{messages.map((message) => message.kind === "call" ? <TripChatCallRow key={message.id} message={message} /> : <li key={message.id} dir="auto" className={`max-w-[92%] rounded-2xl px-4 py-3 [unicode-bidi:plaintext] ${message.memberId === member.id ? "self-end bg-[#15204A] text-white" : "self-start bg-white"}`}>
         <p className="text-xs font-semibold">{message.memberId === member.id ? ct.you : names[message.memberId] ?? message.name}</p><TripChatMessageBody message={message} code={code} mine={message.memberId === member.id} /><time dateTime={message.at} className="mt-1 block text-xs opacity-80"><bdi>{formatStamp(message.at, lang)}</bdi></time>
-      </li>)}</ol>{stick.away && messages.length ? <button type="button" data-testid="chat-jump-latest" onClick={stick.jumpToLatest} aria-label={ct.jumpLatest} title={ct.jumpLatest} className="absolute bottom-2 end-2 grid size-11 place-items-center rounded-full border border-slate-200 bg-white text-[#15204A] shadow-md"><Icon name="chevron-down" className="size-5" strokeWidth={2} /></button> : null}</div>
+      </li>)}</ol>{stick.away && messages.length ? <button type="button" data-testid="chat-jump-latest" onClick={stick.jumpToLatest} aria-label={stick.unseen ? ct.jumpLatestNew.replace("{n}", String(stick.unseen)) : ct.jumpLatest} title={stick.unseen ? ct.jumpLatestNew.replace("{n}", String(stick.unseen)) : ct.jumpLatest} className="absolute bottom-2 end-2 grid size-11 place-items-center rounded-full border border-slate-200 bg-white text-[#15204A] shadow-md"><Icon name="chevron-down" className="size-5" strokeWidth={2} />{stick.unseen ? <span data-testid="chat-jump-count" aria-hidden="true" className="absolute -top-2 -end-1 grid min-w-5 place-items-center rounded-full bg-[#15204A] px-1.5 text-[11px] font-bold leading-5 text-white">{stick.unseen > 99 ? "99+" : stick.unseen}</span> : null}</button> : null}</div>
       {!messages.length && !loading ? <p className="text-sm text-stone-600">{ct.noMessages}</p> : null}
       <div className="mt-auto shrink-0"><TripChatMediaComposer code={code} channel={channel} disabled={busy || offline} onSent={applySent} draft={draft} onDraftChange={onDraftChange} onSendText={() => void send()} textBusy={busy} /></div>
     </> : null}
@@ -240,7 +240,7 @@ function ChannelTripGroupChat({ code, family, memberId, channel, draft, onDraftC
   const label = TRIP_CHAT_CHANNELS.find(item => item.id === channel)!.label;
   const cursor = useRef<string | undefined>(undefined);
   // Opens on the newest message, follows new ones while the reader is at the bottom, and lets go when they scroll up.
-  const stick = useStickToBottom(messages.length + ":" + (messages.at(-1)?.id ?? "") + ":" + (member?.id ?? ""));
+  const stick = useStickToBottom(messages.length + ":" + (messages.at(-1)?.id ?? "") + ":" + (member?.id ?? ""), messages.length);
   const joined = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -357,7 +357,7 @@ function ChannelTripGroupChat({ code, family, memberId, channel, draft, onDraftC
             <button type="button" className="min-h-11 text-xs underline" onClick={() => void report(message.id, "traveler")}>{ct.reportTraveler}</button>
           </div>
         </details>}
-      </li>)}</ol>{stick.away && messages.length ? <button type="button" data-testid="chat-jump-latest" onClick={stick.jumpToLatest} aria-label={ct.jumpLatest} title={ct.jumpLatest} className="absolute bottom-2 end-2 grid size-11 place-items-center rounded-full border border-slate-200 bg-white text-[#15204A] shadow-md"><Icon name="chevron-down" className="size-5" strokeWidth={2} /></button> : null}</div>
+      </li>)}</ol>{stick.away && messages.length ? <button type="button" data-testid="chat-jump-latest" onClick={stick.jumpToLatest} aria-label={stick.unseen ? ct.jumpLatestNew.replace("{n}", String(stick.unseen)) : ct.jumpLatest} title={stick.unseen ? ct.jumpLatestNew.replace("{n}", String(stick.unseen)) : ct.jumpLatest} className="absolute bottom-2 end-2 grid size-11 place-items-center rounded-full border border-slate-200 bg-white text-[#15204A] shadow-md"><Icon name="chevron-down" className="size-5" strokeWidth={2} />{stick.unseen ? <span data-testid="chat-jump-count" aria-hidden="true" className="absolute -top-2 -end-1 grid min-w-5 place-items-center rounded-full bg-[#15204A] px-1.5 text-[11px] font-bold leading-5 text-white">{stick.unseen > 99 ? "99+" : stick.unseen}</span> : null}</button> : null}</div>
       {!messages.length && !loading ? <p className="text-sm text-stone-600">{ct.noMessages}</p> : null}
       <div className="mt-auto shrink-0"><TripChatMediaComposer code={code} channel={channel} disabled={busy || offline} onSent={applySent} draft={draft} onDraftChange={onDraftChange} onSendText={() => void send()} textBusy={busy} /></div>
     </> : null}

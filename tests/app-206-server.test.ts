@@ -17,7 +17,7 @@ import { after, before, describe, test } from "node:test";
 import { NextRequest } from "next/server";
 import { redisServerAvailable, startLoopback, type Loopback } from "./helpers/upstash-loopback";
 import {
-  ACTIVE_SECONDS, RING_SECONDS, declineCallWithChange, endCallWithChange, endDeclinedCall, everyoneDeclined, joinCallWithChange, readCall, startCall, viewFor, callHistoryEntry, type Cmd, type StoredCall,
+  ACTIVE_SECONDS, RING_SECONDS, declineCallWithChange, endCallWithChange, endDeclinedCall, everyoneDeclined, joinCallWithChange, readCall, readLastCall, startCall, viewFor, callHistoryEntry, type Cmd, type StoredCall,
 } from "@/lib/trip-call-store";
 import { CALLER_NAME_VERSION_CODE, callRingData, readRegistration, readsCallerName } from "@/lib/fcm-notify";
 import { CALL_ENTRY_MIN_APP_VERSION, wantsCallEntries, withoutCallEntries } from "@/lib/trip-chat-call-entries";
@@ -264,6 +264,44 @@ describe("2.0.6 server fixes: the store (real redis)", { skip: !available && "re
     assert.equal(declined.text, "declined");
   });
 
+  test("2.0.9 item 6. lastCall: declined, missed (cancelled and expired) and ended, for the caller only, for 60 s", async () => {
+    // declined by everyone rung
+    let g = "l1";
+    let { call } = await startCall(cmd, g, "alice", NOW, "Alice A");
+    await endDeclinedCall(cmd, g, call, NOW + 5000);
+    assert.equal(await readCall(cmd, g, NOW + 5100), null, "no open call");
+    assert.deepEqual(await readLastCall(cmd, g, "alice", NOW + 6000), { callId: call.id, reason: "declined", endedAt: new Date(NOW + 5000).toISOString() });
+    assert.equal(await readLastCall(cmd, g, "bob", NOW + 6000), null, "only the caller is told");
+    assert.equal(await readLastCall(cmd, g, "alice", NOW + 5000 + 61_000), null, "after a minute it is gone");
+    // the caller cancels before anyone answers: missed
+    g = "l2";
+    ({ call } = await startCall(cmd, g, "alice", NOW));
+    assert.equal((await endCallWithChange(cmd, g, "alice", call.id, NOW + 3000)).over, "cancelled");
+    assert.equal((await readLastCall(cmd, g, "alice", NOW + 3100))!.reason, "missed");
+    // nobody answers before the ring runs out: missed, found by the status read
+    g = "l3";
+    ({ call } = await startCall(cmd, g, "alice", NOW));
+    assert.equal(await readCall(cmd, g, NOW + RING_SECONDS * 1000 + 1), null);
+    assert.deepEqual((await readLastCall(cmd, g, "alice", NOW + RING_SECONDS * 1000 + 2))!.callId, call.id);
+    assert.equal((await readLastCall(cmd, g, "alice", NOW + RING_SECONDS * 1000 + 2))!.reason, "missed");
+    // answered, then everyone leaves: ended
+    g = "l4";
+    ({ call } = await startCall(cmd, g, "alice", NOW));
+    await joinCallWithChange(cmd, g, "alice", call.id, NOW + 500);
+    await joinCallWithChange(cmd, g, "bob", call.id, NOW + 1000);
+    await endCallWithChange(cmd, g, "bob", call.id, NOW + 20_000);
+    assert.equal(await readLastCall(cmd, g, "alice", NOW + 20_100), null, "the call is still open for the caller");
+    await endCallWithChange(cmd, g, "alice", call.id, NOW + 21_000);
+    assert.equal((await readLastCall(cmd, g, "alice", NOW + 21_100))!.reason, "ended");
+  });
+
+  test("2.0.9 item 6. lastCall keeps no other data: an id, a reason and a time", async () => {
+    const g = "l5";
+    const { call } = await startCall(cmd, g, "alice", NOW);
+    await endCallWithChange(cmd, g, "alice", call.id, NOW + 1000);
+    assert.deepEqual(Object.keys((await readLastCall(cmd, g, "alice", NOW + 1100))!).sort(), ["callId", "endedAt", "reason"]);
+  });
+
   test("a call stored by an older server (no new fields) is still read, joined and ended", async () => {
     const g = "s9";
     const old: StoredCall = { id: "22222222-2222-4222-8222-222222222222", startedBy: "alice", state: "ringing", joined: [], declined: [], expiresAt: NOW + 60_000 };
@@ -339,6 +377,31 @@ describe("2.0.6 server fixes: routes, pushes and sign-in (real redis, stubbed FC
     assert.equal(entries.length, 1);
     assert.equal(entries[0].text, "missed");
     assert.equal(entries[0].memberId, dina.participant.id);
+  });
+
+  test("2.0.9 item 6. over the route: status keeps call:null and adds lastCall for the caller for a minute after a cancel", async () => {
+    await reset();
+    const started = await call(dina.accessToken, { action: "start" });
+    const id = started.call.id as string;
+    const during = await call(dina.accessToken, { action: "status" });
+    assert.equal(during.call.id, id);
+    assert.equal("lastCall" in during, false, "no lastCall while the call is open");
+    // The caller cancels before anyone answers: the ring ends, and her next status check says why.
+    await call(dina.accessToken, { action: "end", callId: id });
+    const after = await call(dina.accessToken, { action: "status" });
+    assert.equal(after.ok, true);
+    assert.equal(after.call, null, "old apps still read this as no call");
+    assert.equal(after.lastCall.callId, id);
+    assert.equal(after.lastCall.reason, "missed");
+    assert.ok(Date.parse(after.lastCall.endedAt) > 0);
+    // Someone else's status stays exactly as before.
+    assert.deepEqual(await call(moshe.accessToken, { action: "status" }), { ok: true, call: null });
+    assert.deepEqual(await call(org.accessToken, { action: "status" }), { ok: true, call: null });
+    // A fresh call by the caller shows the new call, without the old note.
+    const again = await call(dina.accessToken, { action: "start" });
+    assert.notEqual(again.call.id, id);
+    assert.equal("lastCall" in (await call(dina.accessToken, { action: "status" })), false);
+    await reset();
   });
 
   test("5. call entries reach only clients that draw them: app 2.0.6+, or X-WGI-Call-Entries: 1", async () => {

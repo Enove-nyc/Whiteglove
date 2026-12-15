@@ -22,16 +22,19 @@ export function isNearBottom(box: { scrollHeight: number; scrollTop: number; cli
  *
  * `version` changes whenever the messages do (the count and the newest id).
  */
-export function useStickToBottom(version: string) {
+export function useStickToBottom(version: string, total = 0) {
   const listRef = useRef<HTMLOListElement | null>(null);
   const pinned = useRef(true);
   const [away, setAway] = useState(false);
+  /** Messages (and call rows) that arrived while the reader was scrolled up. */
+  const [unseen, setUnseen] = useState(0);
+  const seenTotal = useRef(total);
 
   const snap = useCallback(() => {
     const box = listRef.current;
     if (box) box.scrollTop = box.scrollHeight;
   }, []);
-  const pin = useCallback(() => { pinned.current = true; setAway(false); }, []);
+  const pin = useCallback(() => { pinned.current = true; setAway(false); setUnseen(0); }, []);
   const jumpToLatest = useCallback(() => { pin(); snap(); }, [pin, snap]);
   const onScroll = useCallback(() => {
     const box = listRef.current;
@@ -39,12 +42,17 @@ export function useStickToBottom(version: string) {
     const near = isNearBottom(box);
     pinned.current = near;
     setAway(!near);
+    if (near) setUnseen(0);
   }, []);
   /** A photo or a voice note finished loading inside the list: its height just changed. */
   const onMediaLoad = useCallback(() => { if (pinned.current) snap(); }, [snap]);
 
   // New messages (or the first ones): follow them when pinned.
-  useLayoutEffect(() => { if (pinned.current) snap(); }, [version, snap]);
+  useLayoutEffect(() => {
+    const added = total - seenTotal.current;
+    seenTotal.current = total;
+    if (pinned.current) { snap(); setUnseen(0); } else if (added > 0) setUnseen((n) => n + added);
+  }, [version, total, snap]);
   // The box itself changing size (keyboard, rotation, the header or tab bar appearing) keeps a pinned list at the bottom.
   useEffect(() => {
     const box = listRef.current;
@@ -54,5 +62,5 @@ export function useStickToBottom(version: string) {
     return () => watch.disconnect();
   }, [version, snap]);
 
-  return { listRef, away, pin, jumpToLatest, onScroll, onMediaLoad };
+  return { listRef, away, unseen, pin, jumpToLatest, onScroll, onMediaLoad };
 }
