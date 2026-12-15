@@ -35,7 +35,7 @@ export const dynamic = "force-dynamic";
 function Wordmark({ siteBrand }: { siteBrand: SiteBrand }) {
   return (
     <div className="flex items-center gap-3">
-      <Image src="/logo-hand-navy.png" alt="" width={355} height={460} className="h-11 w-auto object-contain" />
+      <Image src="/brand-logo/logo-navy.png" alt="" width={355} height={460} className="h-11 w-auto object-contain" />
       <span className="flex flex-col leading-none">
         <span className="font-[family-name:var(--font-display)] text-xl text-[var(--navy)]">White Glove</span>
         <span className="mt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--gold-ink)]">

@@ -92,11 +92,12 @@ export default function Footer({ brand: brandProp, minimal = false, inApp = fals
         {/* THE MARK, AND THE NAME AS TEXT — the same lockup as the header. */}
         <div className="flex items-center gap-3">
           <Image
-            src="/logo-hand-navy.png"
+            src={isItineraries ? "/brand-logo/logo-gold.png" : "/logo-hand-navy.png"}
             alt=""
-            width={355}
-            height={460}
-            className="h-12 w-auto object-contain brightness-0 invert"
+            width={isItineraries ? 512 : 355}
+            height={isItineraries ? 512 : 460}
+            unoptimized={isItineraries}
+            className={isItineraries ? "h-12 w-auto object-contain" : "h-12 w-auto object-contain brightness-0 invert"}
           />
           <span className="flex flex-col leading-none">
             <span className="font-[family-name:var(--font-display)] text-xl text-[#D5CEC3]">White Glove</span>

@@ -213,7 +213,7 @@ export default function BusinessBrandPanel({ brand, siteBrand }: { brand: Busine
               // into the artwork, so it cannot be corrected by a label.
               <>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/logo-hand-navy.png" alt="" className="h-12 w-auto object-contain" />
+                <img src="/brand-logo/logo-navy.png" alt="" className="h-12 w-auto object-contain" />
                 <p className="mt-2 font-[family-name:var(--font-display)] text-lg leading-none text-[var(--navy)]">
                   White Glove
                 </p>

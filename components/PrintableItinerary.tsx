@@ -194,7 +194,7 @@ export default function PrintableItinerary({
             // words, so the name is set beside it as text, exactly as the site
             // footer already does.
             <>
-              <Image src="/logo-hand-navy.png" alt="" width={355} height={460} className="wg-crest-hand" priority />
+              <Image src="/brand-logo/logo-navy.png" alt="" width={355} height={460} className="wg-crest-hand" priority />
               <p className="wg-crest-wordmark">White Glove</p>
               <p className="wg-crest-wordmark-sub">{siteBrand === "itineraries" ? "Itineraries" : "Kosher Travel"}</p>
             </>
@@ -231,7 +231,7 @@ export default function PrintableItinerary({
                 // eslint-disable-next-line @next/next/no-img-element -- see the cover
                 <img src={brand.logoUrl} alt="" className="wg-head-mark" />
               ) : brand ? null : (
-                <Image src="/logo-hand-navy.png" alt="" width={355} height={460} className="wg-head-mark" />
+                <Image src="/brand-logo/logo-navy.png" alt="" width={355} height={460} className="wg-head-mark" />
               )}
               <span className="wg-head-name">{brand ? brand.name : brandName} · {title}</span>
               <span className="wg-head-day">Day {String(index + 1).padStart(2, "0")}</span>
