@@ -1,12 +1,12 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { liveKitConfig, mintLiveKitToken } from "@/lib/livekit-token";
-import { notifyTripCallPush } from "@/lib/fcm-notify";
+import { notifyTripCallOverPush, notifyTripCallPush, type CallOverState } from "@/lib/fcm-notify";
 import { rateLimit } from "@/lib/rate-limit";
 import { sameOrigin } from "@/lib/secure-access";
 import { resolveTripGroupAccess } from "@/lib/trip-group-access";
 import { groupKey } from "@/lib/trip-group-identity";
 import { rcmd } from "@/lib/traveler-identity";
-import { declineCall, endCall, extendRing, joinCall, roomName, startCall, viewFor, type Cmd } from "@/lib/trip-call-store";
+import { declineCallWithChange, endCallWithChange, everyoneDeclined, extendRing, joinCallWithChange, roomName, startCall, viewFor, type Cmd, type StoredCall } from "@/lib/trip-call-store";
 
 
 /**
@@ -19,6 +19,12 @@ import { declineCall, endCall, extendRing, joinCall, roomName, startCall, viewFo
 function reply(data: unknown, status = 200) {
   return NextResponse.json(data, { status, headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
 }
+/** The trip's members (the identity roster), to tell when everyone except the caller has declined. */
+async function rosterMemberIds(group: string): Promise<string[]> {
+  const flat = await rcmd<string[] | null>(["HKEYS", "white-glove:ti:members:" + group]).catch(() => null);
+  return Array.isArray(flat) ? flat : [];
+}
+
 const ACTIONS = ["status", "start", "join", "decline", "end"] as const;
 type Action = (typeof ACTIONS)[number];
 
@@ -53,15 +59,28 @@ export async function handleTripCall(request: NextRequest, deps: { cmd?: Cmd; en
       return reply({ ok: true, call: viewFor(call, member.id) });
     }
     if (action === "join") {
-      const call = await joinCall(cmd, member.group, member.id, callId!);
+      const { call, answered } = await joinCallWithChange(cmd, member.group, member.id, callId!);
       if (!call) return reply({ error: "This call is no longer available.", code: "call_gone" }, 409);
+      if (answered) callOver(member.group, member.id, code, call, "answered");
       const minted = await mintLiveKitToken(config, { room: roomName(member.group, call.id), identity: member.id, name: member.name || "Traveler" });
       return reply({ ok: true, call: viewFor(call, member.id), connection: { url: config.url, token: minted.token, expiresAt: minted.expiresAt } });
     }
-    if (action === "decline") { await declineCall(cmd, member.group, member.id, callId!); return reply({ ok: true, call: null }); }
-    await endCall(cmd, member.group, member.id, callId!);
+    if (action === "decline") {
+      // Idempotent: a repeat decline, or a decline of a call that is gone, answers the same success and sends nothing.
+      const { changed, call } = await declineCallWithChange(cmd, member.group, member.id, callId!);
+      if (changed && call && everyoneDeclined(call, await rosterMemberIds(member.group))) callOver(member.group, member.id, code, call, "declined");
+      return reply({ ok: true, call: null });
+    }
+    const ended = await endCallWithChange(cmd, member.group, member.id, callId!);
+    if (ended.over && ended.call) callOver(member.group, member.id, code, ended.call, ended.over);
     return reply({ ok: true, call: null });
   } catch {
     return reply({ error: "Calls are unavailable right now.", code: "calls_unavailable" }, 503);
   }
+}
+
+/** vc112: tell the other members' phones the call is over, kept alive with after() like the ring push. */
+function callOver(group: string, actorId: string, shareId: string, call: StoredCall, callState: CallOverState) {
+  const send = () => notifyTripCallOverPush({ group, actorId, shareId, callId: call.id, callState, expiresAt: new Date(call.expiresAt).toISOString() }).catch(() => undefined);
+  try { after(send); } catch { void send(); }
 }

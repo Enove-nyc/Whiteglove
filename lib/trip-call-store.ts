@@ -52,31 +52,66 @@ export async function extendRing(cmd: Cmd, group: string, memberId: string, now 
   return call;
 }
 
-export async function joinCall(cmd: Cmd, group: string, memberId: string, callId: string, now = Date.now()): Promise<StoredCall | null> {
+/** joinCall, also saying whether this join turned a ringing call into an active one (vc112 "call over": answered). */
+export async function joinCallWithChange(cmd: Cmd, group: string, memberId: string, callId: string, now = Date.now()): Promise<{ call: StoredCall | null; answered: boolean }> {
   const call = await readCall(cmd, group, now);
-  if (!call || call.id !== callId) return null;
+  if (!call || call.id !== callId) return { call: null, answered: false };
+  const wasRinging = call.state === "ringing";
   if (!call.joined.includes(memberId)) call.joined.push(memberId);
   call.declined = call.declined.filter((m) => m !== memberId);
   const others = call.joined.filter((m) => m !== call.startedBy).length;
   if (others > 0 || call.joined.length >= 2) { call.state = "active"; call.expiresAt = now + ACTIVE_SECONDS * 1000; }
   await save(cmd, group, call, now);
-  return call;
+  return { call, answered: wasRinging && call.state === "active" };
+}
+
+export async function joinCall(cmd: Cmd, group: string, memberId: string, callId: string, now = Date.now()): Promise<StoredCall | null> {
+  return (await joinCallWithChange(cmd, group, memberId, callId, now)).call;
 }
 
 export async function declineCall(cmd: Cmd, group: string, memberId: string, callId: string, now = Date.now()): Promise<void> {
+  await declineCallWithChange(cmd, group, memberId, callId, now);
+}
+
+/**
+ * Records a decline. Idempotent: a repeat decline, the caller's own decline, or a decline of a call that is gone or
+ * already answered changes nothing (`changed` false). `declined` lists everyone who has declined this call.
+ */
+export async function declineCallWithChange(cmd: Cmd, group: string, memberId: string, callId: string, now = Date.now()): Promise<{ changed: boolean; call: StoredCall | null }> {
   const call = await readCall(cmd, group, now);
-  if (!call || call.id !== callId || call.startedBy === memberId) return;
-  if (!call.declined.includes(memberId)) call.declined.push(memberId);
+  if (!call || call.id !== callId || call.startedBy === memberId) return { changed: false, call };
+  if (call.state !== "ringing" || call.declined.includes(memberId)) return { changed: false, call };
+  call.declined.push(memberId);
   await save(cmd, group, call, now);
+  return { changed: true, call };
+}
+
+/** Everyone on the trip except the caller has declined (vc112 "call over": declined). */
+export function everyoneDeclined(call: StoredCall, memberIds: string[]): boolean {
+  const others = memberIds.filter((id) => id !== call.startedBy);
+  return call.state === "ringing" && others.length > 0 && others.every((id) => call.declined.includes(id));
 }
 
 /** Leave. The last one out ends the call for everyone. */
 export async function endCall(cmd: Cmd, group: string, memberId: string, callId: string, now = Date.now()): Promise<void> {
+  await endCallWithChange(cmd, group, memberId, callId, now);
+}
+
+/**
+ * endCall, also saying whether this ended the call for everyone, and how (vc112 "call over"):
+ * "cancelled" when the caller stopped a call nobody had answered yet, "ended" otherwise.
+ * A repeat end of a call that is gone changes nothing (`over` null).
+ */
+export async function endCallWithChange(cmd: Cmd, group: string, memberId: string, callId: string, now = Date.now()): Promise<{ over: "cancelled" | "ended" | null; call: StoredCall | null }> {
   const call = await readCall(cmd, group, now);
-  if (!call || call.id !== callId) return;
+  if (!call || call.id !== callId) return { over: null, call: null };
   call.joined = call.joined.filter((m) => m !== memberId);
-  if (call.joined.length === 0) { await cmd(["DEL", key(group)]); return; }
+  if (call.joined.length === 0) {
+    await cmd(["DEL", key(group)]);
+    return { over: call.state === "ringing" && call.startedBy === memberId ? "cancelled" : "ended", call };
+  }
   await save(cmd, group, call, now);
+  return { over: null, call };
 }
 
 export const roomName = (group: string, callId: string) => "wgi-" + group.slice(0, 40) + "-" + callId;

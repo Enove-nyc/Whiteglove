@@ -276,7 +276,9 @@ export async function notifyTripChatPush(input: {
     const share = t.reg.share || input.shareId;
     const text = input.message.kind ? MEDIA_WORDS[localeOf(t.reg)][input.message.kind] : input.message.text;
     return { type: "chat", trip: share, route: "chat", channel, title: clip(input.senderName || "Trip chat", 120), text: clip(text, 300), rowId: "",
-      message: clip(text, 300), channelId: "wgi-chat", tag: input.message.id ? "chat-" + input.message.id : "chat-" + share + (channel === "general" ? "" : "-" + channel) };
+      message: clip(text, 300), channelId: "wgi-chat", tag: input.message.id ? "chat-" + input.message.id : "chat-" + share + (channel === "general" ? "" : "-" + channel),
+      // vc112: the message to scroll to, sent explicitly so the app need not read it from the tag.
+      ...(input.message.id ? { messageId: input.message.id } : {}) };
   }, (t) => `chat-${t.reg.share || input.shareId}${channel === "general" ? "" : `-${channel}`}`, fetcher));
 }
 
@@ -312,5 +314,28 @@ export async function notifyTripCallPush(input: {
     type: "call", trip: t.reg.share || input.shareId, route: "chat", title: clip(input.callerName || "Trip call", 120),
     text: CALL_WORDS[localeOf(t.reg)], rowId: "", callId: input.callId, expiresAt: input.expiresAt,
     message: CALL_WORDS[localeOf(t.reg)], channelId: "wgi-calls", tag: "call-" + input.callId,
+  }), (t) => "call-" + (t.reg.share || input.shareId), fetcher));
+}
+
+export type CallOverState = "ended" | "answered" | "declined" | "cancelled";
+
+/**
+ * vc112 "call over": a call stopped ringing for the other members (the caller cancelled, someone answered,
+ * everyone declined, or it ended). DATA-ONLY, HIGH priority (sendFcmMessage), the ring's collapse_key, and
+ * no title, message or text, so Android shows nothing; the app stops ringing and removes the notification.
+ * expiresAt is always present (spec item 3) but never in the future: vc111 and older drop a call push whose
+ * expiresAt has passed, so they ignore this instead of ringing again. channelId wgi-calls as on the ring.
+ * Same settings as the ring: notifications off blocks it, and the call=false rule applies.
+ */
+export async function notifyTripCallOverPush(input: {
+  group: string; actorId: string; shareId: string; callId: string; callState: CallOverState; expiresAt: string;
+}, fetcher: typeof fetch = fetch, now = Date.now()): Promise<{ sent: number; dropped: number; failed: number }> {
+  if (!fcmConfigured()) { logPush("call", 0, { sent: 0, dropped: 0, failed: 0 }, false); return { sent: 0, dropped: 0, failed: 0 }; }
+  const targets = await pushTargets(input.group, "call", { exceptMemberId: input.actorId });
+  const given = Date.parse(input.expiresAt);
+  const expiresAt = new Date(Number.isFinite(given) && given <= now ? given : now - 1000).toISOString();
+  return logged("call", targets.length, deliver(targets, (t) => ({
+    type: "call", trip: t.reg.share || input.shareId, callId: input.callId, callState: input.callState,
+    tag: "call-" + input.callId, expiresAt, channelId: "wgi-calls",
   }), (t) => "call-" + (t.reg.share || input.shareId), fetcher));
 }
