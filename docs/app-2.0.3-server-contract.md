@@ -82,7 +82,7 @@ X-WGI-Caption: <percent-encoded UTF-8, optional, ≤200 characters>
 ### `POST /api/push/register` (Bearer)
 
 Body exactly as push-server-needs.md §1. Upsert by (traveler, token). `200 {"ok":true}` · `400 bad-request` unreadable · `401` missing/expired/revoked token · `429` over 30 per hour.
-Stored: token, platform, locale (`en`/`he`), IANA timeZone (invalid → UTC), appVersion, settings (types default on, `daily` default off), quiet hours, the share the traveler signed in through, updatedAt.
+Stored: token, platform, locale (`en`/`he`), IANA timeZone (invalid → UTC), appVersion, settings (types default on, `daily` default off), the share the traveler signed in through, updatedAt.
 
 ### `POST /api/push/unregister` (Bearer) `{token}`
 
@@ -94,7 +94,7 @@ Stored: token, platform, locale (`en`/`he`), IANA timeZone (invalid → UTC), ap
 
 - **chat**: on every new trip-group message (not duplicates), to all members' tokens except the sender's (and any token the sender also registered on that phone). `text` = the message, or "Photo" / "Voice note" ("תמונה" / "הודעה קולית" for `he`).
 - **update**: when the organizer's saved itinerary change produces a "Trip updated" alert (website save, or publishing to travelers), `route: "itinerary"`, title = trip name, text = the change summary. One per trip per 5 minutes; changes inside the window are not queued.
-- Filters per token: `settings.enabled`, `settings.types[type]`, quiet hours in the token's timeZone (crossing midnight works).
+- Filters per token: `settings.enabled`, `settings.types[type]`. Quiet hours are no longer applied on the server; a stored or sent `settings.quietHours` is ignored.
 - `404 UNREGISTERED` / `400 INVALID_ARGUMENT` naming the token → token deleted for **all** travelers. Tokens not refreshed in 60 days are deleted when next considered. Tokens are deleted when a traveler's sign-ins are revoked (organizer revoke, sign out everywhere) and on data deletion.
 - OAuth: an RS256 JWT signed with WebCrypto from the `FCM_SERVICE_ACCOUNT_JSON` secret, exchanged at Google's token endpoint; the access token is cached in the isolate until a minute before expiry. No SDK.
 

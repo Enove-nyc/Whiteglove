@@ -25,7 +25,6 @@ export type PushType = (typeof PUSH_TYPES)[number];
 export type PushSettings = {
   enabled: boolean;
   types: Record<PushType, boolean>;
-  quietHours: { start: string; end: string } | null;
 };
 
 /**
@@ -70,8 +69,6 @@ const K = {
 
 /* ---- validating what the app sends ------------------------------------------ */
 
-const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
-
 function validTimeZone(zone: string): boolean {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: zone });
@@ -88,8 +85,7 @@ export function readRegistration(body: Record<string, unknown>, share: string, n
   const s = body.settings && typeof body.settings === "object" ? (body.settings as Record<string, unknown>) : {};
   const t = s.types && typeof s.types === "object" ? (s.types as Record<string, unknown>) : {};
   const types = Object.fromEntries(PUSH_TYPES.map((k) => [k, t[k] !== false && (k !== "daily" || t[k] === true)])) as Record<PushType, boolean>;
-  const q = s.quietHours && typeof s.quietHours === "object" ? (s.quietHours as Record<string, unknown>) : null;
-  const quietHours = q && typeof q.start === "string" && typeof q.end === "string" && HHMM.test(q.start) && HHMM.test(q.end) ? { start: q.start, end: q.end } : null;
+  // An older app may still send settings.quietHours. Quiet hours are no longer used: the field is ignored.
   const zone = typeof body.timeZone === "string" && body.timeZone.length <= 64 && validTimeZone(body.timeZone) ? body.timeZone : "UTC";
   return {
     token,
@@ -98,28 +94,15 @@ export function readRegistration(body: Record<string, unknown>, share: string, n
       locale: readPushLocale(body.locale),
       timeZone: zone,
       appVersion: typeof body.appVersion === "string" ? body.appVersion.slice(0, 32) : "",
-      settings: { enabled: s.enabled !== false, types, quietHours },
+      settings: { enabled: s.enabled !== false, types },
       share,
       updatedAt: now,
     },
   };
 }
 
-/** Is `now` inside quiet hours, on the phone's own clock? Windows may cross midnight. */
-export function inQuietHours(quiet: PushSettings["quietHours"], timeZone: string, now = new Date()): boolean {
-  if (!quiet || quiet.start === quiet.end) return false;
-  let hhmm: string;
-  try {
-    hhmm = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
-  } catch {
-    return false;
-  }
-  return quiet.start < quiet.end ? hhmm >= quiet.start && hhmm < quiet.end : hhmm >= quiet.start || hhmm < quiet.end;
-}
-
-export function wantsPush(reg: PushRegistration, type: PushType, now = new Date()): boolean {
-  if (!reg.settings.enabled || !reg.settings.types[type]) return false;
-  return !inQuietHours(reg.settings.quietHours, reg.timeZone, now);
+export function wantsPush(reg: PushRegistration, type: PushType): boolean {
+  return reg.settings.enabled && reg.settings.types[type] === true;
 }
 
 /* ---- the store ---------------------------------------------------------------- */
@@ -176,7 +159,7 @@ async function memberRegistrations(group: string, memberId: string): Promise<{ t
 export type PushTarget = { token: string; reg: PushRegistration; memberId: string };
 
 /**
- * Who should hear about something on this trip, after settings, quiet hours
+ * Who should hear about something on this trip, after settings
  * and the sender's own tokens are taken out. Stale tokens are deleted on the way.
  */
 export async function pushTargets(group: string, type: PushType, options: { exceptMemberId?: string; now?: Date } = {}): Promise<PushTarget[]> {
@@ -198,7 +181,7 @@ export async function pushTargets(group: string, type: PushType, options: { exce
       }
       // The same phone signed in as the sender too: it must not ping itself.
       if (senderTokens.has(token) || seen.has(token)) continue;
-      if (!wantsPush(reg, type, now)) continue;
+      if (!wantsPush(reg, type)) continue;
       seen.add(token);
       targets.push({ token, reg, memberId });
     }
@@ -237,7 +220,7 @@ export async function notifyTripChatPush(input: {
   group: string; senderId: string; senderName: string; shareId: string;
   /** The chat channel the message went to (general, hotels, flights, plans or a custom c + 10 hex id). */
   channel?: string;
-  message: { text: string; kind?: "image" | "audio" };
+  message: { text: string; kind?: "image" | "audio"; id?: string };
 }, fetcher: typeof fetch = fetch): Promise<{ sent: number; dropped: number; failed: number }> {
   if (!fcmConfigured()) return { sent: 0, dropped: 0, failed: 0 };
   const channel = isTripChatChannel(input.channel) ? input.channel : "general";
@@ -245,7 +228,8 @@ export async function notifyTripChatPush(input: {
   return deliver(targets, (t) => {
     const share = t.reg.share || input.shareId;
     const text = input.message.kind ? MEDIA_WORDS[localeOf(t.reg)][input.message.kind] : input.message.text;
-    return { type: "chat", trip: share, route: "chat", channel, title: clip(input.senderName || "Trip chat", 120), text: clip(text, 300), rowId: "" };
+    return { type: "chat", trip: share, route: "chat", channel, title: clip(input.senderName || "Trip chat", 120), text: clip(text, 300), rowId: "",
+      message: clip(text, 300), channelId: "wgi-chat", tag: input.message.id ? "chat-" + input.message.id : "chat-" + share + (channel === "general" ? "" : "-" + channel) };
   }, (t) => `chat-${t.reg.share || input.shareId}${channel === "general" ? "" : `-${channel}`}`, fetcher);
 }
 
@@ -265,12 +249,13 @@ export async function notifyTripUpdatePush(input: {
   return deliver(targets, (t) => ({
     type: "update", trip: t.reg.share || input.shareId, route, title: clip(input.title, 120), text: clip(input.summary, 300),
     rowId: route === "booking" ? input.rowId ?? "" : "",
+    message: clip(input.summary, 300), channelId: "wgi-trip", tag: "update-" + (t.reg.share || input.shareId),
   }), (t) => `update-${t.reg.share || input.shareId}`, fetcher);
 }
 
 const CALL_WORDS: Record<PushLocale, string> = { en: "Trip voice call", he: "שיחה קולית מהטיול", es: "Llamada de voz del viaje" };
 
-/** App 2.0.4: someone on the trip started a voice call. Rings everyone else who allows "call" pushes (quiet hours respected). */
+/** App 2.0.4: someone on the trip started a voice call. Rings everyone else who allows "call" pushes. */
 export async function notifyTripCallPush(input: {
   group: string; callerId: string; callerName: string; shareId: string; callId: string; expiresAt: string;
 }, fetcher: typeof fetch = fetch): Promise<{ sent: number; dropped: number; failed: number }> {
@@ -279,5 +264,6 @@ export async function notifyTripCallPush(input: {
   return deliver(targets, (t) => ({
     type: "call", trip: t.reg.share || input.shareId, route: "chat", title: clip(input.callerName || "Trip call", 120),
     text: CALL_WORDS[localeOf(t.reg)], rowId: "", callId: input.callId, expiresAt: input.expiresAt,
+    message: CALL_WORDS[localeOf(t.reg)], channelId: "wgi-calls", tag: "call-" + input.callId,
   }), (t) => "call-" + (t.reg.share || input.shareId), fetcher);
 }
