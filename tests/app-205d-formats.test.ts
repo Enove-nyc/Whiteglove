@@ -97,17 +97,17 @@ test("the flight note Lands and the other flight and activity labels are transla
 
 test("titles, notes and walking lines the site writes itself are translated; typed text is left alone", () => {
   assert.equal(localizeTitle("Land at FCO", "es"), "Aterrizaje en FCO");
-  assert.equal(localizeTitle("Land at FCO", "he"), "נחיתה בFCO");
+  assert.equal(localizeTitle("Land at FCO", "he"), "נחיתה ב\u2068FCO\u2069");
   assert.equal(localizeTitle("Check in · Hotel Roma", "es"), "Entrada · Hotel Roma");
   assert.equal(localizeTitle("Check in · Where you are staying", "he"), "צ׳ק־אין · איפה שוהים");
   assert.equal(localizeTitle("An open day", "es"), "Día libre");
   assert.equal(localizeTitle("Land at FCO", "en"), "Land at FCO");
   assert.equal(localizeTitle("Dinner at Mario's", "es"), "Dinner at Mario's");
   assert.equal(localizeNote("Reference ABC123.", "es"), "Referencia ABC123.");
-  assert.equal(localizeNote("Reference ABC123.", "he"), "אסמכתה ABC123.");
+  assert.equal(localizeNote("Reference ABC123.", "he"), "אסמכתה ⁨ABC123⁩.");
   assert.equal(localizeNote("Bring water.", "he"), "Bring water.");
   assert.equal(localizeWalk("≈8 min from the last stop", "es"), "≈8 min desde la última parada");
-  assert.equal(localizeWalk("8 min from the last stop", "he"), "8 דק׳ מהעצירה הקודמת");
+  assert.equal(localizeWalk("8 min from the last stop", "he"), "⁨8⁩ דק׳ מהעצירה הקודמת");
 });
 
 test("the activity screen and its actions use the translated labels on the family trip page", () => {

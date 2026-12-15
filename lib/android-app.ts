@@ -48,12 +48,11 @@ export function isAndroidAppHeaders(get: (name: string) => string | null): boole
 /**
  * THE ONE SWITCH FOR THE ANDROID APP'S PUBLIC LISTING.
  *
- * `false` until the app is published: the site says "Android app coming soon"
- * and shows no button, no extra link and nothing to sign up for. At launch, change
- * this to `true` and the same spot shows a "Download the app" button that opens
- * the Google Play listing below. Nothing else needs to change.
+ * A code constant, not a Worker variable (production has no room for new variables).
+ * TRUE since the app is published on Google Play: the homepage app section shows a
+ * regular "Get it on Google Play" button that opens the listing below.
  */
-export const ANDROID_APP_LIVE = false;
+export const ANDROID_APP_LIVE = true;
 
 /** The public Google Play listing of the traveler app. */
 export const ANDROID_PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.whitegloveitineraries.family";

@@ -61,7 +61,7 @@ import { chatMediaUrl } from "@/lib/chat-media";
 import TravelDocumentPreview, { preparePdfViewer } from "@/components/companion/TravelDocumentPreview";
 import LocalTime from "@/components/companion/LocalTime";
 import { fill } from "@/lib/trip-page-copy";
-import { WALLET_COPY, localizeNote, localizeTitle, localizeWalk, formatArriveNote, formatClock, formatClockAt, formatStamp, formatTripRange, walletRef, walletSub } from "@/lib/trip-wallet-copy";
+import { WALLET_COPY, localizeNote, localizeTitle, detailKindLabel, subtitleRepeatsRow, isolateLatin, localizeWalk, formatArriveNote, formatClock, formatClockAt, formatStamp, formatTripRange, walletRef, walletSub } from "@/lib/trip-wallet-copy";
 import { removeDocumentOffline, readDocumentOffline, saveDocumentOffline, readMessagesOffline, saveMessagesOffline } from "@/lib/offline-trip-store";
 
 /** The blue the app already uses for its own accents — map notes, the
@@ -1602,9 +1602,9 @@ export default function CompanionApp({
   // A flight's landing time rides with When, since it is a time, not a place.
   const actRows = [
     act.time ? { label: familyNavigation ? WALLET_COPY[callLang ?? "en"].when : "When", value: act.arriveNote ? `${formatClock(act.time, callLang ?? "en")} · ${formatArriveNote(act.arriveNote, callLang ?? "en")}` : formatClock(act.time, callLang ?? "en") } : null,
-    act.place ? { label: familyNavigation ? WALLET_COPY[callLang ?? "en"].where : "Where", value: familyNavigation && act.place === "By air" ? TRIP_COPY[callLang ?? "en"].byAir : act.place } : null,
+    act.place ? { label: familyNavigation ? WALLET_COPY[callLang ?? "en"].where : "Where", value: familyNavigation && act.place === "By air" ? TRIP_COPY[callLang ?? "en"].byAir : act.place, raw: act.place } : null,
     act.walk ? { label: familyNavigation ? WALLET_COPY[callLang ?? "en"].onFoot : "On foot", value: familyNavigation ? localizeWalk(act.walk, callLang ?? "en") : act.walk } : null,
-  ].filter(Boolean) as { label: string; value: string }[];
+  ].filter(Boolean) as { label: string; value: string; raw?: string }[];
   // Directions means walking to a real place — a flight's airline reference
   // or an open/Shabbos day's empty place is not one.
   const actHasDirections = Boolean(act.place) && act.kind !== "travel";
@@ -2009,16 +2009,16 @@ export default function CompanionApp({
       )}
       <div style={{ padding: "18px 20px 28px", display: "flex", flexDirection: "column", gap: 16 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <span style={kicker("#6B4A1C")}>{(() => { const kindLabel = familyNavigation ? WALLET_COPY[callLang ?? "en"].kindsOfStop[act.kind] ?? actKind.label : actKind.label; return act.time ? `${familyNavigation ? formatClock(act.time, callLang ?? "en") : act.time} · ${kindLabel}` : kindLabel; })()}</span>
-          <h2 style={{ margin: 0, font: `400 27px/1.08 ${serif}`, letterSpacing: "-.02em" }}>{familyNavigation ? localizeTitle(act.title, callLang ?? "en") : act.title}</h2>
-          <span style={{ fontSize: 13.5, color: "#57534e" }}>{familyNavigation && act.place === "By air" ? TRIP_COPY[callLang ?? "en"].byAir : act.place}</span>
+          <span style={kicker("#6B4A1C")}>{(() => { const kindLabel = familyNavigation ? detailKindLabel(act, callLang ?? "en") : actKind.label; return !kindLabel ? (familyNavigation && act.time ? formatClock(act.time, callLang ?? "en") : "") : act.time ? `${familyNavigation ? formatClock(act.time, callLang ?? "en") : act.time} · ${kindLabel}` : kindLabel; })()}</span>
+          <h2 dir="auto" style={{ margin: 0, font: `400 27px/1.08 ${serif}`, letterSpacing: "-.02em" }}>{isolateLatin(familyNavigation ? localizeTitle(act.title, callLang ?? "en") : act.title, callLang ?? "en")}</h2>
+          {!subtitleRepeatsRow(act.place, actRows) && <span dir="auto" style={{ fontSize: 13.5, color: "#57534e" }}>{familyNavigation && act.place === "By air" ? TRIP_COPY[callLang ?? "en"].byAir : act.place}</span>}
         </div>
-        {act.note && <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.55, color: INK, textWrap: "pretty" }}>{familyNavigation ? localizeNote(act.note, callLang ?? "en") : act.note}</p>}
+        {act.note && <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.55, color: INK, textWrap: "pretty" }}>{isolateLatin(familyNavigation ? localizeNote(act.note, callLang ?? "en") : act.note, callLang ?? "en")}</p>}
         <div style={{ display: "flex", flexDirection: "column", gap: 1, borderRadius: 16, overflow: "hidden", border: "1px solid rgba(21,32,74,.09)" }}>
           {actRows.map((r, i) => (
             <div key={i} style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 14, padding: "14px 16px", background: "#ffffff" }}>
               <span style={{ flex: "none", font: "600 11px/1 Inter,sans-serif", letterSpacing: ".1em", textTransform: "uppercase", color: MUTED }}>{r.label}</span>
-              <span style={{ textAlign: "right", fontSize: 13.5, lineHeight: 1.4, color: INK }}>{r.value}</span>
+              <span dir="auto" style={{ textAlign: "right", fontSize: 13.5, lineHeight: 1.4, color: INK }}>{isolateLatin(r.value, callLang ?? "en")}</span>
             </div>
           ))}
         </div>
@@ -2348,10 +2348,10 @@ export default function CompanionApp({
           {g.rows.map((r, i) => (
             <div key={i} style={{ padding: "16px 18px", borderRadius: 16, background: "#ffffff", border: "1px solid rgba(21,32,74,.08)", display: "flex", flexDirection: "column", gap: 5 }}>
               <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
-                <span dir="auto" style={{ fontSize: 15.5, fontWeight: 600, lineHeight: 1.25 }}><bdi>{r.title === "Where you are staying" ? wc.whereStaying : r.title}</bdi></span>
-                <span style={{ flex: "none", font: "400 11.5px/1 ui-monospace,Menlo,monospace", color: MUTED }}><bdi>{walletRef(r, tripLang)}</bdi></span>
+                <span dir="auto" style={{ fontSize: 15.5, fontWeight: 600, lineHeight: 1.25 }}><bdi>{isolateLatin(r.title === "Where you are staying" ? wc.whereStaying : r.title, tripLang)}</bdi></span>
+                <span style={{ flex: "none", font: "400 11.5px/1 ui-monospace,Menlo,monospace", color: MUTED }}><bdi>{isolateLatin(walletRef(r, tripLang), tripLang)}</bdi></span>
               </div>
-              {r.sub && <span dir="auto" style={{ fontSize: 12.5, lineHeight: 1.5, color: "#57534e", textWrap: "pretty" }}>{walletSub(r, tripLang)}</span>}
+              {r.sub && <span dir="auto" style={{ fontSize: 12.5, lineHeight: 1.5, color: "#57534e", textWrap: "pretty" }}>{isolateLatin(walletSub(r, tripLang), tripLang)}</span>}
               {(r.phone || r.address) && (
                 /* CALL AND DIRECTIONS ARE THE TWO THINGS SOMEBODY TAPS WHILE
                    STANDING IN A STREET, and they were 12.5px of underlined
