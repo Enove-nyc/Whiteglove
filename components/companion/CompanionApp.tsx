@@ -2111,7 +2111,7 @@ export default function CompanionApp({
       {familyNavigation && !travelerPreview && <>
         {!liveChat?.shareId && <p dir="auto" className="text-sm leading-6 text-stone-600">{wc.openUpdates}</p>}
         <button type="button" disabled={offline} className="min-h-11 self-start text-sm font-semibold underline disabled:opacity-50" onClick={() => router.refresh()}>{wc.refreshItinerary}</button>
-        {syncedAt && <p dir="auto" className="text-sm"><LocalTime iso={syncedAt} lang={tripLang} template={wc.lastSynced} /></p>}
+        {syncedAt && <p dir="auto" className="text-sm"><LocalTime iso={syncedAt} lang={tripLang} template={wc.lastSynced} short /></p>}
         {unread && <button type="button" className="min-h-11 self-start text-sm font-semibold underline" onClick={() => go("messages")}>{wc.readNew}</button>}
         {liveAlerts.length === 0 && !unread && <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center"><span className="mx-auto grid size-12 place-items-center rounded-full bg-[#e9edf7]"><Icon name="check" className="size-6" /></span><h2 className="mt-3 text-lg font-bold">{wc.caughtUp}</h2><p className="mt-1 text-sm text-slate-600">{wc.caughtUpBody}</p></div>}
       </>}
@@ -2309,7 +2309,7 @@ export default function CompanionApp({
       {/* My travel documents comes first (app 2.0.7), and every card on this screen has large rounded corners all the way round. */}
       {personalWalletKey ? <PersonalTravelWallet key={personalWalletKey} tripKey={personalWalletKey} share={identityShare} /> : null}
       {familyNavigation && <section className="rounded-3xl bg-[#15204A] p-4 text-white"><div className="flex items-center gap-3"><Icon name="wallet" className="size-7 shrink-0 text-[#e8c985]" /><div><h2 className="text-lg font-bold">{wc.title}</h2><p className="mt-1 text-sm text-white/85">{wc.subtitle}</p></div></div></section>}
-      {familyNavigation && !travelerPreview && <section className="rounded-3xl border border-slate-200 bg-white p-4"><h3 className="font-bold">{wc.readiness}</h3><p dir="auto" className="mt-1 text-sm text-slate-600">{syncedAt ? <LocalTime iso={syncedAt} lang={tripLang} template={wc.syncedAt} /> : wc.noSync}</p><p dir="auto" className="mt-2 text-sm font-semibold">{fill(wc.docsKept, { kept: offlineDocs.kept, total: offlineDocs.total })}</p><p dir="auto" className="mt-1 text-sm leading-6 text-stone-600">{wc.saveTickets}</p></section>}
+      {familyNavigation && !travelerPreview && <section data-testid="wallet-readiness" title={wc.saveTickets} className="rounded-3xl border border-slate-200 bg-white p-4"><h3 className="font-bold">{wc.readiness}</h3><p dir="auto" className="mt-1 text-sm text-slate-600"><span className="font-semibold text-[#15204A]">{fill(wc.docsKept, { kept: offlineDocs.kept, total: offlineDocs.total })}</span>{" · "}{syncedAt ? <LocalTime iso={syncedAt} lang={tripLang} template={wc.syncedAt} short /> : wc.noSync}</p></section>}
       {!familyNavigation && offlineDocs.total > 0 && (() => {
         // Only promise "works with no signal" when every document is actually
         // on the device. Until then, say plainly how many are kept and what to
@@ -2638,7 +2638,7 @@ export default function CompanionApp({
   const bottomNav = !embedded && (desktopWeb || !(composerUp && st.screen === "messages")) && (
     <div style={{ flexShrink: 0, padding: "4px 12px calc(10px + env(safe-area-inset-bottom))" }}>
     {/* A floating rounded card, like the traveler's tab bar (about 28px corners, 12px side margins, a soft shadow); the safe area sits under it. */}
-    <nav aria-label="Trip navigation" data-testid="trip-tab-bar" style={{ position: "relative", padding: "8px 10px", background: "#FFFDFC", border: "1px solid #E2D9CC", borderRadius: 28, boxShadow: "0 10px 30px rgba(21,32,74,.18), 0 2px 8px rgba(21,32,74,.08)", display: "flex" }}>
+    <nav aria-label="Trip navigation" data-testid="trip-tab-bar" style={{ position: "relative", padding: 7, background: "#FFFDFC", border: "1px solid #E2D9CC", borderRadius: 28, boxShadow: "0 10px 30px rgba(21,32,74,.18), 0 2px 8px rgba(21,32,74,.08)", display: "flex" }}>
       {(() => {
         const idx = tabs.findIndex((t) => t.on);
         if (idx < 0) return null; // a screen with no tab of its own (pay) — no pill
@@ -2647,13 +2647,13 @@ export default function CompanionApp({
             aria-hidden="true"
             style={{
               position: "absolute",
-              top: 8,
-              bottom: 8,
-              left: `calc(10px + ${idx} * (100% - 20px) / ${tabs.length})`,
-              width: `calc((100% - 20px) / ${tabs.length})`,
+              top: 7,
+              bottom: 7,
+              left: `calc(7px + ${idx} * (100% - 14px) / ${tabs.length})`,
+              width: `calc((100% - 14px) / ${tabs.length})`,
               background: GOLD,
-              borderRadius: 20,
-              boxShadow: "0 3px 10px rgba(198, 161, 91,.34)",
+              borderRadius: 22, // app 2.0.11: a rounded pill 7px inside the bar on every side, no shadow
+              pointerEvents: "none",
               transition: "left .28s cubic-bezier(.4,0,.2,1)",
             }}
           />
@@ -2666,7 +2666,7 @@ export default function CompanionApp({
           onClick={() => go(t.id)}
           aria-current={t.on ? "page" : undefined}
           aria-label={t.badge ? `${t.label} (unread ${t.id === "messages" ? "messages" : "updates"})` : undefined}
-          style={{ position: "relative", zIndex: 1, flex: 1, border: 0, cursor: "pointer", background: "transparent", color: t.on ? ON_GOLD : MUTED, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, padding: "9px 3px", transition: "color .2s ease" }}
+          style={{ position: "relative", zIndex: 1, flex: 1, border: 0, cursor: "pointer", background: "transparent", WebkitTapHighlightColor: "transparent", borderRadius: 22, overflow: "hidden", color: t.on ? ON_GOLD : MUTED, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, padding: "9px 3px", transition: "color .2s ease" }}
         >
           <span style={{ position: "relative", display: "inline-flex" }}>
             <Icon name={t.icon} className="h-5 w-5" strokeWidth={t.on ? 2.1 : 1.7} />
