@@ -88,12 +88,12 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
     </div>
     {/* The tab bar floats over the page as a rounded card (app 2.0.7): about 28px corners, 12 to 16px side margins, a soft shadow, and the phone's bottom and side safe areas kept clear. Everything it covers has bottom padding (TAB_BAR_CLEARANCE) so nothing is hidden behind it. */}
     {!hideTabs && <nav aria-label={t.nav} data-testid="trip-tab-bar" className="pointer-events-none absolute inset-x-0 bottom-0 z-20 pb-[max(0.75rem,calc(env(safe-area-inset-bottom)+0.25rem))] ps-[max(0.75rem,env(safe-area-inset-left))] pe-[max(0.75rem,env(safe-area-inset-right))] sm:px-4">
-      <div className="pointer-events-auto mx-auto grid max-w-md grid-cols-4 gap-1 rounded-[28px] border border-[#E2D9CC] bg-[#FFFDFC] p-2 shadow-[0_10px_30px_rgba(21,32,74,0.18),0_2px_8px_rgba(21,32,74,0.08)]">
+      <div className="pointer-events-auto mx-auto grid max-w-md grid-cols-4 gap-1 rounded-[28px] border border-[#E2D9CC] bg-[#FFFDFC] p-[7px] shadow-[0_10px_30px_rgba(21,32,74,0.18),0_2px_8px_rgba(21,32,74,0.08)]">
       {destinations.map(({screen: destination, icon}) => {
         const name = t.tabs[destination];
         const selected = active === destination;
         const badge = destination === "messages" && unread;
-        return <button key={destination} type="button" onClick={() => go(destination)} aria-current={selected ? "page" : undefined} aria-label={badge ? t.unreadMessages : undefined} className={`relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-[20px] px-1 py-2 text-xs ${selected ? "bg-[#C6A15B] font-bold text-[#292524]" : "font-medium text-stone-700 hover:bg-[#F7F4EE]"}`}>
+        return <button key={destination} type="button" onClick={() => go(destination)} aria-current={selected ? "page" : undefined} aria-label={badge ? t.unreadMessages : undefined} data-selected={selected ? "true" : undefined} className={`relative isolate flex min-h-14 flex-col items-center justify-center gap-1 overflow-hidden rounded-[22px] px-1 py-2 text-xs [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#15204A] ${selected ? "bg-[#C6A15B] font-bold text-[#292524]" : "font-medium text-stone-700 hover:bg-[#F7F4EE]"}`}>
           <span className="relative grid h-6 w-10 place-items-center"><Icon name={icon} className="size-[22px]" strokeWidth={selected ? 2.2 : 1.8} />{badge && <span className="absolute right-2 top-0 size-2.5 rounded-full border-2 border-white bg-[#b13f38]" />}</span>{name}
         </button>;
       })}

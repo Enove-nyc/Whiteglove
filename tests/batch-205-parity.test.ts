@@ -37,7 +37,7 @@ test("trip tabs use the app 2.0.5 names in EN/ES/HE, bell opens updates, header 
   const src = readFileSync("components/companion/FamilyTripShell.tsx", "utf8");
   assert.match(copy, /home: "Trip", messages: "Messages", wallet: "Wallet", profile: "You"/);
   assert.match(copy, /home: "Viaje", messages: "Mensajes", wallet: "Billetera", profile: "Perfil"/);
-  assert.match(copy, /home: "הטיול", messages: "הודעות", wallet: "ארנק", profile: "הפרופיל שלי"/);
+  assert.match(copy, /home: "הטיול", messages: "הודעות", wallet: "ארנק", profile: "פרופיל"/);
   assert.match(src, /onClick=\{\(\) => go\("alerts"\)\}/);
   assert.doesNotMatch(src, /header-person/);
   assert.match(src, /data-testid="header-trip-name"/);

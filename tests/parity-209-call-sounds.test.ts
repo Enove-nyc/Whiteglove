@@ -160,17 +160,16 @@ describe("2.0.9 call sounds: wiring in the call bar", () => {
     assert.match(b, /data-testid="web-call-retry"[\s\S]{0,120}c\.tryAgain/);
   });
   it("a two-person call ends for you when the other side hangs up, with the end tone; a call that ever had 3 stays open", () => {
-    assert.match(b, /r\.remoteParticipants\.size === 0 && peak\.current === 1 && room\.current === \(r as unknown as LiveRoom\)\) void hangUp\("ended"\)/);
+    assert.match(b, /peak\.current !== 1[\s\S]{0,500}void hangUp\("ended"\)/);
   });
   it("calls start on the default output: nothing picks an output until the person chooses one", () => {
     assert.equal((b.match(/setSinkId\(/g) ?? []).length, 0);
     assert.equal((b.match(/S\(\)\.setSink\(/g) ?? []).length, 1);
     assert.match(b, /async function chooseOutput\(id: string\) \{ setOutput\(id\); S\(\)\.setSink\(id\);/);
   });
-  it("the Call sounds toggle is a switch with a state, a label and a tooltip, in the bar and during the call", () => {
-    assert.match(b, /role="switch" aria-checked=\{soundsOn\} data-testid="web-call-sounds"[^\n]{0,200}title=\{c\.sounds\}/);
+  it("the Call sounds toggle is a compact speaker button with a state, a label and a tooltip, in the bar and during the call", () => {
+    assert.match(b, /aria-pressed=\{soundsOn\} data-testid="web-call-sounds"[^\n]{0,200}aria-label=\{c\.sounds\} title=\{c\.sounds\}/);
     assert.equal((b.match(/\{soundsToggle\}/g) ?? []).length, 2);
-    assert.match(b, /start-\[18px\]/, "the knob moves with the direction of the page (start, not left)");
   });
   it("the strings exist in en, es and he, and the Hebrew is Hebrew", () => {
     for (const k of ["sounds", "declined", "tryAgain"] as const) {

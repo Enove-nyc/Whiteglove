@@ -67,6 +67,8 @@ export type IconName =
   | "users"
   | "calendar"
   | "phone-off"
+  | "volume"
+  | "volume-off"
   | "plus"
   | "refresh"
   | "download";
@@ -390,6 +392,21 @@ const PATHS: Record<IconName, React.ReactNode> = {
     <>
       <path d="M6.5 4h3l1.5 4.5-2 1.7a12 12 0 0 0 5.3 5.3l1.7-2 4.5 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.5 6.2 2 2 0 0 1 6.5 4Z" />
       <path d="M3 3l18 18" />
+    </>
+  ),
+  // A speaker with sound waves, and the same speaker with a slash: call sounds on and off.
+  volume: (
+    <>
+      <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" />
+      <path d="M15.5 9a4 4 0 0 1 0 6" />
+      <path d="M18 6.5a7.5 7.5 0 0 1 0 11" />
+    </>
+  ),
+  "volume-off": (
+    <>
+      <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" />
+      <path d="M16 9.5l5 5" />
+      <path d="M21 9.5l-5 5" />
     </>
   ),
   plus: (

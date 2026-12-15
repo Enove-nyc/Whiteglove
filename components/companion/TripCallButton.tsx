@@ -22,6 +22,12 @@ export function callNoteFor(status: number | null): "offline" | "notYet" | "busy
   return "failed";
 }
 
+/** Two-person call, other side gone (app 2.0.10): wait this long before ending, and longer if their connection was reported lost first. */
+export const PEER_LEFT_GRACE_MS = 1_500;
+export const PEER_LOST_GRACE_MS = 15_000;
+/** How long to wait after the other side of a two-person call is gone before ending it. */
+export const peerGoneGraceMs = (connectionLost: boolean) => (connectionLost ? PEER_LOST_GRACE_MS : PEER_LEFT_GRACE_MS);
+
 /** How often the caller checks the call while it is ringing and nobody has joined yet. */
 export const RING_POLL_MS = 15_000;
 
@@ -69,6 +75,11 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
   const callId = useRef<string | null>(null);
   const peak = useRef(0);
   const lastOthers = useRef(0);
+  // The other side of a two-person call dropped: "Connection lost. Reconnecting…" shows during the grace, then the call ends.
+  const [peerLost, setPeerLost] = useState(false);
+  const lostRef = useRef(false);
+  const goneTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearGone = () => { if (goneTimer.current) { clearTimeout(goneTimer.current); goneTimer.current = null; } };
   // Call sounds (app 2.0.9): Web Audio, made on the Call / Join tap, stopped on hang up, page hide and unmount.
   const [soundsOn, setSoundsOn] = useState(true);
   const soundsRef = useRef<CallSounds | null>(null);
@@ -78,7 +89,7 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
     const stop = () => soundsRef.current?.stopAll();
     window.addEventListener("pagehide", stop);
     window.addEventListener("beforeunload", stop);
-    return () => { window.removeEventListener("pagehide", stop); window.removeEventListener("beforeunload", stop); soundsRef.current?.close(); soundsRef.current = null; };
+    return () => { window.removeEventListener("pagehide", stop); window.removeEventListener("beforeunload", stop); clearGone(); soundsRef.current?.close(); soundsRef.current = null; };
   }, []);
   function toggleSounds() { const next = !soundsOn; setSoundsOn(next); S().setEnabled(next); }
 
@@ -156,13 +167,27 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
     };
     r.on(lk.RoomEvent.TrackSubscribed, (track) => { if (track.kind === lk.Track.Kind.Audio) { const el = track.attach(); el.dataset.wgCallAudio = "1"; audio.current?.appendChild(el); } });
     r.on(lk.RoomEvent.TrackUnsubscribed, (track) => { track.detach().forEach(el => el.remove()); });
-    r.on(lk.RoomEvent.ParticipantConnected, count);
-    // A two-person call ends for the person left when the other hangs up (like WhatsApp). Calls that ever had 3 or more stay open.
+    lostRef.current = false; setPeerLost(false); clearGone();
+    r.on(lk.RoomEvent.ParticipantConnected, () => { clearGone(); lostRef.current = false; setPeerLost(false); count(); });
+    r.on(lk.RoomEvent.ConnectionQualityChanged, (q: unknown, p: unknown) => {
+      if (p === r.localParticipant) return;
+      const lost = q === lk.ConnectionQuality.Lost;
+      lostRef.current = lost;
+      if (peak.current === 1) setPeerLost(lost);
+    });
+    // A two-person call ends for the person left when the other hangs up (like WhatsApp), after a short grace (1.5 s, 15 s more if
+    // their connection was reported lost first) in which "Connection lost. Reconnecting…" shows and they can come back.
+    // Calls that ever had 3 or more stay open.
     r.on(lk.RoomEvent.ParticipantDisconnected, () => {
       count();
-      if (r.remoteParticipants.size === 0 && peak.current === 1 && room.current === (r as unknown as LiveRoom)) void hangUp("ended");
+      if (r.remoteParticipants.size !== 0 || peak.current !== 1 || room.current !== (r as unknown as LiveRoom)) return;
+      clearGone(); setPeerLost(true);
+      goneTimer.current = setTimeout(() => {
+        goneTimer.current = null;
+        if (room.current === (r as unknown as LiveRoom) && r.remoteParticipants.size === 0) void hangUp("ended");
+      }, peerGoneGraceMs(lostRef.current));
     });
-    r.on(lk.RoomEvent.Disconnected, () => { if (room.current === (r as unknown as LiveRoom)) { room.current = null; callId.current = null; S().stopRingback(); S().end(); setPhase("ready"); setCall(null); setOthers(0); } });
+    r.on(lk.RoomEvent.Disconnected, () => { if (room.current === (r as unknown as LiveRoom)) { room.current = null; callId.current = null; clearGone(); setPeerLost(false); S().stopRingback(); S().end(); setPhase("ready"); setCall(null); setOthers(0); } });
     await r.connect(join.url, join.token);
     room.current = r as unknown as LiveRoom;
     await r.localParticipant.setMicrophoneEnabled(true);
@@ -208,6 +233,7 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
   async function hangUp(reason?: "ended") {
     const r = room.current; room.current = null;
     const id = callId.current; callId.current = null;
+    clearGone(); setPeerLost(false);
     S().stopRingback(); S().end(); // own hang up, the other side ending, a drop: the end tone
     setPhase("ready"); setCall(null); setOthers(0); setOutputs([]); setNote(reason ?? null);
     if (r) await r.disconnect().catch(() => undefined);
@@ -219,13 +245,12 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
   async function toggleMute() { const r = room.current; if (!r) return; await r.localParticipant.setMicrophoneEnabled(muted).catch(() => undefined); setMuted(!muted); }
   async function chooseOutput(id: string) { setOutput(id); S().setSink(id); await room.current?.switchActiveDevice("audiooutput", id).catch(() => undefined); }
 
-  const soundsToggle = <button type="button" role="switch" aria-checked={soundsOn} data-testid="web-call-sounds" data-on={soundsOn ? "1" : "0"} title={c.sounds} onClick={toggleSounds} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-300 px-3 text-[13px] font-semibold text-[#15204A]">
-    <span aria-hidden="true" className={"relative inline-block h-5 w-9 shrink-0 rounded-full transition-colors " + (soundsOn ? "bg-emerald-600" : "bg-slate-300")}><span className={"absolute top-0.5 size-4 rounded-full bg-white shadow transition-all " + (soundsOn ? "start-[18px]" : "start-0.5")} /></span>{c.sounds}
-  </button>;
+  // Compact speaker toggle (app 2.0.9 "Call sounds"): saved per device, aria-pressed says whether the sounds are on.
+  const soundsToggle = <button type="button" aria-pressed={soundsOn} data-testid="web-call-sounds" data-on={soundsOn ? "1" : "0"} aria-label={c.sounds} title={c.sounds} onClick={toggleSounds} className={"inline-grid size-11 shrink-0 place-items-center rounded-full border " + (soundsOn ? "border-slate-300 text-[#15204A]" : "border-slate-300 bg-slate-100 text-slate-500")}><Icon name={soundsOn ? "volume" : "volume-off"} className="size-5" /></button>;
   const pill = "inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-bold disabled:opacity-60";
   return <div dir={lang === "he" ? "rtl" : "ltr"} lang={lang} data-testid="web-call" data-phase={phase} className="border-b border-slate-200 bg-white px-4 py-2">
     {phase === "inCall" ? <div data-testid="web-call-screen" className="flex flex-wrap items-center gap-3">
-      <span className="inline-flex items-center gap-2 text-sm font-bold text-[#15204A]"><span aria-hidden="true" className="size-2.5 rounded-full bg-emerald-500" />{others > 0 ? c.active : c.ringing}</span>
+      <span className="inline-flex items-center gap-2 text-sm font-bold text-[#15204A]"><span aria-hidden="true" className="size-2.5 rounded-full bg-emerald-500" />{peerLost ? c.reconnecting : others > 0 ? c.active : c.ringing}</span>
       {others > 0 && <span className="text-xs text-slate-600">{fill(c.others, { n: others + 1 })}</span>}
       <div className="ms-auto flex flex-wrap items-center gap-2">
         {soundsToggle}
@@ -240,9 +265,9 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
       </> : <button type="button" data-testid="web-call-start" aria-label={c.start} onClick={() => void begin()} disabled={phase === "checking" || phase === "connecting"} className={pill + " border-slate-300 text-[#15204A]"}>
         <Icon name="phone" className="size-[18px]" /> {c.call}
       </button>}
-      <p role="status" dir="auto" className="min-w-40 flex-1 text-[13px] text-slate-600">{phase === "connecting" ? c.working : note ? c[note] : phase === "ready" ? c.ready : ""}</p>
-      {(note === "declined" || note === "noAnswer") && phase === "ready" ? <button type="button" data-testid="web-call-retry" onClick={() => void begin()} className={pill + " border-slate-300 text-[#15204A]"}>{c.tryAgain}</button> : null}
       {soundsToggle}
+      <p role="status" dir="auto" className="min-w-0 flex-1 text-[13px] text-slate-600">{phase === "connecting" ? c.working : note ? c[note] : phase === "ready" ? c.ready : ""}</p>
+      {(note === "declined" || note === "noAnswer") && phase === "ready" ? <button type="button" data-testid="web-call-retry" onClick={() => void begin()} className={pill + " border-slate-300 text-[#15204A]"}>{c.tryAgain}</button> : null}
     </div>}
     <div ref={audio} hidden aria-hidden="true" />
   </div>;

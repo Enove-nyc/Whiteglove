@@ -338,7 +338,7 @@ function ChannelTripGroupChat({ code, family, memberId, channel, draft, onDraftC
     }
   }
   return <section className="flex min-h-0 flex-1 flex-col gap-2 p-3 text-[#15204A]" aria-labelledby={`${id}-heading`}>
-    <div className="shrink-0"><h2 id={`${id}-heading`} className="sr-only">{label}</h2><p className="text-xs leading-5 text-slate-600">{family ? ct.introFamily : ct.introCode}</p></div>
+    <div className="shrink-0"><h2 id={`${id}-heading`} className="sr-only">{label}</h2><p title={family ? ct.introFamilyFull : undefined} data-testid="chat-intro" className="text-xs leading-5 text-slate-600">{family ? ct.introFamily : ct.introCode}</p></div>
     {reported && <p role="status" className="text-sm">{reported}</p>}
     {offline && <p role="status" className="rounded-xl bg-stone-100 p-3 text-sm">{member ? ct.offlineMember : ct.offlineNone}</p>}
     {loading ? <p role="status">{ct.opening}</p> : null}
