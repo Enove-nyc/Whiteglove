@@ -230,12 +230,12 @@ export async function pushTargets(group: string, type: PushType, options: { exce
   return targets.slice(0, MAX_TOKENS_PER_SEND);
 }
 
-async function deliver(targets: PushTarget[], build: (t: PushTarget) => FcmData, collapseKey: (t: PushTarget) => string, fetcher: typeof fetch = fetch): Promise<{ sent: number; dropped: number; failed: number }> {
+async function deliver(targets: PushTarget[], build: (t: PushTarget) => FcmData, collapseKey: (t: PushTarget) => string, fetcher: typeof fetch = fetch, ttl: (t: PushTarget) => string | undefined = () => undefined): Promise<{ sent: number; dropped: number; failed: number }> {
   const counts = { sent: 0, dropped: 0, failed: 0 };
   if (!targets.length || !fcmConfigured()) return counts;
   const access = await fcmAccessToken(fetcher);
   if (!access) return { ...counts, failed: targets.length };
-  const outcomes = await Promise.all(targets.map(async (t) => [t, await sendFcmMessage(t.token, build(t), collapseKey(t), access, fetcher)] as [PushTarget, FcmSendOutcome]));
+  const outcomes = await Promise.all(targets.map(async (t) => [t, await sendFcmMessage(t.token, build(t), collapseKey(t), access, fetcher, ttl(t))] as [PushTarget, FcmSendOutcome]));
   for (const [t, outcome] of outcomes) {
     if (outcome === "sent") counts.sent += 1;
     else if (outcome === "invalid") {
@@ -304,17 +304,44 @@ export async function notifyTripUpdatePush(input: {
 
 const CALL_WORDS: Record<PushLocale, string> = { en: "Trip voice call", he: "שיחה קולית מהטיול", es: "Llamada de voz del viaje" };
 
+/** The first app build (2.0.6) that rings from native code and reads callerName instead of a notification title. */
+export const CALLER_NAME_VERSION_CODE = 113;
+
+/** True for a registration from versionCode 113 or above. Missing, invalid or lower versionCodes get the older call payload. */
+export function readsCallerName(reg: PushRegistration): boolean {
+  const n = readVersionCode(reg.versionCode);
+  return n !== null && n >= CALLER_NAME_VERSION_CODE;
+}
+
+/**
+ * The ring's data for one phone. versionCode 113 and up (app 2.0.6): DATA-ONLY with callerName and none of
+ * title, text or message, so expo-notifications shows no plain copy before the app's own ringing screen.
+ * Older builds (and registrations with no versionCode) keep exactly the payload they always had.
+ */
+export function callRingData(reg: PushRegistration, input: { shareId: string; callerName: string; callId: string; expiresAt: string }): FcmData {
+  const trip = reg.share || input.shareId;
+  const name = clip(input.callerName || "Trip call", 120);
+  if (readsCallerName(reg)) {
+    return { type: "call", trip, route: "chat", callerName: name, callId: input.callId, expiresAt: input.expiresAt, channelId: "wgi-calls", tag: "call-" + input.callId };
+  }
+  return {
+    type: "call", trip, route: "chat", title: name,
+    text: CALL_WORDS[localeOf(reg)], rowId: "", callId: input.callId, expiresAt: input.expiresAt,
+    message: CALL_WORDS[localeOf(reg)], channelId: "wgi-calls", tag: "call-" + input.callId,
+  };
+}
+
+/** The ring is only useful for about a minute on a phone that was offline when it started (vc113 and up; older builds keep their TTL). */
+const CALL_RING_TTL = "60s";
+
 /** App 2.0.4: someone on the trip started a voice call. Rings everyone else who allows "call" pushes. */
 export async function notifyTripCallPush(input: {
   group: string; callerId: string; callerName: string; shareId: string; callId: string; expiresAt: string;
 }, fetcher: typeof fetch = fetch): Promise<{ sent: number; dropped: number; failed: number }> {
   if (!fcmConfigured()) { logPush("call", 0, { sent: 0, dropped: 0, failed: 0 }, false); return { sent: 0, dropped: 0, failed: 0 }; }
   const targets = await pushTargets(input.group, "call", { exceptMemberId: input.callerId });
-  return logged("call", targets.length, deliver(targets, (t) => ({
-    type: "call", trip: t.reg.share || input.shareId, route: "chat", title: clip(input.callerName || "Trip call", 120),
-    text: CALL_WORDS[localeOf(t.reg)], rowId: "", callId: input.callId, expiresAt: input.expiresAt,
-    message: CALL_WORDS[localeOf(t.reg)], channelId: "wgi-calls", tag: "call-" + input.callId,
-  }), (t) => "call-" + (t.reg.share || input.shareId), fetcher));
+  return logged("call", targets.length, deliver(targets, (t) => callRingData(t.reg, input),
+    (t) => "call-" + (t.reg.share || input.shareId), fetcher, (t) => (readsCallerName(t.reg) ? CALL_RING_TTL : undefined)));
 }
 
 export type CallOverState = "ended" | "answered" | "declined" | "cancelled";

@@ -357,7 +357,7 @@ export async function proveCode(rawCode: unknown, shareId?: string | null, membe
 }
 
 /** Native redeem: idempotent per traveler (same participant every time), a new token family each call. */
-export async function redeemForNative(shareId: string, personalCode: string): Promise<Outcome<NativeTokenResponse>> {
+export async function redeemForNative(shareId: string | null | undefined, personalCode: string): Promise<Outcome<NativeTokenResponse>> {
   const proven = await proveCode(personalCode, shareId);
   if (!proven.ok) return proven;
   const { roster, member, travelerShareId, share } = proven.value;

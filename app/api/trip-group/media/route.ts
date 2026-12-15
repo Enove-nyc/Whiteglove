@@ -8,6 +8,7 @@ import { groupKey } from "@/lib/trip-group-identity";
 import { postTripGroupMessage } from "@/lib/trip-group-post";
 import { findClientMessage, readTripGroup, tripHasChannel } from "@/lib/trip-group-store";
 import { isTripChatChannel } from "@/lib/trip-chat-channels";
+import { wantsCallEntries, withoutCallEntries } from "@/lib/trip-chat-call-entries";
 
 export const dynamic = "force-dynamic";
 
@@ -77,7 +78,7 @@ export async function POST(request: NextRequest) {
     if (clientMessageId) {
       const prior = await findClientMessage(group, member.id, clientMessageId);
       if (prior) {
-        return reply({ messages: await readTripGroup(group, prior.channel), member: { id: member.id, name: member.name }, names: access.nameMap, duplicate: true, messageId: prior.id });
+        return reply({ messages: showCalls(request) ? await readTripGroup(group, prior.channel) : withoutCallEntries(await readTripGroup(group, prior.channel)), member: { id: member.id, name: member.name }, names: access.nameMap, duplicate: true, messageId: prior.id });
       }
     }
     const hourly = await rateLimit(`trip-group:media:${policy.kind}:${group}:${member.id}`, { limit: TRIP_CHAT_MEDIA_PER_HOUR[policy.kind], windowSeconds: 3600 });
@@ -94,8 +95,11 @@ export async function POST(request: NextRequest) {
     const posted = await postTripGroupMessage(access, code, channel, { text: caption, kind: policy.kind, mediaId, ...(durationMs ? { durationMs } : {}) }, clientMessageId);
     // Two copies of one send raced and the other won: this file is not in any message.
     if (posted.duplicate) await deleteMedia(mediaId).catch(() => undefined);
-    return reply(posted);
+    return reply(showCalls(request) ? posted : { ...posted, messages: withoutCallEntries(posted.messages) });
   } catch {
     return reply({ error: "Could not reach the trip chat. Nothing was sent; please try again.", code: "media_unavailable" }, 503);
   }
 }
+
+/** Call-history entries (kind "call") only go to clients that draw them (lib/trip-chat-call-entries.ts). */
+const showCalls = (request: NextRequest) => wantsCallEntries(request.headers);

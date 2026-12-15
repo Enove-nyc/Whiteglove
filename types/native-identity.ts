@@ -43,7 +43,8 @@ export type NativeTokenResponse = {
   participant: NativeParticipant;
 };
 
-export type NativeRedeemRequest = { shareId: string; personalCode: string };
+/** shareId may be omitted (app 2.0.6): the trip is found from the personal code. */
+export type NativeRedeemRequest = { shareId?: string; personalCode: string };
 /** shareId may be omitted when the account belongs to exactly one trip. */
 export type NativeLoginRequest = { email: string; password: string; shareId?: string };
 export type NativeRefreshRequest = { refreshToken: string };
