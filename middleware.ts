@@ -1,5 +1,6 @@
 import { flightManageAccessPath } from "@/lib/duffel-manage-link";
 import { NextRequest, NextResponse } from "next/server";
+import { garamondLogoResponse } from "@/lib/garamond-logo";
 import {
   adminHostEntry,
   isAdminHostSegment,
@@ -269,6 +270,12 @@ async function isOwner(request: NextRequest): Promise<boolean> {
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // Logo round 3 option 1 (Garamond W): /favicon.ico answers with the new icon.
+  if (pathname === "/favicon.ico" && (request.method === "GET" || request.method === "HEAD")) {
+    const icon = garamondLogoResponse(request);
+    if (icon) return icon;
+  }
 
   // The prerendered twins (lib/static-variants.ts) are reached only by the
   // rewrite at the bottom of this function, which does not come back through
@@ -605,4 +612,4 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };
+export const config = { matcher: ["/((?!_next/static|_next/image).*)"] };

@@ -342,7 +342,7 @@ input::placeholder, textarea::placeholder { color: #78716c; }
  * same on cream and on navy, and why --glove-tone no longer does anything. */
 .glove-mark {
   display: inline-block;
-  background: url("/logo-hand-navy.png") no-repeat center / contain;
+  background: url("/brand-logo/logo-navy.png") no-repeat center / contain;
 }
 
 /* The hand in the header, drawn from the logo's own alpha so its color is a
@@ -351,10 +351,10 @@ input::placeholder, textarea::placeholder { color: #78716c; }
    Width follows the height from the artwork's aspect ratio. */
 .header-glove {
   display: inline-block;
-  aspect-ratio: 355 / 460;
+  aspect-ratio: 1 / 1;
   background-color: var(--navy);
-  -webkit-mask: url("/logo-hand-navy.png") no-repeat center / contain;
-  mask: url("/logo-hand-navy.png") no-repeat center / contain;
+  -webkit-mask: url("/brand-logo/logo-navy.png") no-repeat center / contain;
+  mask: url("/brand-logo/logo-navy.png") no-repeat center / contain;
   transition: background-color 0.3s ease;
 }
 .header-glove.is-gold {
@@ -370,7 +370,7 @@ input::placeholder, textarea::placeholder { color: #78716c; }
   top: 0.12em;
   width: 1.25rem;
   height: 1.25rem;
-  background: url("/logo-hand-navy.png") no-repeat center / contain;
+  background: url("/brand-logo/logo-navy.png") no-repeat center / contain;
 }
 
 .glove-rule { display: flex; align-items: center; gap: 0.9rem; }

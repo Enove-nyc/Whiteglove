@@ -58,7 +58,7 @@ export const metadata: Metadata = {
     //
     // app/icon.png is the tab icon; the App Router links favicon.ico for us
     // and both come out of the same build.
-    icon: [{ url: "/icon.png?v=gold-20261108", type: "image/png", sizes: "180x180" }],
+    icon: [{ url: "/brand-logo/icon.png", type: "image/png", sizes: "180x180" }],
     //
     // The navy background is right where it is used. An installed app icon
     // (app/manifest.ts) is drawn on the home screen with no page behind it, and
@@ -67,7 +67,7 @@ export const metadata: Metadata = {
     // The Apple touch icon MUST stay opaque: iOS does not honor transparency
     // in it, it composites the image onto black. A transparent logo would
     // become a navy logo on a black square, which is worse than what we have.
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    apple: [{ url: "/brand-logo/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
 };
 
