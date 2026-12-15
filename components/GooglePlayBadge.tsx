@@ -24,9 +24,9 @@ export function useSiteLang(): SiteLang {
 
 /** Google's official localized "Get it on Google Play" badge artwork, unmodified, self-hosted. */
 const BADGE: Record<SiteLang, { src: string; alt: string }> = {
-  en: { src: "/badges/google-play-en.png", alt: "Get it on Google Play" },
-  he: { src: "/badges/google-play-he.png", alt: "\u05d6\u05de\u05d9\u05df \u05d1-Google Play" },
-  es: { src: "/badges/google-play-es.png", alt: "Disponible en Google Play" },
+  en: { src: "/badges/google-play-en.svg", alt: "Get it on Google Play" },
+  he: { src: "/badges/google-play-he.svg", alt: "\u05d6\u05de\u05d9\u05df \u05d1-Google Play" },
+  es: { src: "/badges/google-play-es.svg", alt: "Disponible en Google Play" },
 };
 
 export const PROBLEM_LINK: Record<SiteLang, string> = {
@@ -37,7 +37,7 @@ export const PROBLEM_LINK: Record<SiteLang, string> = {
 
 /**
  * The official Google Play badge, linked to the app's Play listing. Shown only while
- * ANDROID_APP_LIVE is true. The English and Hebrew PNGs carry built-in padding of about a
+ * ANDROID_APP_LIVE is true. The English and Hebrew badge files carry built-in padding of about a
  * quarter of the badge height, which is the clear space Google asks for; the link adds a 12px
  * margin so neighboring content stays outside it. At 60px tall the badge itself is about 40px,
  * above Google's 28px minimum.
