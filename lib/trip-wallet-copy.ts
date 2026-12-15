@@ -271,7 +271,7 @@ export function localizeNote(note: string | undefined, lang: CallLang): string {
   if (!note || lang === "en") return note ?? "";
   const c = WALLET_COPY[lang];
   const m = /^Reference (.+)\.$/.exec(note);
-  if (m) return fillCopy(c.refNote, { ref: m[1] });
+  if (m) return isolateLatin(fillCopy(c.refNote, { ref: m[1] }), lang);
   if (note === "Nothing scheduled.") return c.nothingScheduled;
   if (note === "Nothing planned yet.") return c.nothingPlanned;
   return isolateLatin(note, lang);
@@ -281,7 +281,7 @@ export function localizeNote(note: string | undefined, lang: CallLang): string {
 export function localizeWalk(walk: string | undefined, lang: CallLang): string {
   if (!walk || lang === "en") return walk ?? "";
   const m = /^(≈?)(\d+) min from the last stop$/.exec(walk);
-  return m ? fillCopy(WALLET_COPY[lang].walkFrom, { prefix: m[1], n: m[2] }) : walk;
+  return m ? isolateLatin(fillCopy(WALLET_COPY[lang].walkFrom, { prefix: m[1], n: m[2] }), lang) : isolateLatin(walk, lang);
 }
 
 /**

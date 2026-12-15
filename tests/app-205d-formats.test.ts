@@ -104,10 +104,10 @@ test("titles, notes and walking lines the site writes itself are translated; typ
   assert.equal(localizeTitle("Land at FCO", "en"), "Land at FCO");
   assert.equal(localizeTitle("Dinner at Mario's", "es"), "Dinner at Mario's");
   assert.equal(localizeNote("Reference ABC123.", "es"), "Referencia ABC123.");
-  assert.equal(localizeNote("Reference ABC123.", "he"), "אסמכתה ABC123.");
+  assert.equal(localizeNote("Reference ABC123.", "he"), "אסמכתה ⁨ABC123⁩.");
   assert.equal(localizeNote("Bring water.", "he"), "Bring water.");
   assert.equal(localizeWalk("≈8 min from the last stop", "es"), "≈8 min desde la última parada");
-  assert.equal(localizeWalk("8 min from the last stop", "he"), "8 דק׳ מהעצירה הקודמת");
+  assert.equal(localizeWalk("8 min from the last stop", "he"), "⁨8⁩ דק׳ מהעצירה הקודמת");
 });
 
 test("the activity screen and its actions use the translated labels on the family trip page", () => {

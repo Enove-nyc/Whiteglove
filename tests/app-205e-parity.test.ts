@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { isolateLatin, localizeTitle, zoneName } from "@/lib/trip-wallet-copy";
+import { isolateLatin, localizeNote, localizeTitle, localizeWalk, zoneName } from "@/lib/trip-wallet-copy";
 import AndroidAppStatus from "@/components/AndroidAppStatus";
 import { ANDROID_PLAY_STORE_URL } from "@/lib/android-app";
 import { ITINERARIES_DESCRIPTION, ITINERARIES_TITLE } from "@/lib/itineraries-discovery";
@@ -144,5 +144,31 @@ describe("P549-01: landing detail repeats 'By air' under the title in ES/HE", ()
     assert.match(src, /!subtitleRepeatsRow\(act\.place, actRows\)/);
     assert.doesNotMatch(src, /actRows\.some\(r => r\.value === act\.place\)/);
     assert.match(src, /byAir : act\.place, raw: act\.place \}/);
+  });
+});
+
+describe("P549 Hebrew: generated titles and notes carry the Latin isolate themselves", () => {
+  it("wraps the Latin place in a Hebrew landing title, parentheses included, exactly once", () => {
+    assert.equal(localizeTitle("Land at Milan (MXP)", "he"), "נחיתה ב" + FSI + "Milan (MXP)" + PDI);
+    assert.equal(localizeTitle("Land at New York (JFK)", "he"), "נחיתה ב" + FSI + "New York (JFK)" + PDI);
+    const once = localizeTitle("Land at Milan (MXP)", "he");
+    assert.equal(isolateLatin(once, "he"), once);
+    assert.equal(once.split(FSI).length, 2);
+  });
+  it("wraps the Latin name in a Hebrew check-in title, and leaves departure routes and English/Spanish alone", () => {
+    assert.equal(localizeTitle("Check in · A hotel on the lakefront in Bellagio", "he"), "צ׳ק־אין · " + FSI + "A hotel on the lakefront in Bellagio" + PDI);
+    assert.equal(localizeTitle("Check in · Where you are staying", "he"), "צ׳ק־אין · איפה שוהים");
+    assert.equal(localizeTitle("New York (JFK) → Milan (MXP)", "he"), "New York (JFK) → Milan (MXP)");
+    assert.equal(localizeTitle("Land at Milan (MXP)", "es"), "Aterrizaje en Milan (MXP)");
+    assert.equal(localizeTitle("Check in · Hotel Roma", "es"), "Entrada · Hotel Roma");
+    assert.equal(localizeTitle("Land at Milan (MXP)", "en"), "Land at Milan (MXP)");
+  });
+  it("wraps the Latin reference and the walking minutes inside the generated Hebrew note and walk line", () => {
+    assert.equal(localizeNote("Reference ABC123.", "he"), "אסמכתה " + FSI + "ABC123" + PDI + ".");
+    assert.equal(localizeNote("Reference ABC123.", "es"), "Referencia ABC123.");
+    assert.equal(localizeWalk("≈8 min from the last stop", "he"), "≈" + FSI + "8" + PDI + " דק׳ מהעצירה הקודמת");
+    assert.equal(localizeWalk("≈8 min from the last stop", "es"), "≈8 min desde la última parada");
+    const note = localizeNote("Reference ABC123.", "he");
+    assert.equal(isolateLatin(note, "he"), note);
   });
 });
