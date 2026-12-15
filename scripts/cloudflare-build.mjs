@@ -98,6 +98,10 @@ async function main() {
     const code = await run(command, args, plan.env);
     if (code !== 0) return code;
   }
+  // Logo round 3 option 1 (Garamond W): drop the old favicon copy so /favicon.ico
+  // reaches the Worker, which answers with the new icon (cloudflare-worker.ts).
+  const { rmSync } = await import("node:fs");
+  rmSync(".open-next/assets/favicon.ico", { force: true });
   return 0;
 }
 

@@ -15,6 +15,7 @@
 import openNextWorker from "./.open-next/worker.js";
 import { EDGE_CACHE_REFRESH_HEADER, edgeCacheDebugHeaders, edgeCacheDecision, edgeCacheFreshness, edgeCacheable, mustForcePrivate, parseEdgeCacheStoredAt, storedEdgeResponse, visitorEdgeHeaders, wantsEdgeDebugHeaders } from "./lib/edge-page-cache";
 import { keepNothingInSharedCaches } from "./lib/static-variants";
+import { garamondLogoResponse } from "./lib/garamond-logo";
 export { AccountPasswordDerivation } from "./lib/account-password-derivation";
 
 type Env = {
@@ -78,6 +79,12 @@ const worker = {
    * anybody signed in, goes to the app exactly as before.
    */
   async fetch(request: Request, env: Env, ctx: ScheduledContext): Promise<Response> {
+    // Logo round 3 option 1 (Garamond W): /favicon.ico answers with the new icon. The build
+    // removes the old app/favicon.ico copy from the assets, so this request reaches the Worker.
+    if (new URL(request.url).pathname === "/favicon.ico") {
+      const icon = garamondLogoResponse(request);
+      if (icon) return icon;
+    }
     const decision = edgeCacheDecision(request, env.CF_VERSION_METADATA?.id ?? "");
     const key = decision.key;
     const cache = key ? (globalThis as unknown as { caches?: { default?: EdgeCache } }).caches?.default : undefined;
