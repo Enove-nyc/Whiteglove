@@ -21,7 +21,7 @@ import { redisServerAvailable, startLoopback, type Loopback } from "./helpers/up
 import {
   chatMediaUrl, decodedBase64Size, readClientMessageId, readDurationMs, splitChatDataUrl, tripChatMediaKind,
 } from "@/lib/chat-media";
-import { readRegistration, wantsPush } from "@/lib/fcm-notify";
+import { callDefaultedOff, readRegistration, wantsPush } from "@/lib/fcm-notify";
 import { fcmAccessToken, resetFcmCache, sendFcmMessage, signServiceJwt } from "@/lib/fcm";
 import { edgeCacheDecision } from "@/lib/edge-page-cache";
 
@@ -698,4 +698,27 @@ test("quiet hours sent by an older app are ignored and never block a push", () =
   // A registration stored before this change still carries settings.quietHours.
   const stored = { ...parsed.registration, settings: { ...parsed.registration.settings, quietHours: { start: "00:00", end: "23:59" } } } as typeof parsed.registration;
   assert.equal(wantsPush(stored, "chat"), true);
+});
+
+test("call pushes default to on for app versions up to 2.0.5 or with no version; later versions keep their choice", () => {
+  const reg = (appVersion: string | undefined, call: boolean | undefined) => readRegistration({ token: "f".repeat(40), platform: "android", locale: "en", timeZone: "UTC",
+    ...(appVersion === undefined ? {} : { appVersion }), settings: { enabled: true, types: { chat: true, ...(call === undefined ? {} : { call }) } } }, "SHARE", 1)!.registration;
+  for (const v of ["2.0.5", "2.0.4", "2.0", "1.9.9", "", undefined]) {
+    assert.equal(callDefaultedOff(v), true, String(v));
+    assert.equal(reg(v, false).settings.types.call, true, "register " + String(v));
+    // Stored before this change: still holds call=false.
+    const stored = reg(v, false);
+    stored.settings.types.call = false;
+    if (v !== undefined) stored.appVersion = v;
+    assert.equal(wantsPush(stored, "call"), true, "stored " + String(v));
+  }
+  for (const v of ["2.0.6", "2.1.0", "3.0.0"]) {
+    assert.equal(callDefaultedOff(v), false, v);
+    assert.equal(reg(v, false).settings.types.call, false, "register " + v);
+    assert.equal(wantsPush(reg(v, false), "call"), false, "wants " + v);
+    assert.equal(wantsPush(reg(v, true), "call"), true, "wants on " + v);
+  }
+  // The main switch still wins.
+  const off = reg("2.0.5", false); off.settings.enabled = false;
+  assert.equal(wantsPush(off, "call"), false);
 });
