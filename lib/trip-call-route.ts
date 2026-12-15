@@ -4,6 +4,7 @@ import { notifyTripCallOverPush, notifyTripCallPush, type CallOverState } from "
 import { rateLimit } from "@/lib/rate-limit";
 import { sameOrigin } from "@/lib/secure-access";
 import { resolveTripGroupAccess } from "@/lib/trip-group-access";
+import { identityKey } from "@/lib/identity";
 import { groupKey } from "@/lib/trip-group-identity";
 import { rcmd } from "@/lib/traveler-identity";
 import { declineCallWithChange, endCallWithChange, everyoneDeclined, extendRing, joinCallWithChange, roomName, startCall, viewFor, type Cmd, type StoredCall } from "@/lib/trip-call-store";
@@ -19,10 +20,22 @@ import { declineCallWithChange, endCallWithChange, everyoneDeclined, extendRing,
 function reply(data: unknown, status = 200) {
   return NextResponse.json(data, { status, headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
 }
-/** The trip's members (the identity roster), to tell when everyone except the caller has declined. */
+/**
+ * The trip's active members (the identity roster: the organizer and every traveler), as identity keys, to tell when
+ * everyone except the caller has declined. Removed (revoked) and merged rows cannot decline, so they do not count.
+ */
 async function rosterMemberIds(group: string): Promise<string[]> {
-  const flat = await rcmd<string[] | null>(["HKEYS", "white-glove:ti:members:" + group]).catch(() => null);
-  return Array.isArray(flat) ? flat : [];
+  const flat = await rcmd<string[] | null>(["HGETALL", "white-glove:ti:members:" + group]).catch(() => null);
+  const ids: string[] = [];
+  if (!Array.isArray(flat)) return ids;
+  for (let i = 0; i + 1 < flat.length; i += 2) {
+    try {
+      const m = JSON.parse(flat[i + 1]) as { status?: string };
+      if (m.status && m.status !== "active") continue;
+    } catch { /* an unreadable row still counts, as before */ }
+    ids.push(identityKey(flat[i]));
+  }
+  return ids;
 }
 
 const ACTIONS = ["status", "start", "join", "decline", "end"] as const;

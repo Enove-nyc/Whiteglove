@@ -631,6 +631,159 @@ describe("trip chat media, push and deletion", { skip: !available && "redis-serv
     }
   });
 
+  test("vc112: chat pushes carry messageId when the message has an id (built payload)", async () => {
+    const register = await import("../app/api/push/register/route");
+    const settings = { enabled: true, types: { chat: true, update: true, call: true } };
+    assert.equal((await register.POST(req("/api/push/register", { body: { token: "sara-msgid-token-ffffffffffffffff", platform: "android", locale: "en", timeZone: "UTC", appVersion: "2.0.5", settings }, bearer: sara.accessToken }))).status, 200);
+    const { notifyTripChatPush } = await import("../lib/fcm-notify");
+    process.env.FCM_SERVICE_ACCOUNT_JSON = SERVICE_ACCOUNT;
+    resetFcmCache();
+    try {
+      const { fetcher, calls } = stubFetch((call) => call.url.includes("oauth2") ? tokenReply() : new Response("{}", { status: 200 }));
+      const group = await I.tripGroup(OWNER, "trip2");
+      await notifyTripChatPush({ group, senderId: "someone-else", senderName: "Ana", shareId: TRIP2_SHARE, message: { id: "msg-abc", text: "At the gate" } }, fetcher);
+      await notifyTripChatPush({ group, senderId: "someone-else", senderName: "Ana", shareId: TRIP2_SHARE, message: { text: "At the gate" } }, fetcher);
+      const chatSends = calls.filter((c) => c.url.includes("fcm.googleapis.com")).map((c) => JSON.parse(c.body).message.data as Record<string, string>);
+      assert.ok(chatSends.length >= 2);
+      const withId = chatSends.find((d) => d.tag === "chat-msg-abc")!;
+      const withoutId = chatSends.find((d) => d.tag !== "chat-msg-abc")!;
+      assert.ok(withId && withoutId);
+      assert.ok(chatSends.filter((d) => d.tag === "chat-msg-abc").every((d) => d.messageId === "msg-abc"));
+      assert.ok(chatSends.filter((d) => d.tag !== "chat-msg-abc").every((d) => !("messageId" in d)));
+      assert.equal(withId.messageId, "msg-abc");
+      assert.equal(withId.tag, "chat-msg-abc");
+      assert.equal("messageId" in withoutId, false);
+      assert.equal(withoutId.tag, "chat-" + TRIP2_SHARE);
+      assert.equal(withId.type, "chat");
+      assert.equal(withId.text, "At the gate");
+    } finally {
+      delete process.env.FCM_SERVICE_ACCOUNT_JSON;
+      resetFcmCache();
+    }
+  });
+
+  test("vc112: the call-over push is data-only with callState, tag, channelId and a non-future expiresAt, and no title, message or text (built payload)", async () => {
+    const { notifyTripCallOverPush } = await import("../lib/fcm-notify");
+    process.env.FCM_SERVICE_ACCOUNT_JSON = SERVICE_ACCOUNT;
+    resetFcmCache();
+    try {
+      const group = await I.tripGroup(OWNER, "trip2");
+      for (const callState of ["answered", "declined", "cancelled", "ended"] as const) {
+        const { fetcher, calls } = stubFetch((call) => call.url.includes("oauth2") ? tokenReply() : new Response("{}", { status: 200 }));
+        const past = new Date(Date.now() - 5000).toISOString();
+        const out = await notifyTripCallOverPush({ group, actorId: "someone-else", shareId: TRIP2_SHARE, callId: "call-over-1", callState, expiresAt: past }, fetcher);
+        assert.ok(out.sent >= 1, callState);
+        const sends = calls.filter((c) => c.url.includes("fcm.googleapis.com")).map((c) => JSON.parse(c.body).message);
+        assert.equal(sends.length, out.sent);
+        for (const m of sends) {
+          assert.equal("notification" in m, false);
+          assert.equal(m.android?.priority, "HIGH");
+          const d = m.data as Record<string, string>;
+          assert.equal(d.type, "call");
+          assert.equal(d.callState, callState);
+          assert.equal(d.callId, "call-over-1");
+          assert.equal(d.tag, "call-call-over-1");
+          assert.equal(d.channelId, "wgi-calls");
+          for (const k of ["title", "message", "text"]) assert.equal(k in d, false, k);
+          assert.equal(d.expiresAt, past);
+          assert.ok(Date.parse(d.expiresAt) <= Date.now());
+        }
+        // A future expiresAt is pulled back so older apps drop the push.
+        const future = await notifyTripCallOverPush({ group, actorId: "someone-else", shareId: TRIP2_SHARE, callId: "call-over-1", callState, expiresAt: new Date(Date.now() + 60_000).toISOString() }, fetcher);
+        assert.ok(future.sent >= 1);
+        const last = JSON.parse(calls.filter((c) => c.url.includes("fcm.googleapis.com")).at(-1)!.body).message.data;
+        assert.ok(Date.parse(last.expiresAt) <= Date.now());
+      }
+    } finally {
+      delete process.env.FCM_SERVICE_ACCOUNT_JSON;
+      resetFcmCache();
+    }
+  });
+
+  test("declined call-over: every member except the caller, whoever the caller is", async (t) => {
+    const org = ok(await I.loginForNative(OWNER, PASSWORD, TRIP_SHARE));
+    const register = await import("../app/api/push/register/route");
+    const settings = { enabled: true, types: { chat: true, update: true, call: true } };
+    for (const [who, token] of [[org.accessToken, "org-decline-token-111111111111111"], [dina.accessToken, "dina-decline-token-22222222222222"], [moshe.accessToken, "moshe-decline-token-3333333333333"]] as const) {
+      assert.equal((await register.POST(req("/api/push/register", { body: { token, platform: "android", locale: "en", timeZone: "UTC", appVersion: "2.0.5", versionCode: 112, settings }, bearer: who }))).status, 200);
+    }
+    const { handleTripCall } = await import("../lib/trip-call-route");
+    const group = await I.tripGroup(OWNER, "trip1");
+    const saved = { k: process.env.LIVEKIT_API_KEY, s: process.env.LIVEKIT_API_SECRET, u: process.env.LIVEKIT_URL, c: process.env.LIVEKIT_CONFIG };
+    Object.assign(process.env, { LIVEKIT_API_KEY: "APIkey123", LIVEKIT_API_SECRET: "s3cret-for-tests-only", LIVEKIT_URL: "wss://wgi-test.livekit.cloud" });
+    process.env.FCM_SERVICE_ACCOUNT_JSON = SERVICE_ACCOUNT;
+    resetFcmCache();
+    const realFetch = globalThis.fetch;
+    const sent: { token: string; data: Record<string, string> }[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("oauth2.googleapis.com")) return tokenReply();
+      if (url.includes("fcm.googleapis.com")) {
+        const m = JSON.parse(String(init?.body ?? "{}")).message;
+        sent.push({ token: m.token, data: m.data });
+        return new Response("{}", { status: 200 });
+      }
+      return realFetch(input, init);
+    }) as typeof fetch;
+    const call = async (bearer: string, body: Record<string, unknown>) => {
+      const res = await handleTripCall(req("/api/trip-group/calls", { body: { code: TRIP_SHARE, ...body }, bearer }));
+      assert.equal(res.status, 200, JSON.stringify(body));
+      return res.json();
+    };
+    const settle = () => new Promise((r) => setTimeout(r, 300));
+    const declinedPushes = () => sent.filter((s) => s.data.type === "call" && s.data.callState === "declined");
+    const clear = async () => { await lb.raw(["DEL", `white-glove:trip-call:${group}`]); sent.length = 0; };
+    try {
+      await t.test("a traveler calls and one member hasn't declined: no declined push", async () => {
+        await clear();
+        const start = await call(dina.accessToken, { action: "start" });
+        await call(moshe.accessToken, { action: "decline", callId: start.call.id });
+        await settle();
+        assert.equal(declinedPushes().length, 0);
+        await clear();
+      });
+      await t.test("a traveler calls and all other travelers plus the organizer decline: ends as declined", async () => {
+        await clear();
+        const start = await call(dina.accessToken, { action: "start" });
+        const id = start.call.id as string;
+        await call(moshe.accessToken, { action: "decline", callId: id });
+        await settle();
+        assert.equal(declinedPushes().length, 0);
+        await call(org.accessToken, { action: "decline", callId: id });
+        await settle();
+        assert.ok(declinedPushes().length >= 1, "traveler call, all others declined");
+        assert.ok(declinedPushes().every((p) => p.data.callId === id && p.data.tag === "call-" + id));
+        assert.ok(!declinedPushes().some((p) => p.token.startsWith("org-decline")), "the last decliner is not told");
+        await clear();
+      });
+      await t.test("an organizer calls and all travelers decline: ends as declined", async () => {
+        await clear();
+        const start = await call(org.accessToken, { action: "start" });
+        const id = start.call.id as string;
+        await call(dina.accessToken, { action: "decline", callId: id });
+        await settle();
+        assert.equal(declinedPushes().length, 0);
+        await call(moshe.accessToken, { action: "decline", callId: id });
+        await settle();
+        assert.ok(declinedPushes().length >= 1, "organizer call, all travelers declined");
+        await clear();
+      });
+    } finally {
+      globalThis.fetch = realFetch;
+      // Leave the registrations as they were, so later tests count the same push tokens.
+      const unregister = await import("../app/api/push/unregister/route");
+      for (const [who, token] of [[org.accessToken, "org-decline-token-111111111111111"], [dina.accessToken, "dina-decline-token-22222222222222"], [moshe.accessToken, "moshe-decline-token-3333333333333"]] as const) {
+        await unregister.POST(req("/api/push/unregister", { body: { token }, bearer: who }));
+      }
+      await lb.raw(["DEL", `white-glove:trip-call:${group}`]).catch(() => undefined);
+      delete process.env.FCM_SERVICE_ACCOUNT_JSON;
+      resetFcmCache();
+      for (const [name, v] of [["LIVEKIT_API_KEY", saved.k], ["LIVEKIT_API_SECRET", saved.s], ["LIVEKIT_URL", saved.u], ["LIVEKIT_CONFIG", saved.c]] as const) {
+        if (v === undefined) delete process.env[name]; else process.env[name] = v;
+      }
+    }
+  });
+
   test("deleting data takes a preview and a typed confirmation, then removes messages, files, push tokens and sign-ins", async () => {
     const del = await import("../app/api/account/delete-data/route");
     const group = await I.tripGroup(OWNER, "trip1");
@@ -767,23 +920,6 @@ test("stored registrations without versionCode that hold the old call=false defa
   assert.equal(wantsPush(stored111, "call"), false);
 });
 
-
-test("vc112: chat pushes carry messageId when the message has an id", async () => {
-  const src = (await import("node:fs")).readFileSync("lib/fcm-notify.ts", "utf8");
-  assert.match(src, /\.\.\.\(input\.message\.id \? \{ messageId: input\.message\.id \} : \{\}\)/);
-});
-
-test("vc112: the call-over push is data-only with callState, tag, channelId and a non-future expiresAt, and no title, message or text", async () => {
-  const src = (await import("node:fs")).readFileSync("lib/fcm-notify.ts", "utf8");
-  const fn = src.slice(src.indexOf("export async function notifyTripCallOverPush"));
-  assert.match(fn, /callState: input\.callState/);
-  assert.match(fn, /tag: "call-" \+ input\.callId/);
-  assert.match(fn, /channelId: "wgi-calls"/);
-  assert.match(fn, /expiresAt,/);
-  assert.doesNotMatch(fn, /\btitle:|\btext:|message:/);
-  assert.match(fn, /pushTargets\(input\.group, "call", \{ exceptMemberId: input\.actorId \}\)/);
-  assert.match(fn, /logged\("call"/);
-});
 
 test("vc112 keeps the call rule: versionCode 111 and 112 respect call=false; missing, invalid or below 111 is on", () => {
   for (const vc of [111, 112, "112"]) {

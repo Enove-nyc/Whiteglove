@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { identityKey } from "@/lib/identity";
 
 /**
  * One open voice call per trip group, in Redis (the trip chat's Upstash store). Ringing calls expire after
@@ -86,10 +87,16 @@ export async function declineCallWithChange(cmd: Cmd, group: string, memberId: s
   return { changed: true, call };
 }
 
-/** Everyone on the trip except the caller has declined (vc112 "call over": declined). */
+/**
+ * Everyone on the trip except the caller has declined (vc112 "call over": declined), whoever the caller is:
+ * when a traveler calls, that includes the organizer and every other traveler. Members are compared with the
+ * same identity key the rest of the call code uses for identities (identityKey).
+ */
 export function everyoneDeclined(call: StoredCall, memberIds: string[]): boolean {
-  const others = memberIds.filter((id) => id !== call.startedBy);
-  return call.state === "ringing" && others.length > 0 && others.every((id) => call.declined.includes(id));
+  const caller = identityKey(call.startedBy);
+  const declined = new Set(call.declined.map(identityKey));
+  const others = [...new Set(memberIds.map(identityKey))].filter((id) => id !== caller);
+  return call.state === "ringing" && others.length > 0 && others.every((id) => declined.has(id));
 }
 
 /** Leave. The last one out ends the call for everyone. */
