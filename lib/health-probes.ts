@@ -104,7 +104,13 @@ async function checkResend(): Promise<CheckResult> {
         signal,
       }),
     );
-    if (res.status === 401 || res.status === 403) return result("resend", false, "The key was refused.");
+    if (res.status === 401 || res.status === 403) {
+      // A key limited to sending email is refused by the domain list, but it can
+      // still send: that is a working key, not a broken one.
+      const body = (await res.json().catch(() => null)) as { name?: unknown } | null;
+      if (body?.name === "restricted_api_key") return result("resend", true, "The key works for sending (it is limited to sending email).");
+      return result("resend", false, "The key was refused.");
+    }
     if (!res.ok) return result("resend", false, `Answered HTTP ${res.status}.`);
     return result("resend", true, "The key works.");
   } catch (error) {
