@@ -29,7 +29,8 @@ describe("every underlined control in the client app is big enough to hit", () =
      */
     const objects = APP.split(/style=\{\{/).slice(1).map((chunk) => chunk.split("}}")[0]);
     const underlined = objects.filter((o) => /textDecoration: "underline"/.test(o));
-    assert.ok(underlined.length >= 6, `expected the underlined controls to still be here, found ${underlined.length}`);
+    // Call and Directions are round 44px icon links now (parity 2.0.7), so two fewer underlined words than before.
+    assert.ok(underlined.length >= 4, `expected the underlined controls to still be here, found ${underlined.length}`);
     const bare = underlined.filter((o) => !o.includes("TAP_INLINE"));
     assert.deepEqual(bare, [], `underlined controls with no tap target: ${bare.map((o) => o.slice(0, 70)).join(" | ")}`);
   });
@@ -40,16 +41,16 @@ describe("every underlined control in the client app is big enough to hit", () =
     assert.match(APP, /const TAP_INLINE = \{ padding: "13px 8px", margin: "-13px -8px" \}/);
   });
 
-  it("Call and Directions cannot be mistaken for each other", () => {
-    /**
-     * They sit side by side, and TAP_INLINE widens each by 8px on both sides.
-     * At the original gap of 14 the two tap zones would have overlapped, so a
-     * thumb aiming at Directions could have placed a phone call. 36 leaves the
-     * zones 4px apart and the text 20px apart.
-     */
+  it("Call and Directions are 44px icon links that cannot be mistaken for each other", () => {
+    // Parity 2.0.7 swapped the two underlined words for icons (a phone and a route arrow). Each is a real 44px target, they sit
+    // 12px apart so the zones never touch, and each says what it is, and which stay it is for, in its aria-label and title.
+    assert.match(APP, /const WALLET_ROW_ICON = \{[^}]*width: 44, height: 44/);
     const row = APP.slice(APP.indexOf("{r.phone && ("));
-    const gap = Number(APP.slice(0, APP.indexOf("{r.phone && (")).match(/gap: (\d+), marginTop: 2 \}\}>\s*$/m)?.[1]);
-    assert.ok(gap > 32, `gap of ${gap} lets the Call and Directions tap zones touch`);
-    assert.match(row.slice(0, 900), /tel:\$\{r\.phone/);
+    assert.match(row.slice(0, 1800), /tel:\$\{r\.phone/);
+    assert.match(row.slice(0, 1800), /name="phone"/);
+    assert.match(row.slice(0, 2600), /name="directions"/);
+    assert.match(APP, /gap: 12, marginTop: 2 \}\}>\s*\{r\.phone && \(/);
+    assert.match(APP, /aria-label=\{`\$\{wc\.call\}: /);
+    assert.match(APP, /aria-label=\{`\$\{wc\.directions\}: /);
   });
 });
