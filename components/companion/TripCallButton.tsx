@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons/Icon";
 import { CALL_COPY as COPY, fill, type CallLang as Lang } from "@/lib/trip-page-copy";
 
-type Note = "offline" | "notYet" | "busy" | "checkFailed" | "signin" | "failed" | "microphone" | "ended";
+type Note = "offline" | "notYet" | "busy" | "checkFailed" | "signin" | "failed" | "microphone" | "ended" | "noAnswer";
 type Call = { id: string; state: "ringing" | "active" | "ended" | "declined"; incoming: boolean; expiresAt: string };
 type Connection = { url: string; token: string; expiresAt: string };
 type Phase = "checking" | "ready" | "incoming" | "connecting" | "inCall" | "off";
@@ -19,6 +19,19 @@ export function callNoteFor(status: number | null): "offline" | "notYet" | "busy
   if (status === 401 || status === 403) return "signin";
   if (status >= 500) return "checkFailed";
   return "failed";
+}
+
+/** How often the caller checks the call while it is ringing and nobody has joined yet. */
+export const RING_POLL_MS = 15_000;
+
+/**
+ * What a status check during ringing means for the caller: "noAnswer" when the server answered and there is
+ * no open call any more (it ran out, or everyone declined), otherwise "keep". A failed check changes nothing.
+ */
+export function ringPollOutcome(status: number | null, call: { state: string; expiresAt: string } | null | undefined, now = Date.now()): "noAnswer" | "keep" {
+  if (status === null || status < 200 || status >= 300) return "keep";
+  if (!call || !["ringing", "active"].includes(call.state) || !(Date.parse(call.expiresAt) > now)) return "noAnswer";
+  return "keep";
 }
 
 /** A microphone error from getUserMedia or LiveKit, in the app's words (core.ts callError). */
@@ -81,6 +94,29 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
     return () => { live = false; const r = room.current; room.current = null; if (r) { void r.disconnect(); if (callId.current) void request("end", callId.current); } };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
+
+  // While ringing (in the call, nobody else joined yet), check every 15 seconds. When the server no longer
+  // has the call, stop waiting: leave the call and say "No answer".
+  useEffect(() => {
+    if (phase !== "inCall" || others > 0) return;
+    let live = true;
+    const timer = setInterval(() => {
+      void (async () => {
+        const id = callId.current;
+        if (!id) return;
+        const r = await request("status");
+        if (!live || callId.current !== id || peak.current > 0) return;
+        if (ringPollOutcome(r.status, r.body.call) !== "noAnswer") return;
+        const lr = room.current; room.current = null; callId.current = null;
+        setPhase("ready"); setCall(null); setOthers(0); setOutputs([]); setNote("noAnswer");
+        if (lr) await lr.disconnect().catch(() => undefined);
+        audio.current?.replaceChildren();
+        void request("end", id);
+      })();
+    }, RING_POLL_MS);
+    return () => { live = false; clearInterval(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, others]);
 
   async function micAllowed(): Promise<boolean> {
     try {
@@ -172,7 +208,7 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
       </> : <button type="button" data-testid="web-call-start" aria-label={c.start} onClick={() => void begin()} disabled={phase === "checking" || phase === "connecting"} className={pill + " border-slate-300 text-[#15204A]"}>
         <Icon name="phone" className="size-[18px]" /> {c.call}
       </button>}
-      <p role="status" className="min-w-40 flex-1 text-[13px] text-slate-600">{phase === "connecting" ? c.working : note ? c[note] : phase === "ready" ? c.ready : ""}</p>
+      <p role="status" dir="auto" className="min-w-40 flex-1 text-[13px] text-slate-600">{phase === "connecting" ? c.working : note ? c[note] : phase === "ready" ? c.ready : ""}</p>
     </div>}
     <div ref={audio} hidden aria-hidden="true" />
   </div>;

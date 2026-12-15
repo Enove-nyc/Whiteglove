@@ -2,13 +2,13 @@ import { randomUUID } from "node:crypto";
 
 /**
  * One open voice call per trip group, in Redis (the trip chat's Upstash store). Ringing calls expire after
- * RING_SECONDS if nobody joins; a connected call is kept while someone is in it (refreshed on every join).
+ * RING_SECONDS if nobody joins (the caller's status checks keep it open while they wait); a connected call is kept while someone is in it (refreshed on every join).
  */
 export type StoredCall = { id: string; startedBy: string; state: "ringing" | "active"; joined: string[]; declined: string[]; expiresAt: number };
 export type CallView = { id: string; state: "ringing" | "active" | "ended" | "declined"; incoming: boolean; expiresAt: string };
 export type Cmd = <T>(args: (string | number)[]) => Promise<T>;
 
-export const RING_SECONDS = 45;
+export const RING_SECONDS = 90;
 export const ACTIVE_SECONDS = 2 * 60 * 60;
 const key = (group: string) => "white-glove:trip-call:" + group;
 
@@ -38,6 +38,18 @@ export async function startCall(cmd: Cmd, group: string, memberId: string, now =
   const call: StoredCall = { id: randomUUID(), startedBy: memberId, state: "ringing", joined: [], declined: [], expiresAt: now + RING_SECONDS * 1000 };
   await save(cmd, group, call, now);
   return { call, created: true };
+}
+
+/**
+ * The caller is still waiting: a status check from the caller moves a ringing call's end to RING_SECONDS from now.
+ * Anyone else's check, or a call that is no longer ringing, leaves it as it is. Returns the call as stored.
+ */
+export async function extendRing(cmd: Cmd, group: string, memberId: string, now = Date.now()): Promise<StoredCall | null> {
+  const call = await readCall(cmd, group, now);
+  if (!call || call.state !== "ringing" || call.startedBy !== memberId) return call;
+  call.expiresAt = Math.max(call.expiresAt, now + RING_SECONDS * 1000);
+  await save(cmd, group, call, now);
+  return call;
 }
 
 export async function joinCall(cmd: Cmd, group: string, memberId: string, callId: string, now = Date.now()): Promise<StoredCall | null> {

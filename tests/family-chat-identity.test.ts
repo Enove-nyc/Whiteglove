@@ -28,3 +28,12 @@ test("family chat endpoint uses account identity rather than browser membership 
   assert.match(route,/familyChatMember\(/);
   assert.doesNotMatch(route,/signMember|readMember|memberCookieName|randomUUID|currentBrand/);
 });
+
+test("the family chat group matches tripGroup(), whatever the owner's email casing", async () => {
+  const { tripGroup } = await import("../lib/traveler-identity");
+  const account = "alice@example.test";
+  for (const owner of ["owner@example.test", "Owner@Example.Test", "  owner@example.test "]) {
+    assert.equal(familyChatMember(owner, "trip-one", account, "Alice").group, await tripGroup("owner@example.test", "trip-one"), owner);
+  }
+  assert.equal(familyChatMember("owner@example.test", "trip-one", account, "Alice").group, groupKey(JSON.stringify(["owner@example.test", "trip-one"])));
+});

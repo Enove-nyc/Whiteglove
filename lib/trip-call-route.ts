@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { liveKitConfig, mintLiveKitToken } from "@/lib/livekit-token";
 import { notifyTripCallPush } from "@/lib/fcm-notify";
 import { rateLimit } from "@/lib/rate-limit";
@@ -6,7 +6,7 @@ import { sameOrigin } from "@/lib/secure-access";
 import { resolveTripGroupAccess } from "@/lib/trip-group-access";
 import { groupKey } from "@/lib/trip-group-identity";
 import { rcmd } from "@/lib/traveler-identity";
-import { declineCall, endCall, joinCall, readCall, roomName, startCall, viewFor, type Cmd } from "@/lib/trip-call-store";
+import { declineCall, endCall, extendRing, joinCall, roomName, startCall, viewFor, type Cmd } from "@/lib/trip-call-store";
 
 
 /**
@@ -41,11 +41,14 @@ export async function handleTripCall(request: NextRequest, deps: { cmd?: Cmd; en
   if (!limited.ok) return reply({ error: "Please wait a moment before trying again.", code: "rate_limited" }, 429);
   const cmd: Cmd = deps.cmd ?? (rcmd as Cmd);
   try {
-    if (action === "status") return reply({ ok: true, call: viewFor(await readCall(cmd, member.group), member.id) });
+    // The caller checking the status keeps a ringing call open (about 90 seconds from this check).
+    if (action === "status") return reply({ ok: true, call: viewFor(await extendRing(cmd, member.group, member.id), member.id) });
     if (action === "start") {
       const { call, created } = await startCall(cmd, member.group, member.id);
       if (created) {
-        void notifyTripCallPush({ group: member.group, callerId: member.id, callerName: member.name, shareId: code, callId: call.id, expiresAt: new Date(call.expiresAt).toISOString() }).catch(() => undefined);
+        // Keep the Worker alive until the ring push is sent (after() hands it to the request's waitUntil), like the chat push in lib/trip-group-post.ts.
+        const ring = () => notifyTripCallPush({ group: member.group, callerId: member.id, callerName: member.name, shareId: code, callId: call.id, expiresAt: new Date(call.expiresAt).toISOString() }).catch(() => undefined);
+        try { after(ring); } catch { void ring(); }
       }
       return reply({ ok: true, call: viewFor(call, member.id) });
     }

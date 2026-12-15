@@ -21,7 +21,7 @@ import { redisServerAvailable, startLoopback, type Loopback } from "./helpers/up
 import {
   chatMediaUrl, decodedBase64Size, readClientMessageId, readDurationMs, splitChatDataUrl, tripChatMediaKind,
 } from "@/lib/chat-media";
-import { inQuietHours, readRegistration, wantsPush } from "@/lib/fcm-notify";
+import { callDefaultedOff, readRegistration, wantsPush } from "@/lib/fcm-notify";
 import { fcmAccessToken, resetFcmCache, sendFcmMessage, signServiceJwt } from "@/lib/fcm";
 import { edgeCacheDecision } from "@/lib/edge-page-cache";
 
@@ -93,19 +93,9 @@ test("the edge page cache never stores /api/media", () => {
   assert.equal(at("https://www.whitegloveitineraries.com/api/media").reason, "path");
 });
 
-test("quiet hours are tested on the phone's clock and may cross midnight", () => {
-  const at = (iso: string) => new Date(iso);
-  const q = { start: "22:00", end: "07:00" };
-  assert.equal(inQuietHours(q, "America/New_York", at("2026-12-08T04:30:00Z")), true); // 23:30 NY
-  assert.equal(inQuietHours(q, "America/New_York", at("2026-12-08T11:30:00Z")), true); // 06:30 NY
-  assert.equal(inQuietHours(q, "America/New_York", at("2026-12-08T17:00:00Z")), false); // 12:00 NY
-  assert.equal(inQuietHours({ start: "13:00", end: "15:00" }, "Asia/Jerusalem", at("2026-12-08T12:00:00Z")), true); // 14:00 IL
-  assert.equal(inQuietHours(null, "UTC"), false);
-});
-
 test("a registration keeps settings; daily is off unless asked for; junk is refused", () => {
   const parsed = readRegistration({ token: "f".repeat(40), platform: "android", locale: "he", timeZone: "Asia/Jerusalem", appVersion: "2.0.3",
-    settings: { enabled: true, types: { chat: true, update: false }, quietHours: { start: "22:00", end: "07:00" } } }, "SHARE", 1);
+    settings: { enabled: true, types: { chat: true, update: false } } }, "SHARE", 1);
   assert.ok(parsed);
   assert.equal(parsed.registration.locale, "he");
   assert.equal(parsed.registration.settings.types.update, false);
@@ -367,7 +357,7 @@ describe("trip chat media, push and deletion", { skip: !available && "redis-serv
   test("push: register, data-only chat send to everyone but the sender, dead tokens dropped everywhere", async () => {
     const register = await import("../app/api/push/register/route");
     const unregister = await import("../app/api/push/unregister/route");
-    const settings = { enabled: true, types: { chat: true, update: true }, quietHours: null };
+    const settings = { enabled: true, types: { chat: true, update: true } };
     const reg = (bearer: string, token: string, extra: Record<string, unknown> = {}) =>
       register.POST(req("/api/push/register", { body: { token, platform: "android", locale: "en", timeZone: "America/New_York", appVersion: "2.0.3", settings, ...extra }, bearer }));
     assert.equal((await reg(dina.accessToken, "dina-token-aaaaaaaaaaaaaaaaaaaa")).status, 200);
@@ -390,7 +380,10 @@ describe("trip chat media, push and deletion", { skip: !available && "redis-serv
       assert.equal(sends.length, 1);
       assert.deepEqual(out, { sent: 0, dropped: 1, failed: 0 });
       const data = JSON.parse(sends[0].body).message.data;
-      assert.deepEqual(Object.keys(data).sort(), ["channel", "route", "rowId", "text", "title", "trip", "type"]);
+      assert.deepEqual(Object.keys(data).sort(), ["channel", "channelId", "message", "route", "rowId", "tag", "text", "title", "trip", "type"]);
+      assert.equal(data.message, data.text);
+      assert.equal(data.channelId, "wgi-chat");
+      assert.equal(data.tag, "chat-" + data.trip + "-hotels"); // no message id in this call: stable per trip and chat channel
       assert.equal(data.channel, "hotels");
       assert.equal(data.text, "Voice note");
       assert.equal(data.type, "chat");
@@ -398,6 +391,42 @@ describe("trip chat media, push and deletion", { skip: !available && "redis-serv
       assert.deepEqual(dinaReg, ["dina-token-aaaaaaaaaaaaaaaaaaaa"]);
       const un = await unregister.POST(req("/api/push/unregister", { body: { token: "never-registered-token-zzzzzz" }, bearer: dina.accessToken }));
       assert.equal(un.status, 200); assert.deepEqual(await un.json(), { ok: true, sendingEnabled: true }); // the FCM test account is set above
+    } finally {
+      delete process.env.FCM_SERVICE_ACCOUNT_JSON;
+      resetFcmCache();
+    }
+  });
+
+  test("push payloads carry message, channelId and a stable tag for chat, trip updates and calls", async () => {
+    const register = await import("../app/api/push/register/route");
+    const settings = { enabled: true, types: { chat: true, update: true, call: true } };
+    const reg = (bearer: string, token: string) =>
+      register.POST(req("/api/push/register", { body: { token, platform: "android", locale: "en", timeZone: "UTC", appVersion: "2.0.5", settings }, bearer }));
+    assert.equal((await reg(sara.accessToken, "sara-payload-token-eeeeeeeeeeeeee")).status, 200);
+    const { notifyTripChatPush, notifyTripUpdatePush, notifyTripCallPush } = await import("../lib/fcm-notify");
+    process.env.FCM_SERVICE_ACCOUNT_JSON = SERVICE_ACCOUNT;
+    resetFcmCache();
+    try {
+      const { fetcher, calls } = stubFetch((call) => call.url.includes("oauth2") ? tokenReply() : new Response("{}", { status: 200 }));
+      const sent = () => calls.filter((c) => c.url.includes("fcm.googleapis.com")).map((c) => JSON.parse(c.body).message.data as Record<string, string>);
+      const group = await I.tripGroup(OWNER, "trip2");
+      await notifyTripChatPush({ group, senderId: "someone-else", senderName: "Ana", shareId: TRIP2_SHARE, message: { id: "msg-123", text: "See you at the pier" } }, fetcher);
+      await notifyTripChatPush({ group, senderId: "someone-else", senderName: "Ana", shareId: TRIP2_SHARE, message: { id: "msg-123", text: "See you at the pier" } }, fetcher);
+      await notifyTripUpdatePush({ group, shareId: TRIP2_SHARE, title: "Lake trip", summary: "Day 2 moved to the gardens" }, fetcher);
+      await notifyTripCallPush({ group, callerId: "someone-else", callerName: "Ana", shareId: TRIP2_SHARE, callId: "call-789", expiresAt: new Date(Date.now() + 60_000).toISOString() }, fetcher);
+      const [chat1, chat2, update, call] = sent();
+      assert.equal(sent().length, 4);
+      for (const d of [chat1, update, call]) { assert.equal(d.message, d.text); assert.ok(d.title); }
+      assert.equal(chat1.channelId, "wgi-chat");
+      assert.equal(chat1.tag, "chat-msg-123");
+      assert.equal(chat2.tag, chat1.tag); // a repeat send carries the same tag, so it replaces rather than stacks
+      assert.equal(update.type, "update");
+      assert.equal(update.channelId, "wgi-trip");
+      assert.equal(update.tag, "update-" + TRIP2_SHARE);
+      assert.equal(call.type, "call");
+      assert.equal(call.channelId, "wgi-calls");
+      assert.equal(call.tag, "call-call-789");
+      assert.equal(call.callId, "call-789");
     } finally {
       delete process.env.FCM_SERVICE_ACCOUNT_JSON;
       resetFcmCache();
@@ -506,7 +535,7 @@ describe("trip chat media, push and deletion", { skip: !available && "redis-serv
   test("push register and unregister say sendingEnabled: false without the FCM secret, true with a valid one", async () => {
     const register = await import("../app/api/push/register/route");
     const unregister = await import("../app/api/push/unregister/route");
-    const settings = { enabled: true, types: { chat: true, update: true }, quietHours: null };
+    const settings = { enabled: true, types: { chat: true, update: true } };
     const reg = () => register.POST(req("/api/push/register", { body: { token: "sending-flag-token-dddddddddddddd", platform: "android", locale: "en", timeZone: "UTC", appVersion: "2.0.3", settings }, bearer: dina.accessToken }));
     const un = () => unregister.POST(req("/api/push/unregister", { body: { token: "sending-flag-token-dddddddddddddd" }, bearer: dina.accessToken }));
     const savedFcm = process.env.FCM_SERVICE_ACCOUNT_JSON;
@@ -657,4 +686,39 @@ describe("trip chat media, push and deletion", { skip: !available && "redis-serv
     const rows = await lb.raw(["LRANGE", `white-glove:trip-group:${group}`, 0, -1]) as string[];
     assert.ok(!rows.some((r) => r.includes("QA TEST from Dina")));
   });
+});
+
+test("quiet hours sent by an older app are ignored and never block a push", () => {
+  const parsed = readRegistration({ token: "f".repeat(40), platform: "android", locale: "en", timeZone: "America/New_York", appVersion: "2.0.3",
+    settings: { enabled: true, types: { chat: true, call: true }, quietHours: { start: "00:00", end: "23:59" } } }, "SHARE", 1);
+  assert.ok(parsed);
+  assert.equal("quietHours" in parsed.registration.settings, false);
+  assert.equal(wantsPush(parsed.registration, "chat"), true);
+  assert.equal(wantsPush(parsed.registration, "call"), true);
+  // A registration stored before this change still carries settings.quietHours.
+  const stored = { ...parsed.registration, settings: { ...parsed.registration.settings, quietHours: { start: "00:00", end: "23:59" } } } as typeof parsed.registration;
+  assert.equal(wantsPush(stored, "chat"), true);
+});
+
+test("call pushes default to on for app versions up to 2.0.5 or with no version; later versions keep their choice", () => {
+  const reg = (appVersion: string | undefined, call: boolean | undefined) => readRegistration({ token: "f".repeat(40), platform: "android", locale: "en", timeZone: "UTC",
+    ...(appVersion === undefined ? {} : { appVersion }), settings: { enabled: true, types: { chat: true, ...(call === undefined ? {} : { call }) } } }, "SHARE", 1)!.registration;
+  for (const v of ["2.0.5", "2.0.4", "2.0", "1.9.9", "", undefined]) {
+    assert.equal(callDefaultedOff(v), true, String(v));
+    assert.equal(reg(v, false).settings.types.call, true, "register " + String(v));
+    // Stored before this change: still holds call=false.
+    const stored = reg(v, false);
+    stored.settings.types.call = false;
+    if (v !== undefined) stored.appVersion = v;
+    assert.equal(wantsPush(stored, "call"), true, "stored " + String(v));
+  }
+  for (const v of ["2.0.6", "2.1.0", "3.0.0"]) {
+    assert.equal(callDefaultedOff(v), false, v);
+    assert.equal(reg(v, false).settings.types.call, false, "register " + v);
+    assert.equal(wantsPush(reg(v, false), "call"), false, "wants " + v);
+    assert.equal(wantsPush(reg(v, true), "call"), true, "wants on " + v);
+  }
+  // The main switch still wins.
+  const off = reg("2.0.5", false); off.settings.enabled = false;
+  assert.equal(wantsPush(off, "call"), false);
 });
