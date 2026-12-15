@@ -21,7 +21,7 @@ import { redisServerAvailable, startLoopback, type Loopback } from "./helpers/up
 import {
   chatMediaUrl, decodedBase64Size, readClientMessageId, readDurationMs, splitChatDataUrl, tripChatMediaKind,
 } from "@/lib/chat-media";
-import { callDefaultedOff, readRegistration, wantsPush } from "@/lib/fcm-notify";
+import { callDefaultedOff, readRegistration, readVersionCode, wantsPush } from "@/lib/fcm-notify";
 import { fcmAccessToken, resetFcmCache, sendFcmMessage, signServiceJwt } from "@/lib/fcm";
 import { edgeCacheDecision } from "@/lib/edge-page-cache";
 
@@ -700,25 +700,70 @@ test("quiet hours sent by an older app are ignored and never block a push", () =
   assert.equal(wantsPush(stored, "chat"), true);
 });
 
-test("call pushes default to on for app versions up to 2.0.5 or with no version; later versions keep their choice", () => {
-  const reg = (appVersion: string | undefined, call: boolean | undefined) => readRegistration({ token: "f".repeat(40), platform: "android", locale: "en", timeZone: "UTC",
-    ...(appVersion === undefined ? {} : { appVersion }), settings: { enabled: true, types: { chat: true, ...(call === undefined ? {} : { call }) } } }, "SHARE", 1)!.registration;
-  for (const v of ["2.0.5", "2.0.4", "2.0", "1.9.9", "", undefined]) {
-    assert.equal(callDefaultedOff(v), true, String(v));
-    assert.equal(reg(v, false).settings.types.call, true, "register " + String(v));
-    // Stored before this change: still holds call=false.
-    const stored = reg(v, false);
-    stored.settings.types.call = false;
-    if (v !== undefined) stored.appVersion = v;
-    assert.equal(wantsPush(stored, "call"), true, "stored " + String(v));
+const callReg = (appVersion: string | undefined, call: boolean | undefined, versionCode?: unknown) => readRegistration({ token: "f".repeat(40), platform: "android", locale: "en", timeZone: "UTC",
+  ...(appVersion === undefined ? {} : { appVersion }), ...(versionCode === undefined ? {} : { versionCode }),
+  settings: { enabled: true, types: { chat: true, ...(call === undefined ? {} : { call }) } } }, "SHARE", 1)!.registration;
+
+test("versionCode is stored as a number, a numeric string is accepted, anything else is stored as null", () => {
+  assert.equal(callReg("2.0.5", true, 111).versionCode, 111);
+  assert.equal(callReg("2.0.5", true, "112").versionCode, 112);
+  assert.equal(callReg("2.0.5", true, " 110 ").versionCode, 110);
+  for (const bad of ["abc", "", "11.5", 11.5, true, null, {}, [111], Number.NaN]) {
+    assert.equal(readVersionCode(bad), null, JSON.stringify(bad));
+    assert.equal(callReg("2.0.5", true, bad).versionCode, null, JSON.stringify(bad));
   }
-  for (const v of ["2.0.6", "2.1.0", "3.0.0"]) {
-    assert.equal(callDefaultedOff(v), false, v);
-    assert.equal(reg(v, false).settings.types.call, false, "register " + v);
-    assert.equal(wantsPush(reg(v, false), "call"), false, "wants " + v);
-    assert.equal(wantsPush(reg(v, true), "call"), true, "wants on " + v);
-  }
-  // The main switch still wins.
-  const off = reg("2.0.5", false); off.settings.enabled = false;
-  assert.equal(wantsPush(off, "call"), false);
+  assert.equal(callReg("2.0.5", true).versionCode, null);
 });
+
+test("call pushes default to on when versionCode is missing, invalid or below 111; vc111 on keeps the traveler's choice", () => {
+  // Missing versionCode: call on, whatever appVersion says.
+  for (const v of ["2.0.5", "2.0.6", "3.0.0", "", undefined]) {
+    assert.equal(callDefaultedOff(undefined), true);
+    assert.equal(callReg(v, false).settings.types.call, true, "register " + String(v));
+    assert.equal(wantsPush(callReg(v, false), "call"), true, "wants " + String(v));
+  }
+  // Below 111, or invalid: call on.
+  for (const vc of [110, "110", 0, "abc"]) {
+    assert.equal(callDefaultedOff(vc), true, String(vc));
+    assert.equal(callReg("2.0.5", false, vc).settings.types.call, true, "register " + String(vc));
+    assert.equal(wantsPush(callReg("2.0.5", false, vc), "call"), true, "wants " + String(vc));
+  }
+  // vc111 still reports appVersion "2.0.5": the choice is respected.
+  assert.equal(callDefaultedOff(111), false);
+  assert.equal(callReg("2.0.5", false, 111).settings.types.call, false);
+  assert.equal(wantsPush(callReg("2.0.5", false, 111), "call"), false);
+  assert.equal(wantsPush(callReg("2.0.5", false, "111"), "call"), false);
+  assert.equal(wantsPush(callReg("2.0.5", true, 111), "call"), true);
+  // vc112 with call on.
+  assert.equal(callReg("2.0.6", true, 112).settings.types.call, true);
+  assert.equal(wantsPush(callReg("2.0.6", true, 112), "call"), true);
+  assert.equal(wantsPush(callReg("2.0.6", false, 112), "call"), false);
+});
+
+test("notifications off blocks call pushes at every versionCode", () => {
+  for (const vc of [undefined, 110, 111, 112]) {
+    for (const call of [true, false, undefined]) {
+      const off = callReg("2.0.5", call, vc);
+      off.settings.enabled = false;
+      assert.equal(wantsPush(off, "call"), false, `${String(vc)} ${String(call)}`);
+    }
+  }
+});
+
+test("stored registrations without versionCode that hold the old call=false default still get call pushes", () => {
+  for (const v of ["2.0.5", "2.0.3", ""]) {
+    const stored = callReg(v, true);
+    delete stored.versionCode;
+    stored.settings.types.call = false;
+    assert.equal(wantsPush(stored, "call"), true, v);
+    // Stored by an earlier server with versionCode null is the same.
+    assert.equal(wantsPush({ ...stored, versionCode: null }, "call"), true, v + " null");
+    stored.settings.enabled = false;
+    assert.equal(wantsPush(stored, "call"), false, v + " off");
+  }
+  // A stored vc111 record keeps its call=false.
+  const stored111 = callReg("2.0.5", false, 111);
+  stored111.settings.types.call = false;
+  assert.equal(wantsPush(stored111, "call"), false);
+});
+

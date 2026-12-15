@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * POST /api/push/register (Authorization: Bearer, the app's traveler token).
- * Body: {token, platform, locale, timeZone, appVersion, settings:{enabled,
+ * Body: {token, platform, locale, timeZone, appVersion, versionCode, settings:{enabled,
  * types:{chat, update, flight, checkin, changes, hotel, daily} }}.
  * A settings.quietHours from an older app is ignored. Upserts (traveler, token); idempotent.
  * 200 {"ok":true,"sendingEnabled":<bool>} · 400 unreadable body · 401

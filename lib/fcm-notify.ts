@@ -48,6 +48,8 @@ export type PushRegistration = {
   locale: PushLocale;
   timeZone: string;
   appVersion: string;
+  /** The Android versionCode the app sent (vc111 on). Null when it was missing or not a number; absent on records stored before it existed. */
+  versionCode?: number | null;
   settings: PushSettings;
   /** The share id the traveler signed in through: what `trip` says in their pushes. */
   share: string;
@@ -85,8 +87,9 @@ export function readRegistration(body: Record<string, unknown>, share: string, n
   const s = body.settings && typeof body.settings === "object" ? (body.settings as Record<string, unknown>) : {};
   const t = s.types && typeof s.types === "object" ? (s.types as Record<string, unknown>) : {};
   const types = Object.fromEntries(PUSH_TYPES.map((k) => [k, t[k] !== false && (k !== "daily" || t[k] === true)])) as Record<PushType, boolean>;
-  // App versions up to 2.0.5 sent types.call=false without the traveler ever choosing it: store it as on.
-  if (types.call === false && callDefaultedOff(typeof body.appVersion === "string" ? body.appVersion : "")) types.call = true;
+  // Apps before vc111 sent types.call=false without the traveler ever choosing it: store it as on.
+  const versionCode = readVersionCode(body.versionCode);
+  if (types.call === false && callDefaultedOff(versionCode)) types.call = true;
   // An older app may still send settings.quietHours. Quiet hours are no longer used: the field is ignored.
   const zone = typeof body.timeZone === "string" && body.timeZone.length <= 64 && validTimeZone(body.timeZone) ? body.timeZone : "UTC";
   return {
@@ -96,6 +99,7 @@ export function readRegistration(body: Record<string, unknown>, share: string, n
       locale: readPushLocale(body.locale),
       timeZone: zone,
       appVersion: typeof body.appVersion === "string" ? body.appVersion.slice(0, 32) : "",
+      versionCode,
       settings: { enabled: s.enabled !== false, types },
       share,
       updatedAt: now,
@@ -104,26 +108,35 @@ export function readRegistration(body: Record<string, unknown>, share: string, n
 }
 
 /**
- * True for app versions up to 2.0.5, and when no version was recorded. Those apps defaulted call pushes
- * to off without the traveler choosing it. A later version (vc111 on) keeps what it sent.
+ * The versionCode in a register body: a number, or a numeric string as a fallback.
+ * Anything else (missing, empty, not a whole number, other types) is null.
  */
-export function callDefaultedOff(appVersion: string | undefined): boolean {
-  const v = (appVersion ?? "").trim();
-  if (!v) return true;
-  const m = /^(\d+)\.(\d+)(?:\.(\d+))?/.exec(v);
-  if (!m) return true;
-  const parts = [Number(m[1]), Number(m[2]), Number(m[3] ?? 0)];
-  const limit = [2, 0, 5];
-  for (let i = 0; i < 3; i++) {
-    if (parts[i] !== limit[i]) return parts[i] < limit[i];
+export function readVersionCode(value: unknown): number | null {
+  if (typeof value === "number") return Number.isSafeInteger(value) ? value : null;
+  if (typeof value === "string" && /^\d+$/.test(value.trim())) {
+    const n = Number(value.trim());
+    return Number.isSafeInteger(n) ? n : null;
   }
-  return true;
+  return null;
+}
+
+/** The first app build that sends the traveler's real call choice. */
+export const CALL_CHOICE_VERSION_CODE = 111;
+
+/**
+ * True when versionCode is missing, invalid, or below 111. Those apps (and records stored before
+ * versionCode existed) defaulted call pushes to off without the traveler choosing it. vc111 on keeps
+ * what it sent, whatever appVersion says (vc111 still reports "2.0.5").
+ */
+export function callDefaultedOff(versionCode: unknown): boolean {
+  const n = readVersionCode(versionCode);
+  return n === null || n < CALL_CHOICE_VERSION_CODE;
 }
 
 export function wantsPush(reg: PushRegistration, type: PushType): boolean {
   if (!reg.settings.enabled) return false;
-  // Registrations stored before this change still hold the old call=false default.
-  if (type === "call" && reg.settings.types.call === false && callDefaultedOff(reg.appVersion)) return true;
+  // Registrations stored before vc111 still hold the old call=false default.
+  if (type === "call" && reg.settings.types.call === false && callDefaultedOff(reg.versionCode)) return true;
   return reg.settings.types[type] === true;
 }
 
