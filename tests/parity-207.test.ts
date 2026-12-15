@@ -19,6 +19,7 @@ import { TripLangContext } from "@/components/companion/trip-lang";
 import PersonalTravelWallet from "@/components/companion/PersonalTravelWallet";
 import { CALL_ENTRIES_HEADER } from "@/lib/trip-chat-call-entries-client";
 import { wantsCallEntries } from "@/lib/trip-chat-call-entries";
+import { isNearBottom } from "@/components/companion/useStickToBottom";
 import { TAB_BAR_CLEARANCE } from "@/components/companion/FamilyTripShell";
 
 const src = (p: string) => readFileSync(p, "utf8");
@@ -218,5 +219,38 @@ describe("the wording sweep keeps every action, with a label and a tooltip in th
     const wallet = src("components/companion/PersonalTravelWallet.tsx");
     assert.match(wallet, /setRemoveId\(document\.id\)/);
     assert.match(wallet, /picker\.current\?\.click\(\)/);
+  });
+});
+
+describe("the chat opens at the latest message and stays there", () => {
+  const chat = src("components/companion/TripGroupChat.tsx");
+  const hook = src("components/companion/useStickToBottom.ts");
+  it("counts within 80px of the end as the bottom, and anything further up as reading older messages", () => {
+    assert.equal(isNearBottom({ scrollHeight: 1000, scrollTop: 600, clientHeight: 400 }), true, "exactly at the end");
+    assert.equal(isNearBottom({ scrollHeight: 1000, scrollTop: 530, clientHeight: 400 }), true, "70px up is still the bottom");
+    assert.equal(isNearBottom({ scrollHeight: 1000, scrollTop: 400, clientHeight: 400 }), false, "200px up is reading history");
+    assert.equal(isNearBottom({ scrollHeight: 300, scrollTop: 0, clientHeight: 400 }), true, "a short chat that fits is at the bottom");
+  });
+  it("both chat lists use the hook: pinned on open, follow new messages, let go on scroll, re-pin on a photo or voice note loading", () => {
+    assert.equal((chat.match(/useStickToBottom\(/g) ?? []).length, 2, "legacy and family chat");
+    assert.equal((chat.match(/ref=\{stick\.listRef\} onScroll=\{stick\.onScroll\} onLoadCapture=\{stick\.onMediaLoad\} onLoadedMetadataCapture=\{stick\.onMediaLoad\}/g) ?? []).length, 2);
+    assert.doesNotMatch(chat, /firstLoad|endOfMessages/, "the old first-load-only scrollIntoView is gone");
+    assert.match(hook, /const pinned = useRef\(true\)/, "starts pinned, so the first messages land at the bottom");
+    assert.match(hook, /useLayoutEffect\(\(\) => \{ if \(pinned\.current\) snap\(\); \}, \[version, snap\]\)/);
+    assert.match(hook, /new ResizeObserver\(\(\) => \{ if \(pinned\.current\) snap\(\); \}\)/);
+    assert.match(hook, /pinned\.current = near;\s*setAway\(!near\)/, "scrolling up lets go");
+  });
+  it("a message the reader sends always pins, and the poll never does", () => {
+    assert.equal((chat.match(/stick\.pin\(\); setMessages\(data\.messages \?\? \[\]\)/g) ?? []).length, 2, "applySent in both chats");
+    assert.doesNotMatch(chat, /refresh[\s\S]{0,1500}stick\.pin\(\)[\s\S]{0,40}setMessages\(data\.messages\)/);
+  });
+  it("opens each channel at its latest message: switching channel mounts a fresh list", () => {
+    assert.match(chat, /<ChannelTripGroupChat key=\{channel \+ ":" \+ memberId\}/);
+    assert.match(chat, /<LegacyChannelTripGroupChat key=\{current\.id\}/);
+  });
+  it("offers a jump to latest only while scrolled up, labeled in three languages", () => {
+    assert.match(chat, /stick\.away && messages\.length \? <button[\s\S]{0,200}aria-label=\{ct\.jumpLatest\} title=\{ct\.jumpLatest\}/);
+    assert.equal(new Set(LANGS.map((l) => CHAT_COPY[l].jumpLatest)).size, 3);
+    assert.match(CHAT_COPY.he.jumpLatest, /[\u0590-\u05FF]/);
   });
 });
