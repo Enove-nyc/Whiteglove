@@ -85,6 +85,8 @@ export function readRegistration(body: Record<string, unknown>, share: string, n
   const s = body.settings && typeof body.settings === "object" ? (body.settings as Record<string, unknown>) : {};
   const t = s.types && typeof s.types === "object" ? (s.types as Record<string, unknown>) : {};
   const types = Object.fromEntries(PUSH_TYPES.map((k) => [k, t[k] !== false && (k !== "daily" || t[k] === true)])) as Record<PushType, boolean>;
+  // App versions up to 2.0.5 sent types.call=false without the traveler ever choosing it: store it as on.
+  if (types.call === false && callDefaultedOff(typeof body.appVersion === "string" ? body.appVersion : "")) types.call = true;
   // An older app may still send settings.quietHours. Quiet hours are no longer used: the field is ignored.
   const zone = typeof body.timeZone === "string" && body.timeZone.length <= 64 && validTimeZone(body.timeZone) ? body.timeZone : "UTC";
   return {
@@ -101,8 +103,34 @@ export function readRegistration(body: Record<string, unknown>, share: string, n
   };
 }
 
+/**
+ * True for app versions up to 2.0.5, and when no version was recorded. Those apps defaulted call pushes
+ * to off without the traveler choosing it. A later version (vc111 on) keeps what it sent.
+ */
+export function callDefaultedOff(appVersion: string | undefined): boolean {
+  const v = (appVersion ?? "").trim();
+  if (!v) return true;
+  const m = /^(\d+)\.(\d+)(?:\.(\d+))?/.exec(v);
+  if (!m) return true;
+  const parts = [Number(m[1]), Number(m[2]), Number(m[3] ?? 0)];
+  const limit = [2, 0, 5];
+  for (let i = 0; i < 3; i++) {
+    if (parts[i] !== limit[i]) return parts[i] < limit[i];
+  }
+  return true;
+}
+
 export function wantsPush(reg: PushRegistration, type: PushType): boolean {
-  return reg.settings.enabled && reg.settings.types[type] === true;
+  if (!reg.settings.enabled) return false;
+  // Registrations stored before this change still hold the old call=false default.
+  if (type === "call" && reg.settings.types.call === false && callDefaultedOff(reg.appVersion)) return true;
+  return reg.settings.types[type] === true;
+}
+
+/** One log line per chat or call push, with counts only: no tokens, names or email addresses. */
+function logPush(kind: "chat" | "call", targets: number, counts: { sent: number; dropped: number; failed: number }, configured = true) {
+  const outcome = !configured ? "sending off" : targets === 0 ? "no tokens" : "done";
+  console.info("[push] " + kind + ": " + outcome + "; sent " + counts.sent + ", skipped " + counts.dropped + ", failed " + counts.failed + ", targets " + targets);
 }
 
 /* ---- the store ---------------------------------------------------------------- */
@@ -205,6 +233,12 @@ async function deliver(targets: PushTarget[], build: (t: PushTarget) => FcmData,
   return counts;
 }
 
+async function logged(kind: "chat" | "call", targets: number, work: Promise<{ sent: number; dropped: number; failed: number }>) {
+  const counts = await work;
+  logPush(kind, targets, counts);
+  return counts;
+}
+
 const MEDIA_WORDS: Record<PushLocale, { image: string; audio: string }> = {
   en: { image: "Photo", audio: "Voice note" },
   he: { image: "תמונה", audio: "הודעה קולית" },
@@ -222,15 +256,15 @@ export async function notifyTripChatPush(input: {
   channel?: string;
   message: { text: string; kind?: "image" | "audio"; id?: string };
 }, fetcher: typeof fetch = fetch): Promise<{ sent: number; dropped: number; failed: number }> {
-  if (!fcmConfigured()) return { sent: 0, dropped: 0, failed: 0 };
+  if (!fcmConfigured()) { logPush("chat", 0, { sent: 0, dropped: 0, failed: 0 }, false); return { sent: 0, dropped: 0, failed: 0 }; }
   const channel = isTripChatChannel(input.channel) ? input.channel : "general";
   const targets = await pushTargets(input.group, "chat", { exceptMemberId: input.senderId });
-  return deliver(targets, (t) => {
+  return logged("chat", targets.length, deliver(targets, (t) => {
     const share = t.reg.share || input.shareId;
     const text = input.message.kind ? MEDIA_WORDS[localeOf(t.reg)][input.message.kind] : input.message.text;
     return { type: "chat", trip: share, route: "chat", channel, title: clip(input.senderName || "Trip chat", 120), text: clip(text, 300), rowId: "",
       message: clip(text, 300), channelId: "wgi-chat", tag: input.message.id ? "chat-" + input.message.id : "chat-" + share + (channel === "general" ? "" : "-" + channel) };
-  }, (t) => `chat-${t.reg.share || input.shareId}${channel === "general" ? "" : `-${channel}`}`, fetcher);
+  }, (t) => `chat-${t.reg.share || input.shareId}${channel === "general" ? "" : `-${channel}`}`, fetcher));
 }
 
 /**
@@ -259,11 +293,11 @@ const CALL_WORDS: Record<PushLocale, string> = { en: "Trip voice call", he: "ש�
 export async function notifyTripCallPush(input: {
   group: string; callerId: string; callerName: string; shareId: string; callId: string; expiresAt: string;
 }, fetcher: typeof fetch = fetch): Promise<{ sent: number; dropped: number; failed: number }> {
-  if (!fcmConfigured()) return { sent: 0, dropped: 0, failed: 0 };
+  if (!fcmConfigured()) { logPush("call", 0, { sent: 0, dropped: 0, failed: 0 }, false); return { sent: 0, dropped: 0, failed: 0 }; }
   const targets = await pushTargets(input.group, "call", { exceptMemberId: input.callerId });
-  return deliver(targets, (t) => ({
+  return logged("call", targets.length, deliver(targets, (t) => ({
     type: "call", trip: t.reg.share || input.shareId, route: "chat", title: clip(input.callerName || "Trip call", 120),
     text: CALL_WORDS[localeOf(t.reg)], rowId: "", callId: input.callId, expiresAt: input.expiresAt,
     message: CALL_WORDS[localeOf(t.reg)], channelId: "wgi-calls", tag: "call-" + input.callId,
-  }), (t) => "call-" + (t.reg.share || input.shareId), fetcher);
+  }), (t) => "call-" + (t.reg.share || input.shareId), fetcher));
 }

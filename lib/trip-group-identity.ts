@@ -1,4 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { identityKey } from "@/lib/identity";
 
 export type TripGroupMember = { id: string; name: string; group: string; credential?: string };
 export function groupKey(code: string): string {
@@ -6,7 +7,8 @@ export function groupKey(code: string): string {
 }
 /** Same existing ID for a family member on every device and invite link. */
 export function familyChatMember(ownerEmail: string, tripId: string, accountEmail: string, name: string): TripGroupMember {
-  const group = groupKey(JSON.stringify([ownerEmail, tripId]));
+  // identityKey, like tripGroup() in lib/traveler-identity.ts, so both always name the same group.
+  const group = groupKey(JSON.stringify([identityKey(ownerEmail), tripId]));
   return { id: groupKey(JSON.stringify([group, accountEmail])), name: name.trim().slice(0, 60) || "Traveler", group };
 }
 export function memberCookieName(code: string): string {
