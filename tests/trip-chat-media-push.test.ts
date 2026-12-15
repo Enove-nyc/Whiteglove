@@ -767,3 +767,30 @@ test("stored registrations without versionCode that hold the old call=false defa
   assert.equal(wantsPush(stored111, "call"), false);
 });
 
+
+test("vc112: chat pushes carry messageId when the message has an id", async () => {
+  const src = (await import("node:fs")).readFileSync("lib/fcm-notify.ts", "utf8");
+  assert.match(src, /\.\.\.\(input\.message\.id \? \{ messageId: input\.message\.id \} : \{\}\)/);
+});
+
+test("vc112: the call-over push is data-only with callState, tag, channelId and a non-future expiresAt, and no title, message or text", async () => {
+  const src = (await import("node:fs")).readFileSync("lib/fcm-notify.ts", "utf8");
+  const fn = src.slice(src.indexOf("export async function notifyTripCallOverPush"));
+  assert.match(fn, /callState: input\.callState/);
+  assert.match(fn, /tag: "call-" \+ input\.callId/);
+  assert.match(fn, /channelId: "wgi-calls"/);
+  assert.match(fn, /expiresAt,/);
+  assert.doesNotMatch(fn, /\btitle:|\btext:|message:/);
+  assert.match(fn, /pushTargets\(input\.group, "call", \{ exceptMemberId: input\.actorId \}\)/);
+  assert.match(fn, /logged\("call"/);
+});
+
+test("vc112 keeps the call rule: versionCode 111 and 112 respect call=false; missing, invalid or below 111 is on", () => {
+  for (const vc of [111, 112, "112"]) {
+    assert.equal(callDefaultedOff(vc), false, String(vc));
+    assert.equal(wantsPush(callReg("2.0.5", false, vc), "call"), false, String(vc));
+  }
+  for (const vc of [undefined, "abc", 110]) assert.equal(wantsPush(callReg("2.0.5", false, vc), "call"), true, String(vc));
+  const off = callReg("2.0.5", true, 112); off.settings.enabled = false;
+  assert.equal(wantsPush(off, "call"), false);
+});
