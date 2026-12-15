@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useSiteBrand } from "@/components/useSiteBrand";
+import GooglePlayBadge, { PROBLEM_LINK, useSiteLang } from "@/components/GooglePlayBadge";
 
 /**
  * The bottom of every page — kept extremely small at the owner's word.
@@ -69,6 +70,7 @@ export default function Footer({ brand: brandProp, minimal = false, inApp = fals
    * components/useSiteBrand.ts, the same hook the header asks.
    */
   const isItineraries = useSiteBrand(brandProp) === "itineraries";
+  const locale = useSiteLang();
   const allLinks = isItineraries ? ITINERARIES_LINKS : KOSHER_LINKS;
   // Inside the app, keep only support/legal (Contact, Terms, Privacy) — no
   // Pricing or other marketing. Contact/Terms/Privacy belong in an app.
@@ -115,6 +117,16 @@ export default function Footer({ brand: brandProp, minimal = false, inApp = fals
           ))}
         </nav>
       </div>
+      {isItineraries && (
+        <div className="border-t border-white/10">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-1 px-5 py-3 sm:px-8" dir={locale === "he" ? "rtl" : undefined} lang={locale}>
+            <GooglePlayBadge locale={locale} />
+            <Link href="/contact" className="inline-flex min-h-11 items-center text-sm text-slate-300 underline transition hover:text-white">
+              {PROBLEM_LINK[locale]}
+            </Link>
+          </div>
+        </div>
+      )}
       <div className="border-t border-white/10">
         <div className="mx-auto max-w-7xl px-5 py-4 sm:px-8">
           <p className="text-xs text-slate-400">© White Glove {isItineraries ? "Itineraries" : "Kosher Travel"}</p>
