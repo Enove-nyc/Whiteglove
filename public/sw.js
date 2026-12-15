@@ -26,7 +26,7 @@ const CACHE = "wg-cache-v9";
  */
 const OFFLINE_DOCS = "wg-offline-docs-v1";
 const ATTACHMENTS = "/api/account/attachments";
-const PRECACHE = ["/", "/offline", "/icon-192.png", "/icon-512.png"];
+const PRECACHE = ["/", "/offline", "/brand-logo/icon-192.png", "/brand-logo/icon-512.png"];
 
 /**
  * Pages that belong to one signed-in person, and must not outlive their session.
@@ -334,8 +334,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      icon: "/icon-192.png",
-      badge: "/icon-192.png",
+      icon: "/brand-logo/icon-192.png",
+      badge: "/brand-logo/icon-192.png",
       data: { url: payload.url || "/" },
     }),
   );

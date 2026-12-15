@@ -36,7 +36,7 @@ const CANONICAL_APEX = CANONICAL_HOST.replace(/^www\./, "");
  * showing a name this business no longer uses. The mark carries no words at
  * all, which is worse than a wordmark and far better than the wrong one.
  */
-const SOCIAL_IMAGE = { url: "/logo-hand-navy.png", width: 355, height: 460 };
+const SOCIAL_IMAGE = { url: "/brand-logo/logo-navy.png", width: 512, height: 512 };
 
 function parseOrigin(raw?: string | null): URL | null {
   const value = raw?.trim();

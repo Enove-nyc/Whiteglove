@@ -191,7 +191,7 @@ export function renderBlastHtml(input: BlastRenderInput): string {
   // NOT /logo.png: that artwork has "White Glove Itineraries" — the old name —
   // drawn into it, so every email was signed with a company that no longer
   // exists. The hand carries no words and the name is set as text below it.
-  const crest = `${origin}/logo-hand-navy.png`;
+  const crest = `${origin}/brand-logo/logo-navy.png`;
   const unsubscribe = safeHref(input.unsubscribeUrl) || escapeEmailHtml(input.unsubscribeUrl);
 
   return (

@@ -58,7 +58,7 @@ describe("what the letter always carries", () => {
     // The mark carries no words, so the name is set as text below it. That is
     // better than a wordmark would have been anyway: most clients block
     // pictures by default, and a blocked crest says nothing about who wrote.
-    assert.ok(html.includes(`${ORIGIN}/logo-hand-navy.png`));
+    assert.ok(html.includes(`${ORIGIN}/brand-logo/logo-navy.png`));
     assert.ok(!html.includes("/logo.png"), "the old wordmark is back in the letter");
     assert.ok(html.includes(">White Glove</div>"));
     assert.ok(html.includes("Kosher Travel</div>"));
