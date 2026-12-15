@@ -40,7 +40,7 @@ describe("what each of them shows instead", () => {
     // This is the page a client opens first. A cover with no name at all would
     // be a worse answer than the wrong one.
     const print = readFileSync("components/PrintableItinerary.tsx", "utf8");
-    assert.match(print, /logo-hand-navy\.png/);
+    assert.match(print, /brand-logo\/logo-navy\.png/);
     assert.match(print, /White Glove<\/p>/);
     // The sub-line names whichever site actually produced the document — see
     // tests/two-brands-print.test.ts for which text renders for which brand.
@@ -54,7 +54,7 @@ describe("what each of them shows instead", () => {
     // tests/two-brands-print.test.ts and tests/two-brands-legal.test.ts for
     // the sibling checks on the document itself and the legal pages.
     const panel = readFileSync("components/BusinessBrandPanel.tsx", "utf8");
-    assert.match(panel, /logo-hand-navy\.png/);
+    assert.match(panel, /brand-logo\/logo-navy\.png/);
     assert.match(panel, /White Glove\s*\n?\s*<\/p>/);
     assert.match(panel, /"Kosher Travel"/);
   });
@@ -63,7 +63,7 @@ describe("what each of them shows instead", () => {
     // Most clients block pictures by default. A crest alone then says nothing
     // at all about who wrote; the name as text still does.
     const email = readFileSync("lib/email-template.ts", "utf8");
-    assert.match(email, /logo-hand-navy\.png/);
+    assert.match(email, /brand-logo\/logo-navy\.png/);
     assert.match(email, />White Glove<\/div>/);
     assert.match(email, /Kosher Travel<\/div>/);
     // The mark is decoration beside a name that is already there.
@@ -72,9 +72,9 @@ describe("what each of them shows instead", () => {
 
   it("shares a card with no words rather than the wrong ones", () => {
     const seo = readFileSync("lib/seo.ts", "utf8");
-    assert.match(seo, /url: "\/logo-hand-navy\.png"/);
+    assert.match(seo, /url: "\/brand-logo\/logo-navy\.png"/);
     // The dimensions must be the mark's own, or the card is stretched.
-    assert.match(seo, /width: 355, height: 460/);
+    assert.match(seo, /width: 512, height: 512/);
   });
 });
 
