@@ -155,3 +155,58 @@ describe("PR 550 follow-up: ringing lasts about 90 seconds and stays open while 
     assert.equal(CALL_COPY.he.noAnswer, "אין מענה");
   });
 });
+
+describe("vc112 call over and idempotent decline (store)", () => {
+  test("join reports answered only when it turns a ringing call active", async () => {
+    const { joinCallWithChange } = await import("@/lib/trip-call-store");
+    const cmd = memoryCmd();
+    const { call } = await startCall(cmd, "g", "alice", 1000);
+    const first = await joinCallWithChange(cmd, "g", "bob", call.id, 2000);
+    assert.equal(first.answered, true);
+    const again = await joinCallWithChange(cmd, "g", "carol", call.id, 3000);
+    assert.equal(again.answered, false);
+    assert.equal((await joinCallWithChange(cmd, "g", "bob", "00000000-0000-0000-0000-000000000000", 3000)).answered, false);
+  });
+
+  test("decline is idempotent: a repeat, the caller, or a gone call changes nothing", async () => {
+    const { declineCallWithChange } = await import("@/lib/trip-call-store");
+    const cmd = memoryCmd();
+    const { call } = await startCall(cmd, "g", "alice", 1000);
+    assert.equal((await declineCallWithChange(cmd, "g", "bob", call.id, 2000)).changed, true);
+    assert.equal((await declineCallWithChange(cmd, "g", "bob", call.id, 3000)).changed, false);
+    assert.equal((await declineCallWithChange(cmd, "g", "alice", call.id, 3000)).changed, false);
+    assert.deepEqual((await readCall(cmd, "g", 3000))!.declined, ["bob"]);
+    assert.equal((await declineCallWithChange(cmd, "g", "bob", call.id, 200_000)).changed, false); // expired
+  });
+
+  test("everyone declined means every member except the caller", async () => {
+    const { declineCallWithChange, everyoneDeclined } = await import("@/lib/trip-call-store");
+    const cmd = memoryCmd();
+    const { call } = await startCall(cmd, "g", "alice", 1000);
+    await declineCallWithChange(cmd, "g", "bob", call.id, 2000);
+    assert.equal(everyoneDeclined((await readCall(cmd, "g", 2000))!, ["alice", "bob", "carol"]), false);
+    await declineCallWithChange(cmd, "g", "carol", call.id, 2000);
+    assert.equal(everyoneDeclined((await readCall(cmd, "g", 2000))!, ["alice", "bob", "carol"]), true);
+    assert.equal(everyoneDeclined((await readCall(cmd, "g", 2000))!, []), false);
+  });
+
+  test("end reports cancelled when the caller stops a ringing call, ended when the last one leaves, nothing on repeat", async () => {
+    const { endCallWithChange } = await import("@/lib/trip-call-store");
+    const cmd = memoryCmd();
+    const a = await startCall(cmd, "g", "alice", 1000);
+    assert.equal((await endCallWithChange(cmd, "g", "alice", a.call.id, 2000)).over, "cancelled");
+    assert.equal((await endCallWithChange(cmd, "g", "alice", a.call.id, 2000)).over, null);
+    const b = await startCall(cmd, "h", "alice", 1000);
+    await joinCall(cmd, "h", "alice", b.call.id, 1500);
+    await joinCall(cmd, "h", "bob", b.call.id, 1600);
+    assert.equal((await endCallWithChange(cmd, "h", "alice", b.call.id, 2000)).over, null);
+    assert.equal((await endCallWithChange(cmd, "h", "bob", b.call.id, 2100)).over, "ended");
+  });
+
+  test("the route sends call-over pushes through after() and answers decline with ok", () => {
+    const route = readFileSync("lib/trip-call-route.ts", "utf8");
+    assert.match(route, /notifyTripCallOverPush/);
+    assert.match(route, /after\(send\)/);
+    assert.match(route, /action === "decline"[\s\S]*return reply\(\{ ok: true, call: null \}\)/);
+  });
+});
