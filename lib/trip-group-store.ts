@@ -4,8 +4,8 @@ import { MAX_CUSTOM_CHANNELS, TRIP_CHAT_CHANNELS, isDefaultChannel, type TripCha
 
 export type TripGroupMessage = {
   id: string; memberId: string; name: string; text: string; at: string; channel?: TripChatChannel;
-  /** Absent on a text message (every message before 2.0.3). */
-  kind?: "image" | "audio";
+  /** Absent on a text message (every message before 2.0.3). "call" is a call-history entry written by the server (2.0.6), shown only to clients that ask for it (lib/trip-chat-call-entries.ts). */
+  kind?: "image" | "audio" | "call";
   /** The file in /api/media, private to this trip's chat. */
   mediaId?: string;
   /** A voice note's length. */
@@ -39,7 +39,16 @@ function messages(rows: string[], channel: TripChatChannel): TripGroupMessage[] 
 export async function readTripGroup(group: string, channel: TripChatChannel = "general"): Promise<TripGroupMessage[]> {
   return messages(await command<string[]>(["LRANGE", conversationKey(group, channel), -500, -1]), channel);
 }
-export async function newestTripGroupMessage(group: string): Promise<TripGroupMessage | null> {
+/** The newest General message. With skipCalls, call-history entries (kind "call") are passed over, for clients that do not draw them. */
+export async function newestTripGroupMessage(group: string, skipCalls = false): Promise<TripGroupMessage | null> {
+  if (skipCalls) {
+    const rows = await command<string[]>(["LRANGE", conversationKey(group, "general"), -20, -1]);
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const message = JSON.parse(rows[i]) as TripGroupMessage;
+      if (message.kind !== "call") return message;
+    }
+    return null;
+  }
   const row = await command<string | null>(["LINDEX", conversationKey(group, "general"), -1]);
   return row ? JSON.parse(row) as TripGroupMessage : null;
 }

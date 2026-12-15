@@ -21,7 +21,7 @@ export async function postTripGroupMessage(access: Granted, code: string, channe
     try {
       afterResponse(async () => {
         await notifyFamilyChat(family.ownerEmail, family.tripId, senderEmail, channel).catch(() => undefined);
-        await notifyTripChatPush({ group: member.group, senderId: member.id, senderName: member.name, shareId: code, channel, message: sent.message }).catch(() => undefined);
+        await notifyTripChatPush({ group: member.group, senderId: member.id, senderName: member.name, shareId: code, channel, message: { id: sent.message.id, text: sent.message.text, ...(sent.message.kind === "image" || sent.message.kind === "audio" ? { kind: sent.message.kind } : {}) } }).catch(() => undefined);
       });
     } catch { /* no push this time */ }
   }

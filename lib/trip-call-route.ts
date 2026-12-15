@@ -7,7 +7,7 @@ import { resolveTripGroupAccess } from "@/lib/trip-group-access";
 import { identityKey } from "@/lib/identity";
 import { groupKey } from "@/lib/trip-group-identity";
 import { rcmd } from "@/lib/traveler-identity";
-import { declineCallWithChange, endCallWithChange, everyoneDeclined, extendRing, joinCallWithChange, roomName, startCall, viewFor, type Cmd, type StoredCall } from "@/lib/trip-call-store";
+import { declineCallWithChange, endCallWithChange, endDeclinedCall, everyoneDeclined, extendRing, joinCallWithChange, roomName, startCall, viewFor, type Cmd, type StoredCall } from "@/lib/trip-call-store";
 
 
 /**
@@ -63,7 +63,7 @@ export async function handleTripCall(request: NextRequest, deps: { cmd?: Cmd; en
     // The caller checking the status keeps a ringing call open (about 90 seconds from this check).
     if (action === "status") return reply({ ok: true, call: viewFor(await extendRing(cmd, member.group, member.id), member.id) });
     if (action === "start") {
-      const { call, created } = await startCall(cmd, member.group, member.id);
+      const { call, created } = await startCall(cmd, member.group, member.id, Date.now(), member.name);
       if (created) {
         // Keep the Worker alive until the ring push is sent (after() hands it to the request's waitUntil), like the chat push in lib/trip-group-post.ts.
         const ring = () => notifyTripCallPush({ group: member.group, callerId: member.id, callerName: member.name, shareId: code, callId: call.id, expiresAt: new Date(call.expiresAt).toISOString() }).catch(() => undefined);
@@ -81,7 +81,11 @@ export async function handleTripCall(request: NextRequest, deps: { cmd?: Cmd; en
     if (action === "decline") {
       // Idempotent: a repeat decline, or a decline of a call that is gone, answers the same success and sends nothing.
       const { changed, call } = await declineCallWithChange(cmd, member.group, member.id, callId!);
-      if (changed && call && everyoneDeclined(call, await rosterMemberIds(member.group))) callOver(member.group, member.id, code, call, "declined");
+      // Everyone rung has declined: the ring ends now (history entry "declined", once) and the other phones stop ringing.
+      if (changed && call && everyoneDeclined(call, await rosterMemberIds(member.group))) {
+        await endDeclinedCall(cmd, member.group, call);
+        callOver(member.group, member.id, code, call, "declined");
+      }
       return reply({ ok: true, call: null });
     }
     const ended = await endCallWithChange(cmd, member.group, member.id, callId!);

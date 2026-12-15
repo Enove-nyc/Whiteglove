@@ -9,6 +9,7 @@ import { groupKey } from "@/lib/trip-group-identity";
 import { createTripChannel, findClientMessage, newestTripGroupMessage, pollTripGroup, readTripChannels, readTripGroup, removeTripChannel, reportFamilyChat, tripHasChannel, type TripGroupContent } from "@/lib/trip-group-store";
 
 import { cleanChannelLabel, isTripChatChannel } from "@/lib/trip-chat-channels";
+import { wantsCallEntries, withoutCallEntries } from "@/lib/trip-chat-call-entries";
 
 export const dynamic = "force-dynamic";
 
@@ -91,6 +92,9 @@ export async function POST(request: NextRequest) {
   const group = member.group;
   if (action === "join") return reply({ member: { id: member.id, name: member.name } });
   const who = { id: member.id, name: member.name };
+  // Call-history entries (kind "call", written by the call code) go only to clients that draw them: the app from 2.0.6, or X-WGI-Call-Entries: 1.
+  const showCalls = wantsCallEntries(request.headers);
+  const visible = <T extends { kind?: string }>(list: T[]) => (showCalls ? list : withoutCallEntries(list as never) as T[]);
   try {
     if (action === "report") {
       if (typeof body.messageId !== "string" || !/^[a-f0-9-]{36}$/.test(body.messageId) ||
@@ -101,7 +105,7 @@ export async function POST(request: NextRequest) {
       return saved ? reply({ reported: true }) : reply({ error: "That message is no longer available to report." }, 404);
     }
     if (action === "peek") {
-      const message = await newestTripGroupMessage(group);
+      const message = await newestTripGroupMessage(group, !showCalls);
       return reply({ newestId: message?.id, mine: message?.memberId === member.id });
     }
     if (action === "channels") return reply({ channels: await readTripChannels(group), member: who });
@@ -124,7 +128,7 @@ export async function POST(request: NextRequest) {
       if (clientMessageId) {
         const prior = await findClientMessage(group, member.id, clientMessageId);
         if (prior) {
-          const messages = await readTripGroup(group, prior.channel);
+          const messages = visible(await readTripGroup(group, prior.channel));
           return reply({ messages, member: who, names: nameMap, duplicate: true, messageId: prior.id });
         }
       }
@@ -141,9 +145,15 @@ export async function POST(request: NextRequest) {
         if (!text || text.length > 2000) return reply({ error: "Write a message of up to 2,000 characters." }, 400);
         content = { text };
       }
-      return reply(await postTripGroupMessage(access, code, channel, content, clientMessageId));
+      const posted = await postTripGroupMessage(access, code, channel, content, clientMessageId);
+      return reply({ ...posted, messages: visible(posted.messages) });
     }
-    const messages = after ? await pollTripGroup(group, channel, after as string) : await readTripGroup(group, channel);
+    let messages = after ? await pollTripGroup(group, channel, after as string) : await readTripGroup(group, channel);
+    if (messages && !showCalls) {
+      messages = visible(messages);
+      // The only newer rows were call-history entries this client does not draw: nothing changed for it.
+      if (after && (messages[messages.length - 1]?.id ?? "") === after) messages = null;
+    }
     return reply({ ...(messages === null ? { unchanged: true } : { messages, names: nameMap }), member: { id: member.id, name: member.name } });
   } catch { return reply({ error: "Could not reach the trip chat. Please try again." }, 503); }
 }
