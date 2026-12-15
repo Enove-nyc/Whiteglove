@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useSiteBrand } from "@/components/useSiteBrand";
-import GooglePlayBadge, { PROBLEM_LINK, useSiteLang } from "@/components/GooglePlayBadge";
+import GooglePlayBadge, { PROBLEM_LINK, problemContactHref, useSiteLang } from "@/components/GooglePlayBadge";
 
 /**
  * The bottom of every page — kept extremely small at the owner's word.
@@ -121,7 +121,7 @@ export default function Footer({ brand: brandProp, minimal = false, inApp = fals
         <div className="border-t border-white/10">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-1 px-5 py-3 sm:px-8" dir={locale === "he" ? "rtl" : undefined} lang={locale}>
             <GooglePlayBadge locale={locale} />
-            <Link href="/contact" className="inline-flex min-h-11 items-center text-sm text-slate-300 underline transition hover:text-white">
+            <Link href={problemContactHref(locale)} className="inline-flex min-h-11 items-center text-sm text-slate-300 underline transition hover:text-white">
               {PROBLEM_LINK[locale]}
             </Link>
           </div>

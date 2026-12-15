@@ -29,6 +29,11 @@ const BADGE: Record<SiteLang, { src: string; alt: string }> = {
   es: { src: "/badges/google-play-es.svg", alt: "Disponible en Google Play" },
 };
 
+/** Where "Found a problem? Tell us" goes: /contact, keeping ?lang=he or ?lang=es so the contact page's footer row stays in that language. */
+export function problemContactHref(locale: SiteLang): string {
+  return locale === "en" ? "/contact" : `/contact?lang=${locale}`;
+}
+
 export const PROBLEM_LINK: Record<SiteLang, string> = {
   en: "Found a problem? Tell us",
   he: "\u05de\u05e6\u05d0\u05ea\u05dd \u05d1\u05e2\u05d9\u05d4? \u05e1\u05e4\u05e8\u05d5 \u05dc\u05e0\u05d5",
