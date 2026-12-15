@@ -8,7 +8,10 @@ import { createHmac } from "node:crypto";
 import { describe, test } from "node:test";
 import { NextRequest } from "next/server";
 import { liveKitConfig, mintLiveKitToken } from "@/lib/livekit-token";
-import { declineCall, endCall, joinCall, readCall, startCall, viewFor, type Cmd } from "@/lib/trip-call-store";
+import { declineCall, endCall, extendRing, joinCall, readCall, startCall, viewFor, RING_SECONDS, type Cmd } from "@/lib/trip-call-store";
+import { readFileSync } from "node:fs";
+import { ringPollOutcome, RING_POLL_MS } from "../components/companion/TripCallButton";
+import { CALL_COPY } from "@/lib/trip-page-copy";
 import { handleTripCall } from "@/lib/trip-call-route";
 
 function memoryCmd(): Cmd {
@@ -75,8 +78,8 @@ describe("one call per trip", () => {
     const stored = await readCall(cmd, "g", 2);
     assert.equal(viewFor(stored, "bob"), null);
     assert.ok(viewFor(stored, "carol"));
-    assert.equal(await readCall(cmd, "g", 46_000), null);
-    assert.equal(await joinCall(cmd, "g", "bob", call.id, 46_000), null);
+    assert.equal(await readCall(cmd, "g", 91_000), null);
+    assert.equal(await joinCall(cmd, "g", "bob", call.id, 91_000), null);
   });
 });
 
@@ -94,5 +97,61 @@ describe("route", () => {
     const mk = (b: unknown) => new NextRequest("https://www.whitegloveitineraries.com/api/trip-group/calls", { method: "POST", body: JSON.stringify(b), headers: { origin: "https://www.whitegloveitineraries.com", host: "www.whitegloveitineraries.com" } });
     assert.equal((await handleTripCall(mk({ code: "aB3xQ9zT0kLmNp", action: "video" }), { env: CFG })).status, 400);
     assert.equal((await handleTripCall(mk({ code: "aB3xQ9zT0kLmNp", action: "join" }), { env: CFG })).status, 400);
+  });
+});
+
+describe("PR 550 follow-up: ringing lasts about 90 seconds and stays open while the caller waits", () => {
+  test("a new call rings for 90 seconds", async () => {
+    assert.equal(RING_SECONDS, 90);
+    const cmd = memoryCmd();
+    const { call } = await startCall(cmd, "g", "alice", 0);
+    assert.equal(call.expiresAt, 90_000);
+    assert.ok(await readCall(cmd, "g", 89_000));
+    assert.equal(await readCall(cmd, "g", 90_000), null);
+  });
+  test("the caller's status checks extend the ring; someone else's do not", async () => {
+    const cmd = memoryCmd();
+    const { call } = await startCall(cmd, "g", "alice", 0);
+    await joinCall(cmd, "g", "alice", call.id, 1_000);
+    const other = await extendRing(cmd, "g", "bob", 60_000);
+    assert.equal(other!.expiresAt, 90_000);
+    const mine = await extendRing(cmd, "g", "alice", 60_000);
+    assert.equal(mine!.expiresAt, 150_000);
+    assert.ok(await readCall(cmd, "g", 120_000));
+    assert.equal(await readCall(cmd, "g", 150_000), null);
+  });
+  test("a connected call is not changed by a status check", async () => {
+    const cmd = memoryCmd();
+    const { call } = await startCall(cmd, "g", "alice", 0);
+    await joinCall(cmd, "g", "alice", call.id, 1);
+    const active = await joinCall(cmd, "g", "bob", call.id, 2);
+    const after = await extendRing(cmd, "g", "alice", 3);
+    assert.equal(after!.expiresAt, active!.expiresAt);
+  });
+  test("the call ring push is kept alive with after(), like the chat push", () => {
+    const route = readFileSync("lib/trip-call-route.ts", "utf8");
+    assert.match(route, /import \{ after, NextRequest, NextResponse \} from "next\/server";/);
+    assert.match(route, /try \{ after\(ring\); \} catch \{ void ring\(\); \}/);
+    assert.doesNotMatch(route, /void notifyTripCallPush/);
+    assert.match(route, /extendRing\(cmd, member\.group, member\.id\)/);
+    assert.match(readFileSync("lib/trip-group-post.ts", "utf8"), /afterResponse\(async \(\) =>/);
+  });
+  test("while ringing the caller checks every 15 seconds and shows No answer when the call is gone", () => {
+    assert.equal(RING_POLL_MS, 15_000);
+    const later = new Date(Date.now() + 60_000).toISOString();
+    assert.equal(ringPollOutcome(200, null), "noAnswer");
+    assert.equal(ringPollOutcome(200, { state: "ringing", expiresAt: new Date(Date.now() - 1).toISOString() }), "noAnswer");
+    assert.equal(ringPollOutcome(200, { state: "ringing", expiresAt: later }), "keep");
+    assert.equal(ringPollOutcome(200, { state: "active", expiresAt: later }), "keep");
+    assert.equal(ringPollOutcome(null, null), "keep");
+    assert.equal(ringPollOutcome(503, null), "keep");
+    assert.equal(ringPollOutcome(429, null), "keep");
+    const src = readFileSync("components/companion/TripCallButton.tsx", "utf8");
+    assert.match(src, /setInterval\(/);
+    assert.match(src, /setNote\("noAnswer"\)/);
+    assert.match(src, /<p role="status" dir="auto"/);
+    assert.equal(CALL_COPY.en.noAnswer, "No answer");
+    assert.equal(CALL_COPY.es.noAnswer, "Sin respuesta");
+    assert.equal(CALL_COPY.he.noAnswer, "אין מענה");
   });
 });
