@@ -69,7 +69,7 @@ test("the wallet uses our own translated file button over a hidden input, not th
   const w = src("components/companion/PersonalTravelWallet.tsx");
   assert.match(w, /type="file"[^>]*className="hidden"/);
   assert.match(w, /data-testid="wallet-choose-file"/);
-  assert.match(w, /wc\.chooseFile/);
+  assert.match(w, /wc\.addDoc/); // parity 2.0.7: the button is a single Add icon whose label is wc.addDoc
   assert.doesNotMatch(w, /file:mr-3/);
   assert.match(w, /<bdi>\{document\.name\}<\/bdi>/);
 });

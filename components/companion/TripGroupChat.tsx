@@ -4,6 +4,10 @@ import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore }
 import { readMessagesOffline, saveMessagesOffline } from "@/lib/offline-trip-store";
 import type { TripGroupMessage } from "@/lib/trip-group-store";
 import { TripChatMediaComposer, TripChatMessageBody, type TripChatSendReply } from "@/components/companion/TripChatMedia";
+import { Icon } from "@/components/icons/Icon";
+import { useStickToBottom } from "@/components/companion/useStickToBottom";
+import { TripChatCallRow } from "@/components/companion/TripChatCallRow";
+import { CALL_ENTRIES_HEADER } from "@/lib/trip-chat-call-entries-client";
 import { useTripCopy, useTripLang } from "@/components/companion/trip-lang";
 import { CHAT_COPY } from "@/lib/trip-page-copy";
 import { formatStamp } from "@/lib/trip-wallet-copy";
@@ -37,7 +41,7 @@ function LegacyChannelButtons({ channels, channel, onChange, onAdd }: { channels
   </div>;
 }
 async function chatRequest(code: string, action: string, extra: Record<string, string> = {}): Promise<ChatReply> {
-  const response = await fetch("/api/trip-group", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, action, ...extra }), cache: "no-store" });
+  const response = await fetch("/api/trip-group", { method: "POST", headers: { "Content-Type": "application/json", ...CALL_ENTRIES_HEADER }, body: JSON.stringify({ code, action, ...extra }), cache: "no-store" });
   const data = await response.json() as ChatReply;
   if (!response.ok && !data.needsName) throw Object.assign(new Error(data.error || "Could not reach the trip chat."), { channelGone: Boolean(data.channelGone), accessLost: [401, 403, 404].includes(response.status) });
   return data;
@@ -106,7 +110,8 @@ function LegacyChannelTripGroupChat({ code, channel, label, draft, onDraftChange
   const [names, setNames] = useState<Record<string, string>>({});
   const [name, setName] = useState("");
   const cursor = useRef<string | undefined>(undefined);
-  const endOfMessages = useRef<HTMLDivElement>(null);
+  // Opens on the newest message, follows new ones while the reader is at the bottom, and lets go when they scroll up.
+  const stick = useStickToBottom(messages.length + ":" + (messages.at(-1)?.id ?? "") + ":" + (member?.id ?? ""));
   const joined = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -132,11 +137,9 @@ function LegacyChannelTripGroupChat({ code, channel, label, draft, onDraftChange
       if (data.needsName) { setMember(undefined); setMessages([]); cursor.current = undefined; void saveMessagesOffline(cacheKey, []); }
       joined.current = Boolean(data.member);
       if (data.member) setMember(data.member);
-      const firstLoad = cursor.current === undefined;
       if (data.names) setNames(data.names);
       if (data.messages) { setMessages(data.messages); cursor.current = data.messages.at(-1)?.id; }
       rememberConversation(cacheKey, data);
-      if (data.messages && firstLoad) window.requestAnimationFrame(() => endOfMessages.current?.scrollIntoView({ block: "nearest" }));
       setError("");
     } catch (problem) { if (current === sequence.current) {
       if (problem && typeof problem === "object" && "accessLost" in problem && problem.accessLost) { setMember(undefined); setMessages([]); cursor.current = undefined; joined.current = false; void saveMessagesOffline(cacheKey, []); }
@@ -186,7 +189,7 @@ function LegacyChannelTripGroupChat({ code, channel, label, draft, onDraftChange
   function applySent(data: ChatReply | TripChatSendReply) {
     if (data.needsName) { setNeedsName(true); return; }
     ++sequence.current;
-    if (data.names) setNames(data.names); setMessages(data.messages ?? []); rememberConversation(cacheKey, { ...data, member: data.member ?? member }); cursor.current = data.messages?.at(-1)?.id; quietSince.current = Date.now(); window.requestAnimationFrame(() => endOfMessages.current?.scrollIntoView({ block: "nearest" }));
+    if (data.names) setNames(data.names); stick.pin(); setMessages(data.messages ?? []); rememberConversation(cacheKey, { ...data, member: data.member ?? member }); cursor.current = data.messages?.at(-1)?.id; quietSince.current = Date.now();
   }
   return <section className="flex min-h-0 flex-1 flex-col gap-3 p-4 text-[#15204A]" aria-labelledby={`${id}-heading`}>
     <div><h2 id={`${id}-heading`} className="text-lg font-semibold">{label}</h2><p className="mt-1 text-sm leading-6 text-stone-600">{ct.introCode}</p></div>
@@ -197,10 +200,10 @@ function LegacyChannelTripGroupChat({ code, channel, label, draft, onDraftChange
       <label htmlFor={`${id}-name`} className="block text-sm font-semibold">{ct.yourName}</label><input id={`${id}-name`} value={name} onChange={(event) => setName(event.target.value)} maxLength={60} autoComplete="given-name" required className="mt-2 min-h-11 w-full rounded-xl border border-stone-300 px-3" />
       <button disabled={busy || offline || !name.trim()} className="mt-3 min-h-11 rounded-xl bg-[#15204A] px-5 text-white disabled:opacity-50">{ct.join}</button>
     </form> : member ? <>
-      <div className="text-sm text-stone-600">{ct.chattingAs} {member.name} <button type="button" onClick={() => { setName(member.name); setNeedsName(true); }} className="min-h-11 px-2 underline">{ct.changeName}</button></div>
-      <ol aria-label={ct.messages} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain py-2">{messages.map((message) => <li key={message.id} dir="auto" className={`max-w-[92%] rounded-2xl px-4 py-3 [unicode-bidi:plaintext] ${message.memberId === member.id ? "self-end bg-[#15204A] text-white" : "self-start bg-white"}`}>
+      <div className="text-sm text-stone-600">{ct.chattingAs} {member.name} <button type="button" data-testid="chat-change-name" onClick={() => { setName(member.name); setNeedsName(true); }} aria-label={ct.changeNameLabel} title={ct.changeName} className="inline-grid size-11 place-items-center rounded-full align-middle text-[#15204A] hover:bg-stone-100"><Icon name="pencil" className="size-[18px]" strokeWidth={2} /></button></div>
+      <div className="relative flex min-h-0 flex-1 flex-col"><ol ref={stick.listRef} onScroll={stick.onScroll} onLoadCapture={stick.onMediaLoad} onLoadedMetadataCapture={stick.onMediaLoad} aria-label={ct.messages} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain py-2">{messages.map((message) => message.kind === "call" ? <TripChatCallRow key={message.id} message={message} /> : <li key={message.id} dir="auto" className={`max-w-[92%] rounded-2xl px-4 py-3 [unicode-bidi:plaintext] ${message.memberId === member.id ? "self-end bg-[#15204A] text-white" : "self-start bg-white"}`}>
         <p className="text-xs font-semibold">{message.memberId === member.id ? ct.you : names[message.memberId] ?? message.name}</p><TripChatMessageBody message={message} code={code} mine={message.memberId === member.id} /><time dateTime={message.at} className="mt-1 block text-xs opacity-80"><bdi>{formatStamp(message.at, lang)}</bdi></time>
-      </li>)}<li aria-hidden="true"><div ref={endOfMessages} /></li></ol>
+      </li>)}</ol>{stick.away && messages.length ? <button type="button" data-testid="chat-jump-latest" onClick={stick.jumpToLatest} aria-label={ct.jumpLatest} title={ct.jumpLatest} className="absolute bottom-2 end-2 grid size-11 place-items-center rounded-full border border-slate-200 bg-white text-[#15204A] shadow-md"><Icon name="chevron-down" className="size-5" strokeWidth={2} /></button> : null}</div>
       {!messages.length && !loading ? <p className="text-sm text-stone-600">{ct.noMessages}</p> : null}
       <div className="mt-auto shrink-0"><TripChatMediaComposer code={code} channel={channel} disabled={busy || offline} onSent={applySent} draft={draft} onDraftChange={onDraftChange} onSendText={() => void send()} textBusy={busy} /></div>
     </> : null}
@@ -236,7 +239,8 @@ function ChannelTripGroupChat({ code, family, memberId, channel, draft, onDraftC
   const [name, setName] = useState("");
   const label = TRIP_CHAT_CHANNELS.find(item => item.id === channel)!.label;
   const cursor = useRef<string | undefined>(undefined);
-  const endOfMessages = useRef<HTMLDivElement>(null);
+  // Opens on the newest message, follows new ones while the reader is at the bottom, and lets go when they scroll up.
+  const stick = useStickToBottom(messages.length + ":" + (messages.at(-1)?.id ?? "") + ":" + (member?.id ?? ""));
   const joined = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -247,7 +251,7 @@ function ChannelTripGroupChat({ code, family, memberId, channel, draft, onDraftC
   const sequence = useRef(0);
   const mutating = useRef(false);
   const request = useCallback(async (action: string, extra: Record<string, string> = {}) => {
-    const response = await fetch("/api/trip-group", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, action, channel, ...extra }), cache: "no-store" });
+    const response = await fetch("/api/trip-group", { method: "POST", headers: { "Content-Type": "application/json", ...CALL_ENTRIES_HEADER }, body: JSON.stringify({ code, action, channel, ...extra }), cache: "no-store" });
     const data = await response.json() as ChatReply;
     if (!response.ok && !data.needsName) throw Object.assign(new Error(data.error || "Could not reach the trip chat."), { accessLost: [401, 403, 404].includes(response.status) });
     return data;
@@ -269,11 +273,9 @@ function ChannelTripGroupChat({ code, family, memberId, channel, draft, onDraftC
       if (data.needsName) { setMember(undefined); setMessages([]); cursor.current = undefined; void saveMessagesOffline(cacheKey, []); }
       joined.current = Boolean(data.member);
       if (data.member) setMember(data.member);
-      const firstLoad = cursor.current === undefined;
       if (data.names) setNames(data.names);
       if (data.messages) { setMessages(data.messages); cursor.current = data.messages.at(-1)?.id; }
       rememberConversation(cacheKey, data);
-      if (data.messages && firstLoad) window.requestAnimationFrame(() => endOfMessages.current?.scrollIntoView({ block: "nearest" }));
       setError("");
     } catch (problem) { if (current === sequence.current) {
       if (problem && typeof problem === "object" && "accessLost" in problem && problem.accessLost) { setMember(undefined); setMessages([]); cursor.current = undefined; joined.current = false; void saveMessagesOffline(cacheKey, []); }
@@ -323,7 +325,7 @@ function ChannelTripGroupChat({ code, family, memberId, channel, draft, onDraftC
   function applySent(data: ChatReply | TripChatSendReply) {
     if (data.needsName) { setNeedsName(true); return; }
     ++sequence.current;
-    if (data.names) setNames(data.names); setMessages(data.messages ?? []); rememberConversation(cacheKey, { ...data, member: data.member ?? member }); cursor.current = data.messages?.at(-1)?.id; quietSince.current = Date.now(); window.requestAnimationFrame(() => endOfMessages.current?.scrollIntoView({ block: "nearest" }));
+    if (data.names) setNames(data.names); stick.pin(); setMessages(data.messages ?? []); rememberConversation(cacheKey, { ...data, member: data.member ?? member }); cursor.current = data.messages?.at(-1)?.id; quietSince.current = Date.now();
   }
   async function report(messageId: string, reportKind: "message" | "traveler") {
     setError("");
@@ -345,17 +347,17 @@ function ChannelTripGroupChat({ code, family, memberId, channel, draft, onDraftC
       <label htmlFor={`${id}-name`} className="block text-sm font-semibold">{ct.yourName}</label><input id={`${id}-name`} value={name} onChange={(event) => setName(event.target.value)} maxLength={60} autoComplete="given-name" required className="mt-2 min-h-11 w-full rounded-xl border border-stone-300 px-3" />
       <button disabled={busy || offline || !name.trim()} className="mt-3 min-h-11 rounded-xl bg-[#15204A] px-5 text-white disabled:opacity-50">{ct.join}</button>
     </form> : member ? <>
-      <div className="text-sm text-stone-600">{ct.chattingAs} {member.name} {!family && <button type="button" onClick={() => { setName(member.name); setNeedsName(true); }} className="min-h-11 px-2 underline">{ct.changeName}</button>}</div>
-      <ol aria-label={ct.messages} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain py-2">{messages.map((message) => <li key={message.id} dir="auto" className={`max-w-[92%] rounded-2xl px-4 py-3 [unicode-bidi:plaintext] ${message.memberId === member.id ? "self-end bg-[#15204A] text-white" : "self-start bg-white"}`}>
+      <div className="text-sm text-stone-600">{ct.chattingAs} {member.name} {!family && <button type="button" data-testid="chat-change-name" onClick={() => { setName(member.name); setNeedsName(true); }} aria-label={ct.changeNameLabel} title={ct.changeName} className="inline-grid size-11 place-items-center rounded-full align-middle text-[#15204A] hover:bg-stone-100"><Icon name="pencil" className="size-[18px]" strokeWidth={2} /></button>}</div>
+      <div className="relative flex min-h-0 flex-1 flex-col"><ol ref={stick.listRef} onScroll={stick.onScroll} onLoadCapture={stick.onMediaLoad} onLoadedMetadataCapture={stick.onMediaLoad} aria-label={ct.messages} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain py-2">{messages.map((message) => message.kind === "call" ? <TripChatCallRow key={message.id} message={message} /> : <li key={message.id} dir="auto" className={`max-w-[92%] rounded-2xl px-4 py-3 [unicode-bidi:plaintext] ${message.memberId === member.id ? "self-end bg-[#15204A] text-white" : "self-start bg-white"}`}>
         <p className="text-xs font-semibold">{message.memberId === member.id ? ct.you : names[message.memberId] ?? message.name}</p><TripChatMessageBody message={message} code={code} mine={message.memberId === member.id} /><time dateTime={message.at} className="mt-1 block text-xs opacity-80"><bdi>{formatStamp(message.at, lang)}</bdi></time>
         {family && message.memberId !== member.id && <details className="mt-1">
-          <summary className="flex min-h-11 cursor-pointer items-center text-xs underline">{ct.report}</summary>
+          <summary data-testid="chat-report" aria-label={ct.report} title={ct.report} className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full hover:bg-stone-100 [&::-webkit-details-marker]:hidden"><Icon name="flag" className="size-[18px]" strokeWidth={2} /></summary>
           <div className="flex flex-wrap gap-x-3">
             <button type="button" className="min-h-11 text-xs underline" onClick={() => void report(message.id, "message")}>{ct.reportMessage}</button>
             <button type="button" className="min-h-11 text-xs underline" onClick={() => void report(message.id, "traveler")}>{ct.reportTraveler}</button>
           </div>
         </details>}
-      </li>)}<li aria-hidden="true"><div ref={endOfMessages} /></li></ol>
+      </li>)}</ol>{stick.away && messages.length ? <button type="button" data-testid="chat-jump-latest" onClick={stick.jumpToLatest} aria-label={ct.jumpLatest} title={ct.jumpLatest} className="absolute bottom-2 end-2 grid size-11 place-items-center rounded-full border border-slate-200 bg-white text-[#15204A] shadow-md"><Icon name="chevron-down" className="size-5" strokeWidth={2} /></button> : null}</div>
       {!messages.length && !loading ? <p className="text-sm text-stone-600">{ct.noMessages}</p> : null}
       <div className="mt-auto shrink-0"><TripChatMediaComposer code={code} channel={channel} disabled={busy || offline} onSent={applySent} draft={draft} onDraftChange={onDraftChange} onSendText={() => void send()} textBusy={busy} /></div>
     </> : null}

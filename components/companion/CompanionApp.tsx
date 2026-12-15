@@ -39,6 +39,7 @@ import { useOnValueChange } from "@/components/useOnValueChange";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import PersonalTravelWallet from "@/components/companion/PersonalTravelWallet";
+import { useTripLang } from "@/components/companion/trip-lang";
 import TripGroupChat from "@/components/companion/TripGroupChat";
 import { FamilyTripShell, FamilySchedule, FamilyAccount } from "@/components/companion/FamilyTripShell";
 import { TRIP_COPY, type CallLang } from "@/lib/trip-page-copy";
@@ -676,6 +677,7 @@ function WalletDocLink({
   explicitDownload?: boolean;
 }) {
   const [note, setNote] = useState("");
+  const wcl = WALLET_COPY[useTripLang()];
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [document, setDocument] = useState<Blob | null>(null);
@@ -766,8 +768,8 @@ function WalletDocLink({
         {label ?? name}
       </a>
       {explicitDownload && offlineCapable && <>
-        <button type="button" disabled={busy} onClick={() => void changeOfflineCopy()} className="min-h-11 self-start text-left text-xs font-semibold underline">{busy ? "Working…" : saved ? "Remove offline copy" : "Save for offline"}</button>
-        {saved && <span className="text-xs">Saved offline</span>}
+        {/* One round icon: a download arrow to keep it on this device, a check once it is kept (tap again to remove the offline copy). */}
+        <button type="button" data-testid="wallet-offline-copy" disabled={busy} onClick={() => void changeOfflineCopy()} aria-label={busy ? wcl.working : saved ? wcl.offlineSaved : wcl.offlineSave} title={busy ? wcl.working : saved ? wcl.offlineSaved : wcl.offlineSave} className={"grid size-11 shrink-0 place-items-center rounded-full border disabled:opacity-60 " + (saved ? "border-[#15204A] bg-[#15204A] text-white" : "border-slate-300 bg-white text-[#15204A]")}><Icon name={saved ? "check" : "download"} className={"size-5" + (busy ? " animate-pulse" : "")} strokeWidth={2} /></button>
       </>}
       {document && <TravelDocumentPreview document={{ id: fileId, scope: "", name, kind: "", savedAt: "", blob: document }} onClose={() => setDocument(null)} />}
       {note && <span role="status" style={{ fontSize: 12, color: "#b42318" }}>{note}</span>}
@@ -2304,9 +2306,10 @@ export default function CompanionApp({
 
   const walletScreen = (
     <div style={{ padding: "16px 16px 28px", display: "flex", flexDirection: "column", gap: 16, animation: familyNavigation ? "none" : "wgIn .28s ease both" }}>
-      {familyNavigation && <section className="rounded-2xl bg-[#15204A] p-4 text-white"><div className="flex items-center gap-3"><Icon name="wallet" className="size-7 shrink-0 text-[#e8c985]" /><div><h2 className="text-lg font-bold">{wc.title}</h2><p className="mt-1 text-sm text-white/85">{wc.subtitle}</p></div></div></section>}
-      {familyNavigation && !travelerPreview && <section className="rounded-xl border border-slate-200 bg-white p-4"><h3 className="font-bold">{wc.readiness}</h3><p dir="auto" className="mt-1 text-sm text-slate-600">{syncedAt ? <LocalTime iso={syncedAt} lang={tripLang} template={wc.syncedAt} /> : wc.noSync}</p><p dir="auto" className="mt-2 text-sm font-semibold">{fill(wc.docsKept, { kept: offlineDocs.kept, total: offlineDocs.total })}</p><p dir="auto" className="mt-1 text-sm leading-6 text-stone-600">{wc.saveTickets}</p></section>}
+      {/* My travel documents comes first (app 2.0.7), and every card on this screen has large rounded corners all the way round. */}
       {personalWalletKey ? <PersonalTravelWallet key={personalWalletKey} tripKey={personalWalletKey} share={identityShare} /> : null}
+      {familyNavigation && <section className="rounded-3xl bg-[#15204A] p-4 text-white"><div className="flex items-center gap-3"><Icon name="wallet" className="size-7 shrink-0 text-[#e8c985]" /><div><h2 className="text-lg font-bold">{wc.title}</h2><p className="mt-1 text-sm text-white/85">{wc.subtitle}</p></div></div></section>}
+      {familyNavigation && !travelerPreview && <section className="rounded-3xl border border-slate-200 bg-white p-4"><h3 className="font-bold">{wc.readiness}</h3><p dir="auto" className="mt-1 text-sm text-slate-600">{syncedAt ? <LocalTime iso={syncedAt} lang={tripLang} template={wc.syncedAt} /> : wc.noSync}</p><p dir="auto" className="mt-2 text-sm font-semibold">{fill(wc.docsKept, { kept: offlineDocs.kept, total: offlineDocs.total })}</p><p dir="auto" className="mt-1 text-sm leading-6 text-stone-600">{wc.saveTickets}</p></section>}
       {!familyNavigation && offlineDocs.total > 0 && (() => {
         // Only promise "works with no signal" when every document is actually
         // on the device. Until then, say plainly how many are kept and what to
@@ -2346,7 +2349,7 @@ export default function CompanionApp({
         <div key={gi} style={{ display: "flex", flexDirection: "column", gap: 9 }}>
           <div dir="auto" style={{ ...kicker(NAVY), paddingInlineStart: 4 }}>{wc.groups[g.name] ?? g.name}</div>
           {g.rows.map((r, i) => (
-            <div key={i} style={{ padding: "16px 18px", borderRadius: 16, background: "#ffffff", border: "1px solid rgba(21,32,74,.08)", display: "flex", flexDirection: "column", gap: 5 }}>
+            <div key={i} style={{ padding: "16px 18px", borderRadius: 24, background: "#ffffff", border: "1px solid rgba(21,32,74,.08)", display: "flex", flexDirection: "column", gap: 5 }}>
               <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
                 <span dir="auto" style={{ fontSize: 15.5, fontWeight: 600, lineHeight: 1.25 }}><bdi>{isolateLatin(r.title === "Where you are staying" ? wc.whereStaying : r.title, tripLang)}</bdi></span>
                 <span style={{ flex: "none", font: "400 11.5px/1 ui-monospace,Menlo,monospace", color: MUTED }}><bdi>{isolateLatin(walletRef(r, tripLang), tripLang)}</bdi></span>
@@ -2359,13 +2362,16 @@ export default function CompanionApp({
                    target; the gap goes to 36 so that after the negative
                    margins the two zones still do not touch — a thumb that
                    misses Directions must not place a phone call. */
-                <div style={{ display: "flex", gap: 36, marginTop: 2 }}>
+                <div style={{ display: "flex", gap: 12, marginTop: 2 }}>
                   {r.phone && (
                     <a
                       href={`tel:${r.phone.replace(/[^\d+]/g, "")}`}
-                      style={{ ...TAP_INLINE, fontSize: 12.5, fontWeight: 600, color: "#1F2E5C", textDecoration: "underline" }}
+                      data-testid="wallet-row-call"
+                      aria-label={`${wc.call}: ${r.title === "Where you are staying" ? wc.whereStaying : r.title}`}
+                      title={wc.call}
+                      style={WALLET_ROW_ICON}
                     >
-                      {wc.call}
+                      <Icon name="phone" className="h-5 w-5" strokeWidth={2} />
                     </a>
                   )}
                   {r.address && (
@@ -2373,9 +2379,12 @@ export default function CompanionApp({
                       href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.address)}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      style={{ ...TAP_INLINE, fontSize: 12.5, fontWeight: 600, color: "#1F2E5C", textDecoration: "underline" }}
+                      data-testid="wallet-row-directions"
+                      aria-label={`${wc.directions}: ${r.title === "Where you are staying" ? wc.whereStaying : r.title}`}
+                      title={wc.directions}
+                      style={WALLET_ROW_ICON}
                     >
-                      {wc.directions}
+                      <Icon name="directions" className="h-5 w-5" strokeWidth={2} />
                     </a>
                   )}
                 </div>
@@ -2627,7 +2636,9 @@ export default function CompanionApp({
 
   // Leave room for the keyboard while a message composer has focus.
   const bottomNav = !embedded && (desktopWeb || !(composerUp && st.screen === "messages")) && (
-    <nav aria-label="Trip navigation" style={{ flexShrink: 0, position: "relative", padding: "8px 10px calc(8px + env(safe-area-inset-bottom))", background: "var(--color-surface-muted)", borderTop: "1px solid rgba(21,32,74,.08)", display: "flex" }}>
+    <div style={{ flexShrink: 0, padding: "4px 12px calc(10px + env(safe-area-inset-bottom))" }}>
+    {/* A floating rounded card, like the traveler's tab bar (about 28px corners, 12px side margins, a soft shadow); the safe area sits under it. */}
+    <nav aria-label="Trip navigation" data-testid="trip-tab-bar" style={{ position: "relative", padding: "8px 10px", background: "#FFFDFC", border: "1px solid #E2D9CC", borderRadius: 28, boxShadow: "0 10px 30px rgba(21,32,74,.18), 0 2px 8px rgba(21,32,74,.08)", display: "flex" }}>
       {(() => {
         const idx = tabs.findIndex((t) => t.on);
         if (idx < 0) return null; // a screen with no tab of its own (pay) — no pill
@@ -2637,11 +2648,11 @@ export default function CompanionApp({
             style={{
               position: "absolute",
               top: 8,
-              bottom: "calc(8px + env(safe-area-inset-bottom))",
+              bottom: 8,
               left: `calc(10px + ${idx} * (100% - 20px) / ${tabs.length})`,
               width: `calc((100% - 20px) / ${tabs.length})`,
               background: GOLD,
-              borderRadius: 16,
+              borderRadius: 20,
               boxShadow: "0 3px 10px rgba(198, 161, 91,.34)",
               transition: "left .28s cubic-bezier(.4,0,.2,1)",
             }}
@@ -2665,6 +2676,7 @@ export default function CompanionApp({
         </button>
       ))}
     </nav>
+    </div>
   );
 
   const accountButton = familyNavigation && (
@@ -5583,6 +5595,8 @@ function RenameConversation({ initial, fallback, onSave, onClose }: { initial: s
  * instead; this is only for the ones pretending to be text.
  */
 const TAP_INLINE = { padding: "13px 8px", margin: "-13px -8px" } as const;
+/** A round 44px icon link on a wallet row (Call, Directions): the icon says what it is; the aria-label and title say it in words. */
+const WALLET_ROW_ICON = { display: "inline-flex", alignItems: "center", justifyContent: "center", width: 44, height: 44, borderRadius: 22, border: "1px solid rgba(21,32,74,.16)", background: "#ffffff", color: "#1F2E5C" } as const;
 
 export const COMPANION_CSS = `
 @keyframes wgIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

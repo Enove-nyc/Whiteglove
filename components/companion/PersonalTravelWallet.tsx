@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTripLang } from "@/components/companion/trip-lang";
 import { fill } from "@/lib/trip-page-copy";
+import { Icon } from "@/components/icons/Icon";
 import { WALLET_COPY } from "@/lib/trip-wallet-copy";
 import TravelDocumentPreview, { preparePdfViewer } from "@/components/companion/TravelDocumentPreview";
 import { listPersonalDocuments, personalWalletScope, removePersonalDocument, savePersonalDocument, type PersonalTravelDocument } from "@/lib/personal-travel-wallet";
@@ -131,26 +132,30 @@ export default function PersonalTravelWallet({ tripKey, share }: { tripKey: stri
     catch { setError(wc.errRemove); }
     finally { setBusy(false); }
   }
-  return <section aria-labelledby={`${inputId}-heading`} className="rounded-2xl border border-stone-200 bg-white p-4 text-[#15204A]">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h2 id={`${inputId}-heading`} className="text-lg font-semibold">{wc.personal}</h2>{!sample && <button type="button" disabled={busy || syncing || !ready} onClick={() => { setSyncing(true); setReload((value) => value + 1); }} className="min-h-11 text-sm font-semibold underline">{wc.refresh}</button>}</div>
+  // The card is the first thing on the Wallet screen (app 2.0.7): its title, then two icon buttons: refresh and Add (the one way to add a file).
+  const iconButton = "grid size-11 shrink-0 place-items-center rounded-full disabled:opacity-50";
+  return <section aria-labelledby={`${inputId}-heading`} data-testid="personal-wallet" className="rounded-3xl border border-stone-200 bg-white p-4 text-[#15204A]">
+    <div className="flex items-center justify-between gap-2"><h2 id={`${inputId}-heading`} className="min-w-0 text-lg font-semibold">{wc.personal}</h2><div className="flex shrink-0 items-center gap-2">
+      {!sample && <button type="button" data-testid="wallet-refresh" aria-label={wc.refresh} title={wc.refresh} disabled={busy || syncing || !ready} onClick={() => { setSyncing(true); setReload((value) => value + 1); }} className={iconButton + " border border-stone-200 bg-white text-[#15204A]"}><Icon name="refresh" className={"size-5" + (syncing ? " animate-spin" : "")} strokeWidth={2} /></button>}
+      <button type="button" data-testid="wallet-choose-file" aria-label={wc.addDoc} title={wc.addDoc} aria-describedby={`${inputId}-add`} disabled={busy || syncing || !scope} onClick={() => picker.current?.click()} className={iconButton + " bg-[#15204A] text-white"}><Icon name="plus" className="size-5" strokeWidth={2.2} /></button>
+    </div></div>
     <p dir="auto" className="mt-2 text-sm leading-6 text-stone-600">{mode === "account" ? wc.descAccount : wc.descDevice}</p>
     {mode === "signed-out" ? <p dir="auto" className="mt-2 text-sm leading-6 text-stone-600"><a href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/app" : window.location.pathname)}`} className="font-semibold underline underline-offset-4">{wc.logIn}</a>{wc.logInTail}</p> : null}
     <label htmlFor={`${inputId}-kind`} className="mt-4 block text-sm font-semibold">{wc.docType}</label>
     <select id={`${inputId}-kind`} value={kind} onChange={(event) => setKind(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-stone-300 bg-white px-3">
       {["Boarding pass", "Hotel confirmation", "Entry ticket", "Other travel document"].map((label) => <option key={label} value={label}>{wc.kinds[label]}</option>)}
     </select>
-    <p id={`${inputId}-add`} dir="auto" className="mt-3 text-sm font-semibold">{wc.add}</p>
+    <p id={`${inputId}-add`} dir="auto" className="mt-2 text-xs text-stone-600">{wc.add}</p>
     <input ref={picker} id={inputId} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" tabIndex={-1} aria-hidden="true" disabled={busy || syncing || !scope} className="hidden" onChange={(event) => {
       const file = event.target.files?.[0]; event.target.value = ""; if (file) void add(file);
     }} />
-    <button type="button" data-testid="wallet-choose-file" aria-describedby={`${inputId}-add`} disabled={busy || syncing || !scope} onClick={() => picker.current?.click()} className="mt-2 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#15204A] px-5 text-sm font-semibold text-white disabled:opacity-50">{wc.chooseFile}</button>
     <p role="status" dir="auto" className="mt-2 text-sm leading-6">{busy ? wc.saving : syncing ? wc.checking : notice}</p>
     {error ? <p role="alert" dir="auto" className="mt-2 text-sm text-red-800">{error}</p> : null}
     {documents.length > 0 && <label className="mt-3 block text-sm font-semibold">{wc.find}<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={wc.findPh} className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-base"/></label>}
     {query.trim() && documents.length > 0 && !documents.some(document => (document.name + " " + document.kind).toLowerCase().includes(query.trim().toLowerCase())) && <p className="mt-2 text-sm text-slate-600">{wc.noMatch}</p>}
     {documents.length ? <ul className="mt-3 divide-y divide-stone-200">{documents.filter(document => (document.name + " " + document.kind).toLowerCase().includes(query.trim().toLowerCase())).map((document) => <li key={document.id} className="py-3">
       <p dir="auto" className="text-xs font-semibold text-stone-600">{wc.kinds[document.kind] ?? document.kind} · {document.synced ? wc.savedAccount : wc.onDevice} · {wc.availableOffline}</p>
-      <div className="flex flex-wrap items-center justify-between gap-2 break-all"><button type="button" onClick={() => setPreview(document)} className="inline-flex min-h-11 items-center text-start font-semibold underline underline-offset-4"><bdi>{document.name}</bdi></button><button type="button" disabled={busy || syncing} onClick={() => setRemoveId(document.id)} className="min-h-11 px-2 text-sm underline">{wc.remove}</button></div>
+      <div className="flex flex-wrap items-center justify-between gap-2 break-all"><button type="button" onClick={() => setPreview(document)} className="inline-flex min-h-11 items-center text-start font-semibold underline underline-offset-4"><bdi>{document.name}</bdi></button><button type="button" data-testid="wallet-remove" disabled={busy || syncing} onClick={() => setRemoveId(document.id)} aria-label={fill(wc.removeNamed, { name: document.name })} title={wc.remove} className="grid size-11 shrink-0 place-items-center rounded-full text-[#15204A] hover:bg-stone-100 disabled:opacity-50"><Icon name="trash" className="size-5" strokeWidth={2} /></button></div>
       {removeId === document.id ? <div className="mt-2 rounded-xl bg-stone-50 p-3 text-sm"><p dir="auto">{wc.removeQ}</p><div className="mt-1 flex gap-4"><button type="button" disabled={busy || syncing} onClick={() => void remove(document.id)} className="min-h-11 font-semibold text-red-800">{wc.removeFile}</button><button type="button" onClick={() => setRemoveId(null)} className="min-h-11">{wc.keepIt}</button></div></div> : null}
     </li>)}</ul> : ready ? <p className="mt-2 text-sm text-stone-600">{error ? "" : wc.nothing}</p> : <p role="status" className="mt-2 text-sm text-stone-600">{wc.opening}</p>}
     {preview ? <TravelDocumentPreview key={preview.id} document={preview} onClose={() => setPreview(null)} /> : null}
