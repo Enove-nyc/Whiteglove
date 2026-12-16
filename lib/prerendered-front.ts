@@ -41,7 +41,7 @@
  * file existed.
  */
 
-import { staticVariantFor } from "./static-variants";
+import { staticVariantFor, twinCacheControl } from "./static-variants";
 import { brandFromRequestHeaders } from "./site-brand-core";
 import { isAndroidAppHeaders } from "./android-app";
 import { prefersMarkdown } from "./markdown-request";
@@ -222,10 +222,11 @@ export function cacheKey(buildId: string, tag: string): string {
  * preview, 16 December 2026): the site headers, private caching (the twin rule
  * in lib/static-variants.ts), and the prerender markers.
  */
-export function prerenderedHeaders(choice: PrerenderedChoice, requestPath: string): Headers {
+export function prerenderedHeaders(choice: PrerenderedChoice, requestPath: string, cacheControl = "private, no-cache, max-age=0, must-revalidate"): Headers {
   const headers = new Headers();
   applySiteResponseHeaders(headers);
-  headers.set("cache-control", "private, no-cache, max-age=0, must-revalidate");
+  // The same answer keepNothingInSharedCaches gives through Next (lib/static-variants.ts, twinCacheControl).
+  headers.set("cache-control", cacheControl);
   // The home page negotiates Markdown, so it varies on Accept (middleware).
   headers.set("vary", requestPath === "/" ? "Accept" : NEXT_ROUTER_VARY);
   headers.set("x-nextjs-cache", "HIT");
@@ -312,7 +313,7 @@ export async function servePrerendered(request: Request, env: PrerenderedEnv): P
     if (ifNoneMatch && choice.kind === "html") assetHeaders.set("if-none-match", ifNoneMatch);
     const asset = await env.ASSETS.fetch(new Request(new URL(assetFetchPath(choice.asset), url.origin), { method: request.method, headers: assetHeaders }));
     if (asset.status !== 200 && asset.status !== 304) return null;
-    const headers = prerenderedHeaders(choice, path);
+    const headers = prerenderedHeaders(choice, path, twinCacheControl(request));
     const etag = asset.headers.get("etag");
     if (etag && choice.kind === "html") headers.set("etag", etag);
     return new Response(asset.status === 304 || request.method === "HEAD" ? null : asset.body, { status: asset.status, headers });
