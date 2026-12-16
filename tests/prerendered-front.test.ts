@@ -10,6 +10,7 @@ import {
   forgetPrerenderedManifest,
   forgetPrerenderedTagMemory,
   hostMayUsePrerendered,
+  pastRefreshWindow,
   prerenderedHeaders,
   servePrerendered,
   type PrerenderedManifest,
@@ -134,6 +135,20 @@ describe("an edit in the admin still shows (the D1 tag cache, as OpenNext reads 
     forgetPrerenderedTagMemory();
     assert.equal(await changedSinceBuild(db(new Error("down")), MANIFEST, page, 5_000), true);
   });
+  it("a timed copy (production /about, /privacy, /contact, /terms) is served only inside Next's window", () => {
+    const timed = { tags: ["_N_T_/layout", "published-pages", "db-content"], segments: [], revalidate: 21_600 };
+    assert.equal(pastRefreshWindow(MANIFEST, page, 1e15), false, "built once for good: never");
+    assert.equal(pastRefreshWindow(MANIFEST, timed, 1_000 + 21_600_000 - 1), false);
+    assert.equal(pastRefreshWindow(MANIFEST, timed, 1_000 + 21_600_000), true);
+    assert.equal(pastRefreshWindow(MANIFEST, { ...timed, revalidate: 0 }, 1_000), true, "nonsense never serves");
+  });
+  it("a timed copy goes to the app once an admin save marks its data tag", async () => {
+    const timed = { tags: ["_N_T_/layout", "published-pages", "db-content"], segments: [], revalidate: 21_600 };
+    const manifest = { ...MANIFEST, pages: { ...MANIFEST.pages, "/static-variant/about": timed } };
+    assert.equal(await changedSinceBuild(db([[cacheKey("B1", "published-pages"), 2_000, null]]), manifest, timed, 5_000), true);
+    forgetPrerenderedTagMemory();
+    assert.equal(await changedSinceBuild(db([[cacheKey("B1", "db-content"), 3_000, 3_000]]), manifest, timed, 5_000), true, "bustLocalTag expires db-content now");
+  });
   it("the key is OpenNext's: build id, slash, tag", () => {
     assert.equal(cacheKey("B1", "_N_T_/layout"), "B1/_N_T_/layout");
     assert.equal(cacheKey("B1", "/x"), "B1/x");
@@ -198,6 +213,23 @@ describe("serving, end to end with fake assets", () => {
     forgetPrerenderedManifest();
     assert.equal(await servePrerendered(new Request(`${WWW}/privacy`), { ASSETS: { fetch: async () => new Response("", { status: 404 }) } }), null);
   });
+  it("a timed copy past its window is the app's", async () => {
+    const files2 = { ...files, "/_wg-prerendered/manifest.json": JSON.stringify({ ...MANIFEST, builtAt: Date.now() - 7 * 3600_000, pages: { "/static-variant/privacy": { ...MANIFEST.pages["/static-variant/privacy"], revalidate: 21_600 } } }) };
+    const assets2 = { fetch: async (r: Request | string) => {
+      const p = new URL(typeof r === "string" ? r : r.url).pathname;
+      const file = p in files2 ? p : `${p}.html` in files2 ? `${p}.html` : null;
+      return file ? new Response(files2[file as keyof typeof files2]) : new Response("nope", { status: 404 });
+    } };
+    assert.equal(await servePrerendered(new Request(`${WWW}/privacy`), { ASSETS: assets2 }), null);
+    forgetPrerenderedManifest();
+    const fresh = { ...files2, "/_wg-prerendered/manifest.json": JSON.stringify({ ...MANIFEST, builtAt: Date.now() - 60_000, pages: { "/static-variant/privacy": { ...MANIFEST.pages["/static-variant/privacy"], revalidate: 21_600 } } }) };
+    const assets3 = { fetch: async (r: Request | string) => {
+      const p = new URL(typeof r === "string" ? r : r.url).pathname;
+      const file = p in fresh ? p : `${p}.html` in fresh ? `${p}.html` : null;
+      return file ? new Response(fresh[file as keyof typeof fresh]) : new Response("nope", { status: 404 });
+    } };
+    assert.equal(await (await servePrerendered(new Request(`${WWW}/privacy`), { ASSETS: assets3 }))?.text(), "<html>privacy</html>");
+  });
   it("HEAD has no body", async () => {
     const head = await servePrerendered(new Request(`${WWW}/privacy`, { method: "HEAD" }), { ASSETS });
     assert.equal(head?.status, 200);
@@ -215,17 +247,26 @@ describe("the build step (scripts/prerendered-assets.ts)", () => {
     writeFileSync(join(root, ".next/BUILD_ID"), "B9\n");
     writeFileSync(join(root, ".next/prerender-manifest.json"), JSON.stringify({ routes: {
       "/static-variant/privacy": { initialRevalidateSeconds: false },
-      "/static-variant/timed": { initialRevalidateSeconds: 3600 },
+      "/static-variant/timed": { initialRevalidateSeconds: 21600 },
+      "/static-variant/zero": { initialRevalidateSeconds: 0 },
       "/heritage": { initialRevalidateSeconds: false },
     } }));
     writeFileSync(join(app, "static-variant/privacy.html"), "<html>p</html>");
     writeFileSync(join(app, "static-variant/privacy.meta"), JSON.stringify({ headers: { "x-next-cache-tags": "_N_T_/layout,_N_T_/static-variant/privacy" }, segmentPaths: ["/_tree", "/static-variant/privacy/__PAGE__", "/_missing"] }));
     writeFileSync(join(app, "static-variant/privacy.segments/_tree.segment.rsc"), "tree");
     writeFileSync(join(app, "static-variant/privacy.segments/static-variant/privacy/__PAGE__.segment.rsc"), "page");
+    // What the production build writes for /about etc.: timed by the published-pages read, with its tags.
+    writeFileSync(join(app, "static-variant/timed.html"), "<html>t</html>");
+    writeFileSync(join(app, "static-variant/timed.meta"), JSON.stringify({ headers: { "x-next-cache-tags": "_N_T_/layout,published-pages,db-content" }, segmentPaths: [] }));
+    writeFileSync(join(app, "static-variant/zero.html"), "<html>z</html>");
+    writeFileSync(join(app, "static-variant/zero.meta"), JSON.stringify({ headers: {} }));
     writeFileSync(join(app, "icon.png.body"), "PNG");
     writeFileSync(join(app, "offline.html"), "<html>offline</html>");
     const { manifest, staticFiles } = writePrerenderedAssets(root, 42);
-    assert.deepEqual(manifest, { buildId: "B9", builtAt: 42, pages: { "/static-variant/privacy": { tags: ["_N_T_/layout", "_N_T_/static-variant/privacy"], segments: ["/_tree", "/static-variant/privacy/__PAGE__"] } } });
+    assert.deepEqual(manifest, { buildId: "B9", builtAt: 42, pages: {
+      "/static-variant/privacy": { tags: ["_N_T_/layout", "_N_T_/static-variant/privacy"], segments: ["/_tree", "/static-variant/privacy/__PAGE__"] },
+      "/static-variant/timed": { tags: ["_N_T_/layout", "published-pages", "db-content"], segments: [], revalidate: 21600 },
+    } });
     const out = (p: string) => readFileSync(join(root, ".open-next/assets", p), "utf8");
     assert.equal(out("_wg-prerendered/static-variant/privacy.html"), "<html>p</html>");
     assert.equal(out("_wg-prerendered/static-variant/privacy.segments/static-variant/privacy/__PAGE__.segment.rsc"), "page");
