@@ -49,8 +49,8 @@ describe("the wallet screen", () => {
   it("does not promise sync unless the account copy is really on", () => {
     assert.match(UI, /mode === "account" \? wc\.descAccount : wc\.descDevice/);
     const copy = readFileSync("lib/trip-wallet-copy.ts", "utf8");
-    assert.match(copy, /descAccount: "Private to you\. Saved on this device and in your account\."/);
-    assert.match(copy, /descDevice: "Private to you\. Saved on this device\."/);
+    assert.match(copy, /descAccount: "Private\. Saved here and in your account\."/);
+    assert.match(copy, /descDevice: "Private\. Saved on this device\."/);
   });
   it("treats a synced file that has left the account as removed elsewhere", () => {
     assert.match(UI, /document\.synced && !onAccount\.has\(document\.id\)/);

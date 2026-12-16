@@ -142,7 +142,7 @@ describe("the traveler's tab bar floats", () => {
     assert.doesNotMatch(nav, /border-t /, "no full-width top rule any more");
   });
   it("keeps the labels and pads the content so nothing hides behind it", () => {
-    assert.match(shell, /\{name\}\n?\s*<\/button>|<\/span>\{name\}/);
+    assert.match(shell, /\{name\}\n?\s*<\/button>|<\/span>\{name\}|\{name\}<\/span>\n?\s*<\/button>/);
     assert.match(TAB_BAR_CLEARANCE, /safe-area-inset-bottom/);
     assert.match(shell, /\(hideTabs \? "" : " " \+ TAB_BAR_CLEARANCE\)/);
   });
@@ -167,7 +167,7 @@ describe("Wallet: My travel documents first, one Add icon", () => {
   it("rounds the wallet cards all the way round", () => {
     const wallet = app.slice(app.indexOf("const walletScreen = ("), app.indexOf("const walletScreen = (") + 8000);
     assert.match(wallet, /rounded-3xl bg-\[#15204A\]/);
-    assert.match(wallet, /rounded-3xl border border-slate-200/);
+    assert.match(src("components/companion/OfflineReadinessCard.tsx"), /rounded-3xl border border-slate-200/);
     assert.match(wallet, /borderRadius: 24/);
     assert.match(src("components/companion/PersonalTravelWallet.tsx"), /rounded-3xl border border-stone-200/);
   });

@@ -61,6 +61,7 @@ import { followAlong, type FollowStop } from "@/lib/trip-progress";
 import { chatMediaUrl } from "@/lib/chat-media";
 import TravelDocumentPreview, { preparePdfViewer } from "@/components/companion/TravelDocumentPreview";
 import LocalTime from "@/components/companion/LocalTime";
+import OfflineReadinessCard from "@/components/companion/OfflineReadinessCard";
 import { fill } from "@/lib/trip-page-copy";
 import { WALLET_COPY, localizeNote, localizeTitle, detailKindLabel, subtitleRepeatsRow, isolateLatin, localizeWalk, formatArriveNote, formatClock, formatClockAt, formatStamp, formatTripRange, walletRef, walletSub } from "@/lib/trip-wallet-copy";
 import { removeDocumentOffline, readDocumentOffline, saveDocumentOffline, readMessagesOffline, saveMessagesOffline } from "@/lib/offline-trip-store";
@@ -2309,7 +2310,7 @@ export default function CompanionApp({
       {/* My travel documents comes first (app 2.0.7), and every card on this screen has large rounded corners all the way round. */}
       {personalWalletKey ? <PersonalTravelWallet key={personalWalletKey} tripKey={personalWalletKey} share={identityShare} /> : null}
       {familyNavigation && <section className="rounded-3xl bg-[#15204A] p-4 text-white"><div className="flex items-center gap-3"><Icon name="wallet" className="size-7 shrink-0 text-[#e8c985]" /><div><h2 className="text-lg font-bold">{wc.title}</h2><p className="mt-1 text-sm text-white/85">{wc.subtitle}</p></div></div></section>}
-      {familyNavigation && !travelerPreview && <section data-testid="wallet-readiness" title={wc.saveTickets} className="rounded-3xl border border-slate-200 bg-white p-4"><h3 className="font-bold">{wc.readiness}</h3><p dir="auto" className="mt-1 text-sm text-slate-600"><span className="font-semibold text-[#15204A]">{fill(wc.docsKept, { kept: offlineDocs.kept, total: offlineDocs.total })}</span>{" · "}{syncedAt ? <LocalTime iso={syncedAt} lang={tripLang} template={wc.syncedAt} short /> : wc.noSync}</p></section>}
+      {familyNavigation && !travelerPreview && <OfflineReadinessCard lang={tripLang} heading={wc.readiness} infoLabel={wc.readinessInfo} advice={wc.saveTickets} countsText={fill(wc.docsKept, { kept: offlineDocs.kept, total: offlineDocs.total })} syncedAt={syncedAt} syncedTemplate={wc.syncedAt} noSyncText={wc.noSync} />}
       {!familyNavigation && offlineDocs.total > 0 && (() => {
         // Only promise "works with no signal" when every document is actually
         // on the device. Until then, say plainly how many are kept and what to
@@ -2667,12 +2668,13 @@ export default function CompanionApp({
           aria-current={t.on ? "page" : undefined}
           aria-label={t.badge ? `${t.label} (unread ${t.id === "messages" ? "messages" : "updates"})` : undefined}
           style={{ position: "relative", zIndex: 1, flex: 1, border: 0, cursor: "pointer", background: "transparent", WebkitTapHighlightColor: "transparent", borderRadius: 22, overflow: "hidden", color: t.on ? ON_GOLD : MUTED, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, padding: "9px 3px", transition: "color .2s ease" }}
+          className="wg-tab"
         >
           <span style={{ position: "relative", display: "inline-flex" }}>
             <Icon name={t.icon} className="h-5 w-5" strokeWidth={t.on ? 2.1 : 1.7} />
             {t.badge && <span aria-hidden="true" style={{ position: "absolute", top: -3, right: -5, width: 8, height: 8, borderRadius: 14, background: t.on ? CREAM : GOLD, border: `2px solid ${t.on ? GOLD : "#C7BFB1"}` }} />}
           </span>
-          <span style={{ font: `${t.on ? 600 : 500} 12px/1 Inter,sans-serif`, letterSpacing: ".01em" }}>{t.label}</span>
+          <span className="wg-tab-label" style={{ font: `${t.on ? 600 : 500} 12px/1 Inter,sans-serif`, letterSpacing: ".01em" }}>{t.label}</span>
         </button>
       ))}
     </nav>
@@ -5605,6 +5607,8 @@ export const COMPANION_CSS = `
 /* The app's own scroll region owns its overscroll: a pull past the top or
  * bottom stays inside it and never chains to the document, so the fixed header
  * and tab bar do not bounce. */
+/* Very narrow phones (320px): the longest tab label ("Mensajes") gets room around it inside its pill. */
+@media (max-width: 359px) { .wg-tab { padding-inline: 7px !important; } .wg-tab-label { font-size: 11px !important; } }
 .wg-scroll { min-height: 0; overscroll-behavior: contain; }
 .wg-scroll::-webkit-scrollbar, .wg-toolbar::-webkit-scrollbar { display: none; }
 /* The per-message "⋯": nothing to see on a phone, where holding the bubble
