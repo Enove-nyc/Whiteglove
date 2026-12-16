@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-const PAGE = readFileSync("app/login/page.tsx", "utf8");
+// app/login/page.tsx renders components/page-views/LoginView.tsx (shared with its prerendered twins).
+const PAGE = readFileSync("app/login/page.tsx", "utf8") + readFileSync("components/page-views/LoginView.tsx", "utf8");
 const FORM = readFileSync("components/LoginForm.tsx", "utf8");
 const GATE = readFileSync("components/SignInGate.tsx", "utf8");
 describe("the login page, with sign-up open", () => {

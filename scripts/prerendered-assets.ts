@@ -48,12 +48,20 @@ export function writePrerenderedAssets(root = process.cwd(), now = Date.now()): 
     copyFileSync(from, to);
   };
 
-  // 2. The twins. Only pages built once for good (revalidate false): a timed
-  // page would go stale in the assets.
+  // 2. The twins. A page built once for good (revalidate false), and a timed
+  // page with the window Next would keep it for. Timed is what the production
+  // build makes of /about, /privacy, /contact and /terms: with DATABASE_URL set
+  // their published-pages read (lib/pages.ts) goes through cachedRead, which
+  // caches for DB_CACHE_SECONDS. Previews build with no database, so there
+  // they are built for good; skipping timed pages left those four out of
+  // production only. The Worker serves a timed copy only inside its window
+  // and only while none of its tags (which include the data's own tags, such
+  // as "published-pages" and "db-content") was marked after the build.
   const manifest: PrerenderedManifest = { buildId, builtAt: now, pages: {} };
   for (const [route, info] of Object.entries(prerender.routes)) {
     if (route !== STATIC_VARIANT_PREFIX && !route.startsWith(`${STATIC_VARIANT_PREFIX}/`)) continue;
-    if (info.initialRevalidateSeconds !== false) continue;
+    const revalidate = info.initialRevalidateSeconds;
+    if (revalidate !== false && !(typeof revalidate === "number" && Number.isFinite(revalidate) && revalidate > 0)) continue;
     const base = join(appDir, route);
     if (!existsSync(`${base}.html`) || !existsSync(`${base}.meta`)) continue;
     const meta = JSON.parse(readFileSync(`${base}.meta`, "utf8")) as Meta;
@@ -66,7 +74,7 @@ export function writePrerenderedAssets(root = process.cwd(), now = Date.now()): 
       copy(file, join(assets, PRERENDERED_ASSET_PREFIX, `${route}.segments${segment}.segment.rsc`));
       segments.push(segment);
     }
-    manifest.pages[route] = { tags, segments };
+    manifest.pages[route] = revalidate === false ? { tags, segments } : { tags, segments, revalidate };
   }
   writeFileSync(join(assets, PRERENDERED_MANIFEST_PATH), JSON.stringify(manifest));
 

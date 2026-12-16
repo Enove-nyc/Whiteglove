@@ -77,7 +77,7 @@ describe("a group trip on this site is not a Jewish group trip", () => {
 
 describe("the sign-in page does not promise to save kevarim", () => {
   it("says something true of this product instead", () => {
-    const login = readFileSync("app/login/page.tsx", "utf8");
+    const login = readFileSync("components/page-views/LoginView.tsx", "utf8"); // the markup of app/login/page.tsx and its twins
     assert.match(login, /itineraries\s*\?\s*"Your itineraries, kept with your account/);
     assert.match(login, /"Save kevarim/, "the kosher site's own line should stay");
   });
