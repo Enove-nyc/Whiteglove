@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import PersonalCodeClaim from "@/components/identity/PersonalCodeClaim";
+import { langFromLocation, withKeptLang } from "@/lib/keep-trip-lang";
 
 type Who = { title: string; travelers: { memberId: string; firstName: string }[] };
 
@@ -18,7 +19,10 @@ export default function WhoAreYou({ shareId }: { shareId: string }) {
       .catch((problem) => { if (!controller.signal.aborted) setError(problem instanceof Error ? problem.message : "This trip link is not active."); });
     return () => controller.abort();
   }, [shareId]);
-  const next = `/i/${encodeURIComponent(shareId)}/app`;
+  // Signing in with email instead keeps the language the trip link asked for.
+  const [lang, setLang] = useState<string | null>(null);
+  useEffect(() => { setLang(langFromLocation()); }, []);
+  const next = withKeptLang(`/i/${encodeURIComponent(shareId)}/app`, lang);
   return <section className="rounded-xl border border-[var(--gold-light)] bg-white p-6 text-[#15204A]">
     <h1 className="text-2xl font-bold">{who?.title ?? "Your trip"}</h1>
     <h2 className="mt-4 text-lg font-semibold">Who are you?</h2>

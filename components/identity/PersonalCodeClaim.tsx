@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { langFromLocation, withKeptLang } from "@/lib/keep-trip-lang";
 
 // The code in a /join#c=… link, read once: the hash is cleared right after.
+// The language in the address, read before the hash (and query) is cleared from the history.
+let capturedLang: string | null | undefined;
 let captured: string | null = null;
 function codeFromHash(): string {
   if (captured === null) captured = new URLSearchParams(window.location.hash.slice(1)).get("c") ?? "";
@@ -30,13 +33,14 @@ export default function PersonalCodeClaim({ shareId, memberId, firstName, fromHa
         body: JSON.stringify({ code: value, ...(shareId ? { shareId } : {}), ...(memberId ? { memberId } : {}) }) });
       const data = await response.json().catch(() => ({})) as { openPath?: string; message?: string };
       if (!response.ok || !data.openPath) throw new Error(data.message || "That code was not recognized.");
-      window.location.replace(data.openPath);
+      window.location.replace(withKeptLang(data.openPath, capturedLang || langFromLocation()));
     } catch (problem) { setError(problem instanceof Error ? problem.message : "That code was not recognized."); setBusy(false); }
   }
   useEffect(() => {
     if (!fromHash || started.current) return;
     started.current = true;
     // The code never reaches server logs; take it out of the history too.
+    if (capturedLang === undefined) capturedLang = langFromLocation();
     window.history.replaceState(window.history.state, "", window.location.pathname);
     if (fromLink && autoSubmit) void Promise.resolve().then(() => claim(fromLink));
     // eslint-disable-next-line react-hooks/exhaustive-deps

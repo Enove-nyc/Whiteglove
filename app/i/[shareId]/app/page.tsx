@@ -1,3 +1,4 @@
+import { withKeptLang } from "@/lib/keep-trip-lang";
 import { familyChatMember } from "@/lib/trip-group-identity";
 import { sharedTripPictures, tripPictureUrls } from "@/lib/attachments";
 import { noteShareOpened } from "@/lib/share-open-recorder";
@@ -26,12 +27,13 @@ export const dynamic = "force-dynamic";
 export default async function SharedAppPage({ params, searchParams }: { params: Promise<{ shareId: string }>; searchParams: Promise<{ screen?: string; lang?: string }> }) {
   const { shareId } = await params;
   if (shareId === SAMPLE_TRIP_CODE) { const { lang: sampleLang } = await searchParams; return sampleApp(sampleLang === "he" || sampleLang === "es" ? sampleLang : "en"); }
+  const { lang: doorLang } = await searchParams;
   const viewer = await getCurrentAccountSummary((await cookies()).get(accountCookieName())?.value);
   const accountSignedIn = Boolean(viewer);
   const shared = await getSharedItineraryByShareId(shareId, viewer?.email);
   const codesOn = travelerCodesEnabled();
   if (!shared) {
-    if (!viewer && await getShareKind(shareId) === "self") redirect(codesOn ? `/i/${encodeURIComponent(shareId)}/who` : `/login?next=${encodeURIComponent(`/i/${shareId}/app`)}`);
+    if (!viewer && await getShareKind(shareId) === "self") redirect(codesOn ? withKeptLang(`/i/${encodeURIComponent(shareId)}/who`, doorLang) : `/login?next=${encodeURIComponent(`/i/${shareId}/app`)}`);
     redirect(`/t/${encodeURIComponent(shareId)}/app`);
   }
   const organizer = Boolean(viewer && shared.tripId && shared.ownerEmail === viewer.email);
@@ -39,7 +41,7 @@ export default async function SharedAppPage({ params, searchParams }: { params: 
   // their own door (their own chat identity, wallet and payments).
   if (codesOn && !organizer && shared.tripId) {
     const mine = (await webTravelers(await cookies()).catch(() => [])).find((t) => t.ownerEmail === shared.ownerEmail && t.tripId === shared.tripId && t.travelerShareId);
-    if (mine) redirect(`/t/${encodeURIComponent(mine.travelerShareId!)}/app`);
+    if (mine) redirect(withKeptLang(`/t/${encodeURIComponent(mine.travelerShareId!)}/app`, doorLang));
   }
   const { screen, lang } = await searchParams;
   const callLang = lang === "he" || lang === "es" ? lang : "en";
@@ -54,7 +56,7 @@ export default async function SharedAppPage({ params, searchParams }: { params: 
   if (shared.tripId) trip.liveAlerts = await getTripAlerts(shared.ownerEmail, shared.tripId).catch(() => []);
   return <main>
     <ClientCodeMemory path={`/i/${shareId}/app`} />
-    <CompanionApp callLang={callLang} trip={trip} accountSignedIn={accountSignedIn} travelerGroupCode={shareId} familyChatAccess={organizer ? "account" : "invite-required"} whoHref={codesOn && !organizer && shared.tripId ? `/i/${encodeURIComponent(shareId)}/who` : undefined} familyMemberId={organizer && viewer && shared.tripId ? familyChatMember(shared.ownerEmail, shared.tripId, viewer.email, viewer.name ?? "Trip organizer").id : undefined} initialScreen={screen === "messages" && organizer ? "messages" : undefined} travelerName={organizer ? viewer?.name : undefined} tripTimeZone={timeZone} syncedAt={new Date().toISOString()} pictures={tripPictureUrls(sharedTripPictures(shared.itinerary), shareId)} personalWalletKey={`trip:${shareId}`} calendarHref={`/i/${encodeURIComponent(shareId)}/calendar`} />
+    <CompanionApp callLang={callLang} trip={trip} accountSignedIn={accountSignedIn} travelerGroupCode={shareId} familyChatAccess={organizer ? "account" : "invite-required"} whoHref={codesOn && !organizer && shared.tripId ? withKeptLang(`/i/${encodeURIComponent(shareId)}/who`, doorLang) : undefined} familyMemberId={organizer && viewer && shared.tripId ? familyChatMember(shared.ownerEmail, shared.tripId, viewer.email, viewer.name ?? "Trip organizer").id : undefined} initialScreen={screen === "messages" && organizer ? "messages" : undefined} travelerName={organizer ? viewer?.name : undefined} tripTimeZone={timeZone} syncedAt={new Date().toISOString()} pictures={tripPictureUrls(sharedTripPictures(shared.itinerary), shareId)} personalWalletKey={`trip:${shareId}`} calendarHref={`/i/${encodeURIComponent(shareId)}/calendar`} />
   </main>;
 }
 

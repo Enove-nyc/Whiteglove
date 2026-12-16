@@ -1,3 +1,4 @@
+import { withKeptLang } from "@/lib/keep-trip-lang";
 import Link from "next/link";
 import { familyChatMember } from "@/lib/trip-group-identity";
 import { tripPictureUrls } from "@/lib/attachments";
@@ -74,7 +75,7 @@ export default async function TravelerAppPage({ params, searchParams }: { params
   const shared = viewerShared ?? (codeHolder ? await getSharedTraveler(shareId, null, grantOf(codeHolder)) : null);
   const byCode = !viewerShared && Boolean(shared);
   if (!shared) {
-    if (!viewer && codesOn) redirect(`/t/${encodeURIComponent(shareId)}/who`);
+    if (!viewer && codesOn) redirect(withKeptLang(`/t/${encodeURIComponent(shareId)}/who`, lang));
     if (!viewer) redirect(`/login?next=${encodeURIComponent(`/t/${encodeURIComponent(shareId)}/app${screen === "messages" || screen === "alerts" ? `?screen=${screen}` : ""}`)}`);
     return <main className="mx-auto max-w-lg p-6"><ClientCodeMemory path={null} /><h1 className="text-xl font-semibold">Trip invite unavailable</h1><p className="mt-2">This invite may have been revoked or issued to a different account. Ask the person who invited you for access.</p><Link href="/app?enter=1" className="mt-6 flex min-h-12 items-center justify-center rounded-xl bg-[#15204A] font-semibold text-white">Return to trips</Link></main>;
   }
