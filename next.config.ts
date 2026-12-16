@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 import { PRIVATE_PATHS } from "./lib/private-paths";
-import { contentSecurityPolicy, reportingEndpointsHeader } from "./lib/csp-policy";
+import { siteResponseHeaders } from "./lib/response-headers";
 import { MAINSTREAM_CSP, MAINSTREAM_PATH } from "./lib/mainstream-property-check";
 
 const nextConfig: NextConfig = {
@@ -66,7 +66,6 @@ const nextConfig: NextConfig = {
    * report-uri. Rolling back is one word: put "-Report-Only" back on the key.
    */
   async headers() {
-    const CSP_REPORT_PATH = "/api/csp-report";
     return [
       {
         // Source hashes change with each prepared photograph.
@@ -94,17 +93,9 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/:path*",
-        headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "X-Frame-Options", value: "SAMEORIGIN" },
-          // Cross-origin requests still carry the origin, so partner
-          // attribution that reads a referrer keeps working; the path a
-          // visitor was reading does not leave the site.
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=(self)" },
-          { key: "Reporting-Endpoints", value: reportingEndpointsHeader(CSP_REPORT_PATH) },
-          { key: "Content-Security-Policy", value: contentSecurityPolicy(CSP_REPORT_PATH) },
-        ],
+        // The list lives in lib/response-headers.ts, so the Worker's own answers
+        // (prerendered pages and the light API routes) send exactly these too.
+        headers: siteResponseHeaders(),
       },
       // Indexing protection also applies to redirects, files and other non-HTML
       // responses. This never grants access or changes API cache lifetimes.

@@ -30,6 +30,16 @@ export const PRODUCTION_BRANCH = "ccr-91e8849e-yfbij3";
  */
 
 /**
+ * After the OpenNext build, on every build (production and preview alike):
+ * copy the prerendered public pages into the static assets, so they are
+ * answered without starting Next (scripts/prerendered-assets.ts,
+ * lib/prerendered-front.ts; free plan, 10 ms of CPU a request).
+ *
+ * @type {[string, string[]]}
+ */
+export const PRERENDERED_ASSETS_STEP = ["tsx", ["scripts/prerendered-assets.ts"]];
+
+/**
  * True only when Workers Builds itself says this is a non-production branch.
  * A local build, and a build with no branch name, keeps the production steps:
  * guessing "preview" and skipping the migration is how a real deploy would
@@ -59,6 +69,7 @@ export function commandsFor(env = process.env) {
         ["npm", ["run", "db:migrate"]],
         ["tsx", ["scripts/sync-import-packs.ts"]],
         ["opennextjs-cloudflare", ["build"]],
+        PRERENDERED_ASSETS_STEP,
       ],
     };
   }
@@ -70,7 +81,7 @@ export function commandsFor(env = process.env) {
   return {
     isolated: true,
     env: isolatedEnv,
-    commands: [["opennextjs-cloudflare", ["build"]]],
+    commands: [["opennextjs-cloudflare", ["build"]], PRERENDERED_ASSETS_STEP],
   };
 }
 

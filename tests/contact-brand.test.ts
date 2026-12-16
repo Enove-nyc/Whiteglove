@@ -134,8 +134,9 @@ describe("the root layout does not name one brand for both domains", () => {
   });
 
   it("leaves the installed name to the manifest, which can read the request", () => {
-    const manifest = readFileSync("app/manifest.ts", "utf8");
-    assert.ok(manifest.includes("await currentBrand()"));
+    // The route reads the brand; the object itself is in lib/web-manifest.ts.
+    assert.ok(readFileSync("app/manifest.ts", "utf8").includes("webManifest(await currentBrand())"));
+    const manifest = readFileSync("lib/web-manifest.ts", "utf8");
     assert.ok(manifest.includes("White Glove Itineraries"));
     assert.ok(manifest.includes("White Glove Kosher Travel"));
   });

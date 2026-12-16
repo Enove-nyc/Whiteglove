@@ -144,7 +144,10 @@ describe("the report sink understands the browser", () => {
 describe("the header is wired in and now enforces", () => {
   it("ships as the enforcing Content-Security-Policy, not Report-Only", async () => {
     const { readFileSync } = await import("node:fs");
-    const config = readFileSync("next.config.ts", "utf8");
+    // next.config.ts takes its "/:path*" headers from lib/response-headers.ts,
+    // the one list the Worker's own answers share.
+    assert.match(readFileSync("next.config.ts", "utf8"), /headers: siteResponseHeaders\(\)/);
+    const config = readFileSync("lib/response-headers.ts", "utf8");
     // The report-only pass is done: real use of the maps, the booking search
     // and the card form reported nothing left to allow, so the header enforces.
     assert.match(config, /key: "Content-Security-Policy",/, "the header should enforce now");

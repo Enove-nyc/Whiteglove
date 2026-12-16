@@ -37,7 +37,8 @@ describe("the root shell names neither brand", () => {
 
 describe("the manifest is what an installed icon is really named from", () => {
   it("and it does read the brand per request", () => {
-    const MANIFEST = readFileSync("app/manifest.ts", "utf8");
+    assert.match(readFileSync("app/manifest.ts", "utf8"), /webManifest\(await currentBrand\(\)\)/);
+    const MANIFEST = readFileSync("lib/web-manifest.ts", "utf8");
     assert.match(MANIFEST, /itineraries \? "White Glove Itineraries" : "White Glove Kosher Travel"/);
   });
 });
