@@ -2610,7 +2610,7 @@ export default function CompanionApp({
     };
     const schedule = <FamilySchedule title={trip.tripTitle} dates={trip.tripDates} days={days} selected={curDay} today={todayIdx}
       isToday={selIsToday} items={items} next={nextIdx} current={nowIdx} timeZone={tripTimeZone} finished={trip.tripFinished}
-      preview={travelerPreview} select={selectDay} open={openActivity} actions={eventActions} walletGroups={walletGroups} onWallet={() => go("wallet")} openDocument={file => {
+      preview={travelerPreview} select={selectDay} open={openActivity} actions={eventActions} walletGroups={walletGroups} quickAdd={groupCode ? { shareId: groupCode, tripKey: groupCode, walletScope: personalWalletKey ?? walletScope } : undefined} onWallet={() => go("wallet")} openDocument={file => {
         const share = groupCode ?? liveChat?.shareId;
         const url = file.sampleUrl || (isClientViewer ? share && `/api/trip-file/${encodeURIComponent(share)}?id=${encodeURIComponent(file.id)}` : `/api/account/attachments?id=${encodeURIComponent(file.id)}`);
         return url ? <WalletDocLink url={url} fileId={walletScope ? `${walletScope}:${file.id}` : file.id} name={file.name} explicitDownload offlineCapable={!file.sampleUrl} /> : null;
