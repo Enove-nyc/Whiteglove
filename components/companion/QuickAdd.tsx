@@ -121,7 +121,7 @@ export function QuickAddDayItems({ items, date, tripKey, walletScope, onChange }
   return (
     <div className="mt-3 space-y-2" data-testid="quickadd-mine">
       {mine.map((item) => (
-        <article key={item.id} className="rounded-xl border border-dashed border-[#C6A15B] bg-white p-3.5">
+        <article key={item.id} data-quickadd-item={item.id} className="scroll-mb-[calc(6.5rem+env(safe-area-inset-bottom))] rounded-xl border border-dashed border-[#C6A15B] bg-white p-3.5">
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-600">

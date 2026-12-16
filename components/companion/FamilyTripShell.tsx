@@ -107,6 +107,32 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
 
 const eventIcon = (item: CompanionItem): IconName => item.event?.kind === "flight" ? "plane" : item.event?.kind === "lodging" ? "bed" : item.kind === "travel" ? "route" : item.kind === "meal" ? "map-pin" : item.kind === "sight" ? "map-pin" : "list";
 
+/**
+ * Scrolls a newly saved "Added by you" item into view with a smooth scroll. The trip tab bar floats over the
+ * bottom of the scroll area, so the item is placed above the tab bar (which already includes the safe-area inset).
+ * Works the same in RTL: only vertical scrolling is used.
+ */
+function revealQuickAddItem(id: string) {
+  const el = document.querySelector<HTMLElement>('[data-quickadd-item="' + CSS.escape(id) + '"]');
+  if (!el) return;
+  let scroller: HTMLElement | null = el.parentElement;
+  while (scroller && !(scroller.scrollHeight > scroller.clientHeight && /(auto|scroll)/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
+  const view = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+  const bar = document.querySelector<HTMLElement>('[data-testid="trip-tab-bar"]');
+  const barTop = bar ? bar.getBoundingClientRect().top : view.bottom;
+  const safeBottom = Math.min(view.bottom, barTop) - 12;
+  const safeTop = view.top + 12;
+  const rect = el.getBoundingClientRect();
+  let delta = 0;
+  if (rect.bottom > safeBottom) delta = rect.bottom - safeBottom;
+  if (rect.top - delta < safeTop) delta = rect.top - safeTop;
+  if (Math.abs(delta) < 1) return;
+  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const behavior: ScrollBehavior = reduce ? "auto" : "smooth";
+  if (scroller) scroller.scrollBy({ top: delta, behavior });
+  else window.scrollBy({ top: delta, behavior });
+}
+
 export function FamilySchedule({ title: _title, dates, days, selected, today, isToday, items, next, current, timeZone, finished, preview, select, open, actions, extras, walletGroups, onWallet, openDocument, quickAdd }: {
   title: string; dates: string; days: CompanionDay[]; selected: number; today: number; isToday: boolean; items: CompanionItem[];
   next: number | null; current: number | null; timeZone?: string; finished?: boolean; preview: boolean;
@@ -135,6 +161,16 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
   const quickAddKey = quickAdd?.tripKey ?? "";
   const [myItems, setMyItems] = useQuickAddItems(quickAddKey);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  // After a save, the id of the new item to bring into view once the sheet closes (phones: above the tab bar).
+  const quickAddReveal = useRef<string | null>(null);
+  const quickAddBefore = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (quickAddOpen || !quickAddReveal.current) return;
+    const id = quickAddReveal.current;
+    quickAddReveal.current = null;
+    const frame = requestAnimationFrame(() => revealQuickAddItem(id));
+    return () => cancelAnimationFrame(frame);
+  }, [quickAddOpen, myItems]);
   const quickAddNear = (() => { for (const d of days) for (const item of d.items) { const p = quickAddPoint(item.coordinates); if (p) return p; } return null; })();
   const dayStrip = useRef<HTMLDivElement>(null);
   useEffect(() => { const selectedDay = dayStrip.current?.children[selected] as HTMLElement | undefined; if (selectedDay && dayStrip.current) dayStrip.current.scrollLeft = Math.max(0, selectedDay.offsetLeft - 8); }, [selected]);
@@ -163,7 +199,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
       </div>
     </section>
     <section aria-label={t.dailyItin}>
-      <div className="mb-3 flex items-center justify-between gap-2"><div><h2 className="text-lg font-bold">{isToday ? t.today + " · " : ""}{dayOf(day).name}</h2><p className="mt-1 text-sm text-slate-600">{fill(t.dayOf, { n: selected + 1, total: days.length })}{items.some(item => item.timeZone && item.timeZone !== timeZone) ? " · " + t.localTimes : timeZone ? " · " + zoneName(timeZone, lang) : ""}</p></div><div className="flex shrink-0 items-center gap-1">{quickAdd && !terms.length && <QuickAddButton label={QUICK_ADD_COPY[lang].open} onOpen={() => setQuickAddOpen(true)} />}<button type="button" aria-label={t.prevDay} disabled={selected===0} onClick={()=>select(selected-1)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-xl disabled:opacity-40"><span className="rtl:-scale-x-100">‹</span></button><button type="button" aria-label={t.nextDay} disabled={selected===days.length-1} onClick={()=>select(selected+1)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-xl disabled:opacity-40"><span className="rtl:-scale-x-100">›</span></button></div></div>
+      <div className="mb-3 flex items-center justify-between gap-2"><div><h2 className="text-lg font-bold">{isToday ? t.today + " · " : ""}{dayOf(day).name}</h2><p className="mt-1 text-sm text-slate-600">{fill(t.dayOf, { n: selected + 1, total: days.length })}{items.some(item => item.timeZone && item.timeZone !== timeZone) ? " · " + t.localTimes : timeZone ? " · " + zoneName(timeZone, lang) : ""}</p></div><div className="flex shrink-0 items-center gap-1">{quickAdd && !terms.length && <QuickAddButton label={QUICK_ADD_COPY[lang].open} onOpen={() => { quickAddBefore.current = new Set(myItems.map((m) => m.id)); setQuickAddOpen(true); }} />}<button type="button" aria-label={t.prevDay} disabled={selected===0} onClick={()=>select(selected-1)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-xl disabled:opacity-40"><span className="rtl:-scale-x-100">‹</span></button><button type="button" aria-label={t.nextDay} disabled={selected===days.length-1} onClick={()=>select(selected+1)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-xl disabled:opacity-40"><span className="rtl:-scale-x-100">›</span></button></div></div>
       <button type="button" aria-expanded={mapOpen} onClick={() => setMapOpen(v => !v)} className="mb-3 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-start text-sm font-semibold"> {mapOpen ? t.mapHide : t.mapShow}</button>
       {mapOpen && <div className="mb-3 space-y-2 rounded-xl border border-slate-200 bg-white p-3">{markers.length > 0 && <AreaMap key={selected} center={null} centerName={null} markers={markers} height={280} loadKosher={false} tripOnly />}{items.filter(item => item.place && item.kind !== "travel").map((item,i) => <div key={i} className="border-b border-slate-100 pb-2 last:border-0"><p className="font-semibold">{isolateLatin(localizeTitle(item.title, lang), lang)}</p><p className="text-sm text-slate-600">{item.place}</p>{actions(item)}</div>)}{!items.some(item => item.place && item.kind !== "travel") && <p className="text-sm text-slate-600">{t.noLocations}</p>}</div>}
       {day.guideNote && <p className="mb-3 rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed">{day.guideNote}</p>}
@@ -189,7 +225,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
       </div>
       {quickAdd && <QuickAddDayItems items={myItems} date={day?.date} tripKey={quickAdd.tripKey} walletScope={quickAdd.walletScope} onChange={setMyItems} />}
       {quickAdd && <QuickAddSheet open={quickAddOpen} onClose={() => setQuickAddOpen(false)} tripKey={quickAdd.tripKey} shareId={quickAdd.shareId} sample={preview}
-        days={days} defaultDate={day?.date ?? null} timeZone={timeZone} near={quickAddNear} walletScope={quickAdd.walletScope} onSaved={setMyItems} />}
+        days={days} defaultDate={day?.date ?? null} timeZone={timeZone} near={quickAddNear} walletScope={quickAdd.walletScope} onSaved={(items) => { setMyItems(items); const added = items.find((m) => !quickAddBefore.current.has(m.id)); if (added) quickAddReveal.current = added.id; }} />}
     </section>
     {extras}
   </div>;
