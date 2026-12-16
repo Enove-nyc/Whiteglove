@@ -98,3 +98,24 @@ describe("the trip door keeps ?lang through the personal code", () => {
     assert.equal(withKeptLang("//example.com/", "es"), "//example.com/");
   });
 });
+
+// Web only, a deliberate difference from app 2.1.2: for/para (Hebrew lamed) followed by a party size is not a
+// place connector, and the last at/in/en (Hebrew bet) connector after it gives the place.
+describe("party sizes after for/para are not places (web)", () => {
+  it("English: Table for two at Nobu", () => {
+    assert.equal(placeFromTitle("Table for two at Nobu"), "Nobu");
+    assert.equal(placeFromTitle("Table for 2 at Nobu"), "Nobu");
+    assert.equal(placeFromTitle("Table for two"), "Table for two");
+    assert.equal(placeFromTitle("Tickets for Versailles"), "Versailles");
+  });
+  it("Spanish: Cena para dos en Casa Lucio", () => {
+    assert.equal(placeFromTitle("Cena para dos en Casa Lucio"), "Casa Lucio");
+    assert.equal(placeFromTitle("Mesa para dos"), "Mesa para dos");
+  });
+  it("Hebrew: הזמנה לשניים במסעדת נובו", () => {
+    assert.equal(placeFromTitle("הזמנה לשניים במסעדת נובו"), "מסעדת נובו");
+    assert.equal(placeFromTitle("ארוחת ערב לשניים בנובו"), "נובו");
+    assert.equal(placeFromTitle("ארוחת ערב לשניים בבית לחם"), "בית לחם");
+    assert.equal(placeFromTitle("טיול לטרון"), "טיול לטרון");
+  });
+});

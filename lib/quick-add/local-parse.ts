@@ -217,8 +217,46 @@ const HE_STARTS_WITH_PREFIX = new Set(["לטרון", "בית לחם", "באר ש
 const tidyPlace = (v: string) => v.replace(/\s+/g, " ").replace(/^[\s,.;:!?–—-]+|[\s,;:–—-]+$/g, "").trim();
 const cap = (v: string) => v.charAt(0).toLocaleUpperCase() + v.slice(1);
 
+// Web only (the app 2.1.2 rule takes the first connector): "Table for two at Nobu" must give "Nobu", not "Two at Nobu".
+// A for/para (or Hebrew lamed) followed by a party size is not a place connector. Then the last at/in/en
+// (or Hebrew bet) connector after the party size wins, when there is one.
+const PARTY_EN_ES = "(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a couple|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|una pareja)";
+const PARTY_HE = "(?:\\d+|אחד|אחת|שניים|שתיים|שני|שתי|שלושה|שלוש|ארבעה|ארבע|חמישה|חמש|שישה|שש|שבעה|שבע|שמונה|תשעה|תשע|עשרה|עשר|זוג)";
+const FOR_PARTY = new RegExp("^" + ACTIVITY + "\\s+(?:for|para)\\s+" + PARTY_EN_ES + "(?=\\s|$)", "i");
+const LAST_AT_EN = /(?:^|\s)(?:at|in|en)\s+(?:the\s+|la\s+|el\s+|los\s+|las\s+)?(\S.*)$/i;
+const HE_LAMED_PARTY = new RegExp("^" + ACTIVITY + "\\s+ל-?" + PARTY_HE + "(?=\\s|$)", "i");
+const HE_LAST_BET = /(?:^|\s)ב(-)?(?=[\u0590-\u05FFa-z0-9])(.+)$/i;
+
+function placeAfterPartySize(s: string): string | null {
+  const en = FOR_PARTY.exec(s);
+  if (en) {
+    const rest = s.slice(en[0].length);
+    const at = LAST_AT_EN.exec(rest);
+    if (at) { const p = tidyPlace(at[1]); if (p) return cap(p); }
+    return s;
+  }
+  const he = HE_LAMED_PARTY.exec(s);
+  if (he) {
+    const rest = s.slice(he[0].length);
+    const bet = HE_LAST_BET.exec(rest);
+    if (bet) {
+      const p = tidyPlace(bet[2]);
+      const words = bet[2].trim().replace(/\s+/g, " ").split(" ");
+      if (!bet[1]) {
+        const full = ["ב" + words[0], "ב" + words.slice(0, 2).join(" ")];
+        if (full.some((w) => HE_STARTS_WITH_PREFIX.has(w))) return cap(tidyPlace("ב" + bet[2]));
+      }
+      if (p) return cap(p);
+    }
+    return s;
+  }
+  return null;
+}
+
 export function placeFromTitle(title: string): string {
   const s = title.trim();
+  const party = placeAfterPartySize(s);
+  if (party !== null) return party;
   const only = HE_ONLY.exec(s);
   if (only) { const p = tidyPlace(only[1]); return p ? cap(p) : s; }
   const en = EN_ES_CONN.exec(s);
