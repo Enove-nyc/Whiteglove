@@ -9,6 +9,9 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import { Icon, type IconName } from "@/components/icons/Icon";
 import type { CompanionDay, CompanionItem, CompanionWalletGroup, CompanionWalletRow } from "@/data/companion-demo";
 import PersonalPackingChecklist from "./PersonalPackingChecklist";
+import QuickAddSheet, { QuickAddButton, QuickAddDayItems, useQuickAddItems } from "./QuickAdd";
+import { QUICK_ADD_COPY } from "@/lib/quick-add/copy";
+import { coordinatesToPoint as quickAddPoint } from "@/data/route-utils";
 import { forgetOfflineData } from "@/lib/offline-forget";
 import { forgetSignedIn } from "@/lib/use-signed-in";
 import { TripCallButton } from "./TripCallButton";
@@ -104,10 +107,12 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
 
 const eventIcon = (item: CompanionItem): IconName => item.event?.kind === "flight" ? "plane" : item.event?.kind === "lodging" ? "bed" : item.kind === "travel" ? "route" : item.kind === "meal" ? "map-pin" : item.kind === "sight" ? "map-pin" : "list";
 
-export function FamilySchedule({ title: _title, dates, days, selected, today, isToday, items, next, current, timeZone, finished, preview, select, open, actions, extras, walletGroups, onWallet, openDocument }: {
+export function FamilySchedule({ title: _title, dates, days, selected, today, isToday, items, next, current, timeZone, finished, preview, select, open, actions, extras, walletGroups, onWallet, openDocument, quickAdd }: {
   title: string; dates: string; days: CompanionDay[]; selected: number; today: number; isToday: boolean; items: CompanionItem[];
   next: number | null; current: number | null; timeZone?: string; finished?: boolean; preview: boolean;
   select: (day: number) => void; open: (day: number, item: number) => void; actions: (item: CompanionItem) => ReactNode; extras?: ReactNode; walletGroups: CompanionWalletGroup[]; onWallet: () => void; openDocument: (file: NonNullable<CompanionWalletRow["attachments"]>[number]) => ReactNode;
+  /** Quick add (app 2.1.0 parity): the trip's share id, where its own items are kept in this browser, and the Wallet scope for tickets. */
+  quickAdd?: { shareId: string; tripKey: string; walletScope?: string };
 }) {
   const t = useTripCopy();
   const lang = useTripLang();
@@ -127,6 +132,10 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
     return point && Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180 ? [{id:String(i), name:localizeTitle(item.title, lang), kind:item.event?.kind === "lodging" ? "stay" : "attraction", ...point}] : [];
   });
   const visibleFrom = isToday ? Math.max(0, current ?? next ?? 0) : 0;
+  const quickAddKey = quickAdd?.tripKey ?? "";
+  const [myItems, setMyItems] = useQuickAddItems(quickAddKey);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const quickAddNear = (() => { for (const d of days) for (const item of d.items) { const p = quickAddPoint(item.coordinates); if (p) return p; } return null; })();
   const dayStrip = useRef<HTMLDivElement>(null);
   useEffect(() => { const selectedDay = dayStrip.current?.children[selected] as HTMLElement | undefined; if (selectedDay && dayStrip.current) dayStrip.current.scrollLeft = Math.max(0, selectedDay.offsetLeft - 8); }, [selected]);
   return <div className="space-y-4 px-4 pb-6 pt-4">
@@ -154,7 +163,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
       </div>
     </section>
     <section aria-label={t.dailyItin}>
-      <div className="mb-3 flex items-center justify-between gap-2"><div><h2 className="text-lg font-bold">{isToday ? t.today + " · " : ""}{dayOf(day).name}</h2><p className="mt-1 text-sm text-slate-600">{fill(t.dayOf, { n: selected + 1, total: days.length })}{items.some(item => item.timeZone && item.timeZone !== timeZone) ? " · " + t.localTimes : timeZone ? " · " + zoneName(timeZone, lang) : ""}</p></div><div className="flex shrink-0 gap-1"><button type="button" aria-label={t.prevDay} disabled={selected===0} onClick={()=>select(selected-1)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-xl disabled:opacity-40"><span className="rtl:-scale-x-100">‹</span></button><button type="button" aria-label={t.nextDay} disabled={selected===days.length-1} onClick={()=>select(selected+1)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-xl disabled:opacity-40"><span className="rtl:-scale-x-100">›</span></button></div></div>
+      <div className="mb-3 flex items-center justify-between gap-2"><div><h2 className="text-lg font-bold">{isToday ? t.today + " · " : ""}{dayOf(day).name}</h2><p className="mt-1 text-sm text-slate-600">{fill(t.dayOf, { n: selected + 1, total: days.length })}{items.some(item => item.timeZone && item.timeZone !== timeZone) ? " · " + t.localTimes : timeZone ? " · " + zoneName(timeZone, lang) : ""}</p></div><div className="flex shrink-0 items-center gap-1">{quickAdd && !terms.length && <QuickAddButton label={QUICK_ADD_COPY[lang].open} onOpen={() => setQuickAddOpen(true)} />}<button type="button" aria-label={t.prevDay} disabled={selected===0} onClick={()=>select(selected-1)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-xl disabled:opacity-40"><span className="rtl:-scale-x-100">‹</span></button><button type="button" aria-label={t.nextDay} disabled={selected===days.length-1} onClick={()=>select(selected+1)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-xl disabled:opacity-40"><span className="rtl:-scale-x-100">›</span></button></div></div>
       <button type="button" aria-expanded={mapOpen} onClick={() => setMapOpen(v => !v)} className="mb-3 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-start text-sm font-semibold"> {mapOpen ? t.mapHide : t.mapShow}</button>
       {mapOpen && <div className="mb-3 space-y-2 rounded-xl border border-slate-200 bg-white p-3">{markers.length > 0 && <AreaMap key={selected} center={null} centerName={null} markers={markers} height={280} loadKosher={false} tripOnly />}{items.filter(item => item.place && item.kind !== "travel").map((item,i) => <div key={i} className="border-b border-slate-100 pb-2 last:border-0"><p className="font-semibold">{isolateLatin(localizeTitle(item.title, lang), lang)}</p><p className="text-sm text-slate-600">{item.place}</p>{actions(item)}</div>)}{!items.some(item => item.place && item.kind !== "travel") && <p className="text-sm text-slate-600">{t.noLocations}</p>}</div>}
       {day.guideNote && <p className="mb-3 rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed">{day.guideNote}</p>}
@@ -178,6 +187,9 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
         })}
         {!items.length && <p className="rounded-xl bg-white p-5 text-sm text-slate-600">{t.nothing}</p>}
       </div>
+      {quickAdd && <QuickAddDayItems items={myItems} date={day?.date} tripKey={quickAdd.tripKey} walletScope={quickAdd.walletScope} onChange={setMyItems} />}
+      {quickAdd && <QuickAddSheet open={quickAddOpen} onClose={() => setQuickAddOpen(false)} tripKey={quickAdd.tripKey} shareId={quickAdd.shareId} sample={preview}
+        days={days} defaultDate={day?.date ?? null} timeZone={timeZone} near={quickAddNear} walletScope={quickAdd.walletScope} onSaved={setMyItems} />}
     </section>
     {extras}
   </div>;
