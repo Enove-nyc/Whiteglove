@@ -81,6 +81,14 @@ export default function QuickAddSheet(props: Parameters<typeof QuickAddSheetInne
 }
 
 /** The trip's own items for the day, loaded by the parent; this draws the entry, the sheet and the traveler's own items. */
+const ticketsLeftKey = (tripKey: string) => "myitems.tickets-left.v1." + tripKey;
+function readTicketsLeft(tripKey: string): Record<string, string> {
+  try { const v = JSON.parse(localStorage.getItem(ticketsLeftKey(tripKey)) || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch { return {}; }
+}
+function writeTicketsLeft(tripKey: string, v: Record<string, string>) {
+  try { localStorage.setItem(ticketsLeftKey(tripKey), JSON.stringify(v)); } catch { /* the message already says the ticket is still in the Wallet */ }
+}
+
 export function useQuickAddItems(tripKey: string) {
   const [state, setState] = useState<{ key: string; items: MyItem[] } | null>(null);
   const items = state && state.key === tripKey ? state.items : typeof window === "undefined" ? [] : readItems(tripKey);
@@ -103,20 +111,53 @@ export function QuickAddDayItems({ items, date, tripKey, walletScope, onChange }
   const t = QUICK_ADD_COPY[lang];
   const [confirm, setConfirm] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [ticketLeft, setTicketLeft] = useState<Record<string, string>>(() => readTicketsLeft(tripKey));
   const mine = useMemo(() => items.filter((m) => m.date === date).sort((a, b) => (a.start || "99:99").localeCompare(b.start || "99:99")), [items, date]);
-  if (!mine.length) return null;
+  if (!mine.length && !Object.keys(ticketLeft).length) return null;
   async function remove(item: MyItem) {
     setError(null);
-    // 2.1.1 rule: an item's attached ticket goes with it; if the ticket can't be removed, nothing is removed.
-    if (item.walletDocId) {
-      try { await removePersonalDocument(item.walletDocId); } catch { setError(t.removeFailed); return; }
-    }
+    // App 2.1.2 (NAT-058): the item goes first, then its attached ticket, so a failed item write can never leave the ticket gone.
+    const before = readItems(tripKey);
     try {
-      const next = readItems(tripKey).filter((x) => x.id !== item.id);
-      localStorage.setItem(myItemsKey(tripKey), JSON.stringify(next));
-      onChange(readItems(tripKey));
-      setConfirm(null);
-    } catch { setError(t.removeFailed); }
+      localStorage.setItem(myItemsKey(tripKey), JSON.stringify(before.filter((x) => x.id !== item.id)));
+      if (readItems(tripKey).some((x) => x.id === item.id)) throw new Error("not removed");
+    } catch {
+      if (readItems(tripKey).some((x) => x.id === item.id)) { setError(t.removeFailed); return; }
+    }
+    setConfirm(null);
+    onChange(readItems(tripKey));
+    if (!item.walletDocId) return;
+    try {
+      await removePersonalDocument(item.walletDocId);
+      return;
+    } catch { /* checked below */ }
+    // The ticket couldn't be removed and is still in the Wallet: put the item back so nothing is removed.
+    try {
+      const cur = readItems(tripKey);
+      if (!cur.some((x) => x.id === item.id)) {
+        const at = before.findIndex((x) => x.id === item.id);
+        const out = [...cur];
+        out.splice(Math.min(at < 0 ? out.length : at, out.length), 0, item);
+        localStorage.setItem(myItemsKey(tripKey), JSON.stringify(out));
+      }
+      if (readItems(tripKey).some((x) => x.id === item.id)) { onChange(readItems(tripKey)); setError(t.ticketRemoveFailed); return; }
+    } catch { /* fall through: the item stays removed */ }
+    // The item stays removed and the screen says the ticket is still in the Wallet, with a retry.
+    const left = { ...readTicketsLeft(tripKey), [item.id]: item.walletDocId };
+    writeTicketsLeft(tripKey, left);
+    setTicketLeft(left);
+    onChange(readItems(tripKey));
+    setError(t.itemRemovedTicketLeft);
+  }
+  async function retryTicket(itemId: string) {
+    const docId = ticketLeft[itemId];
+    if (!docId) return;
+    try { await removePersonalDocument(docId); } catch { setError(t.itemRemovedTicketLeft); return; }
+    const left = { ...readTicketsLeft(tripKey) };
+    delete left[itemId];
+    writeTicketsLeft(tripKey, left);
+    setTicketLeft(left);
+    setError(null);
   }
   void walletScope;
   return (
@@ -147,7 +188,11 @@ export function QuickAddDayItems({ items, date, tripKey, walletScope, onChange }
           )}
         </article>
       ))}
-      {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
+      {Object.keys(ticketLeft).length > 0 && <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="status" data-testid="quickadd-ticket-left">
+        <p>{t.itemRemovedTicketLeft}</p>
+        {Object.keys(ticketLeft).map((id) => <button key={id} type="button" onClick={() => void retryTicket(id)} className="mt-2 min-h-11 rounded-lg border border-amber-300 bg-white px-3 font-semibold" data-testid="quickadd-retry-ticket">{t.retryTicket}</button>)}
+      </div>}
+      {error && error !== t.itemRemovedTicketLeft && <p className="text-sm text-red-700" role="alert">{error}</p>}
     </div>
   );
 }
