@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { orderWhoTravelers } from "@/lib/traveler-identity";
+import { orderWhoTravelers, type TripMember } from "@/lib/traveler-identity";
 
 // "Who are you?" lists travelers in a fixed order, whatever order the members were read in.
-const m = (id: string, travelerId: string | null, name: string, createdAt: string, status = "active") => ({ id, travelerId, name, createdAt, status });
+const m = (id: string, travelerId: string | null, name: string, createdAt: string, status: TripMember["status"] = "active") => ({ id, travelerId, name, createdAt, status });
 const trip = [{ id: "t1" }, { id: "t2" }, { id: "t3" }];
 const dina = m("m-dina", "t1", "Dina Cohen", "2026-12-01T10:00:00Z");
 const moshe = m("m-moshe", "t2", "Moshe Levi", "2026-12-01T10:00:00Z");
