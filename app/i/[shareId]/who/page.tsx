@@ -19,7 +19,7 @@ export default async function WhoPage({ params, searchParams }: { params: Promis
   const lang = whoLang((await searchParams).lang);
   const t = WHO_COPY[lang];
   return <main lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="min-h-dvh bg-[#f5f6f9]">
-    <AppUtilityHeader title={t.yourTrip} lang={lang} back={t.back} />
-    <div className="mx-auto max-w-lg px-5 py-6"><WhoAreYou shareId={shareId} lang={lang} /></div>
+    <AppUtilityHeader title={t.yourTrip} lang={lang} dir={lang === "he" ? "rtl" : "ltr"} back={t.back} />
+    <div className="mx-auto max-w-lg px-5 py-6"><WhoAreYou shareId={shareId} lang={lang} dir={lang === "he" ? "rtl" : "ltr"} /></div>
   </main>;
 }

@@ -46,7 +46,7 @@ export const WHO_COPY: Record<WhoLang, WhoCopy> = {
     notName: (n) => `Not ${n}?`,
     haveAccount: "Have an account?",
     signInEmail: "Sign in with your email",
-    instead: "instead.",
+    instead: " instead.",
     errors: {},
     tooManyMinutes: (n) => `Too many attempts. Try again in ${n} minute${n === 1 ? "" : "s"}.`,
     tooManyHours: (n) => `Too many attempts. Try again in about ${n} hour${n === 1 ? "" : "s"}.`,
@@ -103,7 +103,7 @@ export const WHO_COPY: Record<WhoLang, WhoCopy> = {
     notName: (n) => `לא ${n}?`,
     haveAccount: "יש לכם חשבון?",
     signInEmail: "היכנסו עם האימייל שלכם",
-    instead: "במקום זאת.",
+    instead: " במקום זאת.",
     errors: {
       "That code doesn't match this trip. Check it, or ask the organizer.": "הקוד הזה לא מתאים לטיול הזה. בדקו אותו, או פנו למארגן.",
       "That code was replaced. Ask the organizer for your current code.": "הקוד הזה הוחלף. בקשו מהמארגן את הקוד הנוכחי שלכם.",

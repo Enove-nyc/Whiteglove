@@ -69,7 +69,7 @@ describe("Who are you? page language", () => {
       const src = readFileSync(p, "utf8");
       assert.match(src, /whoLang\(\(await searchParams\)\.lang\)/);
       assert.match(src, /dir=\{lang === "he" \? "rtl" : "ltr"\}/);
-      assert.match(src, /<WhoAreYou shareId=\{shareId\} lang=\{lang\} \/>/);
+      assert.match(src, /<WhoAreYou shareId=\{shareId\} lang=\{lang\} dir=/);
     }
   });
   it("uses American spelling and no beta, testing or advisor wording", () => {

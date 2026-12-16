@@ -19,7 +19,7 @@ const noSubscription = () => () => {};
  * the trip link), by /join#c=CODE (code from the link) and by the /app code
  * box. On success the server sets this traveler's door cookie and we open it.
  */
-export default function PersonalCodeClaim({ shareId, memberId, firstName, fromHash = false, autoSubmit = false, lang = "en" }: { shareId?: string; memberId?: string; firstName?: string; fromHash?: boolean; autoSubmit?: boolean; lang?: WhoLang }) {
+export default function PersonalCodeClaim({ shareId, memberId, firstName, fromHash = false, autoSubmit = false, lang = "en", dir: _dir }: { shareId?: string; memberId?: string; firstName?: string; fromHash?: boolean; autoSubmit?: boolean; lang?: WhoLang; dir?: "rtl" | "ltr" }) {
   const t = WHO_COPY[lang];
   const fromLink = useSyncExternalStore(noSubscription, () => (fromHash ? codeFromHash() : ""), () => "");
   const [typed, setTyped] = useState<string | null>(null);

@@ -9,7 +9,7 @@ import { WHO_COPY, whoError, type WhoLang } from "@/lib/who-copy";
 type Who = { title: string; travelers: { memberId: string; firstName: string }[] };
 
 /** "Who are you?" — first names only; picking one asks for that person's code. */
-export default function WhoAreYou({ shareId, lang = "en" }: { shareId: string; lang?: WhoLang }) {
+export default function WhoAreYou({ shareId, lang = "en", dir: _dir }: { shareId: string; lang?: WhoLang; dir?: "rtl" | "ltr" }) {
   const t = WHO_COPY[lang];
   const [who, setWho] = useState<Who | null>(null);
   const [error, setError] = useState("");
@@ -32,9 +32,9 @@ export default function WhoAreYou({ shareId, lang = "en" }: { shareId: string; l
       <button type="button" onClick={() => setPicked(t)} className="flex min-h-12 w-full items-center rounded-xl border border-slate-300 px-4 text-start font-semibold hover:border-[#15204A]">{t.firstName}</button>
     </li>)}</ul> : null}
     {picked ? <>
-      <PersonalCodeClaim shareId={shareId} memberId={picked.memberId} firstName={picked.firstName} lang={lang} />
+      <PersonalCodeClaim shareId={shareId} memberId={picked.memberId} firstName={picked.firstName} lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />
       <button type="button" onClick={() => setPicked(null)} className="mt-3 min-h-11 text-sm font-semibold underline">{t.notName(picked.firstName)}</button>
     </> : null}
-    <p className="mt-6 text-sm text-slate-600">{t.haveAccount} <Link href={`/login?next=${encodeURIComponent(next)}`} className="font-semibold underline">{t.signInEmail}</Link> {t.instead}</p>
+    <p className="mt-6 text-sm text-slate-600">{t.haveAccount} <Link href={`/login?next=${encodeURIComponent(next)}`} className="font-semibold underline">{t.signInEmail}</Link>{t.instead}</p>
   </section>;
 }
