@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { WHO_COPY, whoError, whoLang } from "@/lib/who-copy";
+import { pageSource } from "./page-source";
 
 // The "Who are you?" trip door follows ?lang=es or ?lang=he; English stays as it was.
 
@@ -66,7 +67,8 @@ describe("Who are you? page language", () => {
   });
   it("both who pages set lang and dir, and pass the language on", () => {
     for (const p of ["app/t/[shareId]/who/page.tsx", "app/i/[shareId]/who/page.tsx"]) {
-      const src = readFileSync(p, "utf8");
+      // The markup is shared with the prebuilt copies (components/page-views/WhoView.tsx).
+      const src = pageSource(p);
       assert.match(src, /whoLang\(\(await searchParams\)\.lang\)/);
       assert.match(src, /dir=\{lang === "he" \? "rtl" : "ltr"\}/);
       assert.match(src, /<WhoAreYou shareId=\{shareId\} lang=\{lang\} dir=/);

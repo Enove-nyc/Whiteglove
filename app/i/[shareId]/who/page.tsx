@@ -1,14 +1,14 @@
 import { notFound } from "next/navigation";
-import AppUtilityHeader from "@/components/companion/AppUtilityHeader";
-import WhoAreYou from "@/components/identity/WhoAreYou";
+import WhoView, { whoMetadata } from "@/components/page-views/WhoView";
 import { travelerCodesEnabled } from "@/lib/traveler-identity";
-import { pageMetadata } from "@/lib/seo";
 import { currentBrand } from "@/lib/site-brand";
-import { WHO_COPY, whoLang } from "@/lib/who-copy";
+import { whoLang } from "@/lib/who-copy";
 
+// The page itself. A signed-out visitor with no query string (or ?lang= only)
+// is given the prerendered copy with the door filled in (lib/static-variants.ts,
+// whoTemplateFor); this runs for everybody else. The markup is in WhoView.
 export async function generateMetadata() {
-  const brand = await currentBrand();
-  return { ...pageMetadata({ title: brand === "itineraries" ? "Who are you? — White Glove Itineraries" : "Who are you?", description: "Open your trip with your personal code.", path: "/who", noIndex: true }), referrer: "no-referrer" as const };
+  return whoMetadata(await currentBrand());
 }
 export const dynamic = "force-dynamic";
 
@@ -16,10 +16,5 @@ export default async function WhoPage({ params, searchParams }: { params: Promis
   if (!travelerCodesEnabled()) notFound();
   const { shareId } = await params;
   // ?lang=es or ?lang=he from the trip link; English otherwise.
-  const lang = whoLang((await searchParams).lang);
-  const t = WHO_COPY[lang];
-  return <main lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="min-h-dvh bg-[#f5f6f9]">
-    <AppUtilityHeader title={t.yourTrip} lang={lang} dir={lang === "he" ? "rtl" : "ltr"} back={t.back} />
-    <div className="mx-auto max-w-lg px-5 py-6"><WhoAreYou shareId={shareId} lang={lang} dir={lang === "he" ? "rtl" : "ltr"} /></div>
-  </main>;
+  return <WhoView shareId={shareId} lang={whoLang((await searchParams).lang)} />;
 }

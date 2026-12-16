@@ -41,7 +41,7 @@
  * file existed.
  */
 
-import { staticVariantFor, twinCacheControl } from "./static-variants";
+import { staticVariantFor, twinCacheControl, whoTemplateFor, WHO_DOOR_PLACEHOLDER } from "./static-variants";
 import { brandFromRequestHeaders } from "./site-brand-core";
 import { isAndroidAppHeaders } from "./android-app";
 import { prefersMarkdown } from "./markdown-request";
@@ -83,7 +83,8 @@ export type PrerenderedManifest = {
 type RequestLike = { method: string; url: string; headers: { get(name: string): string | null } };
 
 export type PrerenderedChoice =
-  | { kind: "html"; route: string; asset: string }
+  /** fill: the door to write into a "Who are you?" copy in place of WHO_DOOR_PLACEHOLDER. */
+  | { kind: "html"; route: string; asset: string; fill?: string }
   | { kind: "segment"; route: string; segment: string; asset: string };
 
 /** The asset path of a route's file: "/static-variant" + ".html" -> "/_wg-prerendered/static-variant.html". */
@@ -128,7 +129,7 @@ export function choosePrerendered(request: RequestLike, manifest: PrerenderedMan
   let url: URL;
   try { url = new URL(request.url); } catch { return null; }
   const twin = staticVariantFor(request);
-  if (!twin) return null;
+  if (!twin) return chooseWhoTemplate(request, manifest, url);
   const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : url.pathname;
   // The middleware's own exits before its twin rewrite, for these paths.
   if (path === "/" && isAndroidAppHeaders((name) => headers.get(name))) return null;
@@ -146,6 +147,37 @@ export function choosePrerendered(request: RequestLike, manifest: PrerenderedMan
   if (rsc !== "1" || !segment || headers.get("next-router-prefetch") !== "1") return null;
   if (!page.segments.includes(segment)) return null;
   return { kind: "segment", route: twin, segment, asset: segmentAssetPath(twin, segment) };
+}
+
+/**
+ * The "Who are you?" door (lib/static-variants.ts, whoTemplateFor): the page
+ * only, never its router data (that is Next's, as for every page rendered per
+ * request), and not from the Kosher Travel archive.
+ */
+function chooseWhoTemplate(request: RequestLike, manifest: PrerenderedManifest, url: URL): PrerenderedChoice | null {
+  const who = whoTemplateFor(request);
+  if (!who || !manifest.pages[who.route]) return null;
+  if (request.headers.get("rsc") || url.searchParams.has("_rsc")) return null;
+  if (cameFromKosherArchive(request.headers, url)) return null;
+  return { kind: "html", route: who.route, asset: htmlAssetPath(who.route), fill: who.door };
+}
+
+/** The door written into the copy; a copy without the placeholder is not used. */
+export function fillWhoTemplate(html: string, door: string): string | null {
+  if (!html.includes(WHO_DOOR_PLACEHOLDER) || !/^[A-Za-z0-9_-]{6,128}$/.test(door)) return null;
+  return html.replaceAll(WHO_DOOR_PLACEHOLDER, door);
+}
+
+/**
+ * What Next sends with the page it renders per request: no-store, and none of
+ * the prerender markers (they describe a page built ahead, which the browser
+ * may keep for x-nextjs-stale-time; this one it must not keep).
+ */
+export function whoTemplateHeaders(choice: PrerenderedChoice, requestPath: string): Headers {
+  const headers = prerenderedHeaders(choice, requestPath, "private, no-cache, no-store, max-age=0, must-revalidate");
+  for (const name of ["x-nextjs-cache", "x-nextjs-prerender", "x-nextjs-stale-time", "x-nextjs-postponed"]) headers.delete(name);
+  headers.set("x-wg-prerendered", "template");
+  return headers;
 }
 
 function safeHost(url: string): string {
@@ -332,9 +364,17 @@ export async function servePrerendered(request: Request, env: PrerenderedEnv): P
     if (await changedSinceBuild(env.NEXT_TAG_CACHE_D1, manifest, manifest.pages[choice.route])) return null;
     const assetHeaders = new Headers();
     const ifNoneMatch = request.headers.get("if-none-match");
-    if (ifNoneMatch && choice.kind === "html") assetHeaders.set("if-none-match", ifNoneMatch);
+    const fill = choice.kind === "html" ? choice.fill : undefined;
+    if (ifNoneMatch && choice.kind === "html" && fill === undefined) assetHeaders.set("if-none-match", ifNoneMatch);
     const asset = await env.ASSETS.fetch(new Request(new URL(assetFetchPath(choice.asset), url.origin), { method: request.method, headers: assetHeaders }));
     if (asset.status !== 200 && asset.status !== 304) return null;
+    if (fill !== undefined) {
+      // GET only: a HEAD has no body to check, and goes to the app as before.
+      if (asset.status !== 200 || request.method !== "GET") return null;
+      const html = fillWhoTemplate(await asset.text(), fill);
+      if (html === null) return null;
+      return new Response(html, { status: 200, headers: whoTemplateHeaders(choice, path) });
+    }
     const headers = prerenderedHeaders(choice, path, twinCacheControl(request));
     const etag = asset.headers.get("etag");
     if (etag && choice.kind === "html") headers.set("etag", etag);
