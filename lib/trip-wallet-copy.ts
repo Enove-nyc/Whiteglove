@@ -7,7 +7,7 @@
 import { TRIP_COPY, type CallLang } from "@/lib/trip-page-copy";
 
 export type WalletCopy = {
-  title: string; subtitle: string; readiness: string; syncedAt: string; noSync: string; docsKept: string; saveTickets: string; emptyTrip: string; emptyShared: string;
+  title: string; subtitle: string; readiness: string; readinessInfo: string; syncedAt: string; noSync: string; docsKept: string; saveTickets: string; emptyTrip: string; emptyShared: string;
   groups: Record<string, string>; call: string; directions: string; confirmation: string; askAbout: string; openItinerary: string; lands: string; nextDay: string; when: string; where: string; onFoot: string; kindsOfStop: Record<string, string>; kindStay: string; kindFlight: string; kindActivity: string; landAt: string; checkInAt: string; openDay: string; refNote: string; walkFrom: string; nothingScheduled: string; nothingPlanned: string; refWord: string; confWord: string; booked: string; whereStaying: string;
   personal: string; addDoc: string; removeNamed: string; offlineSave: string; offlineSaved: string; working: string; refresh: string; descAccount: string; descDevice: string; logIn: string; logInTail: string; docType: string; kinds: Record<string, string>;
   add: string; chooseFile: string; saving: string; checking: string; find: string; findPh: string; noMatch: string; savedAccount: string; onDevice: string; availableOffline: string;
@@ -21,13 +21,13 @@ export type WalletCopy = {
 
 export const WALLET_COPY: Record<CallLang, WalletCopy> = {
   en: {
-    title: "Trip documents", subtitle: "Boarding passes, tickets and confirmations", readiness: "Offline readiness", syncedAt: "Synced {time}", noSync: "Not synced yet",
+    title: "Trip documents", subtitle: "Boarding passes, tickets and confirmations", readiness: "Offline readiness", readinessInfo: "About offline readiness", syncedAt: "Synced {time}", noSync: "Not synced yet",
     docsKept: "{kept} of {total} saved offline",
     saveTickets: "Save tickets before going offline. Your personal wallet files are listed separately. Private files are visible only to you.",
     emptyTrip: "Your boarding passes, tickets, and confirmations will appear here when they’re added.", emptyShared: "Flights, stays, and reservations appear here as they are added to the trip.",
     groups: { "Flights": "Flights", "Where you are staying": "Where you are staying", "Held for you": "Held for you" }, call: "Call", directions: "Directions", confirmation: "Confirmation", askAbout: "Ask about this", openItinerary: "Open itinerary", lands: "Lands", nextDay: "next day", when: "When", where: "Where", onFoot: "On foot", kindsOfStop: { travel: "Travel", sight: "On foot", meal: "Eating", rest: "Nothing planned", shabbos: "Shabbos" }, landAt: "Land at {place}", checkInAt: "Check in · {name}", openDay: "An open day", refNote: "Reference {ref}.", walkFrom: "{prefix}{n} min from the last stop", nothingScheduled: "Nothing scheduled.", nothingPlanned: "Nothing planned yet.", refWord: "ref", confWord: "conf", booked: "booked", whereStaying: "Where you are staying",
-    personal: "My travel documents", addDoc: "Add a document", removeNamed: "Remove {name}", offlineSave: "Save for offline", offlineSaved: "Saved offline. Tap to remove the offline copy.", working: "Working…", refresh: "Refresh", descAccount: "Private to you. Saved on this device and in your account.",
-    descDevice: "Private to you. Saved on this device.", logIn: "Log in", logInTail: " to save them to your account.", docType: "Document type",
+    personal: "My travel documents", addDoc: "Add a document", removeNamed: "Remove {name}", offlineSave: "Save for offline", offlineSaved: "Saved offline. Tap to remove the offline copy.", working: "Working…", refresh: "Refresh", descAccount: "Private. Saved here and in your account.",
+    descDevice: "Private. Saved on this device.", logIn: "Log in", logInTail: " to save them to your account.", docType: "Document type",
     kinds: { "Boarding pass": "Boarding pass", "Hotel confirmation": "Hotel confirmation", "Entry ticket": "Entry ticket", "Other travel document": "Other travel document" },
     add: "Add a PDF or photo · up to 15 MB", chooseFile: "Choose a file", saving: "Saving changes…", checking: "Checking your wallet…", find: "Find a personal document", findPh: "File name or document type", noMatch: "No matching personal documents.",
     savedAccount: "Saved to account", onDevice: "On this device", availableOffline: "Available offline", remove: "Remove", removeQ: "Remove this file from your wallet?", removeFile: "Remove file", keepIt: "Keep it", nothing: "Nothing saved yet.", opening: "Opening your wallet…",
@@ -43,13 +43,13 @@ export const WALLET_COPY: Record<CallLang, WalletCopy> = {
     suggestPlans: "Suggest an activity in Trip plans", editShared: "Edit shared plans", completeDetails: "Complete traveler details", viewBalance: "View trip balance", utc: "UTC", kindStay: "Stay", kindFlight: "Flight", kindActivity: "Activity",
   },
   es: {
-    title: "Documentos del viaje", subtitle: "Pases de abordar, boletos y confirmaciones", readiness: "Preparado para usar sin conexión", syncedAt: "Sincronizado {time}", noSync: "Sin sincronizar todavía",
-    docsKept: "{kept} de {total} guardados sin conexión",
+    title: "Documentos del viaje", subtitle: "Pases de abordar, boletos y confirmaciones", readiness: "Preparado para usar sin conexión", readinessInfo: "Más sobre el uso sin conexión", syncedAt: "Sincronizado {time}", noSync: "Sin sincronizar todavía",
+    docsKept: "{kept} de {total} guardados",
     saveTickets: "Guarde los boletos antes de quedarse sin conexión. Los archivos de su billetera personal aparecen por separado. Los archivos privados solo los ve usted.",
     emptyTrip: "Sus pases de abordar, boletos y confirmaciones aparecerán aquí cuando se agreguen.", emptyShared: "Los vuelos, alojamientos y reservas aparecerán aquí a medida que se agreguen al viaje.",
     groups: { "Flights": "Vuelos", "Where you are staying": "Dónde se hospeda", "Held for you": "Reservado para usted" }, call: "Llamar", directions: "Indicaciones", confirmation: "Confirmación", askAbout: "Preguntar sobre esto", openItinerary: "Abrir el itinerario", lands: "Aterriza", nextDay: "al día siguiente", when: "Cuándo", where: "Dónde", onFoot: "A pie", kindsOfStop: { travel: "Viaje", sight: "A pie", meal: "Comida", rest: "Nada planeado", shabbos: "Shabat" }, landAt: "Aterrizaje en {place}", checkInAt: "Entrada · {name}", openDay: "Día libre", refNote: "Referencia {ref}.", walkFrom: "{prefix}{n} min desde la última parada", nothingScheduled: "No hay nada programado.", nothingPlanned: "Todavía no hay nada planeado.", refWord: "ref.", confWord: "conf.", booked: "reservado", whereStaying: "Dónde se hospeda",
-    personal: "Mis documentos de viaje", addDoc: "Agregar un documento", removeNamed: "Quitar {name}", offlineSave: "Guardar sin conexión", offlineSaved: "Guardado sin conexión. Toque para quitar la copia sin conexión.", working: "Trabajando…", refresh: "Actualizar", descAccount: "Privados, solo para usted. Guardados en este dispositivo y en su cuenta.",
-    descDevice: "Privados, solo para usted. Guardados en este dispositivo.", logIn: "Inicie sesión", logInTail: " para guardarlos en su cuenta.", docType: "Tipo de documento",
+    personal: "Mis documentos de viaje", addDoc: "Agregar un documento", removeNamed: "Quitar {name}", offlineSave: "Guardar sin conexión", offlineSaved: "Guardado sin conexión. Toque para quitar la copia sin conexión.", working: "Trabajando…", refresh: "Actualizar", descAccount: "Privado. Guardado aquí y en su cuenta.",
+    descDevice: "Privado. Guardado en este dispositivo.", logIn: "Inicie sesión", logInTail: " para guardarlos en su cuenta.", docType: "Tipo de documento",
     kinds: { "Boarding pass": "Pase de abordar", "Hotel confirmation": "Confirmación de hotel", "Entry ticket": "Entrada", "Other travel document": "Otro documento de viaje" },
     add: "Agregar un PDF o una foto · hasta 15 MB", chooseFile: "Elegir un archivo", saving: "Guardando los cambios…", checking: "Revisando su billetera…", find: "Buscar un documento personal", findPh: "Nombre del archivo o tipo de documento", noMatch: "No hay documentos personales que coincidan.",
     savedAccount: "Guardado en la cuenta", onDevice: "En este dispositivo", availableOffline: "Disponible sin conexión", remove: "Quitar", removeQ: "¿Quitar este archivo de su billetera?", removeFile: "Quitar el archivo", keepIt: "Conservarlo", nothing: "Todavía no hay nada guardado.", opening: "Abriendo su billetera…",
@@ -65,7 +65,7 @@ export const WALLET_COPY: Record<CallLang, WalletCopy> = {
     suggestPlans: "Sugerir una actividad en Planes del viaje", editShared: "Editar los planes compartidos", completeDetails: "Completar los datos del viajero", viewBalance: "Ver el saldo del viaje", utc: "UTC", kindStay: "Registro en el hotel", kindFlight: "Vuelo", kindActivity: "Actividad",
   },
   he: {
-    title: "מסמכי הטיול", subtitle: "כרטיסי עלייה למטוס, כרטיסים ואישורי הזמנה", readiness: "מוכנות לשימוש בלי חיבור", syncedAt: "סונכרן {time}", noSync: "עדיין לא סונכרן",
+    title: "מסמכי הטיול", subtitle: "כרטיסי עלייה למטוס, כרטיסים ואישורי הזמנה", readiness: "מוכנות לשימוש בלי חיבור", readinessInfo: "מידע על שימוש בלי חיבור", syncedAt: "סונכרן {time}", noSync: "עדיין לא סונכרן",
     docsKept: "נשמרו ללא חיבור: {kept} מתוך {total}",
     saveTickets: "שמרו את הכרטיסים לפני שיוצאים לדרך בלי חיבור. קבצי הארנק האישי שלכם מופיעים בנפרד. קבצים פרטיים גלויים רק לכם.",
     emptyTrip: "כרטיסי העלייה למטוס, הכרטיסים והאישורים שלכם יופיעו כאן כשיתווספו.", emptyShared: "טיסות, מקומות לינה והזמנות יופיעו כאן כשיתווספו לטיול.",
@@ -138,15 +138,15 @@ export function formatSync(iso: string, lang: CallLang, local: boolean): string 
 
 /**
  * A short sync time without the zone name ("5:12 PM" today, "Dec 14, 5:12 PM" another day, with the year only when it is
- * not this year). It is the viewer's own time, so the zone adds nothing. The server's first paint is UTC, so that one
- * (local=false) still says "UTC" until the browser switches to local time.
+ * not this year). It is the viewer's own time, so the zone adds nothing. The server's first paint (local=false) is only a
+ * UTC placeholder with no zone label: LocalTime keeps it invisible until the browser switches to local time.
  */
 export function formatSyncShort(iso: string, lang: CallLang, local: boolean, now: Date = new Date()): string {
   const d = new Date(/(?:Z|[+-]\d\d:?\d\d)$/i.test(iso) || !/T/.test(iso) ? iso : iso + "Z");
   if (Number.isNaN(d.getTime())) return "";
   const locale = lang === "en" ? "en-US" : localeOf(lang);
   const clock: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit", ...(lang === "en" ? { hour12: true } : {}) };
-  if (!local) return new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", ...clock, timeZone: "UTC" }).format(d) + " UTC";
+  if (!local) return new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", ...clock, timeZone: "UTC" }).format(d);
   const day = (x: Date) => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(x);
   if (day(d) === day(now)) return new Intl.DateTimeFormat(locale, clock).format(d);
   return new Intl.DateTimeFormat(locale, { ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" as const } : {}), month: "short", day: "numeric", ...clock }).format(d);

@@ -77,7 +77,7 @@ describe("5. the selected tab is a rounded pill inset in the bar", () => {
   it("traveler tab bar: 7px inside, radius 22, no shadow on the pill, a rounded tap highlight", () => {
     const t = src("components/companion/FamilyTripShell.tsx");
     assert.match(t, /rounded-\[28px\][^"]*p-\[7px\]/);
-    assert.match(t, /overflow-hidden rounded-\[22px\] px-1 py-2 text-xs \[-webkit-tap-highlight-color:transparent\]/);
+    assert.match(t, /overflow-hidden rounded-\[22px\] px-1 py-2 text-xs max-\[359px\]:px-2 \[-webkit-tap-highlight-color:transparent\]/);
     assert.match(t, /selected \? "bg-\[#C6A15B\] font-bold text-\[#292524\]"/);
     assert.doesNotMatch(t, /selected \? "[^"]*shadow/);
   });
@@ -127,9 +127,10 @@ describe("7. the wallet does not say the same thing twice", () => {
 describe("8. offline readiness is one short line with a short time", () => {
   it("shows '2 of 3 saved offline · Synced 5:12 PM' in one paragraph, with the long advice as a tooltip", () => {
     const c = src("components/companion/CompanionApp.tsx");
-    assert.match(c, /data-testid="wallet-readiness" title=\{wc\.saveTickets\}[\s\S]{0,420}template=\{wc\.syncedAt\} short \/>/);
+    assert.match(c, /<OfflineReadinessCard lang=\{tripLang\}[\s\S]{0,400}syncedTemplate=\{wc\.syncedAt\}/);
+    assert.match(src("components/companion/OfflineReadinessCard.tsx"), /data-testid="wallet-readiness" title=\{advice\}[\s\S]{0,1800}template=\{syncedTemplate\} short \/>/);
     assert.doesNotMatch(c, /<p dir="auto" className="mt-1 text-sm leading-6 text-stone-600">\{wc\.saveTickets\}<\/p>/);
-    assert.equal(WALLET_COPY.en.syncedAt, "Synced {time}"); assert.equal(WALLET_COPY.en.docsKept, "{kept} of {total} saved offline");
+    assert.equal(WALLET_COPY.en.syncedAt, "Synced {time}"); assert.equal(WALLET_COPY.en.docsKept, "{kept} of {total} saved offline"); assert.equal(WALLET_COPY.es.docsKept, "{kept} de {total} guardados");
     for (const l of LANGS) assert.ok((WALLET_COPY[l].docsKept + WALLET_COPY[l].syncedAt).length <= 62, l);
   });
   it("the short time has no zone name: today is just the time", () => {
@@ -143,7 +144,7 @@ describe("8. offline readiness is one short line with a short time", () => {
       assert.ok(out.length > 0 && out.length <= 20, l + " " + out);
       assert.doesNotMatch(out, /Eastern|oriental|החוף|UTC/);
     }
-    assert.match(formatSyncShort(iso, "en", false), /UTC$/, "the server's first paint says UTC until the browser switches to local time");
+    assert.doesNotMatch(formatSyncShort(iso, "en", false), /UTC|Eastern|Time/, "the server's first paint carries no zone label (LocalTime keeps it invisible)");
     assert.match(formatSync(iso, "en", true), /Time$/, "the long format with the zone is unchanged elsewhere");
   });
 });
