@@ -223,7 +223,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
         })}
         {!items.length && <p className="rounded-xl bg-white p-5 text-sm text-slate-600">{t.nothing}</p>}
       </div>
-      {quickAdd && <QuickAddDayItems items={myItems} date={day?.date} tripKey={quickAdd.tripKey} walletScope={quickAdd.walletScope} onChange={setMyItems} />}
+      {quickAdd && <QuickAddDayItems items={myItems} date={day?.date} tripKey={quickAdd.tripKey} walletScope={quickAdd.walletScope} walletShare={quickAdd.shareId} onChange={setMyItems} />}
       {quickAdd && <QuickAddSheet open={quickAddOpen} onClose={() => setQuickAddOpen(false)} tripKey={quickAdd.tripKey} shareId={quickAdd.shareId} sample={preview}
         days={days} defaultDate={day?.date ?? null} timeZone={timeZone} near={quickAddNear} walletScope={quickAdd.walletScope} onSaved={(items) => { setMyItems(items); const added = items.find((m) => !quickAddBefore.current.has(m.id)); if (added) quickAddReveal.current = added.id; }} />}
     </section>

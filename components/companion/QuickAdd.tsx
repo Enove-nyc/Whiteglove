@@ -8,6 +8,7 @@ import { localDay } from "@/lib/trip-page-copy";
 import { parseLocal, QUICK_KINDS, inRange, type ParseCtx, type QuickDraft, type QuickKind } from "@/lib/quick-add/local-parse";
 import { validateDraft } from "@/lib/quick-add/validate";
 import { AGE_KEY, regionAllowed, regionFromLocale, aiGate, readAge, type AgeAnswer } from "@/lib/quick-add/eligibility";
+import { removeTicketEverywhere } from "@/lib/quick-add/remove-ticket";
 import { MAX_PERSONAL_DOCUMENT_BYTES, personalDocumentProblem, personalWalletScope, removePersonalDocument, savePersonalDocument } from "@/lib/personal-travel-wallet";
 
 /**
@@ -106,7 +107,7 @@ export function QuickAddButton({ onOpen, label }: { onOpen: () => void; label: s
   );
 }
 
-export function QuickAddDayItems({ items, date, tripKey, walletScope, onChange }: { items: MyItem[]; date?: string; tripKey: string; walletScope?: string; onChange: (items: MyItem[]) => void }) {
+export function QuickAddDayItems({ items, date, tripKey, walletScope, walletShare, onChange }: { items: MyItem[]; date?: string; tripKey: string; walletScope?: string; walletShare?: string; onChange: (items: MyItem[]) => void }) {
   const lang = useTripLang();
   const t = QUICK_ADD_COPY[lang];
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -128,7 +129,7 @@ export function QuickAddDayItems({ items, date, tripKey, walletScope, onChange }
     onChange(readItems(tripKey));
     if (!item.walletDocId) return;
     try {
-      await removePersonalDocument(item.walletDocId);
+      await removeTicketEverywhere(item.walletDocId, walletScope || "trip:" + tripKey, walletShare);
       return;
     } catch { /* checked below */ }
     // The ticket couldn't be removed and is still in the Wallet: put the item back so nothing is removed.
@@ -152,14 +153,13 @@ export function QuickAddDayItems({ items, date, tripKey, walletScope, onChange }
   async function retryTicket(itemId: string) {
     const docId = ticketLeft[itemId];
     if (!docId) return;
-    try { await removePersonalDocument(docId); } catch { setError(t.itemRemovedTicketLeft); return; }
+    try { await removeTicketEverywhere(docId, walletScope || "trip:" + tripKey, walletShare); } catch { setError(t.itemRemovedTicketLeft); return; }
     const left = { ...readTicketsLeft(tripKey) };
     delete left[itemId];
     writeTicketsLeft(tripKey, left);
     setTicketLeft(left);
     setError(null);
   }
-  void walletScope;
   return (
     <div className="mt-3 space-y-2" data-testid="quickadd-mine">
       {mine.map((item) => (

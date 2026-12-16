@@ -33,8 +33,8 @@ export default async function SharedAppPage({ params, searchParams }: { params: 
   const shared = await getSharedItineraryByShareId(shareId, viewer?.email);
   const codesOn = travelerCodesEnabled();
   if (!shared) {
-    if (!viewer && await getShareKind(shareId) === "self") redirect(codesOn ? withKeptLang(`/i/${encodeURIComponent(shareId)}/who`, doorLang) : `/login?next=${encodeURIComponent(`/i/${shareId}/app`)}`);
-    redirect(`/t/${encodeURIComponent(shareId)}/app`);
+    if (!viewer && await getShareKind(shareId) === "self") redirect(codesOn ? withKeptLang(`/i/${encodeURIComponent(shareId)}/who`, doorLang) : `/login?next=${encodeURIComponent(withKeptLang(`/i/${shareId}/app`, doorLang))}`);
+    redirect(withKeptLang(`/t/${encodeURIComponent(shareId)}/app`, doorLang));
   }
   const organizer = Boolean(viewer && shared.tripId && shared.ownerEmail === viewer.email);
   // Someone who already entered their personal code in this browser goes to
@@ -52,7 +52,7 @@ export default async function SharedAppPage({ params, searchParams }: { params: 
     today: new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()),
     kosher: (await currentBrand()) === "kosher",
   });
-  if (!trip) redirect(`/i/${encodeURIComponent(shareId)}`);
+  if (!trip) redirect(withKeptLang(`/i/${encodeURIComponent(shareId)}`, doorLang));
   if (shared.tripId) trip.liveAlerts = await getTripAlerts(shared.ownerEmail, shared.tripId).catch(() => []);
   return <main>
     <ClientCodeMemory path={`/i/${shareId}/app`} />
