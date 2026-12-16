@@ -5,6 +5,7 @@ import { buildDays, travelersOf } from "@/data/itinerary";
 import { buildPrintTimeline } from "@/data/itinerary-print";
 import { SAMPLE_ITINERARY, SAMPLE_NOTICE, WHAT_IS_IN_IT } from "@/data/sample-itinerary";
 import { publicPaths } from "@/lib/site-map";
+import { pageSource } from "./page-source";
 
 /**
  * The sample itinerary is the proof the free tools produce something real.
@@ -145,7 +146,7 @@ describe("the sample itinerary", () => {
     assert.ok(paths.has("/sample-itinerary"), "the sample is not in the sitemap");
     // Linked from the list of sample itineraries (which the footer and the
     // home page link) — the planner itself carries no explanatory line now.
-    const LIST = readFileSync("app/sample-itineraries/page.tsx", "utf8");
+    const LIST = pageSource("app/sample-itineraries/page.tsx");
     assert.match(LIST, /href:\s*"\/sample-itinerary"/, "the template catalogue must include Lake Como");
     assert.match(readFileSync("components/ItineraryTemplateExplorer.tsx", "utf8"), /<Link href=\{t\.href\}/, "the catalogue must render each template link");
   });
