@@ -41,7 +41,7 @@
  * file existed.
  */
 
-import { staticVariantFor } from "./static-variants";
+import { staticVariantFor, twinCacheControl } from "./static-variants";
 import { brandFromRequestHeaders } from "./site-brand-core";
 import { isAndroidAppHeaders } from "./android-app";
 import { prefersMarkdown } from "./markdown-request";
@@ -59,6 +59,17 @@ export type PrerenderedPage = {
   tags: string[];
   /** Segment prefetch paths the build wrote (e.g. "/_tree", "/static-variant/privacy/__PAGE__"). */
   segments: string[];
+  /**
+   * Seconds Next would keep this page before rendering it again, when it is
+   * not built once for good. On the production build /about, /privacy,
+   * /contact and /terms read the admin's published pages through
+   * cachedRead (lib/pages.ts, lib/cache-tags.ts), which caches for
+   * DB_CACHE_SECONDS: that read makes the page timed, and adds the
+   * "published-pages" and "db-content" tags an admin save marks. Past this
+   * window the copy is not served and the app answers, exactly as before:
+   * the expiry is the fallback when a save could not mark the tags.
+   */
+  revalidate?: number;
 };
 
 export type PrerenderedManifest = {
@@ -212,6 +223,16 @@ export async function changedSinceBuild(
   });
 }
 
+/**
+ * Is a timed page's copy older than Next would keep it (PrerenderedPage.revalidate)?
+ * A page built once for good never is.
+ */
+export function pastRefreshWindow(manifest: PrerenderedManifest, page: PrerenderedPage, nowMs = Date.now()): boolean {
+  if (page.revalidate === undefined) return false;
+  if (!(page.revalidate > 0)) return true;
+  return nowMs >= manifest.builtAt + page.revalidate * 1000;
+}
+
 /** OpenNext's D1 key for a tag: "<buildId>/<tag>" with doubled slashes folded. */
 export function cacheKey(buildId: string, tag: string): string {
   return `${buildId}/${tag}`.replaceAll("//", "/");
@@ -222,10 +243,11 @@ export function cacheKey(buildId: string, tag: string): string {
  * preview, 16 December 2026): the site headers, private caching (the twin rule
  * in lib/static-variants.ts), and the prerender markers.
  */
-export function prerenderedHeaders(choice: PrerenderedChoice, requestPath: string): Headers {
+export function prerenderedHeaders(choice: PrerenderedChoice, requestPath: string, cacheControl = "private, no-cache, max-age=0, must-revalidate"): Headers {
   const headers = new Headers();
   applySiteResponseHeaders(headers);
-  headers.set("cache-control", "private, no-cache, max-age=0, must-revalidate");
+  // The same answer keepNothingInSharedCaches gives through Next (lib/static-variants.ts, twinCacheControl).
+  headers.set("cache-control", cacheControl);
   // The home page negotiates Markdown, so it varies on Accept (middleware).
   headers.set("vary", requestPath === "/" ? "Accept" : NEXT_ROUTER_VARY);
   headers.set("x-nextjs-cache", "HIT");
@@ -306,13 +328,14 @@ export async function servePrerendered(request: Request, env: PrerenderedEnv): P
     const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : url.pathname;
     if (choice.kind === "segment" && !(await rscSearchParamMatches(request))) return null;
     if (await lockCovers(path)) return null;
+    if (pastRefreshWindow(manifest, manifest.pages[choice.route])) return null;
     if (await changedSinceBuild(env.NEXT_TAG_CACHE_D1, manifest, manifest.pages[choice.route])) return null;
     const assetHeaders = new Headers();
     const ifNoneMatch = request.headers.get("if-none-match");
     if (ifNoneMatch && choice.kind === "html") assetHeaders.set("if-none-match", ifNoneMatch);
     const asset = await env.ASSETS.fetch(new Request(new URL(assetFetchPath(choice.asset), url.origin), { method: request.method, headers: assetHeaders }));
     if (asset.status !== 200 && asset.status !== 304) return null;
-    const headers = prerenderedHeaders(choice, path);
+    const headers = prerenderedHeaders(choice, path, twinCacheControl(request));
     const etag = asset.headers.get("etag");
     if (etag && choice.kind === "html") headers.set("etag", etag);
     return new Response(asset.status === 304 || request.method === "HEAD" ? null : asset.body, { status: asset.status, headers });

@@ -45,6 +45,10 @@
   // Only a request that matches no file reaches the Worker. Keep this false:
   // turning it on would send every image and script through the Worker again.
   // public/_headers sets their browser caching.
+  // Source maps are not uploaded. Wrangler uploads them by default, Cloudflare
+  // refuses a version whose maps pass 60 MiB, and with quick add this Worker's
+  // went over it (60.1 MiB). Stack traces in the logs point into the bundle.
+  "upload_source_maps": false,
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS",
