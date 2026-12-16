@@ -440,7 +440,7 @@ function QuickAddSheetInner({ onClose, tripKey, shareId, sample, days, defaultDa
                     return (
                       <button key={d.date} type="button" role="radio" aria-checked={on} onClick={() => set({ date: d.date })} data-testid={"quickadd-day-" + d.date}
                         className={"flex h-16 w-[52px] shrink-0 flex-col items-center justify-center rounded-2xl border " + (on ? "border-[#15204A] bg-[#15204A] text-white" : "border-slate-300 bg-white text-[#15204A]")}>
-                        <span className="text-[11px] font-bold uppercase">{localDay({ ...d, name: "" }, lang).dow}</span><span className="text-xl font-bold">{d.dom}</span>
+                        <span className="text-[11px] font-bold">{localDay({ ...d, name: "" }, lang).dow}</span><span className="text-xl font-bold">{d.dom}</span>
                       </button>
                     );
                   })}
