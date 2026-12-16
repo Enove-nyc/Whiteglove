@@ -621,13 +621,29 @@ export async function renameParticipant(ownerEmail: string, tripId: string, memb
 
 /* ---- "Who are you?" ---------------------------------------------------------- */
 
+/**
+ * The active travelers for "Who are you?", in a fixed order. The members come
+ * from a Redis hash, whose order is not promised and did change between
+ * loads, so the names moved about on the page. Order: the trip's own traveler
+ * list, then when the member was created, then the name, then the id.
+ */
+export function orderWhoTravelers<M extends Pick<TripMember, "id" | "travelerId" | "name" | "status" | "createdAt">>(members: M[], tripTravelers: { id: string }[]): M[] {
+  const place = new Map(tripTravelers.map((t, i) => [t.id, i]));
+  const rank = (m: M) => (m.travelerId !== null && place.has(m.travelerId) ? place.get(m.travelerId)! : tripTravelers.length);
+  return members.filter((m) => m.travelerId && m.status === "active").sort((a, b) =>
+    rank(a) - rank(b)
+    || a.createdAt.localeCompare(b.createdAt)
+    || a.name.localeCompare(b.name)
+    || a.id.localeCompare(b.id));
+}
+
 /** First names only, for someone holding just the shared trip code. */
 export async function whoIsOnTrip(shareId: string): Promise<{ title: string; travelers: { memberId: string; firstName: string }[] } | null> {
   const share = await resolveTripShare(shareId);
   if (!share) return null;
   const roster = await ensureRoster(share.ownerEmail, share.tripId);
   if (!roster) return null;
-  const travelers = [...roster.members.values()].filter((m) => m.travelerId && m.status === "active")
+  const travelers = orderWhoTravelers([...roster.members.values()], roster.trip.itinerary?.travelers ?? [])
     .map((m) => ({ memberId: m.id, firstName: firstName(m.name) }));
   return { title: roster.trip.itinerary?.title || roster.trip.name, travelers };
 }
