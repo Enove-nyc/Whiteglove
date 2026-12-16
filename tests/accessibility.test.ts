@@ -376,7 +376,7 @@ describe("one heading per page", () => {
     // It had two — the sign-in box's title and the pitch column's headline —
     // so the page announced two starts of document and offered search engines
     // two titles. The box's heading is the page's; the pitch is an h2.
-    const login = readFileSync("app/login/page.tsx", "utf8");
+    const login = readFileSync("components/page-views/LoginView.tsx", "utf8"); // the markup of app/login/page.tsx and its twins
     assert.equal((login.match(/<h1/g) ?? []).length, 1);
     assert.match(login, /<h1 id="login-title"/);
   });
