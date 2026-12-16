@@ -29,9 +29,8 @@ describe("public page links keep the language", () => {
     assert.match(src, /addEventListener\("click", onClick, true\)/);
     assert.doesNotMatch(src, /beta|advisor|testing/i);
   });
-  it("the Hebrew back arrow on the Who are you? page uses the site's RTL mirror", () => {
+  it("the Hebrew back arrow on the Who are you? page is not flipped again (‹ is already mirrored in RTL text)", () => {
     const src = readFileSync("components/companion/AppUtilityHeader.tsx", "utf8");
-    assert.match(src, /rtl:-scale-x-100/);
-    assert.doesNotMatch(src, /"inline-block -scale-x-100"/);
+    assert.doesNotMatch(src, /scale-x-100/);
   });
 });
