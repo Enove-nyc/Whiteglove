@@ -6,7 +6,7 @@ import {
   cleanFileName, deleteWalletFile, memberWalletOwner, listWalletFiles, readWalletFile, saveWalletFile, sniffWalletType, walletAvailable,
 } from "@/lib/account-wallet-store";
 import { rateLimit, tooManyMessage } from "@/lib/rate-limit";
-import { sameOrigin } from "@/lib/secure-access";
+import { walletMutationAllowed } from "@/lib/wallet-cross-site";
 import { requestTraveler, travelerCodesEnabled } from "@/lib/traveler-identity";
 
 export const dynamic = "force-dynamic";
@@ -59,7 +59,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!sameOrigin(request)) return reply({ error: "Please open your trip again." }, 403);
+  if (!walletMutationAllowed(request)) return reply({ error: "Please open your trip again." }, 403);
   if (!walletAvailable()) return reply({ error: "Saving to your account is not available right now." }, 503);
   const email = (request.headers.get("authorization") ? null : await signedInEmail()) ?? await codeWalletOwner(request);
   if (!email) return reply({ error: "Log in to keep wallet files on your account." }, 401);
@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  if (!sameOrigin(request)) return reply({ error: "Please open your trip again." }, 403);
+  if (!walletMutationAllowed(request)) return reply({ error: "Please open your trip again." }, 403);
   const scope = request.nextUrl.searchParams.get("scope") ?? "";
   const id = request.nextUrl.searchParams.get("id") ?? "";
   if (!SCOPE_SHAPE.test(scope) || !FILE_ID_SHAPE.test(id)) return reply({ error: "Open your trip again." }, 400);

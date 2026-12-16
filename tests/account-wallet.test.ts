@@ -37,7 +37,7 @@ describe("only the signed-in account reaches its files", () => {
   });
   it("guards writes: same origin, rate limit, size and file type", () => {
     const POST = ROUTE.slice(ROUTE.indexOf("export async function POST"), ROUTE.indexOf("export async function DELETE"));
-    assert.match(POST, /sameOrigin\(request\)/);
+    assert.match(POST, /walletMutationAllowed\(request\)/); // sameOrigin plus Sec-Fetch-Site
     assert.match(POST, /rateLimit\(`wallet-upload:/);
     assert.match(POST, /MAX_WALLET_FILE_BYTES/);
     assert.match(POST, /sniffWalletType/);
