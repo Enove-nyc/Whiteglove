@@ -11,13 +11,52 @@
  * already sends them, with a failure alert.
  */
 
-// Built by `opennextjs-cloudflare build` before Wrangler bundles this file.
-import openNextWorker from "./.open-next/worker.js";
 import { EDGE_CACHE_REFRESH_HEADER, edgeCacheDebugHeaders, edgeCacheDecision, edgeCacheFreshness, edgeCacheable, mustForcePrivate, parseEdgeCacheStoredAt, storedEdgeResponse, visitorEdgeHeaders, wantsEdgeDebugHeaders } from "./lib/edge-page-cache";
 import { keepNothingInSharedCaches } from "./lib/static-variants";
+import { servePrerendered, type PrerenderedEnv } from "./lib/prerendered-front";
+import { isLightApiRequest, serveLightApi } from "./lib/light-api";
 export { AccountPasswordDerivation } from "./lib/account-password-derivation";
 
-type Env = {
+type OpenNextWorker = { fetch(request: Request, env: unknown, ctx: ScheduledContext): Promise<Response> };
+
+/**
+ * NEXT IS LOADED ONLY WHEN A REQUEST NEEDS IT (free plan, 10 ms of CPU).
+ *
+ * The OpenNext worker (built by `opennextjs-cloudflare build` before Wrangler
+ * bundles this file) brings the middleware and, on its first request, the
+ * whole Next server: 200-300 ms of CPU on a fresh isolate. A static import
+ * evaluated the middleware for every request, including the ones this file
+ * answers itself. Imported here on first use instead, it is never started for
+ * a prerendered page (lib/prerendered-front.ts), a light API route
+ * (lib/light-api.ts) or an edge-cache hit, and is shared by every request after
+ * the first that needs it.
+ */
+let openNextModule: Promise<OpenNextWorker> | null = null;
+function loadOpenNext(): Promise<OpenNextWorker> {
+  // Built by `opennextjs-cloudflare build` before Wrangler bundles this file.
+  openNextModule ??= import("./.open-next/worker.js").then((module) => module.default as OpenNextWorker);
+  return openNextModule;
+}
+
+/**
+ * Vars and secrets as process.env, before anything reads them. OpenNext does
+ * the same when it starts (and the Worker's nodejs_compat already fills it in
+ * at this compatibility date); doing it here too means the light routes and the
+ * prerendered pages, which run before OpenNext, read the same settings
+ * (WGI_TRAVELER_CODES, the site lock's Upstash) whatever the runtime defaults.
+ */
+let envCopied = false;
+function copyEnvToProcess(env: Record<string, unknown>): void {
+  if (envCopied) return;
+  envCopied = true;
+  const target = (globalThis as unknown as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+  if (!target) return;
+  for (const [key, value] of Object.entries(env)) {
+    if (typeof value === "string" && target[key] === undefined) target[key] = value;
+  }
+}
+
+type Env = PrerenderedEnv & {
   CRON_SECRET?: string;
   /** Which deploy is running; keys the page cache so a release never serves an old page. */
   CF_VERSION_METADATA?: { id?: string };
@@ -29,6 +68,7 @@ type EdgeCache = { match(key: string): Promise<Response | undefined>; put(key: s
 
 /** The app's answer; a prerendered public page goes out as private, as it did before (lib/static-variants.ts). */
 async function appFetch(request: Request, env: Env, ctx: ScheduledContext): Promise<Response> {
+  const openNextWorker = await loadOpenNext();
   return keepNothingInSharedCaches(request, await openNextWorker.fetch(request, env, ctx));
 }
 
@@ -78,6 +118,19 @@ const worker = {
    * anybody signed in, goes to the app exactly as before.
    */
   async fetch(request: Request, env: Env, ctx: ScheduledContext): Promise<Response> {
+    copyEnvToProcess(env as unknown as Record<string, unknown>);
+    // The busiest small API routes, without Next (lib/light-api.ts).
+    if (isLightApiRequest(request)) {
+      try {
+        const light = await serveLightApi(request.clone());
+        if (light) return light;
+      } catch {
+        /* the app answers instead */
+      }
+    }
+    // A prerendered public page, straight from the static assets (lib/prerendered-front.ts).
+    const prerendered = await servePrerendered(request, env);
+    if (prerendered) return prerendered;
     const decision = edgeCacheDecision(request, env.CF_VERSION_METADATA?.id ?? "");
     const key = decision.key;
     const cache = key ? (globalThis as unknown as { caches?: { default?: EdgeCache } }).caches?.default : undefined;
