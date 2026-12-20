@@ -180,6 +180,7 @@ function itemsForDay(day: ItineraryDay, kosher: boolean): CompanionItem[] {
       title: `Land at ${f.to}`,
       place: f.airline ? `${f.airline}${f.flightNo ? " " + f.flightNo : ""}` : "By air",
       kind: "travel",
+      ...(f.cancelled === true ? { cancelled: true } : {}),
       note: f.confirmation ? `Reference ${f.confirmation}.` : "",
     });
   }
@@ -211,6 +212,7 @@ function itemsForDay(day: ItineraryDay, kosher: boolean): CompanionItem[] {
       timeZone: zoneForAirport(f.from),
       title: `${f.from} → ${f.to}`,
       event: { kind: "flight", id: f.id },
+      ...(f.cancelled === true ? { cancelled: true } : {}),
       // The airline/flight, like an arriving leg — a landing time is not a
       // place, and doesn't belong in the "Where" row it used to sit in.
       place: f.airline ? `${f.airline}${f.flightNo ? " " + f.flightNo : ""}` : "By air",

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { runTravelerDepartureReminders } from "@/lib/account-store";
 import { runBookingReminders } from "@/lib/booking-reminder-store";
 import { runFlightStatusSweep } from "@/lib/cron-tasks";
+import { runTimeToLeaveEmails } from "@/lib/time-to-leave";
 
 export const dynamic = "force-dynamic";
 // Fans out across every followed trip; give it room past the default budget.
@@ -27,16 +28,17 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Not authorized." }, { status: 401 });
   }
 
-  const [result, bookingReminders, travelerReminders] = await Promise.all([
+  const [result, bookingReminders, timeToLeave, travelerReminders] = await Promise.all([
     runFlightStatusSweep(),
     runBookingReminders().catch(() => {
       console.error("[cron] Could not process booking email reminders.");
       return null;
     }),
+    runTimeToLeaveEmails().catch(() => null),
     runTravelerDepartureReminders().catch((error) => {
       console.error("[cron] Could not process family trip reminders.", error instanceof Error ? error.message : "Unknown error");
       return 0;
     }),
   ]);
-  return NextResponse.json({ ok: true, ...result, travelerReminders, bookingReminders });
+  return NextResponse.json({ ok: true, ...result, travelerReminders, bookingReminders, timeToLeave });
 }

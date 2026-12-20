@@ -2083,6 +2083,9 @@ const FLIGHT_CHECK_WINDOW_DAYS = 3;
  */
 export async function checkTripFlightStatus(email: string, tripId: string): Promise<TripAlert[]> {
   if (!hasAccountStorage()) return [];
+  // Option c: no live flight-status alerts and no AeroDataBox status calls.
+  // Every caller (the cron sweep, the advisor page, the advisor trip app) stops here.
+  if (email && tripId) return [];
   const normalized = normalizeId(email);
   const data = await getAccountData(normalized);
   const { trips } = withTrips(data);

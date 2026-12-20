@@ -1871,6 +1871,13 @@ function FlightForm({ startDate, initial, units, onAdd, onRemove, onCancel }: {
       confirmation: f.confirmation?.trim() || undefined,
       bookedOnSite: initial?.bookedOnSite ?? false,
       unitKey: f.unitKey || undefined,
+      // Canceled: true while ticked. Unticked after it was canceled sends false
+      // (reinstated), so the app brings its reminder back. Never marked: absent.
+      ...(f.cancelled === true
+        ? { cancelled: true }
+        : initial?.cancelled === true || initial?.cancelled === false
+          ? { cancelled: false }
+          : {}),
     });
   }
 
@@ -2021,6 +2028,10 @@ function FlightForm({ startDate, initial, units, onAdd, onRemove, onCancel }: {
       <Field label="Arrives"><input type="time" className={inputClass} value={f.arriveTime ?? ""} onChange={(e) => setF({ ...f, arriveTime: e.target.value })} /></Field>
       <Field label="Landing date"><DateField ariaLabel="Landing date" className={inputClass} min={f.date} value={f.arriveDate ?? ""} onChange={(arriveDate) => setF({ ...f, arriveDate })} /></Field>
       <Field label="Booking reference"><input className={inputClass} value={f.confirmation ?? ""} onChange={(e) => setF({ ...f, confirmation: e.target.value })} placeholder="e.g. XR4K9T" /></Field>
+      <label className="sm:col-span-2 lg:col-span-3 flex items-center gap-2 text-sm text-[var(--navy)]">
+        <input type="checkbox" checked={f.cancelled === true} onChange={(e) => setF({ ...f, cancelled: e.target.checked })} className="h-4 w-4 accent-[var(--navy)]" />
+        This flight is canceled
+      </label>
       {units && units.length > 1 && (
         <Field label="Who is this for">
           <select className={inputClass} value={f.unitKey ?? ""} onChange={(e) => setF({ ...f, unitKey: e.target.value || undefined })}>

@@ -88,6 +88,12 @@ export type NativeTrip = {
    */
   homeTimeZone?: string;
   /**
+   * App 2.1.7. Flight status by flight item id, from what the organizer marked:
+   * canceled flights say "Canceled" / "cancelled", reinstated ones "Scheduled".
+   * Absent when no flight on the trip was ever marked.
+   */
+  liveStatus?: Record<string, { status: string; statusCode?: string; updatedAt?: string }>;
+  /**
    * F-035 / F-039. One entry per trip day that has something to say (a place,
    * a zone, tonight's stay or a tomorrow hint). Days with nothing are left out;
    * look a day up by `date`. Absent when no day has anything.
@@ -217,6 +223,12 @@ export type NativeItem = {
   flightNo?: string;
   /** True when the item was booked through whitegloveitineraries.com. */
   bookedOnSite?: boolean;
+  /**
+   * Flights only (app 2.1.6). true: the organizer marked the flight canceled.
+   * false: it was canceled and is flying again (reinstated, app 2.1.7).
+   * Absent: never marked, which says nothing either way.
+   */
+  cancelled?: boolean;
   /**
    * F-039. IANA zone of the place the item STARTS: the departure airport for a
    * flight, the property for a stay, the stop for an activity. Taken only from
