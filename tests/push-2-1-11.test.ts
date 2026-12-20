@@ -198,8 +198,8 @@ describe("payloads for app 2.1.11", () => {
 
   test("chat and update pushes add sender and preview and keep the older keys and channel ids", () => {
     const src = readFileSync(path.join(__dirname, "..", "lib", "fcm-notify.ts"), "utf8");
-    assert.match(src, /sender: clip\(input\.senderName \|\| "Trip chat", 120\), preview: clip\(text, 300\)/);
-    assert.match(src, /channelId: "wgi-trip", sender: clip\(input\.title, 120\), preview: clip\(input\.summary, 300\)/);
+    assert.match(src, /sender: clipPushText\(input\.senderName \|\| "Trip chat", 120\), preview: previewText\(text, 300\)/);
+    assert.match(src, /channelId: "wgi-trip", sender: clipPushText\(input\.title, 120\), preview: previewText\(input\.summary, 300\)/);
     assert.match(src, /channelId: "wgi-chat"/);
   });
 });

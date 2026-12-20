@@ -607,7 +607,31 @@ export async function handleTripAppCache(
     }
     const headers = new Headers(response.headers);
     headers.set(TRIP_CACHE_STATUS_HEADER, "miss");
+    addVaryCookie(headers);
     return new Response(html, { status: 200, headers });
   }
-  return response;
+  return withTripVary(response);
+}
+
+/** Add Cookie to Vary, keeping whatever Next already varies on (#568 N1). */
+export function addVaryCookie(headers: Headers): void {
+  const vary = headers.get("vary");
+  if (!vary) { headers.set("vary", "Cookie"); return; }
+  if (vary.trim() === "*") return;
+  const parts = vary.split(",").map((part) => part.trim().toLowerCase());
+  if (!parts.includes("cookie")) headers.set("vary", vary + ", Cookie");
+}
+
+const TRIP_APP_PATH = /^\/(?:i|t)\/[A-Za-z0-9_-]+\/app\/?$/;
+
+/**
+ * A trip app answer that did not come from the cache (a bypass, a redirect,
+ * an error) also says Vary: Cookie, like hits and misses (#568 N1).
+ */
+export function withTripVary(response: Response, pathname?: string): Response {
+  if (pathname !== undefined && !TRIP_APP_PATH.test(pathname)) return response;
+  const headers = new Headers(response.headers);
+  addVaryCookie(headers);
+  const out = new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  return out;
 }

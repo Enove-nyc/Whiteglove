@@ -1,3 +1,5 @@
+import { withTripVary } from "./lib/trip-app-cache";
+import { guardAccountCookie, responseSetsAccountCookie, upgradedAccountCookie } from "./lib/account-session-revocation";
 /**
  * The site's Cloudflare Worker: OpenNext's built worker for every request, plus
  * a timer (owner, 18 November 2026).
@@ -72,7 +74,7 @@ type EdgeCache = { match(key: string): Promise<Response | undefined>; put(key: s
 /** The app's answer; a prerendered public page goes out as private, as it did before (lib/static-variants.ts). */
 async function appFetch(request: Request, env: Env, ctx: ScheduledContext): Promise<Response> {
   const openNextWorker = await loadOpenNext();
-  return keepNothingInSharedCaches(request, await openNextWorker.fetch(request, env, ctx));
+  return withTripVary(keepNothingInSharedCaches(request, await openNextWorker.fetch(request, env, ctx)), new URL(request.url).pathname);
 }
 
 /**
@@ -120,8 +122,25 @@ const worker = {
    * then stale-while-revalidate for up to 24 hours. Everything else, and
    * anybody signed in, goes to the app exactly as before.
    */
-  async fetch(request: Request, env: Env, ctx: ScheduledContext): Promise<Response> {
+  async fetch(incoming: Request, env: Env, ctx: ScheduledContext): Promise<Response> {
     copyEnvToProcess(env as unknown as Record<string, unknown>);
+    // Account session check (Tester #567 B1). The quick-add routes, the light
+    // API and the trip app cache answer before Next and its middleware, so a
+    // revoked account cookie is removed here, once, for every path.
+    const guard = await guardAccountCookie(incoming);
+    const response = await worker.route(guard.request, env, ctx);
+    if (guard.upgradeEmail && !responseSetsAccountCookie(response)) {
+      const cookie = await upgradedAccountCookie(guard.upgradeEmail);
+      if (cookie) {
+        const out = new Response(response.body, response);
+        out.headers.append("set-cookie", cookie);
+        return out;
+      }
+    }
+    return response;
+  },
+
+  async route(request: Request, env: Env, ctx: ScheduledContext): Promise<Response> {
     // App 2.1.0 quick add: AI reading and place search, without Next (lib/quick-add-routes.ts).
     if (QUICK_ADD_PATHS.has(new URL(request.url).pathname)) {
       return serveQuickAdd(request, (p) => ctx.waitUntil(p));

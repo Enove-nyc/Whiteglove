@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { accountCookieName, createSessionCookie, hasAccountStorage, signInWithGoogle } from "@/lib/account-store";
+import { accountCookieName, createRevocableSessionCookie, hasAccountStorage, signInWithGoogle } from "@/lib/account-store";
 import { hasSiteAccess } from "@/lib/admin-roles";
 import { claimsFromIdToken, googleConfig, identityFrom, TOKEN_ENDPOINT } from "@/lib/google-signin";
 import { rateLimit, requesterKey, tooManyMessage } from "@/lib/rate-limit";
@@ -112,7 +112,7 @@ export async function GET(request: NextRequest) {
   // lib/public-origin.ts for the sign-in that ended on a page nobody could load.
   const response = NextResponse.redirect(publicUrl(request, pending.next));
   response.cookies.delete(PENDING_COOKIE);
-  response.cookies.set(accountCookieName(), createSessionCookie(signedIn.email), {
+  response.cookies.set(accountCookieName(), await createRevocableSessionCookie(signedIn.email), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",

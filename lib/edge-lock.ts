@@ -244,10 +244,24 @@ export async function edgeSiteIsLocked() {
  */
 export async function edgeAccountEmail(cookieValue?: string): Promise<string | null> {
   if (!cookieValue) return null;
-  const separator = cookieValue.lastIndexOf(".");
-  if (separator <= 0) return null;
-  const encodedEmail = cookieValue.slice(0, separator);
-  const signature = cookieValue.slice(separator + 1);
+  // Newer cookies: encodedEmail.sid_<32 hex>.signature, signed over email + session id
+  // (lib/account-session-revocation.ts). Revoked cookies are removed before this runs.
+  let encodedEmail: string;
+  let signature: string;
+  let sid: string | null = null;
+  const parts = cookieValue.split(".");
+  const marker = parts.length >= 3 ? parts[parts.length - 2] : "";
+  if (marker.startsWith("sid_")) {
+    sid = marker.slice(4);
+    if (!/^[0-9a-f]{32}$/.test(sid)) return null;
+    encodedEmail = parts.slice(0, -2).join(".");
+    signature = parts[parts.length - 1];
+  } else {
+    const separator = cookieValue.lastIndexOf(".");
+    if (separator <= 0) return null;
+    encodedEmail = cookieValue.slice(0, separator);
+    signature = cookieValue.slice(separator + 1);
+  }
   if (!encodedEmail || !signature) return null;
 
   let email: string;
@@ -262,7 +276,7 @@ export async function edgeAccountEmail(cookieValue?: string): Promise<string | n
   const secret = edgeSecret();
   if (!secret) return null;
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const expectedBytes = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(email));
+  const expectedBytes = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(sid ? email + "\nsession:" + sid : email));
   const expected = toBase64Url(expectedBytes);
 
   // Constant-time compare: a length check first, then every byte.

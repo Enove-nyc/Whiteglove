@@ -258,8 +258,40 @@ const MEDIA_WORDS: Record<PushLocale, { image: string; audio: string }> = {
   es: { image: "Foto", audio: "Nota de voz" },
 };
 
-function clip(text: string, max: number): string {
-  return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+/**
+ * Hide codes in a notification preview, and nothing else. The sender and the
+ * rest of the text stay as written, because notifications should show who
+ * wrote and what they said.
+ *
+ * Masked:
+ * - a run of 4 or more digits, which covers the 6-digit sign-up, login and
+ *   reset codes (also when written with spaces or dashes, like 123 456);
+ * - a personal traveler code in its written form XXXX-XXXX-XX;
+ * - a bare 10-character personal code (Crockford base32) that has at least
+ *   one digit and one letter, so plain words and plain numbers are left alone.
+ * Each code becomes six bullets.
+ */
+export function maskCodes(text: string): string {
+  const MASK = "\u2022\u2022\u2022\u2022\u2022\u2022";
+  return text
+    .replace(/(?<![0-9A-Za-z])[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{2}(?![0-9A-Za-z])/gi, MASK)
+    .replace(/(?<![0-9A-Za-z])(?=[0-9A-HJKMNP-TV-Z]*[0-9])(?=[0-9A-HJKMNP-TV-Z]*[A-HJKMNP-TV-Z])[0-9A-HJKMNP-TV-Z]{10}(?![0-9A-Za-z])/gi, MASK)
+    .replace(/(?<![0-9])[0-9](?:[ -]?[0-9]){3,}(?![0-9])/g, MASK);
+}
+
+/** A message text as a notification shows it: codes masked, then clipped. */
+function previewText(text: string, max: number): string {
+  return clipPushText(maskCodes(text), max);
+}
+/**
+ * Cut to at most `max` characters without splitting an emoji or any other
+ * character outside the BMP, which a plain slice can cut in half (#569 N3).
+ */
+export function clipPushText(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const points = Array.from(text);
+  if (points.length <= max) return text;
+  return `${points.slice(0, max - 1).join("")}…`;
 }
 
 /** A new trip-group message: everyone on the trip but the sender. */
@@ -275,10 +307,10 @@ export async function notifyTripChatPush(input: {
   return logged("chat", targets.length, deliver(targets, (t) => {
     const share = t.reg.share || input.shareId;
     const text = input.message.kind ? MEDIA_WORDS[localeOf(t.reg)][input.message.kind] : input.message.text;
-    return { type: "chat", trip: share, route: "chat", channel, title: clip(input.senderName || "Trip chat", 120), text: clip(text, 300), rowId: "",
-      message: clip(text, 300), channelId: "wgi-chat",
+    return { type: "chat", trip: share, route: "chat", channel, title: clipPushText(input.senderName || "Trip chat", 120), text: previewText(text, 300), rowId: "",
+      message: previewText(text, 300), channelId: "wgi-chat",
       // App 2.1.11 (server-spec-push-2.1.11.md section 3): the structured names. title/text/message stay for older apps.
-      sender: clip(input.senderName || "Trip chat", 120), preview: clip(text, 300), tag: input.message.id ? "chat-" + input.message.id : "chat-" + share + (channel === "general" ? "" : "-" + channel),
+      sender: clipPushText(input.senderName || "Trip chat", 120), preview: previewText(text, 300), tag: input.message.id ? "chat-" + input.message.id : "chat-" + share + (channel === "general" ? "" : "-" + channel),
       // vc112: the message to scroll to, sent explicitly so the app need not read it from the tag.
       ...(input.message.id ? { messageId: input.message.id } : {}) };
   }, (t) => `chat-${t.reg.share || input.shareId}${channel === "general" ? "" : `-${channel}`}`, fetcher));
@@ -298,9 +330,9 @@ export async function notifyTripUpdatePush(input: {
   const targets = await pushTargets(input.group, "update", { exceptMemberId: input.exceptMemberId });
   const route = input.route ?? "itinerary";
   return deliver(targets, (t) => ({
-    type: "update", trip: t.reg.share || input.shareId, route, title: clip(input.title, 120), text: clip(input.summary, 300),
+    type: "update", trip: t.reg.share || input.shareId, route, title: clipPushText(input.title, 120), text: previewText(input.summary, 300),
     rowId: route === "booking" ? input.rowId ?? "" : "",
-    message: clip(input.summary, 300), channelId: "wgi-trip", sender: clip(input.title, 120), preview: clip(input.summary, 300), tag: "update-" + (t.reg.share || input.shareId),
+    message: previewText(input.summary, 300), channelId: "wgi-trip", sender: clipPushText(input.title, 120), preview: previewText(input.summary, 300), tag: "update-" + (t.reg.share || input.shareId),
   }), (t) => `update-${t.reg.share || input.shareId}`, fetcher);
 }
 
@@ -322,7 +354,7 @@ export function readsCallerName(reg: PushRegistration): boolean {
  */
 export function callRingData(reg: PushRegistration, input: { shareId: string; callerName: string; callId: string; expiresAt: string }): FcmData {
   const trip = reg.share || input.shareId;
-  const name = clip(input.callerName || "Trip call", 120);
+  const name = clipPushText(input.callerName || "Trip call", 120);
   if (readsCallerName(reg)) {
     return { type: "call", trip, route: "chat", callerName: name, sender: name, preview: CALL_WORDS[localeOf(reg)], callId: input.callId, expiresAt: input.expiresAt, channelId: "wgi-calls", tag: "call-" + input.callId };
   }
