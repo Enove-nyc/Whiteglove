@@ -276,7 +276,9 @@ export async function notifyTripChatPush(input: {
     const share = t.reg.share || input.shareId;
     const text = input.message.kind ? MEDIA_WORDS[localeOf(t.reg)][input.message.kind] : input.message.text;
     return { type: "chat", trip: share, route: "chat", channel, title: clip(input.senderName || "Trip chat", 120), text: clip(text, 300), rowId: "",
-      message: clip(text, 300), channelId: "wgi-chat", tag: input.message.id ? "chat-" + input.message.id : "chat-" + share + (channel === "general" ? "" : "-" + channel),
+      message: clip(text, 300), channelId: "wgi-chat",
+      // App 2.1.11 (server-spec-push-2.1.11.md section 3): the structured names. title/text/message stay for older apps.
+      sender: clip(input.senderName || "Trip chat", 120), preview: clip(text, 300), tag: input.message.id ? "chat-" + input.message.id : "chat-" + share + (channel === "general" ? "" : "-" + channel),
       // vc112: the message to scroll to, sent explicitly so the app need not read it from the tag.
       ...(input.message.id ? { messageId: input.message.id } : {}) };
   }, (t) => `chat-${t.reg.share || input.shareId}${channel === "general" ? "" : `-${channel}`}`, fetcher));
@@ -298,7 +300,7 @@ export async function notifyTripUpdatePush(input: {
   return deliver(targets, (t) => ({
     type: "update", trip: t.reg.share || input.shareId, route, title: clip(input.title, 120), text: clip(input.summary, 300),
     rowId: route === "booking" ? input.rowId ?? "" : "",
-    message: clip(input.summary, 300), channelId: "wgi-trip", tag: "update-" + (t.reg.share || input.shareId),
+    message: clip(input.summary, 300), channelId: "wgi-trip", sender: clip(input.title, 120), preview: clip(input.summary, 300), tag: "update-" + (t.reg.share || input.shareId),
   }), (t) => `update-${t.reg.share || input.shareId}`, fetcher);
 }
 
@@ -322,12 +324,12 @@ export function callRingData(reg: PushRegistration, input: { shareId: string; ca
   const trip = reg.share || input.shareId;
   const name = clip(input.callerName || "Trip call", 120);
   if (readsCallerName(reg)) {
-    return { type: "call", trip, route: "chat", callerName: name, callId: input.callId, expiresAt: input.expiresAt, channelId: "wgi-calls", tag: "call-" + input.callId };
+    return { type: "call", trip, route: "chat", callerName: name, sender: name, preview: CALL_WORDS[localeOf(reg)], callId: input.callId, expiresAt: input.expiresAt, channelId: "wgi-calls", tag: "call-" + input.callId };
   }
   return {
     type: "call", trip, route: "chat", title: name,
     text: CALL_WORDS[localeOf(reg)], rowId: "", callId: input.callId, expiresAt: input.expiresAt,
-    message: CALL_WORDS[localeOf(reg)], channelId: "wgi-calls", tag: "call-" + input.callId,
+    message: CALL_WORDS[localeOf(reg)], channelId: "wgi-calls", sender: name, preview: CALL_WORDS[localeOf(reg)], tag: "call-" + input.callId,
   };
 }
 
