@@ -72,20 +72,22 @@ export type LightCronResult = {
 
 /** Runs the cron. Never throws. */
 export async function runLightCron(now = new Date(), requestUrl?: string | null): Promise<LightCronResult> {
-  const due = await whatIsDue(now.getTime());
   const out: LightCronResult = { ok: true, checked: 0, alerted: 0, travelerReminders: 0, bookingReminders: 0, timeToLeave: { due: 0, sent: 0, skipped: 0, failed: 0, deferred: 0 }, light: true };
+  // One Upstash round trip. It loads only this small module, which imports nothing.
+  const cron = await import("@/lib/time-to-leave-send");
+  const due = await cron.checkCron(now.getTime());
   // Storage unreadable: fall back to running the jobs, which handle that themselves.
-  const all = due ?? { leave: true, backfill: true, booking: true, travelers: true };
+  const all = due ?? { leave: true, backfill: true, booking: true, travelers: true, dueResult: null };
   const jobs: Promise<void>[] = [];
-  if (all.leave && !all.backfill) {
-    // Due flights: send from the copies prepared when the index was written.
+  if (all.leave && !all.backfill && due) {
+    // Due flights: the same round trip already claimed them from the prepared copies.
     // Only when a due flight has no prepared copy does the full job run.
-    jobs.push(import("@/lib/time-to-leave-send").then(async (m) => {
-      const prepared = await m.sendPreparedLeaveEmails(now.getTime(), requestUrl).catch(() => null);
+    jobs.push((async () => {
+      const prepared = await cron.sendClaimedLeaveEmails(due.dueResult, requestUrl).catch(() => null);
       if (prepared) { out.timeToLeave = prepared; return; }
       const full = await import("@/lib/time-to-leave");
       out.timeToLeave = await full.runTimeToLeaveEmails(now, undefined, requestUrl).catch(() => null);
-    }));
+    })());
   } else if (all.leave || all.backfill) {
     jobs.push(import("@/lib/time-to-leave").then(async (m) => { out.timeToLeave = await m.runTimeToLeaveEmails(now, undefined, requestUrl).catch(() => null); }));
   }

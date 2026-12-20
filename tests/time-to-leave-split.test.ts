@@ -52,7 +52,7 @@ test("the Worker sets the real AsyncLocalStorage before any module can load Next
 
 test("a due light cron run sends from prepared copies and keeps the send rules", () => {
   const light = readFileSync("lib/light-cron.ts", "utf8");
-  assert.match(light, /sendPreparedLeaveEmails/);
+  assert.match(light, /sendClaimedLeaveEmails/);
   const send = readFileSync("lib/time-to-leave-send.ts", "utf8");
   assert.match(send, /Idempotency-Key/);
   assert.match(send, /response\.status === 409/);
