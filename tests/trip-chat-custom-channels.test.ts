@@ -59,8 +59,8 @@ describe("an open chat stays cheap on the free plans", () => {
   const UI = readFileSync("components/companion/TripGroupChat.tsx", "utf8");
   it("rechecks the authenticated account and active invitation before every chat operation", () => {
     assert.match(ROUTE, /resolveTripGroupAccess\(request, code\)/);
-    assert.match(ACCESS, /getSharedTraveler\(code, account.email\)/);
-    assert.match(ACCESS, /getOwnedTripChatAccess\(code, account.email\)/);
+    assert.match(ACCESS, /tripChatInvite\(code, account\.email\)/);
+    assert.match(ACCESS, /tripChatOwned\(code, account\.email\)/);
     assert.doesNotMatch(ROUTE + ACCESS, /signMember|readMember/);
   });
   it("eases off polling when the conversation is quiet", () => {

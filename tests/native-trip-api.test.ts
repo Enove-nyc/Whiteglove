@@ -37,8 +37,8 @@ describe("native trip payload: basics", () => {
   it("lists travelers by first name only, never email, phone, notes or surname", () => {
     const body = build(fakeTrip());
     assert.deepEqual(body.trip.travelers, [
-      { id: "t1", firstName: "Sarah", kind: "adult" },
-      { id: "t2", firstName: "Dan", kind: "child" },
+      { id: "t1", firstName: "Sarah", kind: "adult", isOrganizer: false },
+      { id: "t2", firstName: "Dan", kind: "child", isOrganizer: false },
     ]);
     const json = JSON.stringify(body);
     for (const secret of ["Testperson", "sarah@example.test", "555 0100", "private"]) assert.ok(!json.includes(secret), secret);

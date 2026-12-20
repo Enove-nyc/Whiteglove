@@ -23,8 +23,8 @@ test("family chat endpoint uses account identity rather than browser membership 
   const route = readFileSync("app/api/trip-group/route.ts","utf8") + readFileSync("lib/trip-group-access.ts","utf8");
   assert.match(route,/resolveTripGroupAccess/);
   assert.match(route,/getCurrentAccountSummary/);
-  assert.match(route,/getSharedTraveler\(code, account.email\)/);
-  assert.match(route,/getOwnedTripChatAccess\(code, account.email\)/);
+  assert.match(route,/tripChatInvite\(code, account\.email\)/);
+  assert.match(route,/tripChatOwned\(code, account\.email\)/);
   assert.match(route,/familyChatMember\(/);
   assert.doesNotMatch(route,/signMember|readMember|memberCookieName|randomUUID|currentBrand/);
 });

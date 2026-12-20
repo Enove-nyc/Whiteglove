@@ -5,7 +5,7 @@
  * same way.
  */
 import { after as afterResponse } from "next/server";
-import { notifyFamilyChat } from "@/lib/account-store";
+import { backgroundWaitUntil } from "@/lib/background-work";
 import { notifyTripChatPush } from "@/lib/fcm-notify";
 import type { TripGroupAccess } from "@/lib/trip-group-access";
 import { sendTripGroupMessage, type TripGroupContent } from "@/lib/trip-group-store";
@@ -19,10 +19,12 @@ export async function postTripGroupMessage(access: Granted, code: string, channe
   if (!sent.duplicate) {
     // A push failure (or no request scope, in tests) must never fail a sent message.
     try {
-      afterResponse(async () => {
-        await notifyFamilyChat(family.ownerEmail, family.tripId, senderEmail, channel).catch(() => undefined);
+      const push = async () => {
+        await (await import("@/lib/account-store")).notifyFamilyChat(family.ownerEmail, family.tripId, senderEmail, channel).catch(() => undefined);
         await notifyTripChatPush({ group: member.group, senderId: member.id, senderName: member.name, shareId: code, channel, message: { id: sent.message.id, text: sent.message.text, ...(sent.message.kind === "image" || sent.message.kind === "audio" ? { kind: sent.message.kind } : {}) } }).catch(() => undefined);
-      });
+      };
+      const waitUntil = backgroundWaitUntil();
+      if (waitUntil) waitUntil(push()); else afterResponse(push);
     } catch { /* no push this time */ }
   }
   return {
