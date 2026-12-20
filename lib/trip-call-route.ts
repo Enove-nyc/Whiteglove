@@ -107,7 +107,8 @@ export async function handleTripCall(request: NextRequest, deps: { cmd?: Cmd; en
       if (await targetsOrganizer(member.group, body.to)) {
         return reply({ error: "The trip organizer can't be called with a per-person call.", code: "organizer_not_callable" }, 400);
       }
-      const { call, created } = await startCall(cmd, member.group, member.id, Date.now(), member.name);
+      const { call, created, expired } = await startCall(cmd, member.group, member.id, Date.now(), member.name);
+      if (expired) callOver(member.group, member.id, code, expired, expired.answeredAt ? "ended" : "cancelled");
       if (created) {
         // Keep the Worker alive until the ring push is sent (after() hands it to the request's waitUntil), like the chat push in lib/trip-group-post.ts.
         const ring = () => notifyTripCallPush({ group: member.group, callerId: member.id, callerName: member.name, shareId: code, callId: call.id, expiresAt: new Date(call.expiresAt).toISOString() }).catch(() => undefined);
@@ -116,7 +117,8 @@ export async function handleTripCall(request: NextRequest, deps: { cmd?: Cmd; en
       return reply({ ok: true, call: viewFor(call, member.id) });
     }
     if (action === "join") {
-      const { call, answered, endedByEarlyLeave } = await joinCallWithChange(cmd, member.group, member.id, callId!);
+      const { call, answered, endedByEarlyLeave, expired } = await joinCallWithChange(cmd, member.group, member.id, callId!);
+      if (expired) callOver(member.group, member.id, code, expired, expired.answeredAt ? "ended" : "cancelled");
       if (endedByEarlyLeave) {
         callOver(member.group, member.id, code, endedByEarlyLeave, endedByEarlyLeave.answeredAt ? "ended" : "cancelled");
         // The join came after this member's own hang-up: nothing to connect, and not an error.
@@ -129,7 +131,8 @@ export async function handleTripCall(request: NextRequest, deps: { cmd?: Cmd; en
     }
     if (action === "decline") {
       // Idempotent: a repeat decline, or a decline of a call that is gone, answers the same success and sends nothing.
-      const { changed, call } = await declineCallWithChange(cmd, member.group, member.id, callId!);
+      const { changed, call, expired } = await declineCallWithChange(cmd, member.group, member.id, callId!);
+      if (expired) callOver(member.group, member.id, code, expired, expired.answeredAt ? "ended" : "cancelled");
       // Everyone rung has declined: the ring ends now (history entry "declined", once) and the other phones stop ringing.
       if (changed && call && everyoneDeclined(call, await rosterMemberIds(member.group))) {
         await endDeclinedCall(cmd, member.group, call);
@@ -138,6 +141,7 @@ export async function handleTripCall(request: NextRequest, deps: { cmd?: Cmd; en
       return reply({ ok: true, call: null });
     }
     const ended = await endCallWithChange(cmd, member.group, member.id, callId!);
+    if (ended.expired) callOver(member.group, member.id, code, ended.expired, ended.expired.answeredAt ? "ended" : "cancelled");
     if (ended.over && ended.call) callOver(member.group, member.id, code, ended.call, ended.over);
     return reply({ ok: true, call: null });
   } catch {

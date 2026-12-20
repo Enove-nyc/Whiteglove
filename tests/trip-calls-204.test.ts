@@ -101,25 +101,26 @@ describe("route", () => {
   });
 });
 
-describe("PR 550 follow-up: ringing lasts about 90 seconds and stays open while the caller waits", () => {
-  test("a new call rings for 90 seconds", async () => {
-    assert.equal(RING_SECONDS, 90);
+describe("NAT-076: ringing has a 60-second hard cap from ringStartedAt", () => {
+  test("a new call rings for 60 seconds and stores ringStartedAt", async () => {
+    assert.equal(RING_SECONDS, 60);
     const cmd = memoryCmd();
     const { call } = await startCall(cmd, "g", "alice", 0);
-    assert.equal(call.expiresAt, 90_000);
-    assert.ok(await readCall(cmd, "g", 89_000));
-    assert.equal(await readCall(cmd, "g", 90_000), null);
+    assert.equal(call.ringStartedAt, 0);
+    assert.equal(call.expiresAt, 60_000);
+    assert.ok(await readCall(cmd, "g", 59_000));
+    assert.equal(await readCall(cmd, "g", 60_000), null);
   });
-  test("the caller's status checks extend the ring; someone else's do not", async () => {
+  test("caller status checks cannot keep a ringing call open past 60 seconds from ringStartedAt", async () => {
     const cmd = memoryCmd();
     const { call } = await startCall(cmd, "g", "alice", 0);
     await joinCall(cmd, "g", "alice", call.id, 1_000);
-    const other = await extendRing(cmd, "g", "bob", 60_000);
-    assert.equal(other!.expiresAt, 90_000);
-    const mine = await extendRing(cmd, "g", "alice", 60_000);
-    assert.equal(mine!.expiresAt, 150_000);
-    assert.ok(await readCall(cmd, "g", 120_000));
-    assert.equal(await readCall(cmd, "g", 150_000), null);
+    const other = await extendRing(cmd, "g", "bob", 30_000);
+    assert.equal(other!.expiresAt, 60_000);
+    const mine = await extendRing(cmd, "g", "alice", 30_000);
+    assert.equal(mine!.expiresAt, 90_000);
+    assert.ok(await readCall(cmd, "g", 59_999));
+    assert.equal(await readCall(cmd, "g", 60_000), null);
   });
   test("a connected call is not changed by a status check", async () => {
     const cmd = memoryCmd();
