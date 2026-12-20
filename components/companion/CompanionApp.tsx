@@ -1804,7 +1804,7 @@ export default function CompanionApp({
               <span style={{ flex: "none", width: 9, height: 9, borderRadius: 14, background: it.dot, marginTop: 6 }} />
               <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
                 {highlight && <span style={{ ...kicker("#6B4A1C"), marginBottom: 1 }}>{isNow ? "Happening now" : "Next up"}</span>}
-                <span style={{ fontSize: highlight ? 17 : 15, fontWeight: 600, lineHeight: 1.3 }}>{it.title}</span>
+                <span style={{ fontSize: highlight ? 17 : 15, fontWeight: 600, lineHeight: 1.3 }}>{it.title}</span>{it.cancelled && <CanceledBadge show lang={callLang ?? "en"} />}
                 <span style={{ fontSize: 12.5, color: MUTED }}>{it.place}</span>
               </span>
             </button>
@@ -1957,7 +1957,7 @@ export default function CompanionApp({
                 }}
               >
                 {(isNow || isNext) && <span style={{ ...kicker("#6B4A1C"), marginBottom: 1 }}>{isNow ? "Happening now" : "Next up"}</span>}
-                <span style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.25 }}>{it.title}</span>
+                <span style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.25 }}>{it.title}</span>{it.cancelled && <CanceledBadge show lang={callLang ?? "en"} />}
                 <span style={{ fontSize: 12.5, color: MUTED }}>{it.place}</span>
                 <span style={{ fontSize: 12.5, lineHeight: 1.5, color: "#57534e", textWrap: "pretty" }}>{it.note}</span>
               </button>
@@ -2013,7 +2013,7 @@ export default function CompanionApp({
       <div style={{ padding: "18px 20px 28px", display: "flex", flexDirection: "column", gap: 16 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <span style={kicker("#6B4A1C")}>{(() => { const kindLabel = familyNavigation ? detailKindLabel(act, callLang ?? "en") : actKind.label; return !kindLabel ? (familyNavigation && act.time ? formatClock(act.time, callLang ?? "en") : "") : act.time ? `${familyNavigation ? formatClock(act.time, callLang ?? "en") : act.time} · ${kindLabel}` : kindLabel; })()}</span>
-          <h2 dir="auto" style={{ margin: 0, font: `400 27px/1.08 ${serif}`, letterSpacing: "-.02em" }}>{isolateLatin(familyNavigation ? localizeTitle(act.title, callLang ?? "en") : act.title, callLang ?? "en")}</h2>
+          <h2 dir="auto" style={{ margin: 0, font: `400 27px/1.08 ${serif}`, letterSpacing: "-.02em" }}>{isolateLatin(familyNavigation ? localizeTitle(act.title, callLang ?? "en") : act.title, callLang ?? "en")}</h2>{act.cancelled && <CanceledBadge show lang={callLang ?? "en"} />}
           {!subtitleRepeatsRow(act.place, actRows) && <span dir="auto" style={{ fontSize: 13.5, color: "#57534e" }}>{familyNavigation && act.place === "By air" ? TRIP_COPY[callLang ?? "en"].byAir : act.place}</span>}
         </div>
         {act.note && <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.55, color: INK, textWrap: "pretty" }}>{isolateLatin(familyNavigation ? localizeNote(act.note, callLang ?? "en") : act.note, callLang ?? "en")}</p>}
@@ -5671,3 +5671,11 @@ export const COMPANION_CSS = `
 `;
 
 
+
+/** "Canceled" on a flight the organizer marked canceled, in the page language. Text, never color alone. */
+function CanceledBadge({ show, lang }: { show?: boolean; lang: CallLang }) {
+  if (!show) return null;
+  return (
+    <span data-flight-cancelled="true" lang={lang === "he" ? "he" : lang} dir="auto" style={{ display: "inline-block", alignSelf: "flex-start", marginTop: 2, padding: "2px 8px", borderRadius: 999, border: "1px solid #9B2C2C", color: "#9B2C2C", background: "#FFF5F5", fontSize: 12, fontWeight: 700, lineHeight: 1.4 }}>{lang === "he" ? "בוטלה" : lang === "es" ? "Cancelado" : "Canceled"}</span>
+  );
+}

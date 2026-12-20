@@ -1,3 +1,4 @@
+import { PUSH_SENDS } from "@/lib/push-sends";
 import { NextRequest } from "next/server";
 import { fcmConfigured } from "@/lib/fcm";
 import { readRegistration, registerPushToken } from "@/lib/fcm-notify";
@@ -32,6 +33,6 @@ export async function POST(request: NextRequest) {
     const parsed = body ? readRegistration(body, t.shareAtIssue || t.travelerShareId || "") : null;
     if (!parsed) return identityError(400, "bad-request", "That notification setup could not be read.");
     await registerPushToken(t.group, t.participantId, parsed.token, parsed.registration);
-    return identityJson({ ok: true, sendingEnabled: fcmConfigured() });
+    return identityJson({ ok: true, sendingEnabled: fcmConfigured(), sends: [...PUSH_SENDS] });
   });
 }

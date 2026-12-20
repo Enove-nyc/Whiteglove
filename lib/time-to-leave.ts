@@ -1,0 +1,387 @@
+/**
+ * "Time to leave" emails for web and email travelers (app 2.1.5 parity, option c).
+ *
+ * WHAT. An email reminder before each upcoming booked flight, based ONLY on the
+ * booked departure time saved on the trip. No live flight status is read and no
+ * AeroDataBox call is made (Avraham chose option c: no live flight-status alerts).
+ *
+ * WHEN. The existing 30-minute cron (/api/cron/flight-status, also the Worker's
+ * scheduled() path) runs this after its other work. A reminder is due from
+ * LEAD_HOURS before the booked departure until the departure itself. A flight
+ * whose departure already passed is never emailed.
+ *
+ * ONCE PER TRAVELER PER FLIGHT. Each (trip, traveler, email, flight) has one
+ * Redis record, white-glove:time-to-leave:<sha256>. Before sending, the run
+ * claims it with an atomic Lua step: a record already "sent" is skipped, and a
+ * fresh "sending" claim from an overlapping run is skipped. After Resend accepts
+ * the email the record becomes "sent" (kept 60 days). If Resend fails, the claim
+ * is released so the next run tries again. Resend also receives an
+ * Idempotency-Key for the same record, so a crash between acceptance and the
+ * "sent" write cannot deliver the same email twice.
+ *
+ * WHO. Traveling people on the trip who have an email address on their traveler
+ * record, plus the address a personal invitation was sent to. A flight kept for
+ * one family (unitKey) only reminds that family. A trip that was not published
+ * to its travelers is not used.
+ *
+ * OPT-OUT. An address that unsubscribed from the site's emails
+ * (white-glove:alert:<email> with unsubscribedAt) is not emailed.
+ *
+ * LANGUAGE. The site keeps no saved language for a traveler, so the email is in
+ * English unless a stored language is ever added; the en/es/he copy lives here.
+ *
+ * CANCELED. A flight the organizer marked canceled (cancelled: true) gets no
+ * reminder. When it is reinstated (cancelled: false) the reminder is due again
+ * if its window is still open.
+ *
+ * CPU. Accounts are scanned once, and each run sends at most MAX_SENDS_PER_RUN
+ * emails; anything left is picked up by the next run while still due.
+ */
+
+import { createHash } from "node:crypto";
+import { redis } from "@/lib/account-core";
+import { zoneForAirport, wallToUtcMs } from "@/lib/native-trip-zones";
+import { travelerUnitKey, travelersOf, type ItinFlight, type Itinerary } from "@/data/itinerary";
+
+export type LeaveLang = "en" | "es" | "he";
+export const LEAD_HOURS = 3;
+export const MAX_SENDS_PER_RUN = 10;
+const SENT_TTL_SECONDS = 60 * 24 * 3600;
+const CLAIM_MS = 5 * 60_000;
+const SCAN_BUDGET = 20;
+
+export type LeaveRecipient = { travelerId: string; email: string; unitKey?: string; lang: LeaveLang };
+
+export type LeaveCandidate = {
+  ownerEmail: string;
+  tripId: string;
+  tripTitle: string;
+  sharePath: string;
+  flight: ItinFlight;
+  recipient: LeaveRecipient;
+  departureMs: number;
+  zone: string;
+};
+
+export function isCanceledFlight(flight: Pick<ItinFlight, "cancelled">): boolean {
+  return flight.cancelled === true;
+}
+
+/** Booked departure as a UTC instant, from the departure airport's zone. Null when unknown. */
+export function bookedDepartureMs(flight: Pick<ItinFlight, "from" | "date" | "departTime">): { ms: number; zone: string } | null {
+  if (!flight.departTime || !/^\d{2}:\d{2}$/.test(flight.departTime) || !/^\d{4}-\d{2}-\d{2}$/.test(flight.date ?? "")) return null;
+  const zone = zoneForAirport(flight.from);
+  if (!zone) return null;
+  const ms = wallToUtcMs(zone, flight.date, flight.departTime);
+  return ms === null ? null : { ms, zone };
+}
+
+export function leaveReminderDue(departureMs: number, nowMs: number, leadHours = LEAD_HOURS): boolean {
+  return nowMs >= departureMs - leadHours * 3600_000 && nowMs < departureMs;
+}
+
+export function leaveRecordKey(c: Pick<LeaveCandidate, "ownerEmail" | "tripId" | "flight" | "recipient">): string {
+  const raw = [c.ownerEmail.toLowerCase(), c.tripId, c.recipient.travelerId, c.recipient.email.toLowerCase(), c.flight.id].join("|");
+  return "white-glove:time-to-leave:" + createHash("sha256").update(raw).digest("hex").slice(0, 40);
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Recipients and due flights for one trip. Pure apart from the clock. */
+export function dueLeaveReminders(
+  trip: {
+    ownerEmail: string;
+    tripId: string;
+    name?: string;
+    shareId?: string;
+    itinerary: Itinerary;
+    published?: Itinerary;
+    travelerShares?: Record<string, string>;
+    invitedEmails?: Record<string, string | undefined>;
+  },
+  nowMs: number,
+): LeaveCandidate[] {
+  // Travelers see the published copy when the trip was published.
+  const itin = trip.published ?? trip.itinerary;
+  const people = travelersOf(itin);
+  const recipients: Array<LeaveRecipient & { unit: string }> = [];
+  const seen = new Set<string>();
+  for (const p of people) {
+    const emails = [p.email, trip.invitedEmails?.[p.id]].map((e) => e?.trim().toLowerCase()).filter((e): e is string => Boolean(e && EMAIL.test(e)));
+    for (const email of emails) {
+      const k = p.id + "|" + email;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      recipients.push({ travelerId: p.id, email, unit: travelerUnitKey(p), lang: "en" });
+    }
+  }
+  const out: LeaveCandidate[] = [];
+  for (const flight of itin.flights ?? []) {
+    if (isCanceledFlight(flight)) continue;
+    const dep = bookedDepartureMs(flight);
+    if (!dep || !leaveReminderDue(dep.ms, nowMs)) continue;
+    const sentEmails = new Set<string>();
+    for (const r of recipients) {
+      if (flight.unitKey && flight.unitKey !== r.unit) continue;
+      if (sentEmails.has(r.email)) continue;
+      sentEmails.add(r.email);
+      out.push({
+        ownerEmail: trip.ownerEmail,
+        tripId: trip.tripId,
+        tripTitle: itin.title || trip.name || "",
+        sharePath: trip.shareId ? `/i/${encodeURIComponent(trip.shareId)}/app` : "",
+        flight,
+        recipient: { travelerId: r.travelerId, email: r.email, unitKey: r.unitKey, lang: r.lang },
+        departureMs: dep.ms,
+        zone: dep.zone,
+      });
+    }
+  }
+  return out;
+}
+
+const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const ltr = (v: string) => `<bdi dir="ltr">${esc(v)}</bdi>`;
+
+const COPY: Record<LeaveLang, {
+  subject: (flight: string) => string;
+  heading: string;
+  intro: (hours: number) => string;
+  flight: string;
+  route: string;
+  departs: string;
+  reference: string;
+  open: string;
+  why: string;
+}> = {
+  en: {
+    subject: (f) => `Time to leave for your flight ${f}`.trim(),
+    heading: "Time to leave",
+    intro: (h) => `Your flight leaves in about ${h} ${h === 1 ? "hour" : "hours"}. It is time to get ready to leave for the airport.`,
+    flight: "Flight",
+    route: "Route",
+    departs: "Departs",
+    reference: "Booking reference",
+    open: "Open your trip",
+    why: "You are getting this because this flight is on your White Glove trip. Times are the booked times, local to the departure airport.",
+  },
+  es: {
+    subject: (f) => `Es hora de salir para tu vuelo ${f}`.trim(),
+    heading: "Es hora de salir",
+    intro: (h) => `Tu vuelo sale en unas ${h} ${h === 1 ? "hora" : "horas"}. Es hora de prepararte para salir al aeropuerto.`,
+    flight: "Vuelo",
+    route: "Ruta",
+    departs: "Sale",
+    reference: "Referencia de la reserva",
+    open: "Abrir tu viaje",
+    why: "Recibes este correo porque este vuelo está en tu viaje de White Glove. Las horas son las reservadas, en la hora local del aeropuerto de salida.",
+  },
+  he: {
+    subject: (f) => `הגיע הזמן לצאת לטיסה ${f}`.trim(),
+    heading: "הגיע הזמן לצאת",
+    intro: (h) => `הטיסה שלך יוצאת בעוד כ־${h} ${h === 1 ? "שעה" : "שעות"}. זה הזמן להתכונן ליציאה לשדה התעופה.`,
+    flight: "טיסה",
+    route: "מסלול",
+    departs: "יציאה",
+    reference: "מספר הזמנה",
+    open: "פתיחת הטיול שלך",
+    why: "ההודעה נשלחה כי הטיסה הזו נמצאת בטיול שלך ב־White Glove. השעות הן השעות שהוזמנו, לפי השעון המקומי בשדה התעופה של היציאה.",
+  },
+};
+
+function formatDay(date: string, lang: LeaveLang): string {
+  const d = new Date(date + "T12:00:00Z");
+  if (Number.isNaN(d.getTime())) return date;
+  const locale = lang === "he" ? "he-IL" : lang === "es" ? "es-ES" : "en-US";
+  return new Intl.DateTimeFormat(locale, { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }).format(d);
+}
+
+function formatClockLocal(time: string, lang: LeaveLang): string {
+  const m = /^(\d{2}):(\d{2})$/.exec(time);
+  if (!m || lang !== "en") return time;
+  const h = Number(m[1]);
+  return `${h % 12 || 12}:${m[2]} ${h < 12 ? "AM" : "PM"}`;
+}
+
+export function flightLabel(f: Pick<ItinFlight, "airline" | "flightNo">): string {
+  const airline = f.airline?.trim() ?? "";
+  const no = f.flightNo?.trim() ?? "";
+  // A flight number that already starts with the airline code is not prefixed twice.
+  if (airline && no && no.toLowerCase().replace(/\s+/g, "").startsWith(airline.toLowerCase().replace(/\s+/g, ""))) return no;
+  return [airline, no].filter(Boolean).join(" ");
+}
+
+export function renderTimeToLeaveEmail(c: LeaveCandidate, leadHours = LEAD_HOURS): { subject: string; html: string; text: string } {
+  const lang = c.recipient.lang;
+  const t = COPY[lang];
+  const rtl = lang === "he";
+  const label = flightLabel(c.flight);
+  const route = `${c.flight.from.toUpperCase()} → ${c.flight.to.toUpperCase()}`;
+  const when = `${formatDay(c.flight.date, lang)}, ${formatClockLocal(c.flight.departTime ?? "", lang)}`;
+  const url = c.sharePath ? `https://www.whitegloveitineraries.com${c.sharePath}${lang !== "en" ? `?lang=${lang}` : ""}` : "https://www.whitegloveitineraries.com/app";
+  const row = (name: string, value: string) =>
+    `<tr><td style="padding:4px 12px 4px 0;color:#555;">${esc(name)}</td><td style="padding:4px 0;color:#1F2E5C;font-weight:bold;">${value}</td></tr>`;
+  const html =
+    `<div dir="${rtl ? "rtl" : "ltr"}" lang="${lang}" style="font-family:Arial,sans-serif;font-size:15px;color:#333;text-align:${rtl ? "right" : "left"};">` +
+    `<h2 style="font-family:Georgia,serif;color:#1F2E5C;margin:0 0 12px;">${esc(t.heading)}</h2>` +
+    (c.tripTitle ? `<p style="margin:0 0 8px;"><strong>${esc(c.tripTitle)}</strong></p>` : "") +
+    `<p style="margin:0 0 12px;">${esc(t.intro(leadHours))}</p>` +
+    `<table role="presentation" dir="${rtl ? "rtl" : "ltr"}" style="border-collapse:collapse;font-size:15px;margin:0 0 16px;">` +
+    (label ? row(t.flight, ltr(label)) : "") +
+    row(t.route, ltr(route)) +
+    row(t.departs, rtl ? `<bdi>${esc(when)}</bdi>` : esc(when)) +
+    (c.flight.confirmation ? row(t.reference, ltr(c.flight.confirmation)) : "") +
+    `</table>` +
+    `<p style="margin:0 0 16px;"><a href="${esc(url)}" style="display:inline-block;background:#1F2E5C;color:#fff;text-decoration:none;padding:12px 20px;font-weight:bold;">${esc(t.open)}</a></p>` +
+    `<p style="font-size:12px;color:#777;margin:0;">${esc(t.why)}</p>` +
+    `</div>`;
+  const text =
+    `${t.heading}\n\n` +
+    (c.tripTitle ? `${c.tripTitle}\n` : "") +
+    `${t.intro(leadHours)}\n\n` +
+    (label ? `${t.flight}: ${label}\n` : "") +
+    `${t.route}: ${route}\n${t.departs}: ${when}\n` +
+    (c.flight.confirmation ? `${t.reference}: ${c.flight.confirmation}\n` : "") +
+    `\n${t.open}: ${url}\n\n${t.why}`;
+  return { subject: t.subject(label), html, text };
+}
+
+/** Atomic claim: 1 = claimed by this run, 0 = already sent or claimed by another run. */
+const CLAIM_SCRIPT =
+  "local v = redis.call('GET', KEYS[1]) " +
+  "if v == 'sent' then return 0 end " +
+  "if v then local ts = tonumber(string.match(v, '^sending:(%d+)')) if ts and tonumber(ARGV[1]) - ts < tonumber(ARGV[2]) then return 0 end end " +
+  "redis.call('SET', KEYS[1], 'sending:' .. ARGV[1], 'PX', ARGV[2]) return 1";
+
+export type LeaveStore = {
+  claim(key: string, nowMs: number): Promise<boolean>;
+  markSent(key: string): Promise<void>;
+  release(key: string): Promise<void>;
+  optedOut(email: string): Promise<boolean>;
+};
+
+export const redisLeaveStore: LeaveStore = {
+  async claim(key, nowMs) {
+    const res = await redis<number>(["EVAL", CLAIM_SCRIPT, 1, key, nowMs, CLAIM_MS]);
+    if (!res) throw new Error("Time to leave storage unavailable");
+    return Number(res.result) === 1;
+  },
+  async markSent(key) {
+    await redis(["SET", key, "sent", "EX", SENT_TTL_SECONDS]);
+  },
+  async release(key) {
+    await redis(["DEL", key]);
+  },
+  async optedOut(email) {
+    const raw = await redis<string | null>(["GET", `white-glove:alert:${email.trim().toLowerCase()}`]);
+    if (!raw || !raw.result) return false;
+    try {
+      return Boolean((JSON.parse(raw.result) as { unsubscribedAt?: string }).unsubscribedAt);
+    } catch {
+      return false;
+    }
+  },
+};
+
+export type LeaveSender = (to: string, mail: { subject: string; html: string; text: string }, idempotencyKey: string) => Promise<boolean>;
+
+export type LeaveRunResult = { due: number; sent: number; skipped: number; failed: number; deferred: number };
+
+/** Send the due reminders from a prepared candidate list. Exported for tests. */
+export async function sendDueLeaveReminders(
+  candidates: LeaveCandidate[],
+  store: LeaveStore,
+  send: LeaveSender,
+  nowMs: number,
+  maxSends = MAX_SENDS_PER_RUN,
+): Promise<LeaveRunResult> {
+  const result: LeaveRunResult = { due: candidates.length, sent: 0, skipped: 0, failed: 0, deferred: 0 };
+  for (const c of candidates) {
+    if (result.sent + result.failed >= maxSends) {
+      result.deferred += 1;
+      continue;
+    }
+    const key = leaveRecordKey(c);
+    try {
+      if (await store.optedOut(c.recipient.email)) {
+        result.skipped += 1;
+        continue;
+      }
+      if (!(await store.claim(key, nowMs))) {
+        result.skipped += 1;
+        continue;
+      }
+      const ok = await send(c.recipient.email, renderTimeToLeaveEmail(c), key).catch(() => false);
+      if (ok) {
+        await store.markSent(key);
+        result.sent += 1;
+      } else {
+        await store.release(key);
+        result.failed += 1;
+      }
+    } catch {
+      result.failed += 1;
+    }
+  }
+  return result;
+}
+
+type TripRow = {
+  id: string;
+  name?: string;
+  shareId?: string;
+  itinerary: Itinerary;
+  travelerShares?: Record<string, string>;
+  travelerPublication?: { itinerary: Itinerary };
+};
+
+/**
+ * The cron entry. Scans accounts, keeps trips with a flight dated yesterday to
+ * two days ahead (UTC), and sends what is due. Never throws.
+ */
+export async function runTimeToLeaveEmails(now = new Date(), deps?: { store?: LeaveStore; send?: LeaveSender }): Promise<LeaveRunResult | null> {
+  try {
+    const { getAccountData, listAllAccounts, withTrips } = await import("@/lib/account-store");
+    const { readJson, travelerShareKey } = await import("@/lib/account-core");
+    const store = deps?.store ?? redisLeaveStore;
+    const send: LeaveSender = deps?.send ?? (async (to, mail, idem) => {
+      const { sendTimeToLeaveEmail } = await import("@/lib/email");
+      return sendTimeToLeaveEmail(to, mail, idem);
+    });
+    const nowMs = now.getTime();
+    const lo = new Date(nowMs - 86_400_000).toISOString().slice(0, 10);
+    const hi = new Date(nowMs + 2 * 86_400_000).toISOString().slice(0, 10);
+    const accounts = await listAllAccounts();
+    const candidates: LeaveCandidate[] = [];
+    let scanned = 0;
+    for (const account of accounts) {
+      if (scanned++ >= 2000) break;
+      const data = await getAccountData(account.email).catch(() => null);
+      if (!data) continue;
+      for (const trip of withTrips(data).trips as TripRow[]) {
+        const itin = trip.travelerPublication?.itinerary ?? trip.itinerary;
+        if (!itin?.flights?.some((f) => f.date >= lo && f.date <= hi)) continue;
+        if (scanned > SCAN_BUDGET * 1000) break;
+        const invitedEmails: Record<string, string | undefined> = {};
+        for (const [travelerId, share] of Object.entries(trip.travelerShares ?? {})) {
+          const rec = await readJson<{ invitedEmail?: string }>(travelerShareKey(share)).catch(() => null);
+          if (rec?.invitedEmail) invitedEmails[travelerId] = rec.invitedEmail;
+        }
+        candidates.push(...dueLeaveReminders({
+          ownerEmail: account.email,
+          tripId: trip.id,
+          name: trip.name,
+          shareId: trip.shareId,
+          itinerary: trip.itinerary,
+          published: trip.travelerPublication?.itinerary,
+          travelerShares: trip.travelerShares,
+          invitedEmails,
+        }, nowMs));
+      }
+    }
+    return await sendDueLeaveReminders(candidates, store, send, nowMs);
+  } catch (error) {
+    console.error("[cron] time-to-leave failed", error instanceof Error ? error.message : "unknown");
+    return null;
+  }
+}

@@ -545,7 +545,7 @@ describe("trip chat media, push and deletion", { skip: !available && "redis-serv
       resetFcmCache();
       let res = await reg();
       assert.equal(res.status, 200);
-      assert.deepEqual(await res.json(), { ok: true, sendingEnabled: false });
+      assert.deepEqual(await res.json(), { ok: true, sendingEnabled: false, sends: ["chat", "update", "call"] });
       res = await un();
       assert.equal(res.status, 200);
       assert.deepEqual(await res.json(), { ok: true, sendingEnabled: false });
@@ -553,14 +553,14 @@ describe("trip chat media, push and deletion", { skip: !available && "redis-serv
       for (const bad of ["not json", JSON.stringify({ client_email: "x@y", project_id: "p" })]) {
         process.env.FCM_SERVICE_ACCOUNT_JSON = bad;
         resetFcmCache();
-        assert.deepEqual(await (await reg()).json(), { ok: true, sendingEnabled: false });
+        assert.deepEqual(await (await reg()).json(), { ok: true, sendingEnabled: false, sends: ["chat", "update", "call"] });
       }
       // Configured (as production is now): on.
       process.env.FCM_SERVICE_ACCOUNT_JSON = SERVICE_ACCOUNT;
       resetFcmCache();
       res = await reg();
       assert.equal(res.status, 200);
-      assert.deepEqual(await res.json(), { ok: true, sendingEnabled: true });
+      assert.deepEqual(await res.json(), { ok: true, sendingEnabled: true, sends: ["chat", "update", "call"] });
       res = await un();
       assert.equal(res.status, 200);
       assert.deepEqual(await res.json(), { ok: true, sendingEnabled: true });

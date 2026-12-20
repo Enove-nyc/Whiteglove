@@ -985,3 +985,23 @@ export async function sendSupportMessage(msg: {
   );
   return result.ok;
 }
+
+/**
+ * "Time to leave" reminder (lib/time-to-leave.ts). The idempotency key is the
+ * reminder's own record key, so Resend delivers it at most once even if a run
+ * is retried after Resend accepted it.
+ */
+export async function sendTimeToLeaveEmail(
+  to: string,
+  mail: { subject: string; html: string; text: string },
+  idempotencyKey: string,
+): Promise<boolean> {
+  const result = await postResend(
+    { to, subject: mail.subject, html: mail.html, text: mail.text },
+    to,
+    "time to leave",
+    true,
+    idempotencyKey.slice(0, 250),
+  );
+  return result.ok;
+}

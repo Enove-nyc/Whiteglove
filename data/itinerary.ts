@@ -123,6 +123,12 @@ export type ItinFlight = {
   /** The airline's booking reference. See ItinLodging.confirmation. */
   confirmation?: string;
   /**
+   * Marked by the organizer in the flight form when the flight is canceled.
+   * true: canceled. false: was canceled and is flying again (reinstated).
+   * Absent: never marked. Only a real boolean is ever stored.
+   */
+  cancelled?: boolean;
+  /**
    * Boarding passes, tickets, booking confirmations.
    *
    * A reference only — a name, a size and an id. The file itself is kept
