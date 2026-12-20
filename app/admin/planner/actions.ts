@@ -65,7 +65,10 @@ export async function savePlannerAction(_prev: ActionResult | null, form: FormDa
   if (problem) return { ok: false, message: problem };
 
   const saved = await saveAssumptions(next);
-  if (saved.ok) revalidatePath("/admin/planner");
+  if (saved.ok) {
+    revalidatePath("/admin/planner");
+    revalidatePath("/sample-itinerary");
+  }
   return saved;
 }
 
@@ -79,5 +82,6 @@ export async function resetPlannerAction(prev: ActionResult | null): Promise<Act
   if (refused) return refused;
   if (!(await resetAssumptions())) return { ok: false, message: "Could not put them back. Try again." };
   revalidatePath("/admin/planner");
+  revalidatePath("/sample-itinerary");
   return { ok: true, message: "Every figure is back to what the site ships with." };
 }

@@ -19,7 +19,7 @@ import { pageSource } from "./page-source";
  * were removed. This half had nothing to do with either.
  */
 
-const SAMPLE_PAGE = readFileSync("app/sample-itinerary/page.tsx", "utf8");
+const SAMPLE_PAGE = pageSource("app/sample-itinerary/page.tsx");
 const VIEWS = readFileSync("components/SampleItineraryViews.tsx", "utf8");
 const SAMPLE_DATA = readFileSync("data/sample-itinerary.ts", "utf8");
 

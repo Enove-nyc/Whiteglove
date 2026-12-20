@@ -74,6 +74,7 @@ export async function saveCrossingAction(_prev: ActionResult | null, formData: F
   if (!result.ok) return result;
   revalidatePath("/admin/borders");
   revalidatePath("/my-route");
+  revalidatePath("/sample-itinerary");
   // Named from what was submitted rather than from what is stored: a built-in
   // crossing keeps its own name, so storing one just to say it back would
   // leave an override behind that outlives the sentence.
@@ -88,6 +89,7 @@ export async function clearCrossingAction(_prev: ActionResult | null, formData: 
   if (ok) {
     revalidatePath("/admin/borders");
     revalidatePath("/my-route");
+    revalidatePath("/sample-itinerary");
   }
   return ok
     ? { ok: true, message: "Cleared. It reads as unchecked again." }
