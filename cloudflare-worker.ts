@@ -15,6 +15,8 @@ import { EDGE_CACHE_REFRESH_HEADER, edgeCacheDebugHeaders, edgeCacheDecision, ed
 import { keepNothingInSharedCaches } from "./lib/static-variants";
 import { servePrerendered, type PrerenderedEnv } from "./lib/prerendered-front";
 import { isLightApiRequest, serveLightApi } from "./lib/light-api";
+import { QUICK_ADD_PATHS, serveQuickAdd } from "./lib/quick-add-routes";
+export { QuickAddLimits } from "./lib/quick-add-limits";
 export { AccountPasswordDerivation } from "./lib/account-password-derivation";
 
 type OpenNextWorker = { fetch(request: Request, env: unknown, ctx: ScheduledContext): Promise<Response> };
@@ -119,6 +121,10 @@ const worker = {
    */
   async fetch(request: Request, env: Env, ctx: ScheduledContext): Promise<Response> {
     copyEnvToProcess(env as unknown as Record<string, unknown>);
+    // App 2.1.0 quick add: AI reading and place search, without Next (lib/quick-add-routes.ts).
+    if (QUICK_ADD_PATHS.has(new URL(request.url).pathname)) {
+      return serveQuickAdd(request, (p) => ctx.waitUntil(p));
+    }
     // The busiest small API routes, without Next (lib/light-api.ts).
     if (isLightApiRequest(request)) {
       try {

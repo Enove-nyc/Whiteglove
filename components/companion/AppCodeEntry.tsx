@@ -1,5 +1,6 @@
 "use client";
 
+import { langFromLocation, withKeptLang } from "@/lib/keep-trip-lang";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { tripAppEntryPath } from "@/lib/trip-app-entry";
@@ -15,7 +16,7 @@ export default function AppCodeEntry({ personalCodes = false }: { personalCodes?
   async function claimPersonal(value: string) {
     const response = await fetch("/api/trip-identity/claim", { method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store", body: JSON.stringify({ code: value }) });
     const data = await response.json().catch(() => ({})) as { openPath?: string; message?: string };
-    if (response.ok && data.openPath) { window.location.assign(data.openPath); return; }
+    if (response.ok && data.openPath) { window.location.assign(withKeptLang(data.openPath, langFromLocation())); return; }
     setMessage(data.message || "That code was not recognized."); setError(true);
   }
   function open(event: React.FormEvent) {
