@@ -66,8 +66,9 @@ describe("one call per trip", () => {
     await joinCall(cmd, "g", "alice", a.call.id, now + 2);
     const joined = await joinCall(cmd, "g", "bob", a.call.id, now + 3);
     assert.equal(joined!.state, "active");
+    // App 2.1.12 (NAT-069): in a 2-person call, one hang-up ends it for both.
     await endCall(cmd, "g", "alice", a.call.id, now + 4);
-    assert.ok(await readCall(cmd, "g", now + 5));
+    assert.equal(await readCall(cmd, "g", now + 5), null);
     await endCall(cmd, "g", "bob", a.call.id, now + 6);
     assert.equal(await readCall(cmd, "g", now + 7), null);
   });
@@ -133,7 +134,7 @@ describe("PR 550 follow-up: ringing lasts about 90 seconds and stays open while 
     assert.match(route, /import \{ after, NextRequest, NextResponse \} from "next\/server";/);
     assert.match(route, /try \{ after\(ring\); \} catch \{ void ring\(\); \}/);
     assert.doesNotMatch(route, /void notifyTripCallPush/);
-    assert.match(route, /extendRing\(cmd, member\.group, member\.id\)/);
+    assert.match(route, /statusWithPresence\(cmd, member\.group, member\.id\)/);
     assert.match(readFileSync("lib/trip-group-post.ts", "utf8"), /afterResponse\(async \(\) =>/);
   });
   test("while ringing the caller checks every 15 seconds and shows No answer when the call is gone", () => {
@@ -199,8 +200,9 @@ describe("vc112 call over and idempotent decline (store)", () => {
     const b = await startCall(cmd, "h", "alice", 1000);
     await joinCall(cmd, "h", "alice", b.call.id, 1500);
     await joinCall(cmd, "h", "bob", b.call.id, 1600);
-    assert.equal((await endCallWithChange(cmd, "h", "alice", b.call.id, 2000)).over, null);
-    assert.equal((await endCallWithChange(cmd, "h", "bob", b.call.id, 2100)).over, "ended");
+    // App 2.1.12 (NAT-069): the caller's hang-up ends the answered 2-person call for both.
+    assert.equal((await endCallWithChange(cmd, "h", "alice", b.call.id, 2000)).over, "ended");
+    assert.equal((await endCallWithChange(cmd, "h", "bob", b.call.id, 2100)).over, null);
   });
 
   test("the route sends call-over pushes through after() and answers decline with ok", () => {

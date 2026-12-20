@@ -7,7 +7,7 @@ import { resolveTripGroupAccess } from "@/lib/trip-group-access";
 import { identityKey } from "@/lib/identity";
 import { groupKey } from "@/lib/trip-group-identity";
 import { rcmd } from "@/lib/traveler-identity";
-import { declineCallWithChange, endCallWithChange, endDeclinedCall, everyoneDeclined, extendRing, joinCallWithChange, readLastCall, roomName, startCall, viewFor, type Cmd, type StoredCall } from "@/lib/trip-call-store";
+import { declineCallWithChange, endCallWithChange, endDeclinedCall, everyoneDeclined, joinCallWithChange, readLastCall, roomName, startCall, statusWithPresence, viewFor, type Cmd, type StoredCall } from "@/lib/trip-call-store";
 
 
 /**
@@ -62,7 +62,10 @@ export async function handleTripCall(request: NextRequest, deps: { cmd?: Cmd; en
   try {
     // The caller checking the status keeps a ringing call open (about 90 seconds from this check).
     if (action === "status") {
-      const view = viewFor(await extendRing(cmd, member.group, member.id), member.id);
+      const checked = await statusWithPresence(cmd, member.group, member.id);
+      // Presence timeout ended the call: tell the other phones, as a leave does.
+      if (checked.over && checked.call) callOver(member.group, member.id, code, checked.call, checked.over);
+      const view = viewFor(checked.over ? null : checked.call, member.id);
       // App 2.0.9: with no open call, tell the caller how their last call ended (for about a minute). `call` stays null, so older apps read it as "no call".
       const lastCall = view ? null : await readLastCall(cmd, member.group, member.id);
       return reply({ ok: true, call: view, ...(lastCall ? { lastCall } : {}) });
@@ -77,7 +80,12 @@ export async function handleTripCall(request: NextRequest, deps: { cmd?: Cmd; en
       return reply({ ok: true, call: viewFor(call, member.id) });
     }
     if (action === "join") {
-      const { call, answered } = await joinCallWithChange(cmd, member.group, member.id, callId!);
+      const { call, answered, endedByEarlyLeave } = await joinCallWithChange(cmd, member.group, member.id, callId!);
+      if (endedByEarlyLeave) {
+        callOver(member.group, member.id, code, endedByEarlyLeave, endedByEarlyLeave.answeredAt ? "ended" : "cancelled");
+        // The join came after this member's own hang-up: nothing to connect, and not an error.
+        return reply({ ok: true, call: null });
+      }
       if (!call) return reply({ error: "This call is no longer available.", code: "call_gone" }, 409);
       if (answered) callOver(member.group, member.id, code, call, "answered");
       const minted = await mintLiveKitToken(config, { room: roomName(member.group, call.id), identity: member.id, name: member.name || "Traveler" });

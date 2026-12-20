@@ -152,17 +152,17 @@ describe("2.0.6 server fixes: the store (real redis)", { skip: !available && "re
     assert.deepEqual(mid.joined, ["bob", "carol"]);
     assert.equal(mid.state, "active");
     assert.equal((await endCallWithChange(cmd, g, "alice", call.id, NOW + 20_100)).over, null, "the caller's second end changes nothing");
-    assert.equal((await endCallWithChange(cmd, g, "bob", call.id, NOW + 30_000)).over, null);
-    assert.deepEqual((await readCall(cmd, g, NOW + 30_001))!.joined, ["carol"]);
-    // The last one out ends it, once; the caller is not rung again.
+    // App 2.1.12 (NAT-069): bob leaves and only carol is left on an answered call, so it ends for her too.
+    assert.equal((await endCallWithChange(cmd, g, "bob", call.id, NOW + 30_000)).over, "ended");
+    assert.equal(await readCall(cmd, g, NOW + 30_001), null);
     const last = await endCallWithChange(cmd, g, "carol", call.id, NOW + 62_000);
-    assert.equal(last.over, "ended");
+    assert.equal(last.over, null);
     assert.equal(await readCall(cmd, g, NOW + 62_001), null);
     assert.equal((await endCallWithChange(cmd, g, "carol", call.id, NOW + 62_100)).over, null);
     const rows = await chatRows(g);
     assert.equal(rows.length, 1);
-    assert.equal(rows[0].text, "ended:60"); // first callee (bob) joined at +2 s, the call ended at +62 s
-    assert.equal(rows[0].durationMs, 60_000);
+    assert.equal(rows[0].text, "ended:28"); // first callee (bob) joined at +2 s, the call ended at +30 s
+    assert.equal(rows[0].durationMs, 28_000);
   });
 
   test("1. the caller cancelling an unanswered ring ends it for everyone (cancelled), once", async () => {
@@ -289,8 +289,9 @@ describe("2.0.6 server fixes: the store (real redis)", { skip: !available && "re
     ({ call } = await startCall(cmd, g, "alice", NOW));
     await joinCallWithChange(cmd, g, "alice", call.id, NOW + 500);
     await joinCallWithChange(cmd, g, "bob", call.id, NOW + 1000);
+    // App 2.1.12 (NAT-069): bob's hang-up ends the answered 2-person call, so the caller is told it ended.
     await endCallWithChange(cmd, g, "bob", call.id, NOW + 20_000);
-    assert.equal(await readLastCall(cmd, g, "alice", NOW + 20_100), null, "the call is still open for the caller");
+    assert.equal((await readLastCall(cmd, g, "alice", NOW + 20_100))!.reason, "ended");
     await endCallWithChange(cmd, g, "alice", call.id, NOW + 21_000);
     assert.equal((await readLastCall(cmd, g, "alice", NOW + 21_100))!.reason, "ended");
   });
@@ -307,8 +308,9 @@ describe("2.0.6 server fixes: the store (real redis)", { skip: !available && "re
     const old: StoredCall = { id: "22222222-2222-4222-8222-222222222222", startedBy: "alice", state: "ringing", joined: [], declined: [], expiresAt: NOW + 60_000 };
     await lb.raw(["SET", "white-glove:trip-call:" + g, JSON.stringify(old), "EX", 120]);
     assert.ok((await joinCallWithChange(cmd, g, "bob", old.id, NOW)).call);
-    assert.equal((await endCallWithChange(cmd, g, "alice", old.id, NOW + 1000)).over, null);
-    assert.equal((await endCallWithChange(cmd, g, "bob", old.id, NOW + 2000)).over, "ended");
+    // App 2.1.12 (NAT-069): the caller's hang-up ends the answered call for bob too.
+    assert.equal((await endCallWithChange(cmd, g, "alice", old.id, NOW + 1000)).over, "ended");
+    assert.equal((await endCallWithChange(cmd, g, "bob", old.id, NOW + 2000)).over, null);
   });
 });
 
