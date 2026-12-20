@@ -8,7 +8,9 @@
  * Bearer token (#525), or a personal-code holder's door cookie. The last two
  * only when personal codes are on (WGI_TRAVELER_CODES=1).
  */
-import { accountCookieName, getCurrentAccountSummary, getOwnedTripChatAccess, getSharedTraveler } from "@/lib/account-store";
+import { getCurrentAccountSummary } from "@/lib/account-core";
+import { accountCookieName } from "@/lib/account-session";
+import { tripChatInvite, tripChatOwned } from "@/lib/trip-chat-account-access";
 import { familyChatMember, type TripGroupMember } from "@/lib/trip-group-identity";
 import { readRosterNames, requestTraveler, travelerCodesEnabled } from "@/lib/traveler-identity";
 
@@ -33,9 +35,9 @@ export type TripGroupAccess =
 export async function resolveTripGroupAccess(request: RequestLike, code: string, options: { names?: boolean } = {}): Promise<TripGroupAccess> {
   const bearer = request.headers.get("authorization");
   const account = bearer ? null : await getCurrentAccountSummary(request.cookies.get(accountCookieName())?.value);
-  const invite = account ? await getSharedTraveler(code, account.email) : null;
+  const invite = account ? await tripChatInvite(code, account.email) : null;
   const personalInvite = invite?.privateInvite ? invite : null;
-  const owned = account && !personalInvite ? await getOwnedTripChatAccess(code, account.email) : null;
+  const owned = account && !personalInvite ? await tripChatOwned(code, account.email) : null;
   let family: { ownerEmail: string; tripId: string } | null = personalInvite ?? owned;
   let member: TripGroupMember | null = null;
   let senderEmail = account?.email ?? "";
