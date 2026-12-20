@@ -43,19 +43,19 @@ test("due from 3 hours before booked departure until departure, never after", ()
 
 test("one candidate per traveler with an email, per due flight", () => {
   const d = dep();
-  const list = dueLeaveReminders({ ownerEmail: "owner@example.com", tripId: "t1", shareId: "share123", itinerary: trip([flight], people) }, d - 2 * 3600_000);
+  const list = dueLeaveReminders({ ownerEmail: "owner@example.com", tripId: "t1", shareId: "share123", itinerary: trip([flight], people), published: trip([flight], people) }, d - 2 * 3600_000);
   assert.deepEqual(list.map((c) => c.recipient.email).sort(), ["alice@example.com", "bob@example.com"]);
   assert.equal(new Set(list.map(leaveRecordKey)).size, 2);
-  const early = dueLeaveReminders({ ownerEmail: "owner@example.com", tripId: "t1", itinerary: trip([flight], people) }, d - 5 * 3600_000);
+  const early = dueLeaveReminders({ ownerEmail: "owner@example.com", tripId: "t1", itinerary: trip([flight], people), published: trip([flight], people) }, d - 5 * 3600_000);
   assert.equal(early.length, 0);
 });
 
 test("a canceled flight gets no reminder; a reinstated one (cancelled: false) does", () => {
   const d = dep();
   const now = d - 2 * 3600_000;
-  const canceled = dueLeaveReminders({ ownerEmail: "o@example.com", tripId: "t1", itinerary: trip([{ ...flight, cancelled: true }], people) }, now);
+  const canceled = dueLeaveReminders({ ownerEmail: "o@example.com", tripId: "t1", itinerary: trip([{ ...flight, cancelled: true }], people), published: trip([{ ...flight, cancelled: true }], people) }, now);
   assert.equal(canceled.length, 0);
-  const reinstated = dueLeaveReminders({ ownerEmail: "o@example.com", tripId: "t1", itinerary: trip([{ ...flight, cancelled: false }], people) }, now);
+  const reinstated = dueLeaveReminders({ ownerEmail: "o@example.com", tripId: "t1", itinerary: trip([{ ...flight, cancelled: false }], people), published: trip([{ ...flight, cancelled: false }], people) }, now);
   assert.equal(reinstated.length, 2);
 });
 
@@ -69,7 +69,7 @@ test("published copy decides, and invited email is used when the traveler has no
     invitedEmails: { a: "invited@example.com" },
   }, now);
   assert.equal(list.length, 0, "published canceled flight wins");
-  const list2 = dueLeaveReminders({ ownerEmail: "o@example.com", tripId: "t1", itinerary: trip([flight], [{ id: "a", name: "Alice" }]), invitedEmails: { a: "invited@example.com" } }, now);
+  const list2 = dueLeaveReminders({ ownerEmail: "o@example.com", tripId: "t1", itinerary: trip([flight], [{ id: "a", name: "Alice" }]), published: trip([flight], [{ id: "a", name: "Alice" }]), invitedEmails: { a: "invited@example.com" } }, now);
   assert.deepEqual(list2.map((c) => c.recipient.email), ["invited@example.com"]);
 });
 
@@ -95,7 +95,7 @@ function memoryStore() {
 test("idempotent: retries and overlapping runs send one email per traveler per flight", async () => {
   const d = dep();
   const now = d - 2 * 3600_000;
-  const list = dueLeaveReminders({ ownerEmail: "o@example.com", tripId: "t1", itinerary: trip([flight], people) }, now);
+  const list = dueLeaveReminders({ ownerEmail: "o@example.com", tripId: "t1", itinerary: trip([flight], people), published: trip([flight], people) }, now);
   const { store } = memoryStore();
   const sent: string[] = [];
   const keys: string[] = [];
@@ -114,7 +114,7 @@ test("idempotent: retries and overlapping runs send one email per traveler per f
 test("a failed send releases the claim so the next run retries", async () => {
   const d = dep();
   const now = d - 2 * 3600_000;
-  const list = dueLeaveReminders({ ownerEmail: "o@example.com", tripId: "t1", itinerary: trip([flight], [people[0]]) }, now);
+  const list = dueLeaveReminders({ ownerEmail: "o@example.com", tripId: "t1", itinerary: trip([flight], [people[0]]), published: trip([flight], [people[0]]) }, now);
   const { store } = memoryStore();
   let calls = 0;
   const fail = async () => { calls++; return false; };
@@ -131,7 +131,7 @@ test("a failed send releases the claim so the next run retries", async () => {
 test("an unsubscribed address is not emailed", async () => {
   const d = dep();
   const now = d - 2 * 3600_000;
-  const list = dueLeaveReminders({ ownerEmail: "o@example.com", tripId: "t1", itinerary: trip([flight], people) }, now);
+  const list = dueLeaveReminders({ ownerEmail: "o@example.com", tripId: "t1", itinerary: trip([flight], people), published: trip([flight], people) }, now);
   const { store, optOut } = memoryStore();
   optOut.add("alice@example.com");
   const sent: string[] = [];
@@ -143,7 +143,7 @@ test("an unsubscribed address is not emailed", async () => {
 test("per-run send cap defers the rest", async () => {
   const d = dep();
   const now = d - 2 * 3600_000;
-  const list = dueLeaveReminders({ ownerEmail: "o@example.com", tripId: "t1", itinerary: trip([flight], people) }, now);
+  const list = dueLeaveReminders({ ownerEmail: "o@example.com", tripId: "t1", itinerary: trip([flight], people), published: trip([flight], people) }, now);
   const { store } = memoryStore();
   const r = await sendDueLeaveReminders(list, store, async () => true, now, 1);
   assert.equal(r.sent, 1);
@@ -154,7 +154,7 @@ test("per-run send cap defers the rest", async () => {
 
 test("email copy in en, es, he; Hebrew is RTL with isolated flight and route", () => {
   const d = dep();
-  const [c] = dueLeaveReminders({ ownerEmail: "o@example.com", tripId: "t1", shareId: "share123", itinerary: trip([{ ...flight, confirmation: "XR4K9T" }], [people[0]]) }, d - 3600_000);
+  const [c] = dueLeaveReminders({ ownerEmail: "o@example.com", tripId: "t1", shareId: "share123", itinerary: trip([{ ...flight, confirmation: "XR4K9T" }], [people[0]]), published: trip([{ ...flight, confirmation: "XR4K9T" }], [people[0]]) }, d - 3600_000);
   const en = renderTimeToLeaveEmail(c);
   assert.equal(en.subject, "Time to leave for your flight LY 7");
   assert.match(en.html, /dir="ltr"/);

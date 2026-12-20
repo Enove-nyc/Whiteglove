@@ -40,7 +40,7 @@ import { readTemplatesStore, writeTemplatesStore, type SavedTemplate } from "@/l
 import type { PushSubscriptionRecord } from "@/data/push-subscriptions";
 import { sendPushToSubscriptions, type PushPayload } from "@/lib/push-notify";
 import { accountKey, accountWithTrips, createSessionCookie, dataKey, deleteKey, ensurePersonalTravelerShare, getAccountData, getAccountRecord, getCurrentAccountData, getCurrentAccountSummary, getShareOwnerEmail, getTripForIdentity, hasAccountStorage, normalizeId, passwordMatches, readJson, readSessionEmail, redis, redisConfig, renameTripTraveler, resolveTripShare, shareKey, shareToken, summarizeAccount, travelerShareKey, tripId, verifyAccountStatus, withTrips, writeJson } from "@/lib/account-core";
-export { createSessionCookie, ensurePersonalTravelerShare, getAccountData, getAccountRecord, getCurrentAccountData, getCurrentAccountSummary, getShareOwnerEmail, getTripForIdentity, hasAccountStorage, readSessionEmail, renameTripTraveler, resolveTripShare, summarizeAccount, verifyAccountStatus, withTrips } from "@/lib/account-core";
+export { createSessionCookie, ensurePersonalTravelerShare, getAccountData, getAccountRecord, getCurrentAccountData, getCurrentAccountSummary, getShareOwnerEmail, getTripForIdentity, redisPipeline, hasAccountStorage, readSessionEmail, renameTripTraveler, resolveTripShare, summarizeAccount, verifyAccountStatus, withTrips } from "@/lib/account-core";
 
 export type AccountRecord = {
   /**
@@ -1095,6 +1095,8 @@ async function addAccountTrip(
     const next = accountWithTrips(data, nextTrips, nextId);
     const saved = await redis<number>(["EVAL", ADD_TRIP, 1, key, raw ?? "", JSON.stringify(next)]);
     if (saved?.result === 1) {
+      const { reindexAccountDepartures } = await import("@/lib/time-to-leave-index");
+      await reindexAccountDepartures(normalizeId(email), next);
       return { ok: true as const, trips: summarize(nextTrips, nextId), activeId: nextId };
     }
     if (saved?.result !== 0) break;
@@ -2590,6 +2592,11 @@ async function ensurePrivateTravelerShare(email: string, tripId: string, travele
     ]);
     if (!committed) return null;
     if (committed.result !== 1) continue;
+    // This write can publish the trip to its travelers, so the departure index follows it.
+    {
+      const { reindexAccountDepartures } = await import("@/lib/time-to-leave-index");
+      await reindexAccountDepartures(owner, dataNext);
+    }
     const [indexed, scheduled] = await Promise.all([rememberTravelerInvite(invited.value, token), queueTravelerReminder(owner, tripId, updated.travelerPublication!.itinerary)]);
     return indexed && scheduled ? token : null;
   }

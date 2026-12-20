@@ -1,6 +1,11 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
-import { accountCookieName, getCurrentAccountData, getTripItinerary, resolveBusinessOwner, saveAccountItinerary } from "@/lib/account-store";
+import { accountCookieName, getAccountData, hasAccountStorage, getCurrentAccountData, getTripItinerary, resolveBusinessOwner, saveAccountItinerary, withTrips } from "@/lib/account-store";
+
+async function accountHasTrip(owner: string, tripId: string): Promise<boolean> {
+  const data = await getAccountData(owner).catch(() => null);
+  return Boolean(data && withTrips(data).trips.some((t) => t.id === tripId));
+}
 import { normalizeTripBudget } from "@/data/trip-budget";
 import type { Itinerary } from "@/data/itinerary";
 
@@ -37,6 +42,11 @@ export async function POST(request: NextRequest) {
   if (!account) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
   const owner = await resolveBusinessOwner(account.email);
   if (body.itinerary.budget !== undefined) body.itinerary.budget = normalizeTripBudget(body.itinerary.budget);
+  // A trip id that is not one of this account's trips (for example a traveler
+  // saving the organizer's trip) is refused with 403, not a save failure (N3).
+  if (body.tripId && hasAccountStorage() && !(await accountHasTrip(owner, body.tripId))) {
+    return NextResponse.json({ error: "You cannot change this trip." }, { status: 403 });
+  }
   const saved = await saveAccountItinerary(owner, body.itinerary, body.tripId);
   if (!saved) return NextResponse.json({ error: "Could not save the itinerary." }, { status: 503 });
   return NextResponse.json({ ok: true });
