@@ -188,6 +188,8 @@ export type NativeTraveler = {
   id: string;
   firstName: string;
   kind?: "adult" | "child" | "infant";
+  /** NAT-073: true when this traveler is the trip organizer, so the app never offers a per-person call to them. */
+  isOrganizer: boolean;
 };
 
 export type NativeItemKind = "flight" | "stay" | "activity";

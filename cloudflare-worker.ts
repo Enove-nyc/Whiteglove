@@ -19,6 +19,7 @@ import { servePrerendered, type PrerenderedEnv } from "./lib/prerendered-front";
 import { handleTripAppCache } from "./lib/trip-app-cache";
 import { isLightApiRequest, serveLightApi } from "./lib/light-api";
 import { QUICK_ADD_PATHS, serveQuickAdd } from "./lib/quick-add-routes";
+import { isLightTripRequest, serveLightTripApi } from "./lib/light-trip-api";
 export { QuickAddLimits } from "./lib/quick-add-limits";
 export { AccountPasswordDerivation } from "./lib/account-password-derivation";
 
@@ -149,6 +150,15 @@ const worker = {
     if (isLightApiRequest(request)) {
       try {
         const light = await serveLightApi(request.clone());
+        if (light) return light;
+      } catch {
+        /* the app answers instead */
+      }
+    }
+    // The trip app's call, chat and who routes, without Next (lib/light-trip-api.ts).
+    if (isLightTripRequest(request)) {
+      try {
+        const light = await serveLightTripApi(request, (p) => ctx.waitUntil(p));
         if (light) return light;
       } catch {
         /* the app answers instead */

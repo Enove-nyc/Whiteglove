@@ -87,14 +87,28 @@ describe("privacy and deletion pages in English, Spanish and Hebrew", () => {
   });
 
   it("points to Settings, Delete my data in the app, in all three languages", () => {
-    assert.match(read("app/delete-account/page.tsx").replaceAll("&rarr;", "→"), /Settings → Delete my data/);
+    assert.match(read("components/page-views/DeleteAccountView.tsx").replaceAll("&rarr;", "→"), /Settings → Delete my data/);
     const loc = read("lib/delete-account-localized-copy.ts");
     assert.ok(loc.includes("Ajustes → Eliminar mis datos"));
     assert.ok(loc.includes("הגדרות ← מחיקת הנתונים שלי"));
   });
 
   it("uses American spelling and no beta, testing or advisor wording in the new copy", () => {
-    const all = ["components/AppPrivacyNotice.tsx", "app/delete-account/page.tsx", "lib/privacy-localized-copy.ts", "lib/delete-account-localized-copy.ts"].map(read).join("\n");
+    const all = ["components/AppPrivacyNotice.tsx", "app/delete-account/page.tsx", "components/page-views/DeleteAccountView.tsx", "lib/privacy-localized-copy.ts", "lib/delete-account-localized-copy.ts"].map(read).join("\n");
     assert.doesNotMatch(all, /\b(beta|advisor|organis|colour)\b/i);
+  });
+
+  it("serves signed-out /delete-account from a prerendered copy in English, Spanish and Hebrew", () => {
+    const host = "https://www.whitegloveitineraries.com";
+    const req = (url: string, cookie?: string) => new Request(url, { headers: cookie ? { cookie } : {} });
+    assert.equal(staticVariantFor(req(host + "/delete-account")), "/static-variant/delete-account");
+    assert.equal(staticVariantFor(req(host + "/delete-account?lang=en")), "/static-variant/delete-account");
+    assert.equal(staticVariantFor(req(host + "/delete-account?lang=es")), "/static-variant/delete-account/es");
+    assert.equal(staticVariantFor(req(host + "/delete-account?lang=he")), "/static-variant/delete-account/he");
+    assert.equal(staticVariantFor(req(host + "/delete-account", "white_glove_account=x")), null, "signed in");
+    assert.equal(staticVariantFor(req(host + "/delete-account?next=/app")), null, "other query");
+    for (const f of ["app/static-variant/delete-account/page.tsx", "app/static-variant/delete-account/[lang]/page.tsx"]) {
+      assert.doesNotMatch(read(f), /next\/headers|searchParams|cookies\(|force-dynamic/, f);
+    }
   });
 });

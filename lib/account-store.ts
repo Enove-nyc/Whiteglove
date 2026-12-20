@@ -2460,8 +2460,8 @@ export async function getSharedTraveler(shareId: string, viewerEmail?: string | 
     traveler,
     walletKey: `traveler:${trip.travelerWalletKeys?.[traveler.id] ?? shareId}`,
     itinerary: personal
-      ? travelerAttachments(trip.travelerPublication?.itinerary ?? trip.itinerary, traveler.id)
-      : withoutAttachments(trip.itinerary),
+      ? travelerAttachments(markOrganizerTraveler(trip.travelerPublication?.itinerary ?? trip.itinerary, rec.ownerEmail), traveler.id)
+      : withoutAttachments(markOrganizerTraveler(trip.itinerary, rec.ownerEmail)),
     pictures: sharedTripPictures(redactForTraveler(personal ? trip.travelerPublication?.itinerary ?? trip.itinerary : trip.itinerary, traveler.id, { individual: true })),
     currentItinerary: trip.itinerary,
     publishedAt: trip.travelerPublication?.updatedAt,
@@ -3316,7 +3316,7 @@ export async function getSharedItineraryByShareId(shareId: string, viewerEmail?:
   // reference left behind would tell them a document exists and is being
   // withheld, which is a worse answer than silence.
   return {
-    itinerary: travelerAttachments(normalizeId(viewerEmail??"")===ownerEmail?itinerary:redactForTraveler(itinerary,"",{individual:true})),
+    itinerary: travelerAttachments(normalizeId(viewerEmail??"")===ownerEmail?markOrganizerTraveler(itinerary, ownerEmail):redactForTraveler(markOrganizerTraveler(itinerary, ownerEmail),"",{individual:true})),
     ownerName: record?.name,
     ownerEmail,
     client,
@@ -4186,3 +4186,10 @@ export async function markShareRevoked(shareId: string, at = new Date().toISOStr
 }
 
 export { accountCookieName };
+
+/** NAT-073: remember which traveler is the trip owner before redaction removes emails. */
+function markOrganizerTraveler(itin: Itinerary, ownerEmail: string): Itinerary {
+  const owner = ownerEmail.trim().toLowerCase();
+  if (!itin.travelers?.length || !owner) return itin;
+  return { ...itin, travelers: itin.travelers.map((t) => (t.id === "organizer" || t.email?.trim().toLowerCase() === owner ? { ...t, isOrganizer: true } : t)) };
+}

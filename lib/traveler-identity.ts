@@ -645,13 +645,13 @@ export function orderWhoTravelers<M extends Pick<TripMember, "id" | "travelerId"
 }
 
 /** First names only, for someone holding just the shared trip code. */
-export async function whoIsOnTrip(shareId: string): Promise<{ title: string; travelers: { memberId: string; firstName: string }[] } | null> {
+export async function whoIsOnTrip(shareId: string): Promise<{ title: string; travelers: { memberId: string; firstName: string; isOrganizer: boolean }[] } | null> {
   const share = await resolveTripShare(shareId);
   if (!share) return null;
   const roster = await ensureRoster(share.ownerEmail, share.tripId);
   if (!roster) return null;
   const travelers = orderWhoTravelers([...roster.members.values()], roster.trip.itinerary?.travelers ?? [])
-    .map((m) => ({ memberId: m.id, firstName: firstName(m.name) }));
+    .map((m) => ({ memberId: m.id, firstName: firstName(m.name), isOrganizer: m.role === "organizer" }));
   return { title: roster.trip.itinerary?.title || roster.trip.name, travelers };
 }
 

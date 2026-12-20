@@ -116,6 +116,12 @@ export function staticVariantFor(request: RequestLike): string | null {
   if (path === "/") return STATIC_VARIANT_PREFIX;
   // /privacy in Spanish or Hebrew is rendered per request (components/page-views/LocalizedPrivacy.tsx).
   if (path === "/privacy" && (url.searchParams.get("lang") === "es" || url.searchParams.get("lang") === "he")) return null;
+  // /delete-account is rendered per request (it checks who is signed in). Signed
+  // out, English, Spanish and Hebrew each have a prerendered copy.
+  if (path === "/delete-account") {
+    const lang = url.searchParams.get("lang");
+    return lang === "es" || lang === "he" ? STATIC_VARIANT_PREFIX + "/delete-account/" + lang : STATIC_VARIANT_PREFIX + "/delete-account";
+  }
   if (PLAIN_PATHS.has(path)) return `${STATIC_VARIANT_PREFIX}${path}`;
   const find = /^\/find\/([a-z-]+)$/.exec(path);
   if (find && FIND_SLUGS.has(find[1])) return `${STATIC_VARIANT_PREFIX}${path}`;
@@ -178,7 +184,7 @@ export function twinCacheControl(request: RequestLike): string {
   // /offline and /sample-itineraries were built once for good by Next, which
   // sent them with a year's shared caching, ?lang= or not; they keep that.
   if (SHARED_CACHE_PATHS.has(path)) return SHARED_CACHE_CONTROL;
-  const newer = url.searchParams.has("lang") || path === "/login" || path === "/join" || path === "/sample-itinerary" || path.startsWith("/sample-itineraries/") || (path === "/app" && process.env.WGI_TRAVELER_CODES === "1");
+  const newer = url.searchParams.has("lang") || path === "/delete-account" || path === "/login" || path === "/join" || path === "/sample-itinerary" || path.startsWith("/sample-itineraries/") || (path === "/app" && process.env.WGI_TRAVELER_CODES === "1");
   return newer ? "private, no-cache, no-store, max-age=0, must-revalidate" : "private, no-cache, max-age=0, must-revalidate";
 }
 
