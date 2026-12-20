@@ -8,8 +8,10 @@ const PRIVACY = readFileSync("components/page-views/PrivacyView.tsx", "utf8");
 
 describe("/delete-account (Google Play data-deletion URL)", () => {
   it("explains the in-app steps and what gets deleted", () => {
-    assert.match(PAGE, /Settings → Privacy/);
+    assert.match(PAGE.replaceAll("&rarr;", "→"), /Settings → Delete my data/);
     assert.match(PAGE, /Clear my data/);
+    assert.match(PAGE, /packing checklist ticks/);
+    assert.match(PAGE, /Wallet files kept on your account/);
     assert.match(PAGE, /What gets deleted/);
     assert.match(PAGE, /photos and voice notes/);
     assert.match(PAGE, /push tokens/);

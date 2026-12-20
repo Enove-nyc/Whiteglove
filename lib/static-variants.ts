@@ -114,6 +114,8 @@ export function staticVariantFor(request: RequestLike): string | null {
   // depends on this deployment's settings, so there is one twin for each.
   if (path === "/login") return `${STATIC_VARIANT_PREFIX}/login/${loginVariant()}`;
   if (path === "/") return STATIC_VARIANT_PREFIX;
+  // /privacy in Spanish or Hebrew is rendered per request (components/page-views/LocalizedPrivacy.tsx).
+  if (path === "/privacy" && (url.searchParams.get("lang") === "es" || url.searchParams.get("lang") === "he")) return null;
   if (PLAIN_PATHS.has(path)) return `${STATIC_VARIANT_PREFIX}${path}`;
   const find = /^\/find\/([a-z-]+)$/.exec(path);
   if (find && FIND_SLUGS.has(find[1])) return `${STATIC_VARIANT_PREFIX}${path}`;

@@ -49,7 +49,8 @@ describe("who is sent to a twin", () => {
   it("?lang=he, es or en is the same page (the server renders English; the browser sets the badge and the problem link)", () => {
     for (const lang of ["he", "es", "en"]) {
       assert.equal(staticVariantFor(req(`${HOST}/?lang=${lang}`)), "/static-variant", lang);
-      assert.equal(staticVariantFor(req(`${HOST}/privacy?lang=${lang}`)), "/static-variant/privacy", lang);
+      // /privacy in Spanish or Hebrew is rendered per request, in that language.
+      assert.equal(staticVariantFor(req(`${HOST}/privacy?lang=${lang}`)), lang === "en" ? "/static-variant/privacy" : null, lang);
       assert.equal(staticVariantFor(req(`${HOST}/find/hotels?lang=${lang}`)), "/static-variant/find/hotels", lang);
       assert.equal(staticVariantFor(req(`${HOST}/app?enter=1&lang=${lang}`)), "/static-variant/app", lang);
     }

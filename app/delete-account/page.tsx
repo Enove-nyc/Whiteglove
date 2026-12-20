@@ -6,6 +6,8 @@ import DeleteAccountPanel from "@/components/DeleteAccountPanel";
 import { accountCookieName, getCurrentAccountSummary } from "@/lib/account-store";
 import { pageMetadata } from "@/lib/seo";
 import { currentBrand } from "@/lib/site-brand";
+import LocalizedDeleteAccount from "@/components/page-views/LocalizedDeleteAccount";
+import { privacyLang } from "@/lib/privacy-lang";
 
 // Who is signed in decides what this page offers, so it is rendered per request.
 export const dynamic = "force-dynamic";
@@ -36,8 +38,10 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-export default async function DeleteAccountPage() {
+export default async function DeleteAccountPage({ searchParams }: { searchParams?: Promise<{ lang?: string }> }) {
+  const pageLang = privacyLang((await searchParams)?.lang);
   const account = await getCurrentAccountSummary((await cookies()).get(accountCookieName())?.value).catch(() => null);
+  if (pageLang !== "en") return <LocalizedDeleteAccount lang={pageLang} signedInPanel={account ? <DeleteAccountPanel email={account.email} /> : undefined} />;
   return (
     <main className="min-h-screen bg-[var(--cream)]">
       <Navbar />
@@ -51,10 +55,11 @@ export default async function DeleteAccountPage() {
       <article className="mx-auto max-w-3xl px-5 py-12 sm:px-8">
         <Section title="In the app">
           <ol className="list-decimal space-y-2 pl-6">
-            <li>Open the White Glove Itineraries app and go to <strong>Settings → Privacy</strong>.</li>
-            <li>Tap <strong>Clear my data</strong> and confirm. This removes the trips, wallet files and settings saved on that phone.</li>
-            <li>To delete what is stored on our servers as well, use the button below while signed in, or email us.</li>
+            <li>Open the White Glove Itineraries app and go to <strong>Settings &rarr; Delete my data</strong>.</li>
+            <li>Choose what to delete and review the list. Nothing is deleted yet.</li>
+            <li>Type <strong>DELETE</strong> to confirm. This deletes what we store on our servers for you, as listed below.</li>
           </ol>
+          <p><strong>Settings &rarr; Privacy &rarr; Clear my data</strong> is different: it only removes the trips, Wallet files and settings saved on that phone.</p>
         </Section>
 
         <Section title="What gets deleted">
@@ -62,6 +67,8 @@ export default async function DeleteAccountPage() {
             <li>Your sign-in account and everything saved in it: the trips you created, saved places and preferences.</li>
             <li>Messages you sent in trip conversations, and the photos and voice notes in them.</li>
             <li>Your notification settings and the push tokens for your phones.</li>
+            <li>Your packing checklist ticks on your trips.</li>
+            <li>The Wallet files kept on your account, or for your trip sign-in.</li>
             <li>Your sign-ins to trips. Personal codes and app sign-ins stop working.</li>
             <li>Messages you sent to support while signed in, and any photos attached to them.</li>
           </ul>

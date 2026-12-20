@@ -15,7 +15,7 @@ const OLDER = () => section("Earlier Android versions and the travel app in your
 
 describe("Travel app privacy: app permissions", () => {
   it("is dated for the 2.0.3 location update", () => {
-    assert.match(src, /Updated December 8, 2026/);
+    assert.match(src, /Updated December 20, 2026/);
   });
 
   it("is split by version instead of saying 1.0.2 and later", () => {
