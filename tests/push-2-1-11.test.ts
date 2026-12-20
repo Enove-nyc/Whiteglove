@@ -182,12 +182,12 @@ describe("payloads for app 2.1.11", () => {
     const input = { shareId: "SHARESHARE12", callerName: "Ana", callId: "c1", expiresAt: new Date(0).toISOString() };
     const newer = n.callRingData(reg(131), input);
     assert.equal(newer.sender, "Ana");
-    assert.equal(newer.preview, "Trip voice call");
+    assert.equal(newer.preview, "Trip call");
     assert.equal(newer.channelId, "wgi-calls");
     assert.equal("title" in newer, false, "vc113+ stays without a title");
     const older = n.callRingData(reg(null), input);
     assert.equal(older.sender, "Ana");
-    assert.equal(older.preview, "Trip voice call");
+    assert.equal(older.preview, "Trip call");
     assert.equal(older.title, "Ana");
   });
 

@@ -344,7 +344,7 @@ export async function notifyTripUpdatePush(input: {
   }), (t) => `update-${t.reg.share || input.shareId}`, fetcher);
 }
 
-const CALL_WORDS: Record<PushLocale, string> = { en: "Trip voice call", he: "שיחה קולית מהטיול", es: "Llamada de voz del viaje" };
+const CALL_WORDS: Record<PushLocale, string> = { en: "Trip call", he: "שיחה מהטיול", es: "Llamada del viaje" };
 
 /** The first app build (2.0.6) that rings from native code and reads callerName instead of a notification title. */
 export const CALLER_NAME_VERSION_CODE = 113;

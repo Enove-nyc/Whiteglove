@@ -262,8 +262,8 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
       {phase === "incoming" && call ? <>
         <button type="button" data-testid="web-call-join" onClick={() => void begin(call)} className={pill + " border-emerald-700 bg-emerald-700 text-white"}><Icon name="phone" className="size-[18px]" /> {c.join}</button>
         <button type="button" onClick={() => void decline()} className={pill + " border-slate-300 text-[#15204A]"}>{c.decline}</button>
-      </> : <button type="button" data-testid="web-call-start" aria-label={c.start} onClick={() => void begin()} disabled={phase === "checking" || phase === "connecting"} className={pill + " border-slate-300 text-[#15204A]"}>
-        <Icon name="phone" className="size-[18px]" /> {c.call}
+      </> : <button type="button" data-testid="web-call-start" aria-label={c.start} title={c.start} onClick={() => void begin()} disabled={phase === "checking" || phase === "connecting"} className="inline-grid size-11 shrink-0 place-items-center rounded-full border border-slate-300 text-[#15204A] disabled:opacity-60">
+        <Icon name="phone" className="size-5" />
       </button>}
       {soundsToggle}
       <p role="status" dir="auto" className="min-w-0 flex-1 text-[13px] text-slate-600">{phase === "connecting" ? c.working : note ? c[note] : phase === "ready" ? c.ready : ""}</p>
