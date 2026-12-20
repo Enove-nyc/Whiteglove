@@ -14,6 +14,7 @@
 import { EDGE_CACHE_REFRESH_HEADER, edgeCacheDebugHeaders, edgeCacheDecision, edgeCacheFreshness, edgeCacheable, mustForcePrivate, parseEdgeCacheStoredAt, storedEdgeResponse, visitorEdgeHeaders, wantsEdgeDebugHeaders } from "./lib/edge-page-cache";
 import { keepNothingInSharedCaches } from "./lib/static-variants";
 import { servePrerendered, type PrerenderedEnv } from "./lib/prerendered-front";
+import { handleTripAppCache } from "./lib/trip-app-cache";
 import { isLightApiRequest, serveLightApi } from "./lib/light-api";
 import { QUICK_ADD_PATHS, serveQuickAdd } from "./lib/quick-add-routes";
 export { QuickAddLimits } from "./lib/quick-add-limits";
@@ -137,6 +138,9 @@ const worker = {
     // A prerendered public page, straight from the static assets (lib/prerendered-front.ts).
     const prerendered = await servePrerendered(request, env);
     if (prerendered) return prerendered;
+    // Authenticated per-traveler trip app cache (/t/<door>/app, /i/<share>/app), before Next (lib/trip-app-cache.ts).
+    const tripCached = await handleTripAppCache(request, env, ctx, () => appFetch(request, env, ctx));
+    if (tripCached) return tripCached;
     const decision = edgeCacheDecision(request, env.CF_VERSION_METADATA?.id ?? "");
     const key = decision.key;
     const cache = key ? (globalThis as unknown as { caches?: { default?: EdgeCache } }).caches?.default : undefined;
