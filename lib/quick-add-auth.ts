@@ -10,6 +10,7 @@
  * without loading Next or the account store (free plan, 10 ms of CPU).
  */
 import { parseAccountSession } from "@/lib/account-session";
+import { parseCookieHeader } from "@/lib/cookie-header";
 import { verifyToken } from "@/lib/identity-crypto";
 import { identityKey } from "@/lib/identity";
 
@@ -46,12 +47,8 @@ function parseHash(flat: unknown): Record<string, string> {
 const json = <T,>(raw: unknown): T | null => { try { return typeof raw === "string" ? (JSON.parse(raw) as T) : null; } catch { return null; } };
 
 export function cookiesOf(header: string | null): Map<string, string> {
-  const out = new Map<string, string>();
-  for (const part of (header ?? "").split(";")) {
-    const i = part.indexOf("=");
-    if (i > 0) out.set(part.slice(0, i).trim(), part.slice(i + 1).trim());
-  }
-  return out;
+  // Decoded once, as Next does, so the account cookie's encoded email validates.
+  return parseCookieHeader(header);
 }
 
 export function bearerOf(request: Request): string | null {
