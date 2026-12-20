@@ -148,7 +148,12 @@ export function dueLeaveReminders(
 }
 
 const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const ltr = (v: string) => `<bdi dir="ltr">${esc(v)}</bdi>`;
+// Latin, IATA and number text inside Hebrew: an ltr isolate keeps it, its arrows and its parentheses in order.
+const ltr = (v: string) => `<span dir="ltr" style="unicode-bidi:isolate;">${esc(v)}</span>`;
+// Hebrew copy that names the brand: keep "White Glove" as its own ltr run.
+const isolateBrand = (v: string) => esc(v).replace(/White Glove/g, '<span dir="ltr" style="unicode-bidi:isolate;">White Glove</span>');
+// A trip title inside a Hebrew email takes its direction from its own first letter.
+const autoIsolate = (v: string) => `<bdi>${esc(v)}</bdi>`;
 
 const COPY: Record<LeaveLang, {
   subject: (flight: string) => string;
@@ -226,22 +231,27 @@ export function renderTimeToLeaveEmail(c: LeaveCandidate, leadHours = LEAD_HOURS
   const route = `${c.flight.from.toUpperCase()} → ${c.flight.to.toUpperCase()}`;
   const when = `${formatDay(c.flight.date, lang)}, ${formatClockLocal(c.flight.departTime ?? "", lang)}`;
   const url = c.sharePath ? `https://www.whitegloveitineraries.com${c.sharePath}${lang !== "en" ? `?lang=${lang}` : ""}` : "https://www.whitegloveitineraries.com/app";
+  // The gap between label and value sits on the side that faces the value: right in ltr, left in rtl.
+  const labelPad = rtl ? "padding:4px 0 4px 12px;" : "padding:4px 12px 4px 0;";
   const row = (name: string, value: string) =>
-    `<tr><td style="padding:4px 12px 4px 0;color:#555;">${esc(name)}</td><td style="padding:4px 0;color:#1F2E5C;font-weight:bold;">${value}</td></tr>`;
+    `<tr><td style="${labelPad}color:#555;white-space:nowrap;">${esc(name)}</td><td style="padding:4px 0;color:#1F2E5C;font-weight:bold;">${value}</td></tr>`;
+  // A full document, so email clients get dir and lang on the root element.
   const html =
+    `<!DOCTYPE html><html dir="${rtl ? "rtl" : "ltr"}" lang="${lang}"><head><meta charset="utf-8"></head>` +
+    `<body dir="${rtl ? "rtl" : "ltr"}" style="margin:0;padding:0;">` +
     `<div dir="${rtl ? "rtl" : "ltr"}" lang="${lang}" style="font-family:Arial,sans-serif;font-size:15px;color:#333;text-align:${rtl ? "right" : "left"};">` +
     `<h2 style="font-family:Georgia,serif;color:#1F2E5C;margin:0 0 12px;">${esc(t.heading)}</h2>` +
-    (c.tripTitle ? `<p style="margin:0 0 8px;"><strong>${esc(c.tripTitle)}</strong></p>` : "") +
+    (c.tripTitle ? `<p style="margin:0 0 8px;"><strong>${rtl ? autoIsolate(c.tripTitle) : esc(c.tripTitle)}</strong></p>` : "") +
     `<p style="margin:0 0 12px;">${esc(t.intro(leadHours))}</p>` +
     `<table role="presentation" dir="${rtl ? "rtl" : "ltr"}" style="border-collapse:collapse;font-size:15px;margin:0 0 16px;">` +
     (label ? row(t.flight, ltr(label)) : "") +
     row(t.route, ltr(route)) +
-    row(t.departs, rtl ? `<bdi>${esc(when)}</bdi>` : esc(when)) +
+    row(t.departs, rtl ? `<span dir="rtl" style="unicode-bidi:isolate;">${esc(when)}</span>` : esc(when)) +
     (c.flight.confirmation ? row(t.reference, ltr(c.flight.confirmation)) : "") +
     `</table>` +
     `<p style="margin:0 0 16px;"><a href="${esc(url)}" style="display:inline-block;background:#1F2E5C;color:#fff;text-decoration:none;padding:12px 20px;font-weight:bold;">${esc(t.open)}</a></p>` +
-    `<p style="font-size:12px;color:#777;margin:0;">${esc(t.why)}</p>` +
-    `</div>`;
+    `<p style="font-size:12px;color:#777;margin:0;">${rtl ? isolateBrand(t.why) : esc(t.why)}</p>` +
+    `</div></body></html>`;
   const text =
     `${t.heading}\n\n` +
     (c.tripTitle ? `${c.tripTitle}\n` : "") +

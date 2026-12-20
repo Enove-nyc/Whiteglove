@@ -162,8 +162,17 @@ test("email copy in en, es, he; Hebrew is RTL with isolated flight and route", (
   const he = renderTimeToLeaveEmail({ ...c, recipient: { ...c.recipient, lang: "he" } } as LeaveCandidate);
   assert.match(he.html, /<div dir="rtl" lang="he"/);
   assert.match(he.subject, /^הגיע הזמן לצאת לטיסה/);
-  assert.match(he.html, /<bdi dir="ltr">JFK → TLV<\/bdi>/);
+  assert.match(he.html, /<span dir="ltr" style="unicode-bidi:isolate;">JFK → TLV<\/span>/);
   assert.match(he.html, /lang=he/);
+  // Root element carries the direction and language for email clients.
+  assert.match(he.html, /^<!DOCTYPE html><html dir="rtl" lang="he">/);
+  assert.match(en.html, /^<!DOCTYPE html><html dir="ltr" lang="en">/);
+  // The gap between label and value faces the value: left padding in Hebrew, right padding in English.
+  assert.match(he.html, /<td style="padding:4px 0 4px 12px;color:#555;/);
+  assert.doesNotMatch(he.html, /padding:4px 12px 4px 0/);
+  assert.match(en.html, /<td style="padding:4px 12px 4px 0;color:#555;/);
+  // "White Glove" in the Hebrew footer is its own left-to-right run.
+  assert.match(he.html, /<span dir="ltr" style="unicode-bidi:isolate;">White Glove<\/span>/);
   const es = renderTimeToLeaveEmail({ ...c, recipient: { ...c.recipient, lang: "es" } } as LeaveCandidate);
   assert.match(es.subject, /^Es hora de salir/);
 });
