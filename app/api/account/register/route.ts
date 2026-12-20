@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { rateLimit, requesterKey, tooManyMessage } from "@/lib/rate-limit";
-import { accountCookieName, createAccount, createSessionCookie } from "@/lib/account-store";
+import { accountCookieName, createAccount, createRevocableSessionCookie } from "@/lib/account-store";
 import { inspectAccountInvitation, invitationId } from "@/lib/account-invitations";
 import { normalizeIdentity } from "@/lib/identity";
 import { smsConfigured } from "@/lib/sms";
@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
   }
   if ("tripVerified" in result && result.tripVerified) {
     const response = NextResponse.json({ ok: true, email: result.email, verificationRequired: false }, { headers });
-    response.cookies.set(accountCookieName(), createSessionCookie(result.email), {
+    response.cookies.set(accountCookieName(), await createRevocableSessionCookie(result.email), {
       httpOnly: true,
       sameSite: "lax",
       secure: process.env.NODE_ENV === "production",

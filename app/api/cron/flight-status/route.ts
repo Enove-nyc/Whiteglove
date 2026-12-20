@@ -1,3 +1,4 @@
+import { bearerMatches } from "@/lib/cron-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { runTravelerDepartureReminders } from "@/lib/account-store";
 import { runBookingReminders } from "@/lib/booking-reminder-store";
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
     console.error("[cron] flight-status endpoint hit but CRON_SECRET is not set.");
     return NextResponse.json({ error: "Not configured." }, { status: 500 });
   }
-  if (request.headers.get("authorization") !== `Bearer ${secret}`) {
+  if (!bearerMatches(request.headers.get("authorization"), secret)) {
     return NextResponse.json({ error: "Not authorized." }, { status: 401 });
   }
 

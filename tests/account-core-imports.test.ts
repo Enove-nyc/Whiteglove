@@ -72,7 +72,7 @@ describe("thin auth import graph", () => {
     const graph = eagerGraph("lib/account-core.ts");
     const files = [...graph.keys()].filter((f) => f !== "lib/account-core.ts").sort();
     assert.deepEqual(files, [
-      "data/itinerary-empty.ts", "lib/account-password-derivation.ts", "lib/account-password.ts", "lib/account-session.ts", "lib/identity.ts",
+      "data/itinerary-empty.ts", "lib/account-password-derivation.ts", "lib/account-password.ts", "lib/account-session-revocation.ts", "lib/account-session.ts", "lib/identity.ts",
       "npm:@opennextjs/cloudflare", "npm:crypto", "npm:fast-sha256", "npm:node:crypto",
     ]);
   });

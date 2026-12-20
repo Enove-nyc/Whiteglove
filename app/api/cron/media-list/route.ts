@@ -1,3 +1,4 @@
+import { bearerMatches } from "@/lib/cron-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { listDiskMediaIds } from "@/lib/media";
 
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret) return NextResponse.json({ error: "Not configured." }, { status: 500 });
-  if (request.headers.get("authorization") !== `Bearer ${secret}`) {
+  if (!bearerMatches(request.headers.get("authorization"), secret)) {
     return NextResponse.json({ error: "Not authorized." }, { status: 401 });
   }
   const after = request.nextUrl.searchParams.get("after") ?? "";

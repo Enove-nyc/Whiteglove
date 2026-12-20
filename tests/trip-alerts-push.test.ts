@@ -107,7 +107,7 @@ describe("the sending job", () => {
   it("refuses to run without its own secret, and fails closed if unset", () => {
     assert.match(ROUTE, /process\.env\.CRON_SECRET/);
     assert.match(ROUTE, /Not configured/);
-    assert.match(ROUTE, /authorization.*!==.*Bearer \$\{secret\}/);
+    assert.match(ROUTE, /!bearerMatches\(request\.headers\.get\("authorization"\), secret\)/);
   });
 
   it("marks an alert sent BEFORE pushing it, never after", () => {

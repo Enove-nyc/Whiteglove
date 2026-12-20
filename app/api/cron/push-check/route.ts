@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkFcmAuth } from "@/lib/fcm";
+import { bearerMatches } from "@/lib/cron-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret) return NextResponse.json({ error: "not configured" }, { status: 503, headers: { "cache-control": "no-store" } });
-  if (request.headers.get("authorization") !== "Bearer " + secret) return NextResponse.json({ error: "unauthorized" }, { status: 401, headers: { "cache-control": "no-store" } });
+  if (!bearerMatches(request.headers.get("authorization"), secret)) return NextResponse.json({ error: "unauthorized" }, { status: 401, headers: { "cache-control": "no-store" } });
   const result = await checkFcmAuth();
   return NextResponse.json(result, { status: result.authOk ? 200 : 503, headers: { "cache-control": "no-store" } });
 }

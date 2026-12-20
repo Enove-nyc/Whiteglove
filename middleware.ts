@@ -26,6 +26,7 @@ import { isMainstreamPath } from "@/lib/mainstream-property-check";
 import { getBookingOrigin, hasBookingAccess } from "@/lib/private-booking";
 import { prefersMarkdown } from "@/lib/markdown-request";
 import { isStaticVariantPath, staticVariantFor } from "@/lib/static-variants";
+import { guardAccountCookie, responseSetsAccountCookie, upgradedAccountCookie } from "@/lib/account-session-revocation";
 
 /*
  * The guide lives on the kosher site; the itineraries site is strictly the
@@ -267,7 +268,7 @@ async function isOwner(request: NextRequest): Promise<boolean> {
   return timingSafeEqual(request.cookies.get("white_glove_admin")?.value, token);
 }
 
-export async function middleware(request: NextRequest) {
+async function routeRequest(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // The prerendered twins (lib/static-variants.ts) are reached only by the
@@ -602,6 +603,22 @@ export async function middleware(request: NextRequest) {
     response = NextResponse.next();
   }
   if (homepage) response.headers.append("Vary", "Accept");
+  return response;
+}
+
+/**
+ * Account session check (Tester #567 B1), before any routing. A revoked account
+ * cookie is removed from the request, so every reader below sees a signed-out
+ * visitor. A valid old-format cookie is upgraded to one with a session id.
+ */
+export async function middleware(request: NextRequest) {
+  const guard = await guardAccountCookie(request);
+  const forwarded = guard.request === request ? request : new NextRequest(guard.request);
+  const response = await routeRequest(forwarded);
+  if (guard.upgradeEmail && !responseSetsAccountCookie(response)) {
+    const cookie = await upgradedAccountCookie(guard.upgradeEmail);
+    if (cookie) response.headers.append("set-cookie", cookie);
+  }
   return response;
 }
 
