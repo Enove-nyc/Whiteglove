@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { accountCookieName } from "@/lib/account-store";
+import { accountCookieName } from "@/lib/account-core";
 
 export async function POST() {
   const response = NextResponse.json({ ok: true });

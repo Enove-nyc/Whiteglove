@@ -1,6 +1,6 @@
 /** Helpers for the web identity routes (/api/trip-identity/*). */
 import type { NextRequest, NextResponse } from "next/server";
-import { accountCookieName, getCurrentAccountSummary, getTripForIdentity } from "@/lib/account-store";
+import { accountCookieName, getCurrentAccountSummary, getTripForIdentity } from "@/lib/account-core";
 import { identityError } from "@/lib/native-identity-http";
 import { identityKey } from "@/lib/identity";
 import { sameOrigin } from "@/lib/secure-access";

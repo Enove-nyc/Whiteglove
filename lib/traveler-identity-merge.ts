@@ -16,7 +16,7 @@
  * The heavy lifting runs inside Redis (Lua + cjson), one script per channel,
  * so the Worker's 10 ms CPU budget only pays for a few JSON objects.
  */
-import { getTripForIdentity } from "@/lib/account-store";
+import { getTripForIdentity } from "@/lib/account-core";
 import { copyWalletOwner, deleteWalletKeys, memberWalletOwner } from "@/lib/account-wallet-store";
 import { sha256Hex, randomHex } from "@/lib/identity-crypto";
 import { ensureRoster, IK, rcmd, rpipe, revokeFamiliesOf, type TripMember } from "@/lib/traveler-identity";

@@ -4,7 +4,7 @@
  */
 
 import { kosherAreas } from "@/data/kosher-stays";
-import { approximateTimeZoneId, parseCoordinates } from "@/lib/zmanim";
+import { approximateTimeZoneId, parseCoordinates } from "@/lib/zmanim-core";
 
 export type ZmanimPlace = {
   id: string;

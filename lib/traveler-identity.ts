@@ -28,10 +28,13 @@
  * (HGETALL family + HGET member). The account blob is read only when a code
  * is redeemed, a password signs in, or the organizer manages the roster.
  */
+// The thin account core, not lib/account-store: these routes must not load
+// the whole product on a cold request (see lib/account-core.ts).
 import {
-  ensurePersonalTravelerShare, getAccountData, getAccountRecord, getTripForIdentity, listTravelerInvites,
-  renameTripTraveler, resolveTripShare, verifyAccountStatus, type SavedTrip, type TravelerGrant,
-} from "@/lib/account-store";
+  ensurePersonalTravelerShare, getAccountData, getAccountRecord, getTripForIdentity,
+  renameTripTraveler, resolveTripShare, verifyAccountStatus,
+} from "@/lib/account-core";
+import type { SavedTrip, TravelerGrant } from "@/lib/account-store";
 import { identityKey } from "@/lib/identity";
 import {
   b64url, formatPersonalCode, generatePersonalCode, hmacHex, normalizePersonalCode, openText, randomBytes, randomHex,
@@ -410,7 +413,11 @@ export async function loginForNative(email: string, password: string, shareId?: 
 async function tripsForAccount(account: string): Promise<{ ownerEmail: string; tripId: string; travelerId?: string; share: string; title: string }[]> {
   const owned = (await getAccountData(account)).trips ?? [];
   const out = owned.filter((t) => t.shareId).map((t) => ({ ownerEmail: account, tripId: t.id, share: t.shareId!, title: t.itinerary?.title || t.name }));
-  const invites = await listTravelerInvites(account).catch(() => ({ invites: [] as { shareId: string; title: string }[] }));
+  // Loaded only here, after a password has matched: private invites need the
+  // full store's share redaction, which the thin core leaves out.
+  const invites = await import("@/lib/account-store")
+    .then((store) => store.listTravelerInvites(account))
+    .catch(() => ({ invites: [] as { shareId: string; title: string }[] }));
   for (const invite of invites.invites) {
     const share = await resolveTripShare(invite.shareId);
     if (share) out.push({ ...share, share: invite.shareId, title: invite.title });

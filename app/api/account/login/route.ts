@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { rateLimit, requesterKey, tooManyMessage } from "@/lib/rate-limit";
-import { accountCookieName, createSessionCookie, verifyAccountStatus } from "@/lib/account-store";
+import { accountCookieName, createSessionCookie, verifyAccountStatus } from "@/lib/account-core";
 import { hasSiteAccess } from "@/lib/admin-roles";
 import { identityKey } from "@/lib/identity";
 import { recordSignIn, whereFrom } from "@/lib/signin-log";
