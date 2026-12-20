@@ -1,18 +1,31 @@
 /**
  * Due time-to-leave sends, from the prepared copies (lib/time-to-leave-prepared.ts).
  *
- * Kept small on purpose (Workers Free: 10 ms CPU): no itinerary, time zone,
- * account or template modules. Two Upstash pipelines, then one Resend fetch
- * per email. Same rules as before: one record per traveler per flight, an
- * atomic claim, the record key as the Resend Idempotency-Key, a 409 on an
- * idempotent request counted as sent, opt-outs honored, List-Unsubscribe and
+ * Kept small on purpose (Workers Free: 10 ms CPU). This module imports
+ * nothing: the prepared module pulls in the account store and most of the
+ * app (about 800 KB of modules), which a cold isolate had to evaluate on a
+ * due run.
+ *
+ * One Upstash round trip per cron run. The pipeline that checks what is due
+ * also runs one Lua step that, for every due flight, reads the prepared copy,
+ * checks opt-outs and claims each recipient's record. It returns the email
+ * bodies only for recipients this run claimed, so a repeat run where
+ * everything was already sent gets back only counts and parses no email.
+ *
+ * Same rules as before: one record per traveler per flight, an atomic claim,
+ * the record key as the Resend Idempotency-Key, a 409 on an idempotent
+ * request counted as sent, opt-outs honored, List-Unsubscribe and
  * List-Unsubscribe-Post headers.
  */
 
-import { leaveLinkOrigin, LEAVE_UNSUBSCRIBE_PATH } from "@/lib/time-to-leave-unsubscribe";
-import { ORIGIN_PLACEHOLDER, PREPARED_PREFIX, type PreparedFlight } from "@/lib/time-to-leave-prepared";
-
 const LEAVE_INDEX_KEY = "white-glove:time-to-leave:index";
+const BACKFILL_DONE_KEY = "white-glove:time-to-leave:backfill-done";
+const BOOKING_QUEUE_KEY = "white-glove:booking-reminder-queue";
+const TRAVELER_REMINDERS_KEY = "white-glove:traveler-reminders";
+const PREPARED_PREFIX = "white-glove:time-to-leave:prepared:";
+const ORIGIN_PLACEHOLDER = "{{ORIGIN}}";
+const UNSUBSCRIBE_PATH = "/unsubscribe/time-to-leave";
+const PRODUCTION_ORIGIN = "https://www.whitegloveitineraries.com";
 const LEAD_MS = 3 * 3600_000;
 const SENT_TTL_SECONDS = 60 * 24 * 3600;
 const CLAIM_MS = 5 * 60_000;
@@ -20,13 +33,68 @@ const MAX_SENDS_PER_RUN = 10;
 const RESEND_API_URL = "https://api.resend.com/emails";
 const SENDER = "White Glove Itineraries <no-reply@whitegloveitineraries.com>";
 
-const CLAIM_SCRIPT =
-  "local v = redis.call('GET', KEYS[1]) " +
-  "if v == 'sent' then return 0 end " +
-  "if v then local ts = tonumber(string.match(v, '^sending:(%d+)')) if ts and tonumber(ARGV[1]) - ts < tonumber(ARGV[2]) then return 0 end end " +
-  "redis.call('SET', KEYS[1], 'sending:' .. ARGV[1], 'PX', ARGV[2]) return 1";
+/**
+ * ARGV: now ms, lead ms, claim ms.
+ * Returns JSON: { missing = true } when a due flight has no prepared copy,
+ * otherwise counts plus the claimed recipients with their email bodies.
+ */
+export const DUE_SCRIPT = [
+  "local now = tonumber(ARGV[1])",
+  "local members = redis.call('ZRANGEBYSCORE', KEYS[1], '(' .. ARGV[1], now + tonumber(ARGV[2]), 'LIMIT', 0, 20)",
+  "local claim = tonumber(ARGV[3])",
+  "local out = { due = 0, skipped = 0, send = {} }",
+  "for _, m in ipairs(members) do",
+  "  local raw = redis.call('GET', '" + PREPARED_PREFIX + "' .. m)",
+  "  if not raw then return '{\"missing\":true}' end",
+  "  local ok, flight = pcall(cjson.decode, raw)",
+  "  if not ok or type(flight) ~= 'table' or flight.v ~= 1 or type(flight.recipients) ~= 'table' then return '{\"missing\":true}' end",
+  "  if now < (tonumber(flight.departureMs) or 0) then",
+  "    for _, r in ipairs(flight.recipients) do",
+  "      out.due = out.due + 1",
+  "      local email = string.lower(r.email)",
+  "      local opted = false",
+  "      if redis.call('GET', 'white-glove:time-to-leave:off:' .. email) then opted = true end",
+  "      local alert = redis.call('GET', 'white-glove:alert:' .. email)",
+  "      if alert then local oka, a = pcall(cjson.decode, alert) if oka and type(a) == 'table' and a.unsubscribedAt then opted = true end end",
+  "      local v = redis.call('GET', r.recordKey)",
+  "      local claimed = false",
+  "      if v == 'sent' then claimed = false",
+  "      elseif v then",
+  "        local ts = tonumber(string.match(v, '^sending:(%d+)'))",
+  "        if not (ts and now - ts < claim) then redis.call('SET', r.recordKey, 'sending:' .. ARGV[1], 'PX', claim) claimed = true end",
+  "      else redis.call('SET', r.recordKey, 'sending:' .. ARGV[1], 'PX', claim) claimed = true end",
+  "      if opted then",
+  "        out.skipped = out.skipped + 1",
+  "        if claimed then redis.call('DEL', r.recordKey) end",
+  "      elseif not claimed then out.skipped = out.skipped + 1",
+  "      else table.insert(out.send, r) end",
+  "    end",
+  "  end",
+  "end",
+  "if #out.send == 0 then out.send = nil end",
+  "return cjson.encode(out)",
+].join("\n");
+
+export type PreparedRecipient = {
+  email: string;
+  recordKey: string;
+  lang: "en" | "es" | "he";
+  token: string | null;
+  subject: string;
+  html: string;
+  text: string;
+};
 
 export type LeaveRunResult = { due: number; sent: number; skipped: number; failed: number; deferred: number; prepared?: boolean };
+
+export type CronCheck = {
+  leave: boolean;
+  backfill: boolean;
+  booking: boolean;
+  travelers: boolean;
+  /** Parsed Lua result, or null when the step failed. */
+  dueResult: { missing?: boolean; due?: number; skipped?: number; send?: PreparedRecipient[] } | null;
+};
 
 function cfg(): { url: string; token: string } | null {
   const url = process.env.UPSTASH_REDIS_REST_URL;
@@ -51,68 +119,48 @@ async function pipeline(commands: (string | number)[][]): Promise<unknown[] | nu
   }
 }
 
-function unsubscribed(raw: unknown): boolean {
-  if (typeof raw !== "string" || !raw) return false;
-  try {
-    return Boolean((JSON.parse(raw) as { unsubscribedAt?: string }).unsubscribedAt);
-  } catch {
-    return false;
+/** The one round trip: what is due, plus the due time-to-leave claims. */
+export async function checkCron(nowMs: number): Promise<CronCheck | null> {
+  const rows = await pipeline([
+    ["ZCOUNT", LEAVE_INDEX_KEY, "(" + nowMs, nowMs + LEAD_MS],
+    ["GET", BACKFILL_DONE_KEY],
+    ["ZCOUNT", BOOKING_QUEUE_KEY, "-inf", nowMs],
+    ["ZCOUNT", TRAVELER_REMINDERS_KEY, "-inf", nowMs],
+    ["EVAL", DUE_SCRIPT, 1, LEAVE_INDEX_KEY, nowMs, LEAD_MS, CLAIM_MS],
+  ]);
+  if (!rows || rows.length < 5) return null;
+  let dueResult: CronCheck["dueResult"] = null;
+  if (typeof rows[4] === "string") {
+    try { dueResult = JSON.parse(rows[4]); } catch { dueResult = null; }
   }
+  return {
+    leave: Number(rows[0] ?? 0) > 0,
+    backfill: !rows[1],
+    booking: Number(rows[2] ?? 0) > 0,
+    travelers: Number(rows[3] ?? 0) > 0,
+    dueResult,
+  };
 }
 
-/**
- * Send due prepared emails. Returns null when a due flight has no prepared
- * copy, so the caller can fall back to building the emails itself.
- */
-export async function sendPreparedLeaveEmails(nowMs: number, requestUrl?: string | null): Promise<LeaveRunResult | null> {
-  const due = await pipeline([["ZRANGEBYSCORE", LEAVE_INDEX_KEY, "(" + nowMs, nowMs + LEAD_MS, "LIMIT", 0, 20]]);
-  const members = Array.isArray(due?.[0]) ? (due![0] as string[]) : null;
-  if (!members) return null;
-  if (!members.length) return { due: 0, sent: 0, skipped: 0, failed: 0, deferred: 0, prepared: true };
-  const raws = await pipeline(members.map((m) => ["GET", PREPARED_PREFIX + m]));
-  if (!raws) return null;
-  const flights: PreparedFlight[] = [];
-  for (const raw of raws) {
-    if (typeof raw !== "string") return null;
-    try {
-      const parsed = JSON.parse(raw) as PreparedFlight;
-      if (parsed?.v !== 1 || !Array.isArray(parsed.recipients)) return null;
-      flights.push(parsed);
-    } catch {
-      return null;
-    }
-  }
-  const origin = leaveLinkOrigin(requestUrl);
-  const jobs = flights.flatMap((f) => f.recipients).filter((r) => nowMs < (flights.find((f) => f.recipients.includes(r))?.departureMs ?? Infinity));
-  const result: LeaveRunResult = { due: jobs.length, sent: 0, skipped: 0, failed: 0, deferred: 0, prepared: true };
-  if (!jobs.length) return result;
+/** Preview links stay on the preview; production uses www. */
+export function linkOrigin(requestUrl?: string | null): string {
+  if (!requestUrl) return PRODUCTION_ORIGIN;
+  try {
+    const u = new URL(requestUrl);
+    if (u.hostname.endsWith(".workers.dev") || u.hostname === "localhost" || u.hostname === "127.0.0.1") return u.origin;
+  } catch { /* production */ }
+  return PRODUCTION_ORIGIN;
+}
 
-  // One pipeline: opt-out state and claim for every recipient.
-  const cmds: (string | number)[][] = [];
-  for (const r of jobs) {
-    const email = r.email.trim().toLowerCase();
-    cmds.push(["GET", "white-glove:time-to-leave:off:" + email]);
-    cmds.push(["GET", "white-glove:alert:" + email]);
-    cmds.push(["EVAL", CLAIM_SCRIPT, 1, r.recordKey, nowMs, CLAIM_MS]);
-  }
-  const state = await pipeline(cmds);
-  if (!state) return null;
-
+/** Send the recipients claimed by checkCron. Null means fall back to the full job. */
+export async function sendClaimedLeaveEmails(dueResult: CronCheck["dueResult"], requestUrl?: string | null): Promise<LeaveRunResult | null> {
+  if (!dueResult || dueResult.missing) return null;
+  const send = Array.isArray(dueResult.send) ? dueResult.send : [];
+  const result: LeaveRunResult = { due: Number(dueResult.due ?? 0), sent: 0, skipped: Number(dueResult.skipped ?? 0), failed: 0, deferred: 0, prepared: true };
+  if (!send.length) return result;
+  const origin = linkOrigin(requestUrl);
   const after: (string | number)[][] = [];
-  for (let i = 0; i < jobs.length; i++) {
-    const r = jobs[i];
-    const off = state[i * 3];
-    const alert = state[i * 3 + 1];
-    const claimed = Number(state[i * 3 + 2]) === 1;
-    if (off || unsubscribed(alert)) {
-      result.skipped += 1;
-      if (claimed) after.push(["DEL", r.recordKey]);
-      continue;
-    }
-    if (!claimed) {
-      result.skipped += 1;
-      continue;
-    }
+  for (const r of send) {
     if (result.sent + result.failed >= MAX_SENDS_PER_RUN) {
       result.deferred += 1;
       after.push(["DEL", r.recordKey]);
@@ -131,10 +179,10 @@ export async function sendPreparedLeaveEmails(nowMs: number, requestUrl?: string
   return result;
 }
 
-async function sendOne(r: PreparedFlight["recipients"][number], origin: string): Promise<boolean> {
+async function sendOne(r: PreparedRecipient, origin: string): Promise<boolean> {
   const apiKey = process.env.ITINERARIES_RESEND_API_KEY || process.env.RESEND_API_KEY;
   if (!apiKey) return false;
-  const unsubscribeUrl = r.token ? origin + LEAVE_UNSUBSCRIBE_PATH + "?token=" + encodeURIComponent(r.token) + (r.lang !== "en" ? "&lang=" + r.lang : "") : null;
+  const unsubscribeUrl = r.token ? origin + UNSUBSCRIBE_PATH + "?token=" + encodeURIComponent(r.token) + (r.lang !== "en" ? "&lang=" + r.lang : "") : null;
   const swap = (v: string) => v.split(ORIGIN_PLACEHOLDER).join(origin);
   try {
     const response = await fetch(RESEND_API_URL, {

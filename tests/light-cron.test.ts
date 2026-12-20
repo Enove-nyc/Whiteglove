@@ -26,7 +26,7 @@ test("one pipeline reads the departure index, backfill marker and both reminder 
 });
 
 test("idle run loads no job module and reports nothing due", async () => {
-  const restore = mockPipeline([0, "1", 0, 0]);
+  const restore = mockPipeline([0, "1", 0, 0, "{\"due\":0,\"skipped\":0}"]);
   try {
     const r = await runLightCron(new Date(1_000_000));
     assert.deepEqual(r.timeToLeave, { due: 0, sent: 0, skipped: 0, failed: 0, deferred: 0 });
@@ -55,7 +55,7 @@ test("the light cron endpoint keeps the CRON_SECRET rule", async () => {
   assert.equal(no.status, 401);
   const wrong = await serveLightCron(new Request("https://www.whitegloveitineraries.com/api/cron/flight-status", { headers: { authorization: "Bearer nope" } }));
   assert.equal(wrong.status, 401);
-  const restore = mockPipeline([0, "1", 0, 0]);
+  const restore = mockPipeline([0, "1", 0, 0, "{\"due\":0,\"skipped\":0}"]);
   try {
     const ok = await serveLightCron(new Request("https://www.whitegloveitineraries.com/api/cron/flight-status", { headers: { authorization: "Bearer cron-test-secret" } }));
     assert.equal(ok.status, 200);
