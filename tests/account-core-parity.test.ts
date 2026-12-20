@@ -218,13 +218,14 @@ describe("account core: old and new import paths", { skip: !available && "redis-
   });
 
   test("trip reads answer the same on both paths", async () => {
-    for (const run of [
-      (m: typeof core) => m.getAccountData(OWNER), (m: typeof core) => m.getAccountData("nobody@example.com"),
-      (m: typeof core) => m.getTripForIdentity(OWNER, "trip1"), (m: typeof core) => m.getTripForIdentity(OWNER, "nope"),
-      (m: typeof core) => m.resolveTripShare(TRIP_SHARE), (m: typeof core) => m.resolveTripShare(DINA_DOOR),
-      (m: typeof core) => m.resolveTripShare("NOSUCHSHARE123"), (m: typeof core) => m.resolveTripShare("../bad"),
-      (m: typeof core) => m.getShareOwnerEmail(TRIP2_SHARE), (m: typeof core) => m.getAccountRecord(NEWBIE),
-    ]) {
+    const runs: Array<(m: typeof core) => Promise<unknown>> = [
+      (m) => m.getAccountData(OWNER), (m) => m.getAccountData("nobody@example.com"),
+      (m) => m.getTripForIdentity(OWNER, "trip1"), (m) => m.getTripForIdentity(OWNER, "nope"),
+      (m) => m.resolveTripShare(TRIP_SHARE), (m) => m.resolveTripShare(DINA_DOOR),
+      (m) => m.resolveTripShare("NOSUCHSHARE123"), (m) => m.resolveTripShare("../bad"),
+      (m) => m.getShareOwnerEmail(TRIP2_SHARE), (m) => m.getAccountRecord(NEWBIE),
+    ];
+    for (const run of runs) {
       const r = await both(run);
       assert.deepEqual(r.old, r.next);
     }
