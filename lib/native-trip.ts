@@ -67,10 +67,21 @@ export function compact<T extends Record<string, unknown>>(value: T): T {
   return value;
 }
 
-export function nativeTravelers(itin: Itinerary): NativeTraveler[] {
+/**
+ * NAT-073: a traveler is the organizer when their email is the trip owner's email.
+ * Without the owner email nobody is marked.
+ */
+export function travelerIsOrganizer(t: { id: string; email?: string }, ownerEmail?: string | null): boolean {
+  if (t.id === "organizer") return true;
+  const owner = ownerEmail?.trim().toLowerCase();
+  const email = t.email?.trim().toLowerCase();
+  return Boolean(owner && email && owner === email);
+}
+
+export function nativeTravelers(itin: Itinerary, ownerEmail?: string | null): NativeTraveler[] {
   return travelersOf(itin).flatMap((t) => {
     const name = firstName(t.name);
-    return name ? [compact({ id: t.id, firstName: name, kind: t.kind })] : [];
+    return name ? [compact({ id: t.id, firstName: name, kind: t.kind, isOrganizer: travelerIsOrganizer(t, ownerEmail) })] : [];
   });
 }
 
@@ -148,6 +159,8 @@ export type NativeTripOptions = {
   now?: Date;
   /** The organizer's home IANA zone, when the trip or profile holds one. Not held today, so the route passes none. */
   homeTimeZone?: string;
+  /** NAT-073: the trip owner, to mark the organizer among the travelers. */
+  ownerEmail?: string | null;
 };
 
 export type NativeTripContext = {
@@ -156,6 +169,7 @@ export type NativeTripContext = {
   shareId?: string;
   kind?: "i" | "t";
   homeTimeZone?: string;
+  ownerEmail?: string | null;
 };
 
 /** The trip basics. Optional blocks are added by their own builders below. */
@@ -168,7 +182,7 @@ export function buildNativeTrip(itin: Itinerary, ctx: NativeTripContext = {}): N
     startDate,
     endDate,
     timeZone: "UTC",
-    travelers: nativeTravelers(itin),
+    travelers: nativeTravelers(itin, ctx.ownerEmail),
     items: withItemZones(nativeItems(itin)),
   };
   const budget = normalizeTripBudget(itin.budget);
@@ -194,7 +208,7 @@ export function buildNativeTrip(itin: Itinerary, ctx: NativeTripContext = {}): N
 }
 
 export function buildNativeTripResponse(itin: Itinerary, opts: NativeTripOptions): NativeTripResponse | null {
-  const trip = buildNativeTrip(itin, { now: opts.now, shareId: opts.shareId, kind: opts.kind, homeTimeZone: opts.homeTimeZone });
+  const trip = buildNativeTrip(itin, { now: opts.now, shareId: opts.shareId, kind: opts.kind, homeTimeZone: opts.homeTimeZone, ownerEmail: opts.ownerEmail });
   if (!trip) return null;
   trip.timeZone = opts.timeZone || "UTC";
   return {
