@@ -5,8 +5,8 @@ import { blobMediaActive, diskMediaActive, putChatMedia } from "@/lib/media";
 import { resolveTripGroupAccess } from "@/lib/trip-group-access";
 import { sameOrigin } from "@/lib/secure-access";
 import { rateLimit } from "@/lib/rate-limit";
-import { groupKey } from "@/lib/trip-group-identity";
-import { createTripChannel, findClientMessage, newestTripGroupMessage, pollTripGroup, readTripChannels, readTripGroup, removeTripChannel, reportFamilyChat, tripHasChannel, type TripGroupContent } from "@/lib/trip-group-store";
+import { familyChatMember, groupKey } from "@/lib/trip-group-identity";
+import { createTripChannel, findClientMessage, newestTripGroupMessage, pollTripGroup, readTripChannels, readTripGroup, removeTripChannel, renameTripChannel, reportFamilyChat, tripHasChannel, type TripGroupContent } from "@/lib/trip-group-store";
 
 import { cleanChannelLabel, isTripChatChannel } from "@/lib/trip-chat-channels";
 import { wantsCallEntries, withoutCallEntries } from "@/lib/trip-chat-call-entries";
@@ -62,19 +62,19 @@ export async function POST(request: NextRequest) {
   const raw = await request.text();
   if (raw.length > MAX_MEDIA_BODY) return mediaError("That file is too large to send.", "media_too_large", 413);
   if (raw.length > 6000 && !raw.includes('"dataUrl"')) return reply({ error: "That message is too long." }, 413);
-  let body: { code?: unknown; action?: unknown; name?: unknown; text?: unknown; channel?: unknown; after?: unknown; messageId?: unknown; reportKind?: unknown; label?: unknown; dataUrl?: unknown; durationMs?: unknown; clientMessageId?: unknown };
+  let body: { code?: unknown; action?: unknown; name?: unknown; text?: unknown; channel?: unknown; channelId?: unknown; after?: unknown; messageId?: unknown; reportKind?: unknown; label?: unknown; dataUrl?: unknown; durationMs?: unknown; clientMessageId?: unknown };
   try { body = JSON.parse(raw); } catch { return reply({ error: "That request could not be read." }, 400); }
   if (!body || typeof body !== "object") return reply({ error: "Open a trip first." }, 400);
   const code = typeof body.code === "string" ? body.code.trim() : "";
   if (!/^[A-Za-z0-9_-]{12,128}$/.test(code)) return reply({ error: "That trip code is not active." }, 404);
   const action = body.action;
-  if (action !== "join" && action !== "read" && action !== "send" && action !== "peek" && action !== "report" && action !== "channels" && action !== "add-channel" && action !== "remove-channel") return reply({ error: "Choose a chat action." }, 400);
-  const channel = body.channel ?? "general";
+  if (action !== "join" && action !== "read" && action !== "send" && action !== "peek" && action !== "report" && action !== "channels" && action !== "add-channel" && action !== "rename-channel" && action !== "remove-channel") return reply({ error: "Choose a chat action." }, 400);
+  const channel = (action === "rename-channel" ? (body.channelId ?? body.channel) : body.channel) ?? "general";
   if (!isTripChatChannel(channel)) return reply({ error: "Choose a chat channel." }, 400);
   const after = body.after;
   if (after !== undefined && (typeof after !== "string" || !/^[a-f0-9-]{36}$/.test(after))) return reply({ error: "Reload the conversation." }, 400);
   const rateKey = groupKey(code);
-  const writes = action === "add-channel" || action === "remove-channel";
+  const writes = action === "add-channel" || action === "rename-channel" || action === "remove-channel";
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   const limited = await rateLimit(`trip-group:${action}:${rateKey}:${groupKey(ip)}`, { limit: action === "report" ? 5 : writes ? 10 : action === "send" ? 40 : 120, windowSeconds: 60 });
   if (!limited.ok) return reply({ error: "Please wait a moment before trying again.", code: "rate_limited" }, 429);
@@ -114,6 +114,13 @@ export async function POST(request: NextRequest) {
       if (!label) return reply({ error: "Name the channel in up to 40 characters." }, 400);
       const result = await createTripChannel(member, label);
       return "error" in result ? reply({ error: result.error }, 409) : reply({ ...result, member: who });
+    }
+    if (action === "rename-channel") {
+      const label = cleanChannelLabel(body.label);
+      if (!label) return reply({ error: "Name the channel in up to 40 characters." }, 400);
+      const isOrganizer = familyChatMember(access.family.ownerEmail, access.family.tripId, access.family.ownerEmail, "").id === member.id;
+      const result = await renameTripChannel(member, channel, label, isOrganizer);
+      return "error" in result ? reply({ error: result.error }, result.status) : reply({ ...result, member: who });
     }
     if (action === "remove-channel") {
       const result = await removeTripChannel(member, channel);
