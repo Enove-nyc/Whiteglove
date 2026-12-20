@@ -11,7 +11,7 @@ import ComingSoonNotice from "@/components/ComingSoonNotice";
 // it says it wants answered.
 //
 // It posts to the same contact route the rest of the site uses. A flight
-// request is an enquiry, it belongs in the same inbox as the other enquiries,
+// request is an inquiry, it belongs in the same inbox as the other inquiries,
 // and inventing a second delivery path for it would mean a second thing that
 // can quietly stop arriving.
 //
@@ -82,7 +82,7 @@ export default function FlightRequestForm({ open, words = BUILT_IN_WORDS }: {
       `From: ${form.from}`,
       `To: ${form.to}`,
       `Out: ${form.depart}${form.ret ? `   Back: ${form.ret}` : "   (one way)"}`,
-      `Travelling: ${form.adults} adult${form.adults === "1" ? "" : "s"}${Number(form.children) > 0 ? `, ${form.children} child${form.children === "1" ? "" : "ren"}` : ""}`,
+      `Traveling: ${form.adults} adult${form.adults === "1" ? "" : "s"}${Number(form.children) > 0 ? `, ${form.children} child${form.children === "1" ? "" : "ren"}` : ""}`,
       `Cabin: ${form.cabin}`,
       form.baggage.trim() ? `Baggage: ${form.baggage.trim()}` : "Baggage: not said",
       form.budget.trim() ? `Budget: ${form.budget.trim()}` : "Budget: not said",

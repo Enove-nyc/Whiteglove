@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { answerRequest, setPlan } from "@/lib/account-plan-store";
-import { isAccountPlan } from "@/lib/account-plans";
+import { isAdminAccountPlan } from "@/lib/admin-account-plans";
 import { currentAdmin } from "@/lib/admin-current";
 import { mayUse } from "@/lib/admin-permissions";
 
@@ -29,7 +29,7 @@ export async function grantRequestAction(_prev: ActionResult | null, formData: F
   if ("ok" in checked) return checked;
   const account = String(formData.get("account") ?? "");
   if (!account) return { ok: false, message: "No account named." };
-  const result = await answerRequest(account, "granted", checked.who);
+  const result = await answerRequest(account, "granted", checked.who, "pro");
   if (result.ok) revalidatePath("/admin/accounts");
   return result;
 }
@@ -57,7 +57,7 @@ export async function setPlanAction(_prev: ActionResult | null, formData: FormDa
   const account = String(formData.get("account") ?? "");
   const plan = String(formData.get("plan") ?? "");
   if (!account) return { ok: false, message: "No account named." };
-  if (!isAccountPlan(plan)) return { ok: false, message: "That is not one of the plans." };
+  if (!isAdminAccountPlan(plan)) return { ok: false, message: "That is not one of the plans." };
   if (!(await setPlan(account, plan, checked.who))) {
     return { ok: false, message: "That account could not be read, so nothing was changed." };
   }

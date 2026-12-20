@@ -18,7 +18,7 @@ export default function SmsStatus() {
       <p className="mt-3 max-w-3xl text-sm leading-6 text-stone-600">
         Not everybody has an email they check. With a text service connected, somebody can sign up with their number
         instead and get the verification code by text. Until then the sign-up form asks for an email only — it never
-        offers a choice it cannot honour.
+        offers a choice it cannot honor.
       </p>
 
       <dl className="mt-5 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">

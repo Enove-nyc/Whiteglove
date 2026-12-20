@@ -8,7 +8,7 @@ import { pageMetadata } from "@/lib/seo";
 /**
  * NEAR ANYWHERE A TRAVELER CAN NAME.
  *
- * The question a traveller asks once the hotel is booked and before Shabbos:
+ * The question a traveler asks once the hotel is booked and before Shabbos:
  * how far is the shul, and can I walk it. The site had every piece of that —
  * the quarters, the shuls, the things to do, all with coordinates — and for a
  * while only one way to ask it: the name of a hotel, on a metered key. A city,

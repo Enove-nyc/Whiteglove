@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { accountCookieName, getCurrentAccountData, getTripItinerary, resolveBusinessOwner, saveAccountItinerary } from "@/lib/account-store";
+import { normalizeTripBudget } from "@/data/trip-budget";
 import type { Itinerary } from "@/data/itinerary";
 
 export const dynamic = "force-dynamic";
@@ -35,6 +36,7 @@ export async function POST(request: NextRequest) {
   const account = await getCurrentAccountData(cookieStore.get(accountCookieName())?.value);
   if (!account) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
   const owner = await resolveBusinessOwner(account.email);
+  if (body.itinerary.budget !== undefined) body.itinerary.budget = normalizeTripBudget(body.itinerary.budget);
   const saved = await saveAccountItinerary(owner, body.itinerary, body.tripId);
   if (!saved) return NextResponse.json({ error: "Could not save the itinerary." }, { status: 503 });
   return NextResponse.json({ ok: true });

@@ -10,8 +10,6 @@ import SubBrandBanner from "@/components/SubBrand";
 import NearestAirports from "@/components/NearestAirports";
 import TravelAdvisoryBadge from "@/components/TravelAdvisoryBadge";
 import DestinationActions from "@/components/DestinationActions";
-import SuggestEditPanel from "@/components/SuggestEditPanel";
-import { ReviewSection } from "@/components/reviews/ReviewSection";
 import { airportsFor } from "@/lib/destination-actions";
 import { cemeteries } from "@/data/cemeteries";
 import { kmBetween } from "@/data/itinerary";
@@ -113,12 +111,10 @@ export default async function CemeteryPage({ params }: { params: Promise<{ cemet
           <p className="mt-6 max-w-2xl text-lg leading-8 text-stone-600">{cemetery.city} · {cemetery.yiddishCity}</p>
           <a href={mapUrl} target="_blank" rel="noreferrer" className="mt-8 inline-block bg-[var(--navy)] px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] text-white transition hover:bg-[var(--gold)]">Navigate to this beis hachaim →</a>
           <DestinationActions place={{ id: `cemetery-${cemetery.slug}`, name: cemetery.name, yiddishName: cemetery.yiddishName, address: cemetery.address, coordinates: cemetery.coordinates, href: `/cemeteries/${cemetery.slug}` }} airports={airportsFor(cemetery.country, cemetery.address, cemetery.coordinates)} />
-          <SuggestEditPanel targetType="location" targetId={cemetery.slug} title={cemetery.name} />
-          <ReviewSection placeKind="cemetery" placeRef={cemetery.slug} placeLabel={cemetery.name} sacred />
         </div>
       </section>
 
-      {/* Directly under the hero, because recognising the place is the first
+      {/* Directly under the hero, because recognizing the place is the first
           thing a traveler needs — the gate, the path, the ohel. Renders
           nothing at all when no picture has been published. */}
       <PhotoGallery photos={cemetery.photos} heading="What it looks like" />
@@ -126,7 +122,7 @@ export default async function CemeteryPage({ params }: { params: Promise<{ cemet
       <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8">
         <div className="grid gap-10 lg:grid-cols-[.7fr_1.3fr]">
           <aside className="wg-card h-fit border border-[var(--gold-light)] bg-[#FAF8F3] p-5 sm:p-7 lg:sticky lg:top-28">
-            {/* The address is the headline inside this panel now, so the grey
+            {/* The address is the headline inside this panel now, so the gray
                 repeat of it that used to sit underneath is gone. */}
             <KeverCoordinates coordinates={cemetery.coordinates} address={cemetery.address} />
 
@@ -150,7 +146,7 @@ export default async function CemeteryPage({ params }: { params: Promise<{ cemet
                 {cemetery.accessContacts.map((contact) => (
                   <div key={`${contact.label}-${contact.phone ?? contact.email}`}>
                     <p className="font-[family-name:var(--font-display)] text-xl text-[var(--navy)]">{contact.label}</p>
-                    {/* Whose number it is. A traveller dialling a strange
+                    {/* Whose number it is. A traveler dialing a strange
                         country has to open with a name, and a number with
                         nobody attached to it is the reason he does not ring. */}
                     {contact.name && (

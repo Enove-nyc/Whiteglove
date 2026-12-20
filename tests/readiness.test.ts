@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { schemaIsCurrent, shippedMigration } from "@/lib/readiness";
+import { publicHealth, schemaIsCurrent, shippedMigration } from "@/lib/readiness";
 
 /**
  * READINESS, AND WHY THERE IS STILL NO MIGRATION RUNNER HERE.
@@ -80,9 +80,22 @@ test("a cold cache is reported but does not fail the check", () => {
   }
 });
 
+test("a stranger is told only whether the build may take traffic; the detail needs the cron secret", () => {
+  const ready = { ready: true, checks: [{ name: "database", ok: true, detail: "20261118200000_import_packs" }, { name: "redis", ok: true }] };
+  assert.deepEqual(publicHealth(ready), { ok: true });
+  assert.deepEqual(publicHealth({ ...ready, ready: false }), { ok: false });
+  assert.ok(!JSON.stringify(publicHealth(ready)).includes("import_packs"), "no migration name");
+  const route = readFileSync(new URL("../app/api/health/route.ts", import.meta.url), "utf8");
+  assert.match(route, /holdsTheSecret\(request\) \? state : publicHealth\(state\)/);
+  assert.match(route, /if \(!secret \|\| !given\.startsWith\("Bearer "\)\) return false/, "fails closed when no secret is configured");
+  assert.match(route, /timingSafeEqual/);
+  assert.match(route, /status: state\.ready \? 200 : 503/, "the status is the same for everybody");
+});
+
 test("the endpoint answers 503 when it is not ready, and leaks nothing", () => {
   const route = readFileSync(new URL("../app/api/health/route.ts", import.meta.url), "utf8");
   assert.match(route, /status: state\.ready \? 200 : 503/);
   assert.match(route, /"cache-control": "no-store"/);
-  assert.ok(!/DATABASE_URL|process\.env/.test(route), "the route must not echo configuration");
+  assert.ok(!/DATABASE_URL/.test(route), "the route must not echo configuration");
+  assert.deepEqual([...route.matchAll(/process\.env\.(\w+)/g)].map((match) => match[1]), ["CRON_SECRET"], "the only variable it reads is the secret it compares against");
 });

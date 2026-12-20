@@ -2,15 +2,13 @@ import Link from "next/link";
 import { getAppPrefs } from "@/lib/app-prefs-store";
 import { accountCookieName, getCurrentAccountData } from "@/lib/account-store";
 import { pageMetadata } from "@/lib/seo";
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import Footer from "@/components/Footer";
-import ItineraryFooter from "@/components/ItineraryFooter";
 import ItineraryBuilder from "@/components/ItineraryBuilder";
 import Navbar from "@/components/Navbar";
 import SharedWithMe from "@/components/SharedWithMe";
 import TravelEssentials from "@/components/TravelEssentials";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { getActivePromotions } from "@/lib/admin-content";
 import { allCrossings } from "@/lib/border-store";
 import { readAssumptions } from "@/lib/planner-settings-store";
 import { currentBrand } from "@/lib/site-brand";
@@ -31,7 +29,7 @@ export async function generateMetadata() {
 // this page. It has its own page now — app/assistant — and this one is the
 // planner again, so there is no question to read out of the address.
 export default async function ItineraryPage() {
-  // Open to everyone (AGENTS.md, 18 November 2026). A signed-in traveller's
+  // Open to everyone (AGENTS.md, 18 November 2026). A signed-in traveler's
   // trips are saved to their account as before; anybody else builds a trip
   // that lives only in their own browser — nothing stored on our side.
   const account = await getCurrentAccountData((await cookies()).get(accountCookieName())?.value);
@@ -52,9 +50,6 @@ export default async function ItineraryPage() {
         return (await getAppPrefs(account.email).catch(() => ({ kosherFeatures: false }))).kosherFeatures;
       })()
     : true;
-  const userAgent = (await headers()).get("user-agent") || "";
-  const device = /Mobi|Android/i.test(userAgent) ? "mobile" : "desktop";
-  const footerPromotions = await getActivePromotions("itinerary-footer", "/itinerary", device);
   // Which crossings are on each border and what was found at them. Read here
   // because the planner runs in the browser and the crossings do not.
   const crossings = await allCrossings();
@@ -72,39 +67,23 @@ export default async function ItineraryPage() {
           for a plan that can only reach one of them. */}
       {!guest && <TripContextBar current="/itinerary" />}
 
-      <section className="border-b border-[var(--gold-light)] px-5 py-9 sm:px-8 sm:py-12">
+      <section className="border-b border-[var(--gold-light)] bg-white px-5 py-5 sm:px-8 sm:py-7">
         <div className="mx-auto max-w-7xl">
-          <PageHeader
-            eyebrow="Planner"
-            title="Itinerary planner"
-            description={
-              <>
-                Build and manage your own trip here, with flights, hotels and stops, day by day — see{" "}
-                <Link href="/sample-itinerary" className="font-semibold text-[var(--navy)] underline decoration-[var(--gold)] underline-offset-4">
-                  a sample itinerary
-                </Link>
-                .
-                {guest && (
-                  <>
-                    {" "}Your trip is kept in this browser, on this device only — use Preview to print it or save it as a PDF.
-                  </>
-                )}
-              </>
-            }
-          />
+          <PageHeader title="Itinerary planner" />
+          {itineraries && <p className="mt-1 text-sm text-slate-600">Build your trip, add bookings and share it when you’re ready.</p>}
+          {!guest && itineraries && <Link className="mt-3 inline-flex min-h-11 items-center font-semibold underline" href="/itinerary/inbox">Family trip chats</Link>}
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-12">
-        <div className="itinerary-planner mt-6">
+      <section className="mx-auto max-w-7xl px-4 py-5 sm:px-8 sm:py-7">
+        <div className="itinerary-planner">
           {!guest && <SharedWithMe />}
           <ItineraryBuilder crossings={crossings} today={new Date().toISOString().slice(0, 10)} assume={assume} templates={templates} itineraries={itineraries} kosher={kosher} guest={guest} />
         </div>
 
-        <ItineraryFooter promotion={footerPromotions[0] ?? null} />
       </section>
 
-      {/* Booking partners remain on this site, after the traveller’s planner. */}
+      {/* Booking partners remain on this site, after the traveler’s planner. */}
       <TravelEssentials
         pageType="itinerary"
         heading="Travel essentials for this trip"

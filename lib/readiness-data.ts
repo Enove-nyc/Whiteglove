@@ -57,11 +57,29 @@ async function checkRedis(): Promise<DependencyState> {
  * READY means: the process is serving AND the schema is new enough for it.
  * Everything else is reported and does not hold a deploy back.
  */
+/**
+ * A healthy answer is kept for 30 seconds in this Worker isolate (free plan,
+ * 10 ms of CPU): /api/health is polled by uptime checks, and each poll asked
+ * the database and Redis again. Only an all-clear is kept; anything wrong is
+ * asked again on the very next request, so a problem is never hidden.
+ */
+export const READINESS_CACHE_MS = 30_000;
+let healthy: { value: Readiness; until: number } | null = null;
+
+/** Tests (and nothing else) start each case with nothing remembered. */
+export function forgetReadiness() {
+  healthy = null;
+}
+
 export async function readiness(): Promise<Readiness> {
+  const now = Date.now();
+  if (healthy && healthy.until > now) return healthy.value;
   const [database, redis] = await Promise.all([checkDatabase(), checkRedis()]);
   const checks = [database.state, redis];
   if (database.behind) {
     return { ready: false, because: database.state.detail, checks };
   }
-  return { ready: true, checks };
+  const value: Readiness = { ready: true, checks };
+  if (checks.every((check) => check.ok)) healthy = { value, until: now + READINESS_CACHE_MS };
+  return value;
 }

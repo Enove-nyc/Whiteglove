@@ -5,9 +5,10 @@
  * with admin edit links. NEEDS_REVIEW pack rows are read (never rewritten).
  */
 
-import { allAdminDestinations } from "@/lib/admin-nav";
+import { adminSearchDestinations } from "@/lib/admin-nav";
 import { listStagedCandidatesForAdminSearch } from "@/lib/content-imports";
 import { listSourcePackSearchRows } from "@/lib/import-review-queue";
+import { loadImportPacks } from "@/lib/import-packs";
 import { compact, normalize } from "@/lib/site-search-match";
 import { getSearchIndex } from "@/lib/site-search-index";
 import type { SearchDocument } from "@/lib/site-search-types";
@@ -84,7 +85,7 @@ export async function buildAdminSearchIndex(): Promise<AdminSearchDocument[]> {
 }
 
 function pushScreens(docs: AdminSearchDocument[]) {
-  for (const dest of allAdminDestinations()) {
+  for (const dest of adminSearchDestinations()) {
     docs.push(
       finalize({
         id: `screen:${dest.href}:${dest.label}`,
@@ -191,6 +192,7 @@ async function pushCandidates(docs: AdminSearchDocument[]) {
     );
   }
 
+  await loadImportPacks();
   for (const row of listSourcePackSearchRows()) {
     if (stagedIds.has(row.sourceId)) continue;
     docs.push(

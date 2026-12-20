@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import NewSiteNotice from "@/components/NewSiteNotice";
 import SearchPalette from "@/components/SearchPalette";
+import TravelAssistantPopup from "@/components/TravelAssistantPopup";
 import SiteAssistant from "@/components/SiteAssistant";
 import { DIRECTORY_SEARCH_IS_PUBLIC } from "@/lib/public-access";
 import { BookingLinkProvider } from "@/components/BookingLinkProvider";
@@ -13,8 +13,7 @@ import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import AppShellFlag from "@/components/AppShellFlag";
 import KosherSearchShell from "@/components/KosherSearchShell";
 import SiteTracker from "@/components/SiteTracker";
-import TravelpayoutsScript from "@/components/TravelpayoutsScript";
-import { getBetaNotice } from "@/lib/beta-notice-store";
+import KeepPublicLang from "@/components/KeepPublicLang";
 import { googleConfig } from "@/lib/google-signin";
 import { smsConfigured } from "@/lib/sms";
 import { siteOrigin } from "@/lib/seo";
@@ -48,7 +47,7 @@ export const metadata: Metadata = {
     // was the compass rose alone: legible, but the rose is the MAP's mark —
     // the pin on every marker, the key in its legend — and the site does not
     // name itself with it. The fourth and fifth were a redrawing of the logo,
-    // first in the wrong colour and then in the right one. Legible, and still
+    // first in the wrong color and then in the right one. Legible, and still
     // not the mark.
     //
     // What makes the artwork itself work small is not redrawing it but two
@@ -66,7 +65,7 @@ export const metadata: Metadata = {
     // (app/manifest.ts) is drawn on the home screen with no page behind it, and
     // a transparent one there looks broken rather than elegant.
     //
-    // The Apple touch icon MUST stay opaque: iOS does not honour transparency
+    // The Apple touch icon MUST stay opaque: iOS does not honor transparency
     // in it, it composites the image onto black. A transparent logo would
     // become a navy logo on a black square, which is worse than what we have.
     apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
@@ -85,13 +84,10 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // Read here rather than in the notice, so the words come from the settings
-  // on the server and the browser is only deciding whether this visitor has
-  // already seen them.
   // Whether the self-service booking search is reachable by the public. Read
   // once here — cached, so it costs the prerendered pages nothing — and handed
   // to the client components that would otherwise have `/book` typed into them.
-  const [betaNotice, booking] = await Promise.all([getBetaNotice(), readBookingLink()]);
+  const booking = await readBookingLink();
   const googleAvailable = Boolean(googleConfig({ GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET }));
   const phoneSignupAvailable = smsConfigured();
   return (
@@ -102,12 +98,17 @@ export default async function RootLayout({
       <body className="min-h-full flex flex-col">
         {/* First thing in the tab order, on every page. */}
         <a href="#main-content" className="wg-skip-link">Skip to content</a>
-        {/* "Check anything you are going to rely on." Once per visitor, never
-            over the admin or a sign-in box. A dismissible popup rather than a
-            strip that pushes the brand and the proposition down the page. */}
-        <NewSiteNotice notice={betaNotice} />
+        {/* The "Before you travel" popup came off at the owner's word
+            (20 November 2026). */}
         <SiteTracker />
-        <TravelpayoutsScript />
+        {/* Keeps ?lang=es or ?lang=he on links between public pages; does nothing without it. */}
+        <KeepPublicLang />
+        {/* The Travelpayouts verification snippet (emrldco.com) came off
+            (WGI Website Tester G-01): its config request was refused by
+            emrldco with a CORS error and "config is not valid" on every
+            page, so it did nothing but load scripts and log errors.
+            The Stay22, Kayak and Travelpayouts
+            widgets do not use it. */}
         <RequiredFields />
         <ServiceWorkerRegister />
         {/* Flags <html data-app-shell> when running inside the installed app so
@@ -128,7 +129,7 @@ export default async function RootLayout({
         <div id="main-content" tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
           <BookingLinkProvider value={booking}>
             <SignInGateProvider googleAvailable={googleAvailable} phoneSignupAvailable={phoneSignupAvailable}>
-              {children}
+              <TravelAssistantPopup>{children}</TravelAssistantPopup>
             </SignInGateProvider>
           </BookingLinkProvider>
         </div>

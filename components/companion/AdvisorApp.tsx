@@ -20,7 +20,7 @@ import type { CompanionTrip } from "@/data/companion-demo";
  * IT WEARS THE SAME CHROME AS THE CLIENT APP. Same navy header with a gold
  * eyebrow over a serif title, same gold-pill bottom bar that slides to the
  * active tab — so the two apps read as one family, not one polished app and one
- * plain one. The colours and the pill are lifted straight from CompanionApp
+ * plain one. The colors and the pill are lifted straight from CompanionApp
  * (and its CSS is rendered here) rather than re-invented, so they can't drift.
  *
  * The dashboard itself is passed in as `children` (server-rendered on
@@ -37,7 +37,7 @@ export type AdvisorTripRow = {
   shareId?: string;
   startDate: string;
   stageLabel: string;
-  /** The named travellers on the trip, each with their own code if one's been
+  /** The named travelers on the trip, each with their own code if one's been
    *  made — for handing one person on a family trip their own link. */
   travelers?: { id: string; name: string; shareId?: string }[];
 };
@@ -174,7 +174,7 @@ export default function AdvisorApp({
         )}
         {viewingTrip && !openTrip && openTripInfo && (
           // The trip has no dates yet. Not a dead end — a real screen: the
-          // day-by-day view needs dates (it is organised by day), but planning
+          // day-by-day view needs dates (it is organized by day), but planning
           // a trip before the client's dates are firm is normal, so the trip
           // opens here with the tools that don't need dates. Chat and wallet
           // are the tabs below; dates are set in the planner when they firm up.
@@ -325,7 +325,7 @@ function TripRow({ trip, openHref, actions }: { trip: AdvisorTripRow; openHref: 
   const code = trip.shareId ? `${origin}/i/${trip.shareId}/app` : "";
   const travelers = trip.travelers ?? [];
   // The code panel is reachable when there's a whole-trip code OR named
-  // travellers to give their own codes to — creating a traveller's code makes a
+  // travelers to give their own codes to — creating a traveler's code makes a
   // whole-trip one too, so a family trip need not be "shared" first.
   const hasCodeUI = Boolean(trip.shareId) || travelers.length > 0;
   const copy = async () => {
@@ -362,7 +362,7 @@ function TripRow({ trip, openHref, actions }: { trip: AdvisorTripRow; openHref: 
               type="button"
               onClick={() => hasCodeUI && setShowCode((v) => !v)}
               disabled={!hasCodeUI}
-              aria-label={hasCodeUI ? "See the client's code" : "Add a traveller to give a code"}
+              aria-label={hasCodeUI ? "See the client's code" : "Add a traveler to give a code"}
               aria-expanded={showCode}
               title={hasCodeUI ? "See the client's code" : "No one to share with yet"}
               style={{ ...btn, cursor: hasCodeUI ? "pointer" : "default", opacity: hasCodeUI ? 1 : 0.4, borderColor: showCode ? GOLD : "rgba(21,32,74,.12)", color: showCode ? GOLD_ON_DARK : NAVY }}
@@ -384,7 +384,7 @@ function TripRow({ trip, openHref, actions }: { trip: AdvisorTripRow; openHref: 
 
       {/* The codes, shown on tap — readable, to check or read out, each with a
           Copy button. The whole-trip code opens the trip for anyone; below it,
-          each named traveller can be given THEIR OWN code, which carries their
+          each named traveler can be given THEIR OWN code, which carries their
           name into the chat so you can tell one person's messages from another's. */}
       {showCode && hasCodeUI && (
         <div style={{ borderTop: "1px solid rgba(21,32,74,.08)", background: "#faf8f3", padding: "11px 16px 13px", display: "flex", flexDirection: "column", gap: 12 }}>
@@ -405,7 +405,7 @@ function TripRow({ trip, openHref, actions }: { trip: AdvisorTripRow; openHref: 
           )}
           {travelers.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <span style={{ fontSize: 11.5, color: "#78716c" }}>Each traveller&rsquo;s own code — their messages show their name.</span>
+              <span style={{ fontSize: 11.5, color: "#78716c" }}>Each traveler&rsquo;s own code — their messages show their name.</span>
               {travelers.map((tr) => (
                 <TravelerCode key={tr.id} tripId={trip.id} traveler={tr} origin={origin} />
               ))}
@@ -418,10 +418,10 @@ function TripRow({ trip, openHref, actions }: { trip: AdvisorTripRow; openHref: 
 }
 
 /**
- * One traveller's own code, in the trip's code panel. Shows the link when it
+ * One traveler's own code, in the trip's code panel. Shows the link when it
  * exists, or a "Create code" button that mints one (POST /api/account/traveler-
- * share) — the same door the planner's traveller list uses, brought to where the
- * advisor is already looking at the trip. A traveller on this link carries their
+ * share) — the same door the planner's traveler list uses, brought to where the
+ * advisor is already looking at the trip. A traveler on this link carries their
  * name into the chat, which is what tells a family's messages apart.
  */
 function TravelerCode({ tripId, traveler, origin }: { tripId: string; traveler: { id: string; name: string; shareId?: string }; origin: string }) {

@@ -122,9 +122,9 @@ describe("a client's action on a proposal notifies the planner by email", () => 
 
   it("emails after the action is saved, never blocking the client's response on it", () => {
     const savedAt = ROUTE.indexOf("applyProposalClientAction(shareId, action)");
-    const notifyAt = ROUTE.indexOf("void notifyOwner(");
+    const notifyAt = ROUTE.indexOf("keepAlive(notifyOwner(");
     assert.ok(savedAt > 0 && notifyAt > savedAt);
-    assert.match(ROUTE, /void notifyOwner/);
+    assert.doesNotMatch(ROUTE, /void notifyOwner/);
   });
 
   it("stays quiet for a bare option selection — only approve, changes, and comments are worth an email", () => {

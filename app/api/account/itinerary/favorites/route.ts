@@ -5,6 +5,7 @@ import {
   accountCookieName,
   getAccountRecord,
   getShareOwnerEmail,
+  getShareKind,
   readSessionEmail,
   tripAccessFor,
 } from "@/lib/account-store";
@@ -30,6 +31,7 @@ async function access(request: NextRequest) {
   if (!asker) return { error: NextResponse.json({ error: "Please sign in first." }, { status: 401 }) };
 
   const owner = await getShareOwnerEmail(shareId);
+  if (owner && owner !== asker && await getShareKind(shareId) === "self") return { error: NextResponse.json({ error: "That trip is not here." }, { status: 404 }) };
   const nowhere = NextResponse.json({ error: "That trip is not here." }, { status: 404 });
   if (!owner) return { error: nowhere };
   const trip = await tripAccessFor(owner, asker);

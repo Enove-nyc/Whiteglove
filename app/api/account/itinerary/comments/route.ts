@@ -1,12 +1,13 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { sameOrigin } from "@/lib/secure-access";
-import { accountCookieName, getAccountData, getAccountRecord, getShareOwnerEmail, readSessionEmail, tripAccessFor } from "@/lib/account-store";
+import { accountCookieName, getAccountData, getAccountRecord, getShareOwnerEmail, getShareKind, readSessionEmail, tripAccessFor } from "@/lib/account-store";
 import { sendTripChangedForCollaboratorEmail, sendTripNoteEmail } from "@/lib/email";
 import { othersToTell, readCollaborators } from "@/lib/trip-roles";
 import { isPhoneIdentity } from "@/lib/identity";
 import { addComment, commentStoreAvailable, deleteComment, findComment, readComments, setCommentDone } from "@/lib/trip-comment-store";
 import { type TripComment, commentProblem, mayDelete, mayResolve, whoWrote } from "@/lib/trip-comments";
+import { keepAlive } from "@/lib/keep-alive";
 
 /**
  * Notes on a shared trip.
@@ -33,6 +34,7 @@ async function whoAndWhat(request: NextRequest): Promise<Ok | { error: NextRespo
   if (!asker) return { error: NextResponse.json({ error: "Please sign in first." }, { status: 401 }) };
 
   const owner = await getShareOwnerEmail(shareId);
+  if (owner && owner !== asker && await getShareKind(shareId) === "self") return { error: NextResponse.json({ error: "That trip is not here." }, { status: 404 }) };
   const nowhere = NextResponse.json({ error: "That trip is not here." }, { status: 404 });
   if (!owner) return { error: nowhere };
 
@@ -76,9 +78,11 @@ export async function POST(request: NextRequest) {
   // Tell the owner, unless he wrote it himself. AFTER the save and never in
   // its way: the note is already stored, and losing somebody's question
   // because an email provider was down would be the worst possible trade.
-  // Nothing is awaited into the response for the same reason.
+  // Nothing is awaited into the response for the same reason. The email is
+  // handed to the Worker's ctx.waitUntil through keepAlive, so it is not
+  // cancelled when the response is sent.
   if (found.asker !== found.owner) {
-    void notifyOwner(found.owner, found.asker, written, request);
+    await keepAlive(notifyOwner(found.owner, found.asker, written, request));
   }
 
   return NextResponse.json({ ok: true, comments: await readComments(found.owner) });

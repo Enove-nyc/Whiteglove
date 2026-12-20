@@ -5,39 +5,9 @@ import { BRAND_DOMAIN, BRAND_NAME, type SiteBrand } from "@/lib/site-brand-core"
 
 const RESEND_API_URL = "https://api.resend.com/emails";
 
-// Resend's shared sandbox sender. It can ONLY deliver to the email address that
-// owns the Resend account — anything else is rejected. A real domain sender
-// (e.g. no-reply@whiteglovekoshertravel.com, once the domain is verified in
-// Resend) is required for mail to reach the edits@/contact@ inboxes.
-//
-// Named "White Glove", not either brand's full name: this is the fallback for
-// EVERY email this file sends, from both brands, whenever RESEND_FROM_EMAIL is
-// unset — so it cannot say "Kosher Travel" without telling an itineraries
-// visitor's inbox which other site this one is.
-import { currentBrand } from "@/lib/site-brand";
-
+const SITE_EMAIL_SENDER = "White Glove Itineraries <no-reply@whitegloveitineraries.com>";
 const TEST_SENDER = "White Glove <onboarding@resend.dev>";
 
-/**
- * WHO THE MAIL COMES FROM, PER BRAND.
- *
- * One RESEND_FROM_EMAIL served both domains, which meant every email the
- * itineraries site sent — a sign-in code, a trip note, a reminder to somebody
- * else's client — arrived from an address at whiteglovekoshertravel.com. The
- * recipient never asked about kosher travel, has quite possibly never heard of
- * it, and is now being told there is another business behind the one they
- * signed up to. It also fails the plainest test of a brand: the name on the
- * envelope is not the name on the door.
- *
- * So the itineraries brand gets its own sender when one is configured, and
- * falls back to the shared one when it is not — a deployment that has not
- * verified a second domain in Resend keeps working exactly as it did rather
- * than silently sending nothing.
- *
- * THE BRAND COMES FROM THE REQUEST BEING SERVED. Mail sent from a background
- * job has no request and reads as kosher, which is the same default the rest
- * of the site uses and the right one: those jobs are the guide's.
- */
 /**
  * The domain part of a sender, or "" when there is not one.
  * Handles both `Name <a@b.com>` and a bare address.
@@ -73,29 +43,6 @@ export function senderMismatch(brand: SiteBrand, sender: string): string | null 
   const want = BRAND_DOMAIN[brand];
   if (from === want || from.endsWith(`.${want}`)) return null;
   return `${BRAND_NAME[brand]} is sending from ${from}, which is not ${want}.`;
-}
-
-export function senderForBrand(brand: SiteBrand): string {
-  // NAMED ONE BY ONE, never process.env[someVariable]. Next substitutes these
-  // by literal name at build time, so an indexed read is not the same thing —
-  // and tests/connections.test.ts, which reads the source to make sure no
-  // variable is invisible, cannot see one either. The first draft of this used
-  // an index and the guard caught it.
-  const shared = process.env.RESEND_FROM_EMAIL?.trim();
-  const own = brand === "itineraries" ? process.env.RESEND_FROM_EMAIL_ITINERARIES?.trim() : shared;
-  const sender = own || shared || TEST_SENDER;
-  const wrong = senderMismatch(brand, sender);
-  // Said once per send, in the log the owner can read, rather than swallowed.
-  // Not thrown: an email that arrives from the wrong name is still better than
-  // one that never arrives, and the admin's email panel carries the same
-  // warning where it will actually be seen.
-  if (wrong) console.error("[email] sender does not match the brand:", wrong);
-  return sender;
-}
-
-function resendConfig(from?: string) {
-  const apiKey = process.env.RESEND_API_KEY;
-  return apiKey ? { apiKey, from: from || process.env.RESEND_FROM_EMAIL?.trim() || TEST_SENDER } : null;
 }
 
 // Where notifications are delivered.
@@ -153,13 +100,10 @@ export function lastEmailFailure() {
 }
 
 /** POST one email to Resend and report exactly what happened. Never throws. */
-async function postResend(payload: Record<string, unknown>, to: string, kind = "email"): Promise<SendResult> {
-  // Resolved here rather than threaded through twenty call sites: currentBrand
-  // reads the request being served and answers "kosher" when there is no
-  // request at all, so a background job keeps the behaviour it always had.
-  const config = resendConfig(senderForBrand(await currentBrand()));
-  if (!config) {
-    const result: SendResult = { ok: false, error: "RESEND_API_KEY is not set on the deployment, so no email can be sent." };
+async function postResend(payload: Record<string, unknown>, to: string, kind = "email", sensitive = false, idempotencyKey?: string): Promise<SendResult> {
+  const apiKey = (process.env.ITINERARIES_RESEND_API_KEY || process.env.RESEND_API_KEY);
+  if (!apiKey) {
+    const result: SendResult = { ok: false, error: "An Itineraries sending key is not set on the deployment, so no email can be sent." };
     lastFailure = { ...result, at: new Date().toISOString(), to };
     console.error("[email]", result.error);
     await recordEmailAttempt({ at: new Date().toISOString(), kind, to, ok: false, error: result.error });
@@ -168,26 +112,24 @@ async function postResend(payload: Record<string, unknown>, to: string, kind = "
   try {
     const response = await fetch(RESEND_API_URL, {
       method: "POST",
-      headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
-      // `from` inside the payload wins, so a caller can send as a different
-      // address on the same verified domain. Nobody but the blast does; see
-      // the note on senderForBlast below for why it is only that one.
-      body: JSON.stringify({ from: config.from, ...payload }),
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}) },
+      ...(idempotencyKey ? { signal: AbortSignal.timeout(8000) } : {}),
+      body: JSON.stringify({ ...payload, from: SITE_EMAIL_SENDER }),
     });
     const bodyText = await response.text().catch(() => "");
     if (!response.ok) {
       // Resend rejects the sandbox sender for any recipient other than the
       // account owner — the most common reason owner mail never arrives.
       const sandboxRestricted =
-        config.from === TEST_SENDER && /own email address|testing emails|not verified|verify a domain/i.test(bodyText);
+        /own email address|testing emails|not verified|verify a domain/i.test(bodyText);
       const result: SendResult = {
         ok: false,
         status: response.status,
-        error: bodyText || `Resend returned HTTP ${response.status}.`,
+        error: (!sensitive && bodyText) || `Resend returned HTTP ${response.status}.`,
         sandboxRestricted,
       };
       lastFailure = { ...result, at: new Date().toISOString(), to };
-      console.error("[email] send failed:", response.status, bodyText);
+      console.error("[email] send failed:", response.status, sensitive ? kind : bodyText);
       await recordEmailAttempt({ at: new Date().toISOString(), kind, to, ok: false, status: response.status, error: result.error, sandboxRestricted });
       return result;
     }
@@ -210,26 +152,13 @@ async function postResend(payload: Record<string, unknown>, to: string, kind = "
 
 /** Current delivery configuration, for the admin diagnostic panel. */
 export async function emailConfigStatus() {
-  const apiKeySet = Boolean(process.env.RESEND_API_KEY);
-  const from = process.env.RESEND_FROM_EMAIL?.trim() || TEST_SENDER;
-  // What each front door actually sends as, and whether it belongs to that
-  // door — the one failure nothing else on this screen would mention.
-  const senderKosher = senderForBrand("kosher");
-  const senderItineraries = senderForBrand("itineraries");
-  const mismatch = [senderMismatch("kosher", senderKosher), senderMismatch("itineraries", senderItineraries)].filter(
-    (line): line is string => Boolean(line),
-  );
+  const apiKeySet = Boolean((process.env.ITINERARIES_RESEND_API_KEY || process.env.RESEND_API_KEY));
   const edits = editsInbox();
   const contactKosher = contactInbox("kosher");
   const contactItineraries = contactInbox("itineraries");
   return {
     apiKeySet,
-    from,
-    usingTestSender: from === TEST_SENDER,
-    senderKosher,
-    senderItineraries,
-    /** Empty when each brand sends from its own domain. */
-    senderMismatch: mismatch,
+    from: SITE_EMAIL_SENDER,
     editsInbox: edits,
     contactInboxKosher: contactKosher,
     contactInboxItineraries: contactItineraries,
@@ -377,8 +306,9 @@ export async function sendVerificationEmail(email: string, code: string) {
   const result = await postResend(
     {
       to: email,
-      subject: "Your White Glove verification code",
-      html: `<p>Your verification code is:</p><h2 style="letter-spacing:4px;">${escapeHtml(code)}</h2><p>This code expires in 30 minutes.</p>`,
+      subject: "Verify your White Glove Itineraries account",
+      html: `<div lang="en" style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#15204A"><h1 style="font-size:22px;">Welcome to White Glove Itineraries</h1><p>Enter this verification code on the sign-up screen:</p><p style="font-family:monospace;font-size:30px;font-weight:bold;letter-spacing:4px;">${escapeHtml(code)}</p><p>This code expires in 30 minutes.</p><p>Once verified, you can build or copy an itinerary and save it to your account.</p><p>If you did not request this code, you can ignore this email.</p></div>`,
+      text: `Welcome to White Glove Itineraries.\n\nYour verification code is: ${code}\nThis code expires in 30 minutes.\n\nOnce verified, you can build or copy an itinerary and save it to your account.\nIf you did not request this code, you can ignore this email.`,
     },
     email,
     "verification code",
@@ -456,6 +386,27 @@ export async function sendItineraryShareEmail(
     to,
     "itinerary share",
   );
+  return result.ok;
+}
+
+export async function sendTravelerDetailsRequest(to:string,url:string):Promise<boolean>{
+  const result=await postResend({to,subject:"Trip details requested on White Glove",html:`<p>Your trip organizer requested your travel details. Sign in with your own email to complete them.</p><p><a href="${escapeHtml(url)}">Complete traveler details</a></p>`,text:`Your trip organizer requested your travel details. Sign in with your own email to complete them.
+${url}`},to,"traveler details request",true);
+  return result.ok;
+}
+
+export async function sendFamilyTripInvitation(to: string, url: string, fromName: string, newAccount: boolean): Promise<boolean> {
+  const who = fromName || "Someone in your travel group";
+  const action = newAccount ? "Set your password and join the trip" : "Open the trip";
+  const detail = newAccount
+    ? "Use this link within seven days to choose your password and join the trip."
+    : "Sign in with the email address that received this invitation.";
+  const result = await postResend({
+    to,
+    subject: "You’re invited to a family trip on White Glove",
+    html: `<h1>You’re invited to a family trip</h1><p>${escapeHtml(who)} invited you to travel together on White Glove Itineraries.</p><p>${detail}</p><p><a style="display:inline-block;padding:14px;background:#102f35;color:#fff" href="${escapeHtml(url)}">${action}</a></p><p>If you weren’t expecting this invitation, you can ignore it.</p>`,
+    text: `${who} invited you to a family trip on White Glove Itineraries.\n\n${detail}\n\n${action}\n${url}\n\nIf you weren’t expecting this invitation, you can ignore it.`,
+  }, to, "family trip invitation", true);
   return result.ok;
 }
 
@@ -701,6 +652,16 @@ export async function sendHealthChangeEmail(
   return result.ok;
 }
 
+export async function sendBookingPasswordResetEmail(email: string, link: string) {
+  const result = await postResend({
+    to: email,
+    subject: "Reset your White Glove booking password",
+    html: `<p><a href="${escapeHtml(link)}">Reset booking password</a></p><p>This link expires in 30 minutes. If you did not request it, you can ignore this email.</p>`,
+    text: `Reset your booking password: ${link}\n\nThis link expires in 30 minutes. If you did not request it, you can ignore this email.`,
+  }, email, "booking password reset");
+  return result.ok;
+}
+
 export async function sendPasswordResetEmail(email: string, code: string) {
   const result = await postResend(
     {
@@ -774,36 +735,10 @@ export async function sendSubscriptionNotification(note: SubscriptionNotificatio
  * request, but every one of them would then need the same unsubscribe link —
  * which is to say, the wrong one for 49 of them. The caller paces these.
  */
-/**
- * Who an update comes FROM, which is not who a verification code comes from.
- *
- * TWO KINDS OF MAIL, TWO ADDRESSES, AND THE DIFFERENCE MATTERS. A six-digit
- * code is from `noreply@` because there is nothing to reply to and a reply
- * would sit unread in a mailbox nobody opens. An update about a Pesach
- * programme is a letter: somebody WILL reply to it, to ask whether the hotel
- * takes a family of six, and that reply has to land somewhere a person reads.
- *
- * So the blast sender is its own setting. Blank means "whatever the rest of the
- * site uses", which is what it was before this existed.
- *
- * IT MUST BE ON THE VERIFIED DOMAIN. Resend will only send as a domain it has
- * been shown control of; anything else is refused at the API, or worse,
- * accepted and dropped into spam by the receiving server for failing DKIM. The
- * check lives in lib/email-blast.ts so the admin screen can refuse it at the
- * moment it is typed rather than at the moment 200 messages fail.
- */
-export function blastSender(configured: string): string {
-  const clean = configured.trim();
-  if (!clean) return resendConfig()?.from ?? "";
-  // Named, so it arrives as "White Glove Kosher Travel" rather than a bare
-  // address — which is most of the difference between a letter and a circular.
-  return clean.includes("<") ? clean : `White Glove Kosher Travel <${clean}>`;
-}
-
 export async function sendBlastEmail(input: {
   to: string;
   subject: string;
-  /** The address to send as. Blank uses the site-wide sender. */
+  /** Optional reply inbox for this blast. */
   from?: string;
   /** The message, as blocks. A pre-blocks draft still renders through blocksOf. */
   blast: { blocks?: BlastBlock[]; body?: string; subject?: string };
@@ -819,15 +754,12 @@ export async function sendBlastEmail(input: {
     becauseLine: input.becauseLine,
     unsubscribeUrl: input.unsubscribeUrl,
   };
-  const from = blastSender(input.from ?? "");
+  const replyTo = input.from?.trim();
   return postResend(
     {
       to: input.to,
       subject: input.subject,
-      ...(from ? { from } : {}),
-      // Replies go back to the same address it came from. An update somebody
-      // answers is the point of sending it from a mailbox rather than noreply@.
-      ...(from ? { reply_to: from } : {}),
+      ...(replyTo ? { reply_to: replyTo } : {}),
       headers: {
         // One-click unsubscribe, the way the mail clients want it offered.
         "List-Unsubscribe": `<${input.unsubscribeUrl}>`,
@@ -952,4 +884,104 @@ export async function sendRatingRequestEmail(input: {
     input.to,
     "rating request",
   );
+}
+
+
+// The receipt contains the confirmed itinerary and payment total, never card
+// details, passport numbers or dates of birth.
+export async function sendFlightBookingConfirmation(to: string, receipt: {
+  reference: string; orderId: string; total: string; itinerary: string[]; names: string[]; manageUrl?: string;
+}) {
+  const lines = [
+    "Your flight booking is confirmed.",
+    "Booking reference: " + receipt.reference,
+    "Order reference: " + receipt.orderId,
+    "Travelers: " + receipt.names.join(", "),
+    ...receipt.itinerary,
+    "Total paid: " + receipt.total,
+    "Airline fare rules and conditions of carriage apply. Your details are processed by Duffel and the airline.",
+    "Use your airline booking reference and surname to manage the reservation or check in.",
+    ...(receipt.manageUrl ? ["Manage my booking: " + receipt.manageUrl] : []),
+    "For changes, refunds or booking support: contact@whitegloveitineraries.com",
+  ];
+  return postResend({to, reply_to: "contact@whitegloveitineraries.com", subject: "Flight confirmation " + receipt.reference, text: lines.join("\n"), html: '<div lang="en" style="font:16px Arial,sans-serif">' + lines.map(line => "<p>" + escapeHtml(line) + "</p>").join("") + "</div>"}, to, "flight-confirmation", true, "flight-confirmation/" + receipt.orderId);
+}
+
+
+export async function sendPendingFlightAlert(offerId: string, requestId: string | undefined, customerEmail: string) {
+  const to = contactInbox("itineraries");
+  const lines = ["A flight booking needs manual reconciliation. Do not retry until Duffel confirms the result.", "Offer: " + offerId, "Duffel request: " + (requestId ?? "Not returned"), "Customer contact: " + customerEmail];
+  return postResend({ to, subject: "Flight booking needs reconciliation", text: lines.join("\n"), html: lines.map(line => "<p>" + escapeHtml(line) + "</p>").join("") }, to, "flight-pending", true, "flight-pending/" + offerId);
+}
+
+export async function sendDuffelEventAlert(eventId: string, eventType: string, reference?: string) {
+  const to = contactInbox("itineraries");
+  const lines = [
+    "Duffel reported a booking update. Open Duffel to review the current reservation and follow up with the traveler as needed.",
+    "Event: " + eventType,
+    "Event reference: " + eventId,
+    ...(reference ? ["Duffel reference: " + reference] : []),
+  ];
+  return postResend({ to, subject: "Duffel booking update", text: lines.join("\n"), html: lines.map(line => "<p>" + escapeHtml(line) + "</p>").join("") }, to, "duffel-booking-update", true, "duffel-event/" + eventId);
+}
+
+export function sendBookingReminderEmail(
+  reminder: { id: string; kind: string; to: string; details: string },
+  shareId: string,
+): Promise<SendResult> {
+  const title = reminder.kind;
+  const url = `https://www.whitegloveitineraries.com/f/${encodeURIComponent(shareId)}`;
+  return postResend({
+    to: reminder.to,
+    subject: `${title} | White Glove Itineraries`,
+    html: `<h1>${escapeHtml(title)}</h1><p style="white-space:pre-wrap">${escapeHtml(reminder.details)}</p><p><a href="${url}">Open your flight itinerary</a></p>`,
+    text: `${title}\n\n${reminder.details}\n\nOpen your flight itinerary: ${url}`,
+  }, reminder.to, "booking reminder", true, `booking-reminder/${reminder.id}`);
+}
+
+/**
+ * A contact-support message (POST /api/support) to the Itineraries contact
+ * inbox, the photo attached when there is one. The base64 is the one the
+ * sender posted, so nothing is re-encoded. Never throws; a failure is in
+ * white-glove:email-log (postResend) and the message is still in the admin.
+ */
+export async function sendSupportMessage(msg: {
+  id: string;
+  type: string;
+  message: string;
+  locale: string;
+  via: string;
+  account?: string;
+  travelerName?: string;
+  diagnostics: { appVersion: string; versionCode: number | null; deviceModel: string; osVersion: string } | null;
+  photoBase64?: string;
+}): Promise<boolean> {
+  const { html, text } = table([
+    ["Type", msg.type],
+    ["Message", msg.message],
+    ["From", msg.account || msg.travelerName || "Not signed in"],
+    ["Sent from", msg.via === "app" ? "the app" : "the website"],
+    ["Language", msg.locale],
+    ["App version", msg.diagnostics ? `${msg.diagnostics.appVersion}${msg.diagnostics.versionCode !== null ? ` (${msg.diagnostics.versionCode})` : ""}` : undefined],
+    ["Device", msg.diagnostics?.deviceModel],
+    ["OS", msg.diagnostics?.osVersion],
+    ["Photo", msg.photoBase64 ? "Attached" : undefined],
+    ["Reference", msg.id],
+  ]);
+  const to = contactInbox("itineraries");
+  const result = await postResend(
+    {
+      to,
+      ...(msg.account && msg.account.includes("@") ? { reply_to: msg.account } : {}),
+      subject: `Support (${msg.type}): ${msg.message.replace(/\s+/g, " ").slice(0, 60)}`,
+      html: `<h2 style="font-family:Georgia,serif;color:#1F2E5C;">Contact support</h2>${html}`,
+      text,
+      ...(msg.photoBase64 ? { attachments: [{ filename: "photo.jpg", content: msg.photoBase64 }] } : {}),
+    },
+    to,
+    "support message",
+    false,
+    `support-${msg.id}`,
+  );
+  return result.ok;
 }

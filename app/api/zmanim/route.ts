@@ -7,7 +7,7 @@ import type { ZmanimDay, ZmanimDayInput } from "@/lib/zmanim-day";
 // The planner is a client component and the calculation carries the whole
 // KosherJava port with it. Doing this here keeps that out of the bundle of
 // everyone who never turns the times on, and lets one answer be cached for
-// every traveller who is in Kraków on the same date.
+// every traveler who is in Kraków on the same date.
 //
 // The trip itself never leaves the browser: what is posted is a date and a
 // pair of coordinates per day, with no name, no title and nothing that says

@@ -115,7 +115,7 @@ describe("automatic reminders stay behind the same fences as the rest of the cli
   it("the cron route refuses to run without its own secret, fails closed if unset, and checks the header", () => {
     assert.match(CRON_ROUTE, /process\.env\.CRON_SECRET/);
     assert.match(CRON_ROUTE, /Not configured/);
-    assert.match(CRON_ROUTE, /authorization.*!==.*Bearer \$\{secret\}/);
+    assert.match(CRON_ROUTE, /!bearerMatches\(request\.headers\.get\("authorization"\), secret\)/);
   });
 
   it("re-checks the plan fresh per account, not just the scan's own snapshot", () => {

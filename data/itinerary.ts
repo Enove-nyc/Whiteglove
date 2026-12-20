@@ -33,6 +33,7 @@ export type ItinAttachment = {
    * and both live in the same list. See lib/attachments.ts.
    */
   shared?: boolean;
+  travelerId?: string;
 };
 
 export type LodgingType = "hotel" | "overnight-transit" | "other";
@@ -198,6 +199,10 @@ export type ItinActivity = {
  */
 export type ItinTraveler = {
   id: string;
+  /** Missing means traveling, preserving every existing itinerary. */
+  traveling?: boolean;
+  /** Responsibility is separate from traveling. Editing access is granted through the existing trip sharing system. */
+  participantRole?: "co-organizer" | "viewer";
   name: string;
   kind?: "adult" | "child" | "infant";
   /** Passport notes, seat preference, dietary needs — whatever matters. */
@@ -236,6 +241,11 @@ export type DayAdjustment = {
 
 export type Itinerary = {
   title: string;
+  /** Shared organizer-entered trip cost estimates, not personal financial records. */
+  budget?: import("./trip-budget").TripExpense[];
+  /** Placeholder dates for a copied sample awaiting the traveller’s dates. */
+  pendingSampleDates?: { start: string; end: string; stopIds: string[]; stayIds: string[]; flightIds: string[] };
+  coverPhoto?: ItinAttachment;
   /** Superseded by `travelers`; kept so older saved trips still read. */
   travelerName?: string;
   travelers?: ItinTraveler[];
@@ -315,9 +325,7 @@ export function travelLegKey(from?: string, to?: string): string {
   return `${(from ?? "").trim()}>${(to ?? "").trim()}`;
 }
 
-export function emptyItinerary(): Itinerary {
-  return { title: "My trip", travelerName: "", travelers: [], startDate: "", endDate: "", flights: [], lodging: [], activities: [], notes: "" };
-}
+export { emptyItinerary } from "@/data/itinerary-empty";
 
 // ---- Travelers -------------------------------------------------------
 
@@ -326,10 +334,14 @@ export function emptyItinerary(): Itinerary {
  * one name kept a single `travelerName`; that is read as the first traveler so
  * nobody's existing itinerary loses the name they typed.
  */
-export function travelersOf(itin: Itinerary): ItinTraveler[] {
+export function participantsOf(itin: Itinerary): ItinTraveler[] {
   if (itin.travelers?.length) return itin.travelers;
   const legacy = itin.travelerName?.trim();
   return legacy ? [{ id: "legacy-traveler", name: legacy, kind: "adult" }] : [];
+}
+
+export function travelersOf(itin: Itinerary): ItinTraveler[] {
+  return participantsOf(itin).filter(person => person.traveling !== false);
 }
 
 export function travelerCount(itin: Itinerary): number {
@@ -380,7 +392,7 @@ export function unitsOf(itin: Itinerary): Array<{ unitKey: string; label: string
 
 /** Every traveler sharing this one's unit, this one included. */
 export function unitMates(itin: Itinerary, travelerId: string): ItinTraveler[] {
-  const travelers = travelersOf(itin);
+  const travelers = participantsOf(itin);
   const me = travelers.find((t) => t.id === travelerId);
   if (!me) return [];
   const key = travelerUnitKey(me);
@@ -404,11 +416,11 @@ export function unitMates(itin: Itinerary, travelerId: string): ItinTraveler[] {
  * reading as whichever travelers the planner put in the same family/unit
  * together, and whichever items the planner assigned to that unit.
  */
-export function redactForTraveler(itin: Itinerary, viewerTravelerId: string): Itinerary {
+export function redactForTraveler(itin: Itinerary, viewerTravelerId: string, { individual = false } = {}): Itinerary {
   const viewer = (itin.travelers ?? []).find((t) => t.id === viewerTravelerId);
-  const mine = new Set(unitMates(itin, viewerTravelerId).map((t) => t.id));
+  const mine = new Set(individual ? [viewerTravelerId] : unitMates(itin, viewerTravelerId).map((t) => t.id));
   const travelers = (itin.travelers ?? []).map((t) =>
-    mine.has(t.id) ? t : { id: t.id, name: t.name, kind: t.kind, family: t.family },
+    mine.has(t.id) ? t : { id: t.id, name: t.name, kind: t.kind, family: t.family, traveling: t.traveling, participantRole: t.participantRole },
   );
   // No matching traveler (a bad/old link) means nothing unit-assigned is
   // this viewer's — safer to show only the shared plan than to guess.
@@ -1202,25 +1214,25 @@ export function buildDays(
     const overnightFlight = overnightFlightFor(itin, date, journeys);
     // Missing place to sleep (skip the last day — you usually fly home).
     if (!lodging && !isLastDay && !overnightFlight) {
-      warnings.push("No place to sleep this night — add a hotel, or mark an overnight bus/flight.");
+      warnings.push("No place to sleep this night.");
     }
     if (landedAt !== null && withDistance.length) {
       // Deliberately not folded into the clock: how long a border, baggage and
       // a car-hire desk take varies far too much to put a number on, and an
       // invented one would be worse than none.
       warnings.push(
-        `This day starts from the airport at ${minsToTime(dayStart)}, the moment the flight lands — it does not include clearing passport control, baggage, or collecting a car. Add that time yourself before relying on the arrival times below.`,
+        `Starts at the airport at ${minsToTime(dayStart)}, when the flight lands — passport control and baggage not included.`,
       );
     }
     if (withDistance.length) {
       const late = withDistance.filter((a) => a.arrivesLate);
       if (late.length) {
         warnings.push(
-          `Running late: leaving at ${minsToTime(dayStart)} you reach ${late[0].name} after its ${late[0].startTime} start. Start earlier, drop a stop, or move it to another day.`,
+          `Running late: you reach ${late[0].name} after its ${late[0].startTime} start.`,
         );
       } else if (dayEnd > lateFinishMins) {
         warnings.push(
-          `This day finishes around ${minsToTime(dayEnd)} — later than most kevarim and hotels expect. Consider starting earlier or moving a stop.`,
+          `Finishes late, around ${minsToTime(dayEnd)}.`,
         );
       }
     }
@@ -1238,8 +1250,6 @@ export function buildDays(
         ? null
         : usableDay;
 
-    const hasTransfer = travelLegs.some((l) => l.kind !== "stop");
-    const travelNote = travelHours >= 0.5 ? ` (after about ${travelHours} h of driving${hasTransfer ? ", including transfers" : " between stops"})` : "";
 
     // Per-leg checks first: a day whose timing already doesn't work must not
     // also be told it has room for another stop.
@@ -1255,10 +1265,10 @@ export function buildDays(
       if (nextStart - prevEnd < legMins) {
         // Not enough time to make it there — a scheduling conflict, not free time.
         hasTimingConflict = true;
-        legWarnings.push(`Tight timing: leaving ${timed[i - 1].name} and driving roughly ${formatDuration(legMins)} does not leave enough time before ${timed[i].name} starts at ${timed[i].startTime}.`);
+        legWarnings.push(`Tight timing: ${formatDuration(legMins)} from ${timed[i - 1].name} to ${timed[i].name}, which starts at ${timed[i].startTime}.`);
       } else if (gapHours >= assume.gapHoursWorthMentioning) {
         // A "gap" that is really a long drive is not offered as free time.
-        legWarnings.push(`About ${gapHours} free hours after ${timed[i - 1].name} (not counting the ~${formatDuration(legMins)} drive), with nothing planned until ${timed[i].name} — room for another stop.`);
+        legWarnings.push(`About ${gapHours} free hours after ${timed[i - 1].name} — room for another stop.`);
       }
     }
 
@@ -1269,7 +1279,7 @@ export function buildDays(
     if (dayActs.length > 1 && missingLocation.length > 0) {
       const names = missingLocation.slice(0, 3).map((a) => a.name).join(", ");
       warnings.push(
-        `Travel time is not counted for ${missingLocation.length} stop${missingLocation.length > 1 ? "s" : ""} (${names}${missingLocation.length > 3 ? "…" : ""}) because ${missingLocation.length > 1 ? "they have" : "it has"} no location yet — pick the address from the dropdown, or use "Plan my route" to look them up. Until then the free hours below are too high.`,
+        `Travel time is not counted for ${names}${missingLocation.length > 3 ? "…" : ""}: no address yet.`,
       );
     }
 
@@ -1288,7 +1298,7 @@ export function buildDays(
     }
     if (crossings.length) {
       warnings.push(
-        `This day crosses a border (${crossings.join(", ")}). The driving times below do not include waiting at the crossing, which can add anywhere from minutes to several hours — check the current wait before you commit to the day's timings.`,
+        `This day crosses a border (${crossings.join(", ")}). Waiting at the crossing is not included.`,
       );
     }
 
@@ -1299,17 +1309,17 @@ export function buildDays(
     // because it is the thing a client remembers about the trip.
     if (travelMins >= LONG_DRIVE_MINUTES && committed <= usableDay) {
       warnings.push(
-        `About ${formatDuration(travelMins)} of driving on this day. It fits, but it is most of the day in the car — worth checking that is what was wanted.`,
+        `About ${formatDuration(travelMins)} of driving on this day.`,
       );
     }
 
     if (isEmpty) {
-      warnings.push(`Nothing planned yet — about ${usableDay} hours open. Add stops, or get ideas for the free time below.`);
+      warnings.push(`Nothing planned yet — about ${usableDay} hours open.`);
     } else if (committed > usableDay) {
       const over = Math.round((committed - usableDay) * 10) / 10;
-      warnings.push(`This day is over-packed — about ${Math.round(scheduled * 10) / 10} h at the stops plus roughly ${travelHours} h of driving is about ${over} h more than a ${usableDay}-hour day. Consider moving a stop to another day.`);
+      warnings.push(`This day is over-packed by about ${over} h for a ${usableDay}-hour day.`);
     } else if (!hasTimingConflict && missingLocation.length === 0 && freeHours !== null && freeHours >= assume.freeHoursWorthMentioning) {
-      warnings.push(`About ${freeHours} free hours this day${travelNote} — room for another stop.`);
+      warnings.push(`About ${freeHours} free hours — room for another stop.`);
     }
     warnings.push(...legWarnings);
 

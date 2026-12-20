@@ -21,7 +21,7 @@ export const metadata = pageMetadata({
  * A listing says the community maintains an eruv and links what documents it —
  * the community's own page, or an authoritative reference — with a boundary map
  * where one is published. It is never a claim that the eruv is up on the day
- * you travel; the community's own current word is what a traveller relies on.
+ * you travel; the community's own current word is what a traveler relies on.
  */
 export default async function EruvinPage() {
   const listings = await listAllEruvin();

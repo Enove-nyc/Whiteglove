@@ -22,7 +22,7 @@ import {
  *
  * AND IT SHOWS THE MODEL'S SIDE VERBATIM. "What the assistant is told" is the
  * exact string the assistant receives — not a summary of it, not a reassurance
- * about it. If that line ever said something a traveller did not expect, they
+ * about it. If that line ever said something a traveler did not expect, they
  * would see it here first, which is the only version of this that deserves to
  * be believed.
  *

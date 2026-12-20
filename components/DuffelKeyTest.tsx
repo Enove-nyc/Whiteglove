@@ -25,8 +25,6 @@ type Result = {
   warning?: string;
 };
 
-const code = "rounded bg-[var(--cream)] px-1 font-mono text-[12px]";
-
 export default function DuffelKeyTest() {
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
@@ -96,8 +94,8 @@ export default function DuffelKeyTest() {
       )}
 
       <p className="mt-4 text-xs leading-5 text-stone-500">
-        The variable is <code className={code}>DUFFEL_ACCESS_TOKEN</code>, set in Vercel under Settings → Environment
-        Variables. Duffel issues a separate token for test and for live; environment variables are read when the site
+        The Duffel access token is set in the host environment. Duffel issues a separate token for test and for live;
+        environment variables are read when the site
         builds, so a new token does nothing until you redeploy. Get a real token from the Duffel dashboard — a
         placeholder will not search.
       </p>

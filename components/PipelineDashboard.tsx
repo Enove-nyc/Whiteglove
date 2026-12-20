@@ -61,7 +61,7 @@ const VIEWS: Array<{ id: View; label: string }> = [
   // The calls that are not trips yet — see components/InquiriesPanel.tsx.
   // A view here rather than a page of its own, so the pipeline stays the one
   // place an advisor checks.
-  { id: "inquiries", label: "Enquiries" },
+  { id: "inquiries", label: "Inquiries" },
   { id: "board", label: "Board" },
   { id: "upcoming", label: "Upcoming" },
   { id: "traveling", label: "Currently traveling" },

@@ -11,6 +11,7 @@ import {
 import { brandForHost, brandFromRequestHeaders } from "@/lib/site-brand-core";
 import { GUIDE_ONLY_PREFIXES, isGuidePath } from "@/lib/guide-paths";
 import { isPublicPage } from "@/lib/public-access";
+import { pageSource } from "./page-source";
 
 /**
  * whitegloveitineraries.com is its own site — STRICTLY the planner, not a guide.
@@ -55,11 +56,12 @@ describe("the itineraries bar is a planner, not a guide", () => {
 
   it("resolves Book to the booking searches, never a browse", () => {
     const open = itinerariesBookingCategoryFor({ searchIsPublic: true, label: "Book", href: "/book", description: "" });
-    assert.deepEqual(open.links.map((l) => l.label), ["Flights", "Hotels", "Car rentals", "Things to do"]);
+    assert.deepEqual(open.links.map((l) => l.label), ["Flights", "Hotels", "Car rentals", "Things to do", "Transfers", "eSIM", "Travel insurance"]);
     // Locked, it collapses to the one public assistance link — still not a browse.
     const locked = itinerariesBookingCategoryFor({ searchIsPublic: false, label: "Ask us to book", href: "/contact", description: "d" });
-    assert.equal(locked.links.length, 1);
     assert.equal(locked.links[0].href, "/contact");
+    // The partner pages (transfers, eSIM, insurance) stay either way.
+    assert.deepEqual(locked.links.slice(1).map((l) => l.href), ["/transfers", "/esim", "/travel-insurance"]);
   });
 });
 
@@ -95,7 +97,7 @@ describe("a page body never hands out a bare guide link on the itineraries domai
     // one still links kevarim — and the choice happens before either href is
     // ever chosen, not after an unconditional render.
     const branch = src.slice(src.indexOf("itineraries ? ("), src.indexOf("</div>\n      </div>\n    </div>"));
-    assert.match(branch, /href="\/book"/);
+    assert.match(branch, /href="\/#search"/);
     assert.match(branch, /href="\/cemeteries"/);
   });
 
@@ -153,10 +155,10 @@ describe("a page body never hands out a bare guide link on the itineraries domai
     assert.match(band, /href="\/heritage"/);
   });
 
-  it("/book does not offer the heritage guide on the itineraries brand", () => {
+  it("/book offers nothing at all now — it redirects to the home search", () => {
     const src = readFileSync("app/book/page.tsx", "utf8");
-    assert.match(src, /const itineraries = \(await currentBrand\(\)\) === "itineraries"/);
-    assert.match(src, /\{!itineraries && \(\s*<p[^]*?href="\/heritage"/);
+    assert.doesNotMatch(src, /\/heritage/);
+    assert.match(src, /permanentRedirect/);
   });
 
   it("search offers neither the browse nor the no-result doors on the itineraries brand", () => {
@@ -229,13 +231,15 @@ describe("the itineraries domain's own pages never title themselves 'Kosher Trav
       if (route === "/[city]") return false;
       if (GUIDE_ONLY.some((prefix) => route === prefix || route.startsWith(`${prefix}/`))) return false;
       // Only the ones that actually declare a title.
-      return /pageMetadata\(|generateMetadata/.test(readFileSync(file, "utf8"));
+      // The page and its view: a page whose title moved into a shared view
+      // (lib/static-variants.ts) is still checked.
+      return /pageMetadata\(|generateMetadata/.test(pageSource(file));
     })
     .sort();
 
   for (const path of pages) {
     it(`${path} reads the brand before choosing its title`, () => {
-      const src = readFileSync(path, "utf8");
+      const src = pageSource(path);
       assert.match(src, /export async function generateMetadata/, `${path} must compute its title, not export it statically`);
       assert.match(src, /currentBrand\(\)/, `${path} must read the real brand`);
       // Either spelling of the same thing: the literal, or BRAND_NAME keyed by

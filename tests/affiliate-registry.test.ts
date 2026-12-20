@@ -12,6 +12,7 @@ import {
 } from "@/lib/affiliate/partners";
 import { counterKeys, type BookingClick } from "@/lib/affiliate/clicks";
 import { goHref, readAffiliateRequest } from "@/lib/affiliate/request";
+import { pageSource } from "./page-source";
 
 /**
  * One registry, one redirect, one disclosure.
@@ -160,7 +161,9 @@ describe("who pays and where the traveler lands", () => {
     assert.doesNotMatch(resolved!.url, /tp\.media/);
   });
 
-  it("prefers Stay22 for hotels when it is on, and Booking.com when it is not", () => {
+  it("prefers Stay22 for hotels, and Travelpayouts only when Stay22 is not set up", () => {
+    // 20 November 2026: Stay22 routes each hotel search to whichever booking
+    // site converts best; Travelpayouts runs the other products.
     assert.equal(routeFor("hotel", CONNECTED).destinationLabel, "Stay22");
     assert.match(resolveLink(HOTEL, CONNECTED)!.url, /^https:\/\/www\.stay22\.com\/allez\//);
     const withoutStay22: AffiliateConfig = { ...CONNECTED, stay22: NO_STAY22 };
@@ -354,11 +357,14 @@ describe("what a click records", () => {
 });
 
 describe("the disclosure", () => {
-  it("IS ONE EDITABLE LINE, BESIDE THE ACTION", () => {
+  it("IS SAID ONCE, IN TERMS, NOT BESIDE EVERY LINK", () => {
+    // Owner, 20 November 2026: remove the commission line, "as it's said
+    // already in the terms".
     const component = readFileSync("components/BookingLink.tsx", "utf8");
-    assert.match(component, /words\.affiliateDisclosure/);
-    // Not the footer, and not a hardcoded sentence in nine components.
+    assert.doesNotMatch(component, /words\.affiliateDisclosure/);
     assert.doesNotMatch(component, /may earn a commission/i);
+    assert.match(pageSource("app/terms/page.tsx"), /words\.affiliateDisclosure\}/);
+    assert.doesNotMatch(readFileSync("components/TravelSearch.tsx", "utf8"), /may earn a commission/i);
   });
 
   it("warns that the link leaves, without naming who it leaves to", () => {
@@ -384,5 +390,24 @@ describe("the disclosure", () => {
     const component = readFileSync("components/BookingLink.tsx", "utf8");
     assert.match(component, /href=\{goHref\(request\)\}/);
     assert.doesNotMatch(component, /resolved\.url/);
+  });
+});
+
+describe("tours through Travelpayouts carry the place", () => {
+  it("swaps a wrapped GetYourGuide or Viator address for that site's search", async () => {
+    const { travelpayoutsTourSearchUrl } = await import("@/lib/affiliate/partners");
+    const gyg = "https://tp.media/r?marker=123456&trs=1&p=1&u=https%3A%2F%2Fwww.getyourguide.com%2F&campaign_id=108";
+    const out = new URL(travelpayoutsTourSearchUrl("Rome", gyg)!);
+    assert.equal(out.searchParams.get("marker"), "123456");
+    assert.equal(out.searchParams.get("campaign_id"), "108");
+    assert.equal(out.searchParams.get("u"), "https://www.getyourguide.com/s/?q=Rome");
+    const viator = "https://tp.media/r?marker=1&u=https%3A%2F%2Fwww.viator.com%2F";
+    assert.match(new URL(travelpayoutsTourSearchUrl("Lake Como", viator)!).searchParams.get("u")!, /viator\.com\/searchResults\/all\?text=Lake%20Como/);
+  });
+  it("leaves anything else exactly as pasted", async () => {
+    const { travelpayoutsTourSearchUrl } = await import("@/lib/affiliate/partners");
+    assert.equal(travelpayoutsTourSearchUrl("Rome", "https://tp.st/abc123"), null);
+    assert.equal(travelpayoutsTourSearchUrl("Rome", "https://tp.media/r?u=https%3A%2F%2Fwww.airalo.com%2F"), null);
+    assert.equal(travelpayoutsTourSearchUrl("", "https://tp.media/r?u=https%3A%2F%2Fwww.getyourguide.com%2F"), null);
   });
 });

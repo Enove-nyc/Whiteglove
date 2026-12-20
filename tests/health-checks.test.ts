@@ -163,7 +163,7 @@ describe("the job", () => {
   it("refuses without its secret, and fails closed if unset", () => {
     assert.match(ROUTE, /process\.env\.CRON_SECRET/);
     assert.match(ROUTE, /Not configured/);
-    assert.match(ROUTE, /authorization.*!==.*Bearer \$\{secret\}/);
+    assert.match(ROUTE, /!bearerMatches\(request\.headers\.get\("authorization"\), secret\)/);
   });
 
   it("reads the previous answers BEFORE writing the new ones", () => {

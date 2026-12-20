@@ -230,7 +230,7 @@ export default function AddEntryForms({ prefillName }: { prefillName?: string })
                   <option value="confirmed">Confirmed — you checked it yourself</option>
                 </select>
               </label>
-              <label className="block"><span className={captionClass}>Season, if it is a programme rather than a place</span><input name="season" className={inputClass} placeholder="Pesach only; July–August" /></label>
+              <label className="block"><span className={captionClass}>Season, if it is a program rather than a place</span><input name="season" className={inputClass} placeholder="Pesach only; July–August" /></label>
               <label className="block sm:col-span-2"><span className={captionClass}>Website</span><input name="website" className={inputClass} /></label>
               <label className="block sm:col-span-2"><span className={captionClass}>Notes — one per line</span><textarea name="notes" rows={3} className={inputClass} /></label>
               <label className="block sm:col-span-2"><span className={captionClass}>Source</span><input name="sourceUrl" className={inputClass} placeholder="https://…" /></label>

@@ -9,7 +9,7 @@ import { resetPlannerAction, savePlannerAction } from "@/app/admin/planner/actio
  * The figures the route planner judges a day by.
  *
  * THE WORKED EXAMPLE IS THE POINT. A number here does not change a label — it
- * changes whether a traveller is told his day is over-packed or wide open, and
+ * changes whether a traveler is told his day is over-packed or wide open, and
  * a wrong one stays invisible until somebody plans a day around it. So the four
  * real legs at the top are recomputed as you type, before anything is saved:
  * change the motorway speed and watch Lizhensk → Uman move.

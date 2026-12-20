@@ -1,11 +1,9 @@
 import { notFound } from "next/navigation";
-import { configuredBrand } from "@/lib/site-brand-core";
+import { currentBrand } from "@/lib/site-brand";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
 import SubBrandBanner from "@/components/SubBrand";
 import DestinationActions from "@/components/DestinationActions";
-import SuggestEditPanel from "@/components/SuggestEditPanel";
-import { ReviewSection } from "@/components/reviews/ReviewSection";
 import { airportsFor } from "@/lib/destination-actions";
 import { getCemetery } from "@/data/cemeteries";
 import SectionHeading from "@/components/SectionHeading";
@@ -61,6 +59,7 @@ export async function generateMetadata({ params }: { params: Promise<{ city: str
     title: `${guide.city} Travel Guide & Kever of ${guide.tzaddik} | White Glove`,
     description: `${guide.city}, ${guide.country}: how to reach the kever of ${guide.tzaddik}, who else is buried there, access and shomer details, kosher food, minyanim and mikvaos — checked before it is published.`,
     path: `/${guide.slug}`,
+    brand: "kosher",
   });
 }
 
@@ -92,7 +91,7 @@ export default async function CityGuidePage({ params }: { params: Promise<{ city
   // the kosher city guide on the general-travel domain. `configuredBrand`
   // (the build's own brand) rather than the per-request host, so the page
   // stays statically rendered on the kosher build instead of going dynamic.
-  if (configuredBrand() === "itineraries") notFound();
+  if (await currentBrand() === "itineraries") notFound();
   const guide = getCityGuide(city);
   if (!guide) notFound();
   const cemetery = getCemetery(guide.slug);
@@ -128,7 +127,7 @@ export default async function CityGuidePage({ params }: { params: Promise<{ city
   // coordinate — without this they fell back to "the main airports of Poland"
   // and an empty nearby list. Navigation is untouched: graveMapUrl below is
   // built from graveAddress and graveCoordinates only, so nothing sends a
-  // traveller to a town centre.
+  // traveler to a town centre.
   const rankingPoint = guide.graveCoordinates ?? guide.townCoordinates;
   const airports = airportsFor(guide.country, guide.graveAddress, rankingPoint);
   // The tzaddik the town is known for is named in the panel above; this is
@@ -215,8 +214,6 @@ export default async function CityGuidePage({ params }: { params: Promise<{ city
               {cemetery && <a href={`/cemeteries/${cemetery.slug}`} className="inline-flex min-h-11 items-center bg-[var(--navy)] px-5 text-xs font-bold uppercase tracking-[0.14em] text-white transition hover:bg-[var(--gold)]">View this <span lang="he" dir="rtl">בית החיים</span> →</a>}
             </div>
             <DestinationActions place={{ id: guide.slug, name: guide.city, yiddishName: guide.yiddishCity, address: guide.graveAddress ?? `${guide.city}, ${guide.country}`, coordinates: guide.graveCoordinates, href: `/${guide.slug}` }} airports={airportsFor(guide.country, guide.graveAddress, guide.graveCoordinates)} />
-            <SuggestEditPanel targetType="location" targetId={guide.slug} title={guide.city} />
-            <ReviewSection placeKind="kever" placeRef={guide.slug} placeLabel={guide.city} sacred />
 
             {guide.findingNotes && <div className="mt-8 border-t border-[var(--gold-light)] pt-5">
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--gold-ink)]">Finding the kever</p>

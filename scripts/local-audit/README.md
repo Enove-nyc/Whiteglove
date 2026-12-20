@@ -56,7 +56,7 @@ WHITE_GLOVE_SESSION_SECRET=audit-local-session-secret-0123456789 \
 NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3002 \
 npx next start -p 3002 &
 
-curl -s http://127.0.0.1:3002/api/health   # both checks must say ok:true
+curl -s http://127.0.0.1:3002/api/health   # {"ok":true}; the per-service detail needs -H "Authorization: Bearer $CRON_SECRET"
 node scripts/local-audit/bootstrap-auth.mjs http://127.0.0.1:3002
 ```
 

@@ -1,35 +1,10 @@
 import type { MetadataRoute } from "next";
 import { currentBrand } from "@/lib/site-brand";
+import { webManifest } from "@/lib/web-manifest";
 
-// Web app manifest — makes the site installable as an app (and Play Store-ready
-// once wrapped as a Trusted Web Activity).
-//
-// BRAND-AWARE, so the two domains install as themselves: whitegloveitineraries.com
-// adds to a home screen as "White Glove Itineraries", whiteglovekoshertravel.com
-// as "White Glove Kosher Travel". Reading the request's brand (its Host, or the
-// proxy header the itineraries domain arrives with) is a request-time API, which
-// Next treats as opting this route out of static caching — which is exactly
-// right, because the answer depends on which door the request came through.
+// Invitations open in the browser; users may also install the companion on their Home Screen.
+// The object lives in lib/web-manifest.ts: the build also writes the
+// itineraries copy into the static assets (scripts/prerendered-assets.ts).
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
-  const brand = await currentBrand();
-  const itineraries = brand === "itineraries";
-  return {
-    name: itineraries ? "White Glove Itineraries" : "White Glove Kosher Travel",
-    short_name: "White Glove",
-    description: itineraries
-      ? "The trip you plan, in your client's pocket — the itinerary a day at a time, a travel wallet for when there is no signal, and a line to their advisor."
-      : "Kosher food, destinations, shuls and practical travel information while you travel.",
-    start_url: itineraries ? "/" : "/travel",
-    display: "standalone",
-    background_color: "#15204A",
-    theme_color: "#15204A",
-    orientation: "portrait",
-    categories: ["travel", "lifestyle"],
-    icons: [
-      { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: "/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
-    ],
-  };
+  return webManifest(await currentBrand());
 }
-

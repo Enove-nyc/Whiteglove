@@ -1,0 +1,98 @@
+// White Glove Itineraries on Cloudflare Workers, through OpenNext
+// (@opennextjs/cloudflare). See open-next.config.ts and AGENTS.md.
+//
+// The storage below is created by Wrangler on the first deploy if it does not
+// exist yet: uploaded files in the "whiteglove-media" R2 bucket (lib/media.ts,
+// MEDIA_STORE=r2), Next's page cache in "whiteglove-cache", and the cache's
+// revalidation tags in the "whiteglove-tag-cache" D1 database.
+//
+// keep_vars: the site's settings and secrets are set in the Cloudflare
+// dashboard, and a deploy must never wipe them.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "whiteglove",
+  "main": "cloudflare-worker.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "keep_vars": true,
+
+  // PREVIEWS ONLY (preview/signin-2.0.3, app 2.0.3's server side). Previews
+  // inherit none of production's bindings or vars, so everything a preview
+  // needs is here, and nothing here reaches production:
+  //  - personal codes and Bearer sign-in (#525) switched on;
+  //  - chat photos and voice notes in a preview-only R2 bucket, never the
+  //    production media bucket;
+  //  - the password-derivation Durable Object sign-in needs.
+  // Secrets are preview secrets (wrangler preview secret put --name <preview>),
+  // never in this file: UPSTASH_REDIS_REST_URL/_TOKEN (the separate free
+  // preview Upstash), WGI_IDENTITY_SECRET, WHITE_GLOVE_SESSION_SECRET and
+  // FCM_SERVICE_ACCOUNT_JSON (Firebase Admin, push). No Stripe keys.
+  "previews": {
+    "vars": {
+      "WGI_TRAVELER_CODES": "1",
+      "MEDIA_STORE": "r2"
+    },
+    "r2_buckets": [
+      { "binding": "MEDIA", "bucket_name": "whiteglove-media-preview" }
+    ],
+    "durable_objects": {
+      "bindings": [
+        { "name": "ACCOUNT_PASSWORD_DERIVATION", "class_name": "AccountPasswordDerivation" },
+        { "name": "QUICK_ADD_LIMITS", "class_name": "QuickAddLimits" }
+      ]
+    }
+  },
+  // Files in .open-next/assets (/_next/static, the icons, photos, llms.txt and
+  // the rest of public/) are answered by Cloudflare straight from the assets
+  // store: the Worker does not run and spends no CPU on them (free plan, 10 ms).
+  // Only a request that matches no file reaches the Worker. Keep this false:
+  // turning it on would send every image and script through the Worker again.
+  // public/_headers sets their browser caching.
+  // Source maps are not uploaded. Wrangler uploads them by default, Cloudflare
+  // refuses a version whose maps pass 60 MiB, and with quick add this Worker's
+  // went over it (60.1 MiB). Stack traces in the logs point into the bundle.
+  "upload_source_maps": false,
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS",
+    "run_worker_first": false
+  },
+  "vars": {
+    "MEDIA_STORE": "r2",
+    "WGI_TRAVELER_CODES": "1"
+  },
+  // Which deploy is running. The page cache in cloudflare-worker.ts keys on it,
+  // so a new release never serves a page built by the old one.
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "whiteglove"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "ACCOUNT_PASSWORD_DERIVATION", "class_name": "AccountPasswordDerivation" },
+      // Quick-add counters and the Nominatim 1-a-second gate (lib/quick-add-limits.ts).
+      { "name": "QUICK_ADD_LIMITS", "class_name": "QuickAddLimits" }
+    ]
+  },
+  "migrations": [
+    { "tag": "account-password-derivation-v1", "new_sqlite_classes": ["AccountPasswordDerivation"] },
+    { "tag": "quick-add-limits-v1", "new_sqlite_classes": ["QuickAddLimits"] }
+  ],
+  "r2_buckets": [
+    { "binding": "MEDIA", "bucket_name": "whiteglove-media" },
+    { "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "whiteglove-cache" }
+  ],
+  "d1_databases": [
+    { "binding": "NEXT_TAG_CACHE_D1", "database_name": "whiteglove-tag-cache" }
+  ],
+  // Followed flights are re-checked every 30 minutes (cloudflare-worker.ts).
+  "triggers": {
+    "crons": ["*/30 * * * *"]
+  },
+  "observability": {
+    "enabled": true
+  }
+}

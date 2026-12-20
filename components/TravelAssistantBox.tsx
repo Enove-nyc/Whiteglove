@@ -30,12 +30,21 @@ import {
  *
  * These are not decoration: an empty box with a cursor in it gets typed into
  * by almost nobody, and whatever the examples say is what people believe the
- * assistant is for. All three used to be about kevarim, which taught every
- * visitor that this was a kevarim tool. Vacation planning comes first now, and
- * the heritage question is still there because it is still one of the things
- * this site is best at.
+ * assistant is for. On White Glove Itineraries it is a general travel
+ * assistant, so every example is an ordinary travel question: a vacation, a
+ * city, things to do, where to stay, when to fly.
  */
 const EXAMPLES = [
+  "Find a beach vacation for a family.",
+  "Plan four days in Rome for a couple.",
+  "What are the best things to do in Paris?",
+  "Compare Alpine destinations for a summer trip.",
+  "Where should I stay in Lisbon for a long weekend?",
+  "What is the best time of year to fly to Tokyo?",
+];
+
+/** The Kosher Travel site keeps the examples it has always had. */
+const KOSHER_EXAMPLES = [
   "Find a kosher summer vacation for a family.",
   "Plan four days in Rome for a couple.",
   "Where is kosher food in Paris?",
@@ -48,20 +57,23 @@ const VISIBLE_EXAMPLES = 3;
 
 export default function TravelAssistantBox({
   embedded = false,
-  examples = EXAMPLES,
+  examples: examplesProp,
   /** The page already shows the label above it, so the panel does not repeat it. */
   labelledOutside = false,
   /** A question handed over by the site assistant. See the note below. */
   initialAsk = "",
+  clearQuestionFromUrl = true,
 }: {
   embedded?: boolean;
   examples?: readonly string[];
   labelledOutside?: boolean;
   initialAsk?: string;
+  clearQuestionFromUrl?: boolean;
 }) {
   // Which site this is. One line, and right on the first paint — see
   // components/useSiteBrand.ts.
   const itineraries = useIsItineraries();
+  const examples = examplesProp ?? (itineraries ? EXAMPLES : KOSHER_EXAMPLES);
   const [open, setOpen] = useState(embedded || Boolean(initialAsk));
   const [question, setQuestion] = useState(initialAsk);
   const [answer, setAnswer] = useState<string | null>(null);
@@ -117,11 +129,13 @@ export default function TravelAssistantBox({
   const asked = useRef(false);
   useEffect(() => {
     if (!initialAsk || asked.current) return;
-    asked.current = true;
-    const timer = setTimeout(() => void ask(initialAsk), 0);
+    const timer = setTimeout(() => {
+      asked.current = true;
+      void ask(initialAsk);
+    }, 0);
     // Taken out of the address, so a reload does not ask it again and a copied
     // link does not carry somebody else's question.
-    if (typeof window !== "undefined") {
+    if (clearQuestionFromUrl) {
       const url = new URL(window.location.href);
       url.searchParams.delete("ask");
       window.history.replaceState(null, "", url);
@@ -133,13 +147,14 @@ export default function TravelAssistantBox({
     // to sit here is gone: the rule stopped objecting once the ref made the
     // dependency honest, and a directive for a problem that no longer exists
     // is itself a warning.)
-  }, [initialAsk]);
+  }, [clearQuestionFromUrl, initialAsk]);
 
   const visible = showMoreExamples ? examples : examples.slice(0, VISIBLE_EXAMPLES);
 
   return (
     <div data-ai-assistant="">
-      <button
+      {/* Embedded, the panel is always open, so there is nothing to toggle. */}
+      {!embedded && <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
@@ -150,12 +165,12 @@ export default function TravelAssistantBox({
       >
         <Icon name="sparkle" className="h-4 w-4" />
         AI assistant
-      </button>
+      </button>}
 
       {open && (
         <div
           id="travel-assistant-panel"
-          className="mt-3 rounded-xl border border-[var(--gold-light)] bg-[#FAF8F3] p-5 sm:p-6"
+          className={`${embedded ? "" : "mt-3 "}rounded-xl border border-[var(--gold-light)] bg-[#FAF8F3] p-5 sm:p-6`}
         >
           {labelledOutside ? null : (
             <>
@@ -163,6 +178,8 @@ export default function TravelAssistantBox({
               <p className="mt-2 text-sm leading-6 text-stone-600">{ASSISTANT_HOME_SUPPORT}</p>
             </>
           )}
+          {/* Kosher Travel only: White Glove Itineraries keeps the box to the box (owner, 22 November 2026). */}
+          {!itineraries && (<>
           <p className="mt-2 text-sm leading-6 text-stone-600">
             For White Glove&apos;s own checked listings, use the{" "}
             {/* THE FINDER IS THE GUIDE'S. On the itineraries domain /kosher is
@@ -221,6 +238,7 @@ export default function TravelAssistantBox({
               </li>
             </ul>
           </details>
+          </>)}
 
           <form
             onSubmit={(e) => {
@@ -246,7 +264,7 @@ export default function TravelAssistantBox({
           </form>
 
           {/* Beside the box they type into, not buried in the fold above it. */}
-          <p className="mt-3 text-xs leading-5 text-stone-500">{ASSISTANT_INPUT_NOTICE}</p>
+          {!itineraries && <p className="mt-3 text-xs leading-5 text-stone-500">{ASSISTANT_INPUT_NOTICE}</p>}
 
           <div className="mt-3 flex flex-wrap gap-2">
             {visible.map((ex) => (

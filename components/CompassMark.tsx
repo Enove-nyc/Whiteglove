@@ -4,8 +4,8 @@ import type { MapKind } from "@/lib/map-markers";
 /**
  * The map's glove mark, drawn in the page (legend / filter chips).
  *
- * Kind colour is painted onto the line-art itself — the same `MAP_STYLE`
- * colours, through the same `.wg-glove-mark` mask, as the markers on the map,
+ * Kind color is painted onto the line-art itself — the same `MAP_STYLE`
+ * colors, through the same `.wg-glove-mark` mask, as the markers on the map,
  * so a chip and its pins always match. No disc behind either of them.
  */
 export default function CompassMark({ kind, size = 18, muted = false, className = "" }: {

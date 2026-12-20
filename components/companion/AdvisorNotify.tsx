@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
  * One opt-in that covers every client's trip: the advisor's own device is saved
  * on their account (/api/account/push), and the chat route pushes it whenever a
  * client writes back. So this is the other half of the client's per-trip
- * NotifyControl — the advisor being told, rather than the traveller.
+ * NotifyControl — the advisor being told, rather than the traveler.
  *
  * Nobody is subscribed without asking, and the bell only offers what the
  * browser supports; where push isn't available it says so plainly rather than

@@ -146,6 +146,13 @@ export async function rateLimit(key: string, config: Config): Promise<RateLimitR
  * alternative is every request looking like a different person.
  */
 export function requesterKey(headers: Headers): string {
+  // On Cloudflare the visitor's address is CF-Connecting-IP, which Cloudflare
+  // sets itself and a client cannot choose. It comes first, the same order
+  // lib/access-attempts.ts uses. X-Forwarded-For is only a fallback: a client
+  // can send its own, and a request that reaches the Worker without one gets
+  // "::1" filled in, which would put every such visitor in one bucket.
+  const cloudflare = headers.get("cf-connecting-ip")?.trim();
+  if (cloudflare) return cloudflare;
   const forwarded = headers.get("x-forwarded-for");
   const first = forwarded?.split(",")[0]?.trim();
   return first || headers.get("x-real-ip")?.trim() || "unknown";

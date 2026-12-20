@@ -7,7 +7,7 @@ import { useFocusTrap } from "@/components/useFocusTrap";
 /**
  * ONE PREVIEW, EVERYWHERE — the eye, and the panel it opens.
  *
- * The builder had four different ways to see what a traveller sees and no two
+ * The builder had four different ways to see what a traveler sees and no two
  * behaved alike: an inline expanding panel with text buttons, a "Preview as
  * client" that CREATED A SHARE LINK and opened a new tab, a set of radio tabs,
  * and an attachment list whose only option was target="_blank". So "let me
@@ -83,7 +83,7 @@ export function PreviewDialog({
             <div className="flex items-start justify-between gap-4 border-b border-[var(--gold-light)] px-5 py-4">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--gold-ink)]">
-                  What your traveller sees
+                  Your itinerary as it prints
                 </p>
                 <h2 id={headingId} className="mt-0.5 text-lg font-bold text-[var(--navy)]">
                   {title || label}

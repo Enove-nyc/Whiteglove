@@ -20,7 +20,7 @@ import {
 /**
  * Changing somebody else's trip, when they said you could.
  *
- * "Can edit" was offered on the sharing screen, honoured by the server, and
+ * "Can edit" was offered on the sharing screen, honored by the server, and
  * reachable from nowhere: an editor opened the link and got the read-only page
  * a viewer gets, having been told they could change it. This is the screen
  * that was missing.

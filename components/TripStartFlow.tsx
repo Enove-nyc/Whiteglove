@@ -105,7 +105,7 @@ function Toggles({
               className={on ? chipOn : chipOff}
             >
               {/* A tick as well as the fill, so "chosen" is not carried by
-                  colour alone. */}
+                  color alone. */}
               <span aria-hidden="true" className="mr-2 text-xs">
                 {on ? "✓" : "+"}
               </span>

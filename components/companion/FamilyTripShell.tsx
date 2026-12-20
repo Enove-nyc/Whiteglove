@@ -1,0 +1,286 @@
+"use client";
+
+import Link from "next/link";
+import dynamic from "next/dynamic";
+import { coordinatesToPoint } from "@/data/route-utils";
+import type { MapMarker } from "@/lib/map-markers";
+const AreaMap = dynamic(() => import("@/components/AreaMap"), { ssr: false, loading: () => <p className="p-3 text-sm">Loading map…</p> });
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Icon, type IconName } from "@/components/icons/Icon";
+import type { CompanionDay, CompanionItem, CompanionWalletGroup, CompanionWalletRow } from "@/data/companion-demo";
+import PersonalPackingChecklist from "./PersonalPackingChecklist";
+import QuickAddSheet, { QuickAddButton, QuickAddDayItems, useQuickAddItems } from "./QuickAdd";
+import { QUICK_ADD_COPY } from "@/lib/quick-add/copy";
+import { coordinatesToPoint as quickAddPoint } from "@/data/route-utils";
+import { forgetOfflineData } from "@/lib/offline-forget";
+import { forgetSignedIn } from "@/lib/use-signed-in";
+import { TripCallButton } from "./TripCallButton";
+import { TripLangContext, useTripCopy, useTripLang } from "./trip-lang";
+import { fill, localDay } from "@/lib/trip-page-copy";
+import { formatClock, formatTripRange, isolateLatin, localizeTitle, zoneName } from "@/lib/trip-wallet-copy";
+
+/** globals.css sets text-wrap: balance on h1 and pretty on p outside any layer, which beats Tailwind's truncate; inline wins, so the name stays on one line with an ellipsis. */
+const NOWRAP = { whiteSpace: "nowrap", textWrap: "nowrap" } as const;
+
+/** Bottom padding for whatever scrolls under the floating tab bar: its height (about 5.25rem) plus the gap under it and the phone's safe area. */
+export const TAB_BAR_CLEARANCE = "pb-[calc(6.5rem+env(safe-area-inset-bottom))]";
+
+export type FamilyScreen = "home" | "day" | "activity" | "chat" | "messages" | "alerts" | "wallet" | "profile" | "pay";
+
+import { SHELL_COPY, type ShellLang, type ShellTab as Tab } from "@/lib/trip-page-copy";
+export { SHELL_COPY };
+
+const destinations: { screen: Tab; icon: IconName }[] = [
+  { screen: "home", icon: "map-pin" },
+  { screen: "messages", icon: "chat" },
+  { screen: "wallet", icon: "wallet" },
+  { screen: "profile", icon: "account" },
+];
+
+/** Initials for the header person chip, e.g. "Dana Levi" -> "DL". */
+export function personInitials(name?: string): string {
+  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "";
+  return ((parts[0][0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] ?? "" : "")).toUpperCase();
+}
+
+export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, unread, updates, go, back, scrollRef, children, notice, hideTabs, callCode, callLang }: {
+  callCode?: string; callLang?: "en" | "he" | "es";
+  screen: FamilyScreen; tripTitle: string; /** Localized date range under the trip name, e.g. "12 – 17 December 2026". */ dates?: string; preview: boolean; offline: boolean; unread: boolean; updates: boolean;
+  go: (screen: FamilyScreen) => void; back: () => void; scrollRef?: RefObject<HTMLDivElement | null>; children: ReactNode; notice?: ReactNode; hideTabs?: boolean;
+}) {
+  const nested = ["day", "activity", "pay", "alerts"].includes(screen);
+  const active = ["day", "activity", "alerts"].includes(screen) ? "home" : screen === "chat" ? "messages" : screen;
+  const lang: ShellLang = callLang === "es" || callLang === "he" ? callLang : "en";
+  const t = SHELL_COPY[lang];
+  const name = isolateLatin(tripTitle?.trim() || t.brand, lang);
+  const range = tripTitle?.trim() ? dates?.trim() : "";
+  const headerButton = "relative grid size-12 shrink-0 place-items-center rounded-xl border border-[#E2D9CC] bg-[#FFFDFC] hover:bg-[#EFE8DA]";
+  return <div dir={lang === "he" ? "rtl" : "ltr"} lang={lang} className="wg-family-shell relative flex h-dvh min-h-0 flex-col overflow-hidden bg-[#F7F4EE] font-sans text-[#292524]">
+    <header className="shrink-0 border-b border-[#E2D9CC] bg-[#F7F4EE] pt-[env(safe-area-inset-top)]">
+      <div className="mx-auto flex min-h-16 w-full max-w-3xl items-center gap-2 px-3">
+        {nested && <button type="button" onClick={back} aria-label={t.back} className="grid size-12 shrink-0 place-items-center rounded-xl hover:bg-slate-100"><span aria-hidden="true" className="text-3xl leading-none rtl:-scale-x-100">‹</span></button>}
+        <div className="min-w-0 flex-1 py-2" data-testid="header-trip">
+          <h1 dir="auto" title={name} data-testid="header-trip-name" className="block truncate text-start font-serif text-xl font-normal leading-tight" style={NOWRAP}>{name}</h1>
+          {range && <p dir="auto" data-testid="header-trip-dates" className="block truncate text-start text-xs text-slate-600" style={NOWRAP}>{range}</p>}
+        </div>
+        <Link href="/app?enter=1" prefetch={false} id="open-switcher" data-testid="open-switcher" aria-label={t.allTrips} title={t.allTrips} className={headerButton}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 8h15" /><path d="m15 4 4 4-4 4" /><path d="M20 16H5" /><path d="m9 12-4 4 4 4" />
+          </svg>
+        </Link>
+        <button type="button" id="open-trip-notifications" data-testid="open-trip-notifications" onClick={() => go("alerts")}
+          aria-label={updates ? t.unreadChanges : t.notifications}
+          aria-current={screen === "alerts" ? "page" : undefined}
+          title={t.notifications}
+          className={headerButton}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+            <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+          </svg>
+          {updates && <span aria-hidden="true" className="absolute end-1.5 top-1.5 size-2.5 rounded-full border-2 border-[#FFFDFC] bg-[#A3782F]" />}
+        </button>
+      </div>
+      {preview && <p className="border-t border-slate-100 bg-[#f9f4e8] px-4 py-1.5 text-center text-xs font-medium text-[#6B4A1C]">{t.sample}</p>}
+      {!preview && notice}
+      {offline && <p role="status" className="bg-amber-50 px-4 py-2 text-center text-xs font-medium text-amber-900">{t.offline}</p>}
+      {screen === "messages" && callCode && <TripCallButton code={callCode} lang={callLang} />}
+    </header>
+    <div ref={scrollRef} className={screen === "messages" ? "wg-scroll flex min-h-0 flex-1 flex-col overflow-hidden" : "wg-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain"}>
+      <div className={(screen === "messages" ? "mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col" : "mx-auto w-full max-w-3xl") + (hideTabs ? "" : " " + TAB_BAR_CLEARANCE)}><TripLangContext.Provider value={lang}>{screen === "alerts" && <h2 className="px-4 pt-4 font-serif text-xl font-normal">{t.changes}</h2>}{children}</TripLangContext.Provider></div>
+    </div>
+    {/* The tab bar floats over the page as a rounded card (app 2.0.7): about 28px corners, 12 to 16px side margins, a soft shadow, and the phone's bottom and side safe areas kept clear. Everything it covers has bottom padding (TAB_BAR_CLEARANCE) so nothing is hidden behind it. */}
+    {!hideTabs && <nav aria-label={t.nav} data-testid="trip-tab-bar" className="pointer-events-none absolute inset-x-0 bottom-0 z-20 pb-[max(0.75rem,calc(env(safe-area-inset-bottom)+0.25rem))] ps-[max(0.75rem,env(safe-area-inset-left))] pe-[max(0.75rem,env(safe-area-inset-right))] sm:px-4">
+      <div className="pointer-events-auto mx-auto grid max-w-md grid-cols-4 gap-1 max-[359px]:gap-0.5 rounded-[28px] border border-[#E2D9CC] bg-[#FFFDFC] p-[7px] shadow-[0_10px_30px_rgba(21,32,74,0.18),0_2px_8px_rgba(21,32,74,0.08)]">
+      {destinations.map(({screen: destination, icon}) => {
+        const name = t.tabs[destination];
+        const selected = active === destination;
+        const badge = destination === "messages" && unread;
+        return <button key={destination} type="button" onClick={() => go(destination)} aria-current={selected ? "page" : undefined} aria-label={badge ? t.unreadMessages : undefined} data-selected={selected ? "true" : undefined} className={`relative isolate flex min-h-14 flex-col items-center justify-center gap-1 overflow-hidden rounded-[22px] px-1 py-2 text-xs max-[359px]:px-2 [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#15204A] ${selected ? "bg-[#C6A15B] font-bold text-[#292524]" : "font-medium text-stone-700 hover:bg-[#F7F4EE]"}`}>
+          <span className="relative grid h-6 w-10 place-items-center"><Icon name={icon} className="size-[22px]" strokeWidth={selected ? 2.2 : 1.8} />{badge && <span className="absolute right-2 top-0 size-2.5 rounded-full border-2 border-white bg-[#b13f38]" />}</span><span className="max-[379px]:text-[13px] max-[339px]:text-xs">{name}</span>
+        </button>;
+      })}
+      </div>
+    </nav>}
+  </div>;
+}
+
+const eventIcon = (item: CompanionItem): IconName => item.event?.kind === "flight" ? "plane" : item.event?.kind === "lodging" ? "bed" : item.kind === "travel" ? "route" : item.kind === "meal" ? "map-pin" : item.kind === "sight" ? "map-pin" : "list";
+
+/**
+ * Scrolls a newly saved "Added by you" item into view with a smooth scroll. The trip tab bar floats over the
+ * bottom of the scroll area, so the item is placed above the tab bar (which already includes the safe-area inset).
+ * Works the same in RTL: only vertical scrolling is used.
+ */
+function revealQuickAddItem(id: string) {
+  const el = document.querySelector<HTMLElement>('[data-quickadd-item="' + CSS.escape(id) + '"]');
+  if (!el) return;
+  let scroller: HTMLElement | null = el.parentElement;
+  while (scroller && !(scroller.scrollHeight > scroller.clientHeight && /(auto|scroll)/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
+  const view = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+  const bar = document.querySelector<HTMLElement>('[data-testid="trip-tab-bar"]');
+  const barTop = bar ? bar.getBoundingClientRect().top : view.bottom;
+  const safeBottom = Math.min(view.bottom, barTop) - 12;
+  const safeTop = view.top + 12;
+  const rect = el.getBoundingClientRect();
+  let delta = 0;
+  if (rect.bottom > safeBottom) delta = rect.bottom - safeBottom;
+  if (rect.top - delta < safeTop) delta = rect.top - safeTop;
+  if (Math.abs(delta) < 1) return;
+  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const behavior: ScrollBehavior = reduce ? "auto" : "smooth";
+  if (scroller) scroller.scrollBy({ top: delta, behavior });
+  else window.scrollBy({ top: delta, behavior });
+}
+
+export function FamilySchedule({ title: _title, dates, days, selected, today, isToday, items, next, current, timeZone, finished, preview, select, open, actions, extras, walletGroups, onWallet, openDocument, quickAdd }: {
+  title: string; dates: string; days: CompanionDay[]; selected: number; today: number; isToday: boolean; items: CompanionItem[];
+  next: number | null; current: number | null; timeZone?: string; finished?: boolean; preview: boolean;
+  select: (day: number) => void; open: (day: number, item: number) => void; actions: (item: CompanionItem) => ReactNode; extras?: ReactNode; walletGroups: CompanionWalletGroup[]; onWallet: () => void; openDocument: (file: NonNullable<CompanionWalletRow["attachments"]>[number]) => ReactNode;
+  /** Quick add (app 2.1.0 parity): the trip's share id, where its own items are kept in this browser, and the Wallet scope for tickets. */
+  quickAdd?: { shareId: string; tripKey: string; walletScope?: string };
+}) {
+  const t = useTripCopy();
+  const lang = useTripLang();
+  const dayOf = (d: CompanionDay) => localDay(d, lang);
+  const place = (p?: string) => p === "By air" ? t.byAir : p;
+  const day = days[selected] ?? days[0];
+  const [showEarlier, setShowEarlier] = useState(false);
+  const [query, setQuery] = useState("");
+  const [mapOpen, setMapOpen] = useState(false);
+  const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const matches = (values: (string | undefined)[]) => terms.every(term => values.join(" ").toLocaleLowerCase().includes(term));
+  const results = terms.length ? days.flatMap((d, di) => d.items.flatMap((item, i) => matches([item.title, item.place, item.time, d.name, d.date]) ? [{ item, di, i, day: d.name }] : [])) : [];
+  const files = terms.length ? walletGroups.flatMap(g => g.rows.flatMap(r => (r.attachments ?? []).filter(a => matches([r.title, r.address, a.name])).map(a => ({ file: a, title: r.title })))) : [];
+  const upcoming = isToday ? items[current ?? next ?? -1] : undefined;
+  const markers: MapMarker[] = items.flatMap((item,i) => {
+    const point = coordinatesToPoint(item.coordinates);
+    return point && Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180 ? [{id:String(i), name:localizeTitle(item.title, lang), kind:item.event?.kind === "lodging" ? "stay" : "attraction", ...point}] : [];
+  });
+  const visibleFrom = isToday ? Math.max(0, current ?? next ?? 0) : 0;
+  const quickAddKey = quickAdd?.tripKey ?? "";
+  const [myItems, setMyItems] = useQuickAddItems(quickAddKey);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  // After a save, the id of the new item to bring into view once the sheet closes (phones: above the tab bar).
+  const quickAddReveal = useRef<string | null>(null);
+  const quickAddBefore = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (quickAddOpen || !quickAddReveal.current) return;
+    const id = quickAddReveal.current;
+    quickAddReveal.current = null;
+    const frame = requestAnimationFrame(() => revealQuickAddItem(id));
+    return () => cancelAnimationFrame(frame);
+  }, [quickAddOpen, myItems]);
+  const quickAddNear = (() => { for (const d of days) for (const item of d.items) { const p = quickAddPoint(item.coordinates); if (p) return p; } return null; })();
+  const dayStrip = useRef<HTMLDivElement>(null);
+  useEffect(() => { const selectedDay = dayStrip.current?.children[selected] as HTMLElement | undefined; if (selectedDay && dayStrip.current) dayStrip.current.scrollLeft = Math.max(0, selectedDay.offsetLeft - 8); }, [selected]);
+  return <div className="space-y-4 px-4 pb-6 pt-4">
+    <section className="rounded-2xl bg-[#15204A] p-4 text-white">
+      <div className="flex items-start gap-3">
+        <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10"><Icon name="suitcase" className="size-6 text-[#e8c985]" /></div>
+        <div className="min-w-0"><p dir="auto" className="text-base font-semibold text-white">{formatTripRange(days[0]?.date, days[days.length - 1]?.date, lang) || dates}{finished ? " · " + t.tripFinished : ""}</p></div></div>
+    </section>
+    {!terms.length && upcoming && <section className="rounded-xl border border-[#C6A15B] bg-white p-4"><p className="text-sm font-bold text-[#6B4A1C]">{current !== null ? t.happeningNow : t.nextUp}</p><button type="button" onClick={() => open(selected,current ?? next!)} className="mt-2 block min-h-11 w-full text-start"><strong dir="auto" className="block text-lg">{isolateLatin(localizeTitle(upcoming.title, lang), lang)}</strong><span dir="auto" className="text-sm text-slate-600">{formatClock(upcoming.time, lang)}{upcoming.timeZone ? " · " + zoneName(upcoming.timeZone, lang) : ""} · {isolateLatin(place(upcoming.place), lang)}</span></button>{actions(upcoming)}</section>}
+    <section className="rounded-xl border border-slate-200 bg-white p-3">
+      <label className="block text-sm font-bold" htmlFor="family-trip-search">{t.find}</label>
+      <div className="mt-2 flex gap-2"><input id="family-trip-search" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={t.findPh} className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-base" /></div>
+      {terms.length > 0 && <div className="mt-3 space-y-2" aria-live="polite">
+        <p className="text-sm text-slate-600">{fill(t.results, { n: results.length + files.length })}</p>
+        {results.map(({item, di, i, day}) => <button key={di + ":" + i} type="button" onClick={() => open(di,i)} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-left"><strong className="block text-sm">{isolateLatin(localizeTitle(item.title, lang), lang)}</strong><span className="text-xs text-slate-600">{day} · {formatClock(item.time, lang)} · {item.place}</span></button>)}
+        <button type="button" onClick={onWallet} className="min-h-11 text-sm font-semibold underline">{t.findUploads}</button>
+        {files.map(({file,title}) => <div key={file.id + title} className="rounded-lg bg-slate-50 p-3 text-left"><p className="text-xs text-slate-600">{title} · {t.wallet}</p>{openDocument(file)}</div>)}
+      </div>}
+    </section>
+
+    <section aria-label={t.chooseDay}>
+      <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-base font-bold">{t.schedule}</h2><label className="ms-auto"><span className="sr-only">{t.allDays}</span><select aria-label={t.allDays} value={selected} onChange={e => select(Number(e.target.value))} className="min-h-11 max-w-[110px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold"><option value={selected}>{t.allDays}</option>{days.map((d,i) => i !== selected ? <option key={i} value={i}>{dayOf(d).name}</option> : null)}</select></label><button type="button" onClick={() => select(today)} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-[#15204A] hover:bg-slate-200">{preview || finished || !days[today]?.today ? t.firstDay : t.today}</button></div>
+      <div ref={dayStrip} className="relative flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
+        {days.map((d, i) => <button key={d.date ?? i} type="button" aria-label={dayOf(d).name} aria-pressed={i === selected} onClick={() => select(i)} className={`flex min-h-[68px] min-w-[60px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl border px-2 ${i === selected ? "border-[#15204A] bg-[#15204A] text-white" : "border-slate-200 bg-white text-[#15204A]"}`}><span className="text-xs font-medium">{dayOf(d).dow}</span><span className="text-xl font-bold leading-none">{d.dom}</span>{i === today && !preview && !finished && <span className="size-1.5 rounded-full bg-[#C6A15B]" />}</button>)}
+      </div>
+    </section>
+    <section aria-label={t.dailyItin}>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div className="max-w-full" style={{ minWidth: "min-content" }}><h2 className="text-lg font-bold">{isToday ? t.today + " · " : ""}{dayOf(day).name}</h2><p className="mt-1 text-sm text-slate-600">{fill(t.dayOf, { n: selected + 1, total: days.length })}{items.some(item => item.timeZone && item.timeZone !== timeZone) ? " · " + t.localTimes : timeZone ? " · " + zoneName(timeZone, lang) : ""}</p></div><div className="ms-auto flex shrink-0 items-center gap-1">{quickAdd && !terms.length && <QuickAddButton label={QUICK_ADD_COPY[lang].open} onOpen={() => { quickAddBefore.current = new Set(myItems.map((m) => m.id)); setQuickAddOpen(true); }} />}<button type="button" aria-label={t.prevDay} disabled={selected===0} onClick={()=>select(selected-1)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-xl disabled:opacity-40"><span className="rtl:-scale-x-100">‹</span></button><button type="button" aria-label={t.nextDay} disabled={selected===days.length-1} onClick={()=>select(selected+1)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-xl disabled:opacity-40"><span className="rtl:-scale-x-100">›</span></button></div></div>
+      <button type="button" aria-expanded={mapOpen} onClick={() => setMapOpen(v => !v)} className="mb-3 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-start text-sm font-semibold"> {mapOpen ? t.mapHide : t.mapShow}</button>
+      {mapOpen && <div className="mb-3 space-y-2 rounded-xl border border-slate-200 bg-white p-3">{markers.length > 0 && <AreaMap key={selected} center={null} centerName={null} markers={markers} height={280} loadKosher={false} tripOnly />}{items.filter(item => item.place && item.kind !== "travel").map((item,i) => <div key={i} className="border-b border-slate-100 pb-2 last:border-0"><p className="font-semibold">{isolateLatin(localizeTitle(item.title, lang), lang)}</p><p className="text-sm text-slate-600">{item.place}</p>{actions(item)}</div>)}{!items.some(item => item.place && item.kind !== "travel") && <p className="text-sm text-slate-600">{t.noLocations}</p>}</div>}
+      {day.guideNote && <p className="mb-3 rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed">{day.guideNote}</p>}
+      {day.shabbosNote && <p className="mb-3 rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed">{day.shabbosNote}</p>}
+      <div className="space-y-2">
+        {visibleFrom > 0 && <button type="button" aria-expanded={showEarlier} onClick={() => setShowEarlier(value => !value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-left text-sm font-semibold">{showEarlier ? t.hideEarlier : t.earlierToday + " · " + visibleFrom}<span className="float-end" aria-hidden="true">{showEarlier ? "−" : "+"}</span></button>}
+        {items.map((item, i) => {
+          if (!showEarlier && i < visibleFrom) return null;
+          const status = isToday && i === current ? t.happeningNow : isToday && i === next ? t.nextUp : "";
+          const links = actions(item);
+          return <article key={item.event?.id ?? i} className={`overflow-hidden rounded-xl border bg-white ${status ? "border-[#C6A15B]" : "border-slate-200"}`}>
+            <button type="button" onClick={() => open(selected, i)} className="flex min-h-[86px] w-full items-start gap-3 p-3.5 text-start hover:bg-slate-50">
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#edf0f7]"><Icon name={eventIcon(item)} className="size-5" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-slate-600">{formatClock(item.time, lang) || t.anytime}{item.time && item.timeZone && <span className="text-xs font-normal">{zoneName(item.timeZone, lang)}</span>}{status && <span className="rounded-full bg-[#f6eddb] px-2 py-0.5 text-[#6B4A1C]">{status}</span>}</span>
+                <span dir="auto" className="mt-1 block text-[15px] font-bold leading-snug">{isolateLatin(localizeTitle(item.title, lang), lang)}</span>{item.place && <span dir="auto" className="mt-1 block text-sm leading-snug text-slate-600">{isolateLatin(place(item.place), lang)}</span>}
+              </span><span aria-hidden="true" className="self-center text-xl text-slate-500 rtl:-scale-x-100">›</span>
+            </button>
+            {links && <div className="border-t border-slate-100 px-4 py-1.5">{links}</div>}
+          </article>;
+        })}
+        {!items.length && <p className="rounded-xl bg-white p-5 text-sm text-slate-600">{t.nothing}</p>}
+      </div>
+      {quickAdd && <QuickAddDayItems items={myItems} date={day?.date} tripKey={quickAdd.tripKey} walletScope={quickAdd.walletScope} walletShare={quickAdd.shareId} onChange={setMyItems} />}
+      {quickAdd && <QuickAddSheet open={quickAddOpen} onClose={() => setQuickAddOpen(false)} tripKey={quickAdd.tripKey} shareId={quickAdd.shareId} sample={preview}
+        days={days} defaultDate={day?.date ?? null} timeZone={timeZone} near={quickAddNear} walletScope={quickAdd.walletScope} onSaved={(items) => { setMyItems(items); const added = items.find((m) => !quickAddBefore.current.has(m.id)); if (added) quickAddReveal.current = added.id; }} />}
+    </section>
+    {extras}
+  </div>;
+}
+
+export function AppSignOut() {
+  const t = useTripCopy();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function signOut() {
+    setBusy(true); setError("");
+    try {
+      const response = await fetch("/api/account/logout", { method: "POST" });
+      if (!response.ok) throw new Error();
+      forgetSignedIn();
+      await forgetOfflineData();
+      document.cookie = "wg-app-path=; path=/; max-age=0; SameSite=Lax";
+      window.location.replace("/app?enter=1");
+    } catch { setError(t.signOutFail); setBusy(false); }
+  }
+  return <><button type="button" onClick={() => void signOut()} disabled={busy} className="flex min-h-12 w-full items-center justify-center rounded-xl border border-red-200 bg-white px-4 font-semibold text-red-800 disabled:opacity-50">{busy ? t.signingOut : t.signOut}</button>{error && <p role="alert" className="text-sm text-red-800">{error}</p>}</>;
+}
+
+export function FamilyAccount({ name, profileHref, preview, signedIn, onWallet, onUpdates, onAssistant, calendarHref, packingScope, packingCode, personalCode }: {
+  name?: string; /** Where the avatar-and-name row leads (the profile); omitted when this traveler has no profile page. */ profileHref?: string; preview: boolean; signedIn: boolean; onWallet: () => void; onUpdates: () => void; onAssistant?: () => void; calendarHref?: string; packingScope?: string; packingCode?: string; personalCode?: string;
+}) {
+  const t = useTripCopy();
+  const row = "flex min-h-14 w-full items-center justify-between gap-4 px-4 text-start text-sm font-semibold";
+  const chev = <span aria-hidden="true" className="rtl:-scale-x-100">›</span>;
+  return <div className="space-y-5 p-4">
+    {(() => {
+      const shown = preview ? t.sampleTraveler : name?.trim() || t.yourAccount;
+      const inner = <><span aria-hidden="true" data-testid="you-avatar" className="grid size-14 shrink-0 place-items-center rounded-full bg-[#15204A] text-lg font-bold text-white">{preview || !name?.trim() ? <Icon name="account" className="size-7" /> : personInitials(name)}</span>
+        <span className="min-w-0 flex-1"><span dir="auto" data-testid="you-name" className="block truncate font-serif text-2xl font-normal leading-tight text-[#15204A]">{shown}</span><span dir="auto" className="mt-0.5 block truncate text-sm text-slate-600">{profileHref ? t.editProfile : preview ? t.explore : signedIn ? t.signedIn : t.viewingShared}</span></span>
+        {profileHref && chev}</>;
+      const box = "flex min-h-[4.5rem] items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4";
+      return profileHref ? <Link href={profileHref} prefetch={false} data-testid="you-profile" className={box + " hover:bg-[#F7F4EE]"}>{inner}</Link> : <section className={box}>{inner}</section>;
+    })()}
+    {personalCode && <section className="rounded-xl border border-slate-200 bg-white p-4"><h2 className="font-bold">{t.personalCodeTitle}</h2><p className="mt-1 text-sm text-slate-600">{t.personalCodeBody}</p><input aria-label={t.personalCodeTitle} value={personalCode} readOnly onFocus={e=>e.target.select()} className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 px-3 font-mono text-sm"/></section>}
+    <div><h2 className="mb-2 text-sm font-bold text-slate-600">{t.tripSettings}</h2><div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <Link href="/app?enter=1" className={row}>{t.allTrips} {chev}</Link>
+      <button onClick={onUpdates} className={row}>{t.notifUpdates} {chev}</button>
+      <button onClick={onWallet} className={row}>{t.offlineTickets} {chev}</button>
+      {calendarHref && <a href={calendarHref} download className={row}>{t.calendar} {chev}</a>}
+      {onAssistant && <button onClick={onAssistant} className={row}>{t.assistant} {chev}</button>}
+    </div></div>
+    {(packingScope || preview) && <PersonalPackingChecklist key={packingScope ?? "sample"} scope={packingScope ?? "sample"} preview={preview} code={packingScope ? packingCode : undefined} />}
+    <div><h2 className="mb-2 text-sm font-bold text-slate-600">{t.help}</h2><div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <Link href="/contact?app=1" className={row}>{t.contact} {chev}</Link>
+      <Link href="/contact?app=1&amp;reason=app-feedback" className={row}>{t.suggest} {chev}</Link>
+      <Link href="/privacy?app=1" className={row}>{t.privacy} {chev}</Link>
+      <Link href="/terms?app=1" className={row}>{t.terms} {chev}</Link>
+      {signedIn && <Link href="/app/settings" className={row}>{t.manage} {chev}</Link>}
+    </div></div>
+    {signedIn ? <AppSignOut /> : <Link href="/login?next=%2Fapp%3Fenter%3D1" className="flex min-h-12 items-center justify-center rounded-xl bg-[#15204A] font-semibold text-white">{t.signIn}</Link>}
+    <p className="text-xs leading-relaxed text-slate-600">{t.clearedNote}</p>
+  </div>;
+}

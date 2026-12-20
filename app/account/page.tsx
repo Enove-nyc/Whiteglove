@@ -15,7 +15,6 @@ import Footer from "@/components/Footer";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { LinkButton } from "@/components/ui/Button";
 import LogoutButton from "@/components/LogoutButton";
-import OpenAdminButton from "@/components/OpenAdminButton";
 import Navbar from "@/components/Navbar";
 import { accountCookieName, getCurrentAccountSummary, readSessionEmail, resolveBusinessOwner } from "@/lib/account-store";
 import TeamMembersPanel from "@/components/TeamMembersPanel";
@@ -28,12 +27,10 @@ import { readPlanOffering, readSubscription } from "@/lib/plan-billing-store";
 import { describePrice, readPrice } from "@/lib/stripe";
 import { getLimitOverrides, usageLineFor } from "@/lib/account-limits-store";
 import { getTrips } from "@/lib/account-store";
-import { isAdminAccount } from "@/lib/admin-roles";
 import { describeIdentity, isPhoneIdentity } from "@/lib/identity";
 
 import { pageMetadata } from "@/lib/seo";
 import { currentBrand } from "@/lib/site-brand";
-import { BRAND_ORIGIN } from "@/lib/site-brand-core";
 import { ADVISER_SCREENS_ARE_PUBLIC } from "@/lib/public-access";
 
 // Private to one person. Nothing here belongs in a search result. Brand-aware
@@ -67,9 +64,6 @@ export default async function AccountPage() {
   // Signed out means sign in — the same door the header and the mobile bar
   // use, with the way back to this page carried along.
   if (!signedIn) redirect("/login?next=%2Faccount");
-  // Someone who helps run the site gets a way through to the admin from their
-  // own account, rather than having to remember a separate address.
-  const canAdmin = await isAdminAccount(account?.email || sessionEmail);
   const who = account?.email || sessionEmail || "";
   const [plan, openRequest] = await Promise.all([getPlan(who), openRequestFor(who)]);
   // Whether this login is staff on somebody else's Business account, and
@@ -112,7 +106,7 @@ export default async function AccountPage() {
       if (offering.how === "stripe" && usable.length === 0) continue;
       // Each offered plan carries its own limits line, so the card can read out
       // everything that plan does — its ceilings alongside the extras it
-      // unlocks (whatYouGet), the same as the plan the traveller is already on.
+      // unlocks (whatYouGet), the same as the plan the traveler is already on.
       offerChoices.push({
         plan: paid,
         line: offerLine(offering, paid, usable[0]?.line),
@@ -152,7 +146,6 @@ export default async function AccountPage() {
           eyebrow="Your account"
           title={`Welcome, ${displayName}.`}
           description={`Signed in as ${describeIdentity(who)}.${account && !account.verifiedAt ? " Still waiting for its verification code." : ""}`}
-          action={canAdmin ? <OpenAdminButton /> : undefined}
         />
 
         {/* WHAT HAS CHANGED SINCE THEY PLANNED IT — above the trips rather
@@ -310,6 +303,10 @@ export default async function AccountPage() {
           </p>
         </section>
 
+        {siteBrand === "itineraries" && <section aria-labelledby="account-deletion-heading" className="mt-10">
+          <h2 id="account-deletion-heading" className="font-[family-name:var(--font-display)] text-3xl text-[var(--navy)]">Delete account</h2>
+          <Link href="/privacy#account-deletion" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Request deletion of your account and data</Link>
+        </section>}
         <section aria-labelledby="account-sign-out" className="mt-10">
           <h2 id="account-sign-out" className="font-[family-name:var(--font-display)] text-3xl text-[var(--navy)]">Sign out</h2>
           <div className="mt-4">

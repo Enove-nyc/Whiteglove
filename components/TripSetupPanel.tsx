@@ -7,6 +7,7 @@ import { vacationDestinations } from "@/data/vacation-destinations";
 import { answersAreFresh, describeAnswered, hasAnswers, plannerSeed, readAnswers, summarize, TRIP_PLAN_KEY, type TripPlanAnswers } from "@/lib/trip-plan";
 import { destinationForTrip, setupProgress, setupSteps, tripIsUntouched, type TripTemplate } from "@/lib/trip-setup";
 import { destinationHref } from "@/lib/vacation-ideas";
+import { applySampleDates } from "@/data/sample-itineraries";
 import DateField from "@/components/DateField";
 import { correctedEnd, earliestEnd } from "@/lib/date-range";
 
@@ -69,8 +70,10 @@ export default function TripSetupPanel({
   onApply,
   onNext,
   itineraries = false,
+  detailsSummary,
 }: {
   itin: Itinerary;
+  detailsSummary?: {complete:number;total:number}|null;
   onNext: (step: "dates" | "travelers" | "stay" | "stops" | "flights") => void;
   /** True on White Glove Itineraries, which has no destination pages. */
   itineraries?: boolean;
@@ -114,11 +117,6 @@ export default function TripSetupPanel({
           </h2>
           {/* No "N of 5 basics done" counter: the checklist below already says
               what is done and what is next, one card at a time. */}
-          {progress.next && (
-            <p aria-live="polite" className="mt-1 text-sm leading-6 text-stone-600">
-              Suggested next step: {progress.next.label.toLowerCase()}. You can add other details later.
-            </p>
-          )}
         </div>
         {datesDone && progress.next && <button type="button" onClick={() => onNext(progress.next!.id)} className="min-h-11 rounded-md bg-[var(--navy)] px-4 text-sm font-semibold text-white">{progress.next.id === "dates" ? "Set dates" : progress.next.id === "stay" ? "Add stay" : progress.next.id === "stops" ? "Add activity" : progress.next.id === "flights" ? "Add flight" : "Add travelers"}</button>}
         <button
@@ -133,8 +131,8 @@ export default function TripSetupPanel({
       </div>
 
       {!datesDone && (
-        <div className="mt-5 rounded-xl border-2 border-[var(--navy)] bg-white p-5">
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--gold-ink)]">Start here</p>
+        <div className="mt-5 rounded-xl border border-slate-200 bg-[#f8fafc] p-4 sm:p-5">
+          <h3 className="text-lg font-semibold text-[var(--navy)]">{itin.pendingSampleDates ? "Choose dates for this itinerary" : "Start with your trip dates"}</h3>
           <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
             <label className="block">
               <span className={startCaption}>Trip name</span>
@@ -142,25 +140,22 @@ export default function TripSetupPanel({
             </label>
             <label className="block">
               <span className={startCaption}>First day</span>
-              <DateField ariaLabel="Trip start date" className={startInput} value={draft.startDate} onChange={(startDate) => setDraft((d) => ({ ...d, startDate, endDate: correctedEnd(startDate, d.endDate) }))} />
+              <DateField ariaLabel="Trip start date" className={startInput} value={draft.startDate} onChange={(startDate) => setDraft((d) => ({ ...d, startDate, endDate: itin.pendingSampleDates && startDate ? applySampleDates(itin, startDate).endDate : correctedEnd(startDate, d.endDate) }))} />
             </label>
             <label className="block">
               <span className={startCaption}>Last day</span>
               <DateField ariaLabel="Trip end date" className={startInput} min={earliestEnd(draft.startDate)} value={draft.endDate} onChange={(endDate) => setDraft((d) => ({ ...d, endDate: correctedEnd(d.startDate, endDate) }))} />
             </label>
           </div>
-          <p className="mt-2 text-xs leading-5 text-stone-500">
-            That is all a trip needs to begin. Travellers, flights, hotels and the days themselves come afterwards, one at a
-            time, and none of them is required now.
-          </p>
           <button
             type="button"
             disabled={!draft.startDate || !draft.endDate}
             onClick={() => onApply({ title: draft.title.trim() || itin.title, startDate: draft.startDate, endDate: draft.endDate })}
-            className="mt-4 inline-flex min-h-11 items-center rounded-md border border-[var(--navy)] bg-[var(--navy)] px-6 text-xs font-bold uppercase tracking-[0.1em] text-white transition hover:border-[var(--gold)] hover:bg-[var(--gold)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="mt-4 inline-flex min-h-12 items-center rounded-xl border border-[var(--navy)] bg-[var(--navy)] px-6 text-sm font-semibold text-white transition hover:border-[var(--gold)] hover:bg-[var(--gold)] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Create trip
+            {itin.pendingSampleDates ? "Set trip dates" : "Create trip"}
           </button>
+          {!itin.pendingSampleDates && !draft.startDate && !draft.endDate && draft.title.trim() && <button type="button" onClick={() => onApply({ title: draft.title.trim() })} className="ml-3 min-h-11 text-sm font-semibold underline">Save name for now</button>}
         </div>
       )}
 
@@ -221,7 +216,7 @@ export default function TripSetupPanel({
               >
                 <p className="flex items-center gap-2 text-sm font-bold text-[var(--navy)]">
                   {/* A tick or a dash as well as the tint, so "done" is not
-                      carried by colour alone. */}
+                      carried by color alone. */}
                   <span aria-hidden="true" className={step.done ? "text-emerald-800" : "text-stone-400"}>
                     {step.done ? "✓" : "○"}
                   </span>
@@ -232,6 +227,7 @@ export default function TripSetupPanel({
                 {!step.done && <p className="mt-1.5 text-xs leading-5 text-stone-500">{step.why}</p>}
               </li>
             ))}
+            {detailsSummary&&<li className="rounded-xl border border-[var(--gold-light)] bg-white p-4"><p className="font-bold text-sm">Traveler details: {detailsSummary.complete} of {detailsSummary.total} complete</p><p className="text-xs text-stone-600">Optional — does not block your trip.</p><button type="button" className="min-h-11 text-sm underline" onClick={()=>onNext("travelers")}>Open traveler details</button></li>}
           </ol>
           )}
 
@@ -302,8 +298,7 @@ export default function TripSetupPanel({
             {signedIn === false ? (
               <>
                 <p className="mt-1.5 text-sm leading-6 text-stone-600">
-                  Trips are saved securely to your account, so yours is on every device you sign in on.
-                  Sign in and the first thing you add starts it.
+                  Your guest draft stays in this browser. Save it to your account when you want to open it on another device or invite travelers.
                 </p>
                 <Link
                   href="/login?next=%2Fitinerary"

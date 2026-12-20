@@ -20,7 +20,9 @@
  *     everywhere in the markup and injected by Google Maps and Leaflet.
  *     Tightening this to nonces is a later, separate pass — it needs the
  *     middleware to stamp a nonce per request and is not free to get wrong.
- *   - emrldco.com: the Travelpayouts verification snippet in the root layout.
+ *   - emrldco.com: the Travelpayouts verification snippet, once in the root
+ *     layout; removed for G-01 (its config was refused). Still allowed so it
+ *     can come back with a valid config without a CSP change.
  *   - tp.media: the Travelpayouts search-form script injected on /embed/*.
  *   - maps.googleapis.com + the Google static hosts: the map script and the
  *     tiles, imagery and fonts it pulls at runtime.
@@ -63,6 +65,15 @@ const TRAVELPAYOUTS = [
 ];
 
 /**
+ * Cloudflare's own free Web Analytics. Cloudflare adds the beacon script to
+ * every page by itself (dashboard, Web Analytics, automatic setup) and the
+ * beacon reports to cloudflareinsights.com, so the policy has to name both or
+ * every page logs two console errors and the analytics lose their data.
+ */
+const CLOUDFLARE_ANALYTICS_SCRIPT = ["https://static.cloudflareinsights.com"];
+const CLOUDFLARE_ANALYTICS_CONNECT = ["https://cloudflareinsights.com"];
+
+/**
  * What the Report-Only pass caught the Travelpayouts widget actually doing.
  *
  * These were not in the source and could only be watched: the Emerald
@@ -77,6 +88,10 @@ const TRAVELPAYOUTS = [
 const WIDGET_RUNTIME = [
   "https://emrldco.com",
   "https://sentry.avs.io",
+  // The same widget's Sentry traffic now goes through this relay (the console
+  // showed "Connecting to https://sentry-relay.avs.io/api/20/envelope/ violates
+  // connect-src" on every page, WGI Website Tester B-06).
+  "https://sentry-relay.avs.io",
   "https://*.doubleclick.net",
   "https://*.googlesyndication.com",
 ];
@@ -128,6 +143,7 @@ export function contentSecurityPolicy(reportPath: string): string {
       "https://emrldco.com",
       "https://tp.media",
       "https://maps.googleapis.com",
+      ...CLOUDFLARE_ANALYTICS_SCRIPT,
       ...GOOGLE_STATIC,
       ...DUFFEL_CARD,
     ]),
@@ -144,8 +160,11 @@ export function contentSecurityPolicy(reportPath: string): string {
       ...GOOGLE_STATIC,
       ...TRAVELPAYOUTS,
       "https://api.mapbox.com",
+      "https://assets.duffel.com",
     ]),
     "font-src": ["'self'", "data:", "https://fonts.gstatic.com"],
+    // The staged voice-note preview plays a blob: URL made in the browser; sent voice notes come from the site itself.
+    "media-src": ["'self'", "blob:", "data:"],
     "connect-src": dedupe([
       "'self'",
       "https://photon.komoot.io",
@@ -153,7 +172,11 @@ export function contentSecurityPolicy(reportPath: string): string {
       ...GOOGLE_STATIC,
       ...TRAVELPAYOUTS,
       ...WIDGET_RUNTIME,
+      ...CLOUDFLARE_ANALYTICS_CONNECT,
       ...DUFFEL_CARD,
+      // Trip voice calls (browser): LiveKit Cloud signaling (wss) and its region/validate requests (https).
+      "wss://*.livekit.cloud",
+      "https://*.livekit.cloud",
     ]),
     "frame-src": dedupe([
       "'self'",

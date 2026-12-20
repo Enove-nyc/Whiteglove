@@ -13,7 +13,7 @@ import { routeFor, type TravelProduct } from "@/lib/affiliate/partners";
  *   • It works before hydration, on a slow phone, and with scripts blocked.
  *     This is the money path on the site; it should be the least fragile thing
  *     on it, not the most.
- *   • Keyboard and screen-reader behaviour is the browser's own. Enter
+ *   • Keyboard and screen-reader behavior is the browser's own. Enter
  *     submits, the date pickers are native, validation messages are the ones
  *     the user's own browser speaks.
  *   • The partner address still never appears in the markup: the form posts to

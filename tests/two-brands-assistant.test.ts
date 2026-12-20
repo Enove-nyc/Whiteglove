@@ -37,7 +37,11 @@ describe("the AI travel assistant names whichever brand actually asked", () => {
     // app/api/itinerary/ai/route.ts's own file note): its branch of the
     // prompt never raises kosher food, so there is nothing on that brand for
     // a "kosher food directory" pointer to stand in for.
-    assert.match(ROUTE, /do not ask about or mention kashrus, kosher food, Shabbos, minyanim, mikvaos, or kevarim/);
+    // The itineraries branch is worded in general travel terms and names none of
+    // those subjects: it must not hand the visitor a religious vocabulary.
+    const itinerariesBranch = ROUTE.slice(ROUTE.indexOf('if (brand === "itineraries") {\n    return ['), ROUTE.indexOf("].join"));
+    assert.match(itinerariesBranch, /Do not assume anything about a traveler's religion, diet or background/);
+    assert.doesNotMatch(itinerariesBranch, /kosher|kashrus|shabbos|minyan|mikva|kever|jewish/i);
     assert.match(ROUTE, /point the traveler to White Glove's kosher food finder at \/kosher/);
   });
 

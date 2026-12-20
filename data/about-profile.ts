@@ -70,11 +70,13 @@ export const EMPTY_ABOUT_PROFILE: AboutProfile = {
  * no personal facts, nobody's name, nowhere it is based, and no offer to plan
  * anybody's trip for them.
  */
+// For everyone who travels (owner, 19 November 2026): "we are not focusing on
+// advisors anymore. We are here for everyone" — book anything, then make a
+// beautiful day-by-day itinerary out of it. One line (owner, 22 November 2026:
+// "the least wording possible").
 export const ABOUT_INTRO_ITINERARIES: readonly string[] = [
-  "White Glove Itineraries brings travel itineraries and trip management together for travellers and advisers.",
-  "Organise itineraries, flights, accommodation, transport, documents and the day-by-day details of a trip in one connected place.",
-  "Plan your own trip or manage client itineraries, with the schedule and important details ready to carry with you.",
-];
+  "Book your trip with our travel partners, then lay it out day by day in one itinerary.",
+]
 
 export const ABOUT_INTRO: readonly string[] = [
   "White Glove Kosher Travel is built around the questions that decide a Jewish family's trip. Where the kosher food is, and who stands behind it. Which quarter keeps you within walking distance on Shabbos. How long the drive between two places really takes, and what Friday afternoon looks like when the clock is against you.",
@@ -91,7 +93,7 @@ export const ABOUT_FALLBACK_INTRO = ABOUT_INTRO[0];
 /** The heading above each, so neither page opens with the other's promise. */
 export const ABOUT_HEADING: Record<"kosher" | "itineraries", string> = {
   kosher: "Travel information you can plan around.",
-  itineraries: "Your itinerary, together.",
+  itineraries: "Book the trip. Build the itinerary.",
 };
 
 /** Which opening a brand gets. */

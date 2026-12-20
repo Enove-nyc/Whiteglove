@@ -1,3 +1,4 @@
+import { FLIGHT_EXTRA_FIELDS, flightPassengerRows } from "@/lib/flight-passenger-details";
 import Image from "next/image";
 import Link from "next/link";
 import PrintButton from "@/components/PrintButton";
@@ -10,6 +11,7 @@ import {
   type ConnectionInfo,
   type FlightLeg,
 } from "@/lib/flight-itinerary";
+import { getTravelerInstructions } from "@/lib/booking-reminder-store";
 import { getFlightItineraryByShareId } from "@/lib/flight-itinerary-store";
 import { pageMetadata } from "@/lib/seo";
 import { currentBrand } from "@/lib/site-brand";
@@ -152,12 +154,29 @@ function FlightCard({ leg, index }: { leg: FlightLeg; index: number }) {
         </div>
       </div>
 
-      {(leg.cabin || leg.confirmation || leg.notes) && (
+      {(leg.cabin || leg.confirmation || leg.notes || Object.keys(leg.extra ?? {}).length > 0) && (
         <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-2 border-t border-[var(--gold-light)] pt-3">
           {leg.cabin ? <Detail label="Cabin" value={leg.cabin} /> : null}
           {leg.confirmation ? <Detail label="Confirmation" value={leg.confirmation} /> : null}
+          {Object.entries(FLIGHT_EXTRA_FIELDS).map(([key, label]) => {
+            const value = leg.extra?.[key as keyof typeof FLIGHT_EXTRA_FIELDS];
+            return value ? <Detail key={key} label={label} value={value} /> : null;
+          })}
           {leg.notes ? <Detail label="Note" value={leg.notes} /> : null}
         </dl>
+      )}
+      {flightPassengerRows(leg.passengerDetails).length > 0 && (
+        <section className="mt-4 border-t border-[var(--gold-light)] pt-3">
+          <h3 className="text-sm font-semibold text-[var(--navy)]">Traveler seats and baggage</h3>
+          <ul className="mt-2 space-y-2">
+            {flightPassengerRows(leg.passengerDetails).map((row, index) => (
+              <li key={index} className="text-sm text-stone-700">
+                <p className="font-semibold">{row.name || `Traveler ${index + 1}`}</p>
+                <p>{[row.seat && `Seat ${row.seat}`, row.carryOn && `Carry-on: ${row.carryOn}`, row.checkedBags && `Checked baggage: ${row.checkedBags}`].filter(Boolean).join(" · ")}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </article>
   );
@@ -190,6 +209,7 @@ export default async function FlightItineraryPage({ params }: { params: Promise<
     );
   }
 
+  const travelerInstructions = await getTravelerInstructions(itinerary.id).catch(() => "");
   const { outbound, returning } = splitByDirection(itinerary.legs);
   const hasReturn = returning.length > 0;
 
@@ -246,6 +266,11 @@ export default async function FlightItineraryPage({ params }: { params: Promise<
             <LegGroup legs={outbound} />
           )}
         </section>
+
+        {travelerInstructions && <section className="mt-6 rounded-xl border border-[var(--gold-light)] p-5">
+          <h2 className="font-semibold text-[var(--navy)]">Traveler instructions</h2>
+          <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-7 text-stone-700">{travelerInstructions}</p>
+        </section>}
 
         {itinerary.notes ? (
           <section className="mt-8 rounded-xl border border-[var(--gold-light)] bg-[#FAF8F3] p-5 sm:p-6">

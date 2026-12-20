@@ -1,0 +1,207 @@
+/**
+ * A shared trip, shaped for the native app (GET /api/native/v1/trips/{shareId}).
+ *
+ * PURE AND CHEAP. Everything here is a plain transform of the itinerary the
+ * share link already resolved to (lib/account-store.ts), so the route spends
+ * its CPU on one Redis read and this one pass — no border-cost lookups, no
+ * zmanim, no geocoding, no network. The free Workers plan gives a request
+ * 10 ms of CPU; a trip of a few dozen items is well inside that.
+ *
+ * NOTHING IS INVENTED. Each optional block is built only from fields the
+ * trip already holds, and is left OFF the payload when there is nothing real
+ * to put in it (see types/native-api.ts). An empty array is never sent as a
+ * placeholder: the app reads "field present" as "show the card".
+ *
+ * The itinerary passed in must already be the one this viewer may see — the
+ * share loaders redact other travelers' notes, email and phone, and drop
+ * items scoped to other families, before it gets here.
+ */
+
+import { coordinatesToPoint } from "@/data/route-utils";
+import { budgetTotals, normalizeTripBudget } from "@/data/trip-budget";
+import { travelersOf, type Itinerary } from "@/data/itinerary";
+import { buildTripMap } from "@/lib/native-trip-map";
+import { CANONICAL_ORIGIN } from "@/lib/canonical-origin";
+import { buildDays, buildNextItem, withItemZones } from "@/lib/native-trip-days";
+import { isKnownZone } from "@/lib/native-trip-zones";
+import { buildBookingFacts, buildCheckIn, buildQuickLinks, buildSupport } from "@/lib/native-trip-facts";
+import {
+  NATIVE_API_VERSION,
+  type NativeItem,
+  type NativeTrip,
+  type NativeTripResponse,
+  type NativeTraveler,
+} from "@/types/native-api";
+
+const CLOCK = /^\d{2}:\d{2}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+const clock = (value?: string) => (value && CLOCK.test(value.trim()) ? value.trim() : undefined);
+const date = (value?: string) => (value && DATE.test(value.trim()) ? value.trim() : undefined);
+const text = (value?: string, max = 300) => {
+  const v = value?.trim();
+  return v ? v.slice(0, max) : undefined;
+};
+
+/** Only absolute http(s) links; anything else (javascript:, relative) is dropped. */
+export function safeHref(value?: string): string | undefined {
+  const v = value?.trim();
+  if (!v) return undefined;
+  try {
+    const url = new URL(v);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** "Sarah Cohen" → "Sarah". Never a surname, never an email. */
+export function firstName(name?: string): string {
+  const word = (name ?? "").trim().split(/\s+/)[0] ?? "";
+  return word.includes("@") ? "" : word.slice(0, 40);
+}
+
+/** Drop undefined keys so a missing fact is absent from the JSON, not null. */
+export function compact<T extends Record<string, unknown>>(value: T): T {
+  for (const key of Object.keys(value)) if (value[key] === undefined) delete value[key];
+  return value;
+}
+
+export function nativeTravelers(itin: Itinerary): NativeTraveler[] {
+  return travelersOf(itin).flatMap((t) => {
+    const name = firstName(t.name);
+    return name ? [compact({ id: t.id, firstName: name, kind: t.kind })] : [];
+  });
+}
+
+const sortKey = (item: NativeItem) => `${item.date}T${item.startTime ?? (item.kind === "stay" ? "23:59" : "12:00")}`;
+
+export function nativeItems(itin: Itinerary): NativeItem[] {
+  const items: NativeItem[] = [];
+  for (const f of itin.flights ?? []) {
+    const d = date(f.date);
+    if (!d || !f.from || !f.to) continue;
+    const arrive = date(f.arriveDate);
+    const airline = text(f.airline, 80);
+    const flightNo = text(f.flightNo, 12);
+    items.push(compact({
+      id: f.id,
+      kind: "flight" as const,
+      title: [airline, flightNo].filter(Boolean).join(" ") || `${f.from} → ${f.to}`,
+      date: d,
+      endDate: arrive && arrive !== d ? arrive : undefined,
+      startTime: clock(f.departTime),
+      endTime: clock(f.arriveTime),
+      from: f.from.toUpperCase(),
+      to: f.to.toUpperCase(),
+      via: f.stops?.length ? f.stops.map((s) => s.airport.toUpperCase()).filter(Boolean) : undefined,
+      airline,
+      flightNo,
+      bookedOnSite: f.bookedOnSite ? true : undefined,
+    }));
+  }
+  for (const l of itin.lodging ?? []) {
+    const d = date(l.checkIn);
+    if (!d || !l.name?.trim()) continue;
+    const point = coordinatesToPoint(l.coordinates);
+    items.push(compact({
+      id: l.id,
+      kind: "stay" as const,
+      title: l.name.trim().slice(0, 200),
+      date: d,
+      endDate: date(l.checkOut),
+      address: text(l.address),
+      lat: point?.lat,
+      lng: point?.lng,
+      phone: text(l.phone, 40),
+      bookedOnSite: l.bookedOnSite ? true : undefined,
+    }));
+  }
+  for (const a of itin.activities ?? []) {
+    const d = date(a.date);
+    if (!d || !a.name?.trim()) continue;
+    const point = coordinatesToPoint(a.coordinates);
+    items.push(compact({
+      id: a.id,
+      kind: "activity" as const,
+      title: a.name.trim().slice(0, 200),
+      date: d,
+      startTime: clock(a.startTime),
+      durationMins: typeof a.durationMins === "number" && a.durationMins > 0 ? Math.round(a.durationMins) : undefined,
+      address: text(a.address),
+      lat: point?.lat,
+      lng: point?.lng,
+      phone: text(a.phone, 40),
+      href: safeHref(a.href),
+      bookedOnSite: a.bookedOnSite ? true : undefined,
+    }));
+  }
+  return items.sort((x, y) => sortKey(x).localeCompare(sortKey(y)) || (x.id < y.id ? -1 : 1));
+}
+
+export type NativeTripOptions = {
+  shareId: string;
+  kind: "i" | "t";
+  timeZone: string;
+  syncedAt?: string;
+  /** The clock `nextItem` is chosen against. Injectable for tests; defaults to the real time. */
+  now?: Date;
+  /** The organizer's home IANA zone, when the trip or profile holds one. Not held today, so the route passes none. */
+  homeTimeZone?: string;
+};
+
+export type NativeTripContext = {
+  now?: Date;
+  /** Needed for `nextItem.deepLink`; without it there is no nextItem. */
+  shareId?: string;
+  kind?: "i" | "t";
+  homeTimeZone?: string;
+};
+
+/** The trip basics. Optional blocks are added by their own builders below. */
+export function buildNativeTrip(itin: Itinerary, ctx: NativeTripContext = {}): NativeTrip | null {
+  const startDate = date(itin.startDate);
+  const endDate = date(itin.endDate);
+  if (!startDate || !endDate) return null;
+  const trip: NativeTrip = {
+    title: text(itin.title, 200) ?? "Your trip",
+    startDate,
+    endDate,
+    timeZone: "UTC",
+    travelers: nativeTravelers(itin),
+    items: withItemZones(nativeItems(itin)),
+  };
+  const budget = normalizeTripBudget(itin.budget);
+  if (budget.length) trip.budgetTotals = budgetTotals(budget);
+  const map = buildTripMap(itin);
+  if (map) trip.map = map;
+  const bookingFacts = buildBookingFacts(itin);
+  if (bookingFacts) trip.bookingFacts = bookingFacts;
+  const checkIn = buildCheckIn(itin);
+  if (checkIn) trip.checkIn = checkIn;
+  const quickLinks = buildQuickLinks(itin);
+  if (quickLinks) trip.quickLinks = quickLinks;
+  const support = buildSupport(itin);
+  if (support) trip.support = support;
+  if (isKnownZone(ctx.homeTimeZone)) trip.homeTimeZone = ctx.homeTimeZone;
+  const days = buildDays(itin, trip.items);
+  if (days) trip.days = days;
+  if (ctx.shareId) {
+    const nextItem = buildNextItem(trip.items, ctx.now ?? new Date(), `${CANONICAL_ORIGIN}/${ctx.kind ?? "i"}/${encodeURIComponent(ctx.shareId)}/app`);
+    if (nextItem) trip.nextItem = nextItem;
+  }
+  return trip;
+}
+
+export function buildNativeTripResponse(itin: Itinerary, opts: NativeTripOptions): NativeTripResponse | null {
+  const trip = buildNativeTrip(itin, { now: opts.now, shareId: opts.shareId, kind: opts.kind, homeTimeZone: opts.homeTimeZone });
+  if (!trip) return null;
+  trip.timeZone = opts.timeZone || "UTC";
+  return {
+    apiVersion: NATIVE_API_VERSION,
+    kind: opts.kind,
+    shareId: opts.shareId,
+    syncedAt: opts.syncedAt ?? new Date().toISOString(),
+    trip,
+  };
+}

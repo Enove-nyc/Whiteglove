@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePublicPathname as usePathname } from "@/lib/use-public-pathname";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons/Icon";
 import { useFocusTrap } from "@/components/useFocusTrap";
@@ -65,7 +65,7 @@ function parseRgb(value: string): { r: number; g: number; b: number; a: number }
  * Is the section under the launcher a dark one?
  *
  * The button is fixed in the corner and floats over navy bands and cream ones
- * as the page scrolls, so it reads the colour behind it and flips: cream on
+ * as the page scrolls, so it reads the color behind it and flips: cream on
  * navy, navy on cream. It samples the real pixel stack at its own centre —
  * skipping itself and its panel — and walks up for the first element that
  * actually paints a background, then decides by luminance. Nothing has to be
@@ -216,7 +216,7 @@ export default function SiteAssistant() {
         aria-controls="site-assistant-panel"
         aria-label={SITE_ASSISTANT_LABEL}
         // Above the mobile bottom bar on a phone, on the edge everywhere else.
-        // The colour flips with the band behind it — cream over navy, navy over
+        // The color flips with the band behind it — cream over navy, navy over
         // cream — and both go to gold on hover.
         className={`fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-[var(--wg-z-popover)] inline-flex h-12 min-h-11 items-center gap-2 rounded-full border px-4 text-xs font-bold uppercase tracking-[0.1em] shadow-[0_10px_30px_rgba(23,45,82,.28)] transition hover:border-[var(--gold)] hover:bg-[var(--gold)] hover:text-white sm:bottom-5 ${
           onDark
@@ -360,7 +360,7 @@ export default function SiteAssistant() {
   );
 }
 
-/** The traveller companion app (/app, /i/…/app, /t/…/app) brings its own help. */
+/** The traveler companion app (/app, /i/…/app, /t/…/app) brings its own help. */
 export function isCompanionAppView(pathname: string | null): boolean {
   return /^\/(app|(i|t)\/[^/]+\/app)(\/|$)/.test(pathname ?? "");
 }

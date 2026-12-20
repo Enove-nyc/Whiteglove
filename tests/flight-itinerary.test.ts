@@ -199,3 +199,26 @@ describe("landsNextDay", () => {
     assert.equal(landsNextDay(leg({ departDate: "2026-09-01", arriveDate: "2026-09-01" })), false);
   });
 });
+
+it("keeps each traveler's details on the correct connecting or return flight", () => {
+  const itinerary = flightItineraryFromInput(input({
+    title: "Fictional family trip",
+    legs: [
+      leg({ direction: "outbound", from: "JFK", to: "LHR", departDate: "2027-02-01" }),
+      leg({ direction: "outbound", from: "LHR", to: "CDG", departDate: "2027-02-02",
+        connectionType: "airline", extra: { terminal: " 5 " },
+        passengerDetails: [
+          { name: "Alex", seat: " 14A ", carryOn: "1 cabin bag", checkedBags: "1 × 23 kg" },
+          { name: "Sam", seat: "14B", carryOn: "", checkedBags: "None" },
+        ] }),
+      leg({ direction: "return", from: "CDG", to: "JFK", departDate: "2027-02-06",
+        passengerDetails: [{ name: "Alex", seat: "20C", carryOn: "", checkedBags: "" }] }),
+    ],
+  }));
+  const { outbound, returning } = splitByDirection(itinerary.legs);
+  assert.equal(outbound[1].connectionType, "airline");
+  assert.equal(outbound[1].extra?.terminal, "5");
+  assert.deepEqual(outbound[1].passengerDetails?.map(row => row.seat), ["14A", "14B"]);
+  assert.equal(outbound[1].passengerDetails?.[0].checkedBags, "1 × 23 kg");
+  assert.equal(returning[0].passengerDetails?.[0].seat, "20C");
+});

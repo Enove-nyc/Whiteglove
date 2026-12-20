@@ -164,11 +164,13 @@ export async function answerRequest(
   account: string,
   state: Exclude<PlanRequestState, "asked">,
   by: string,
+  expectedPlan?: AccountPlan,
 ): Promise<{ ok: boolean; message: string }> {
   if (!planStoreAvailable()) return { ok: false, message: "This needs the private store connected." };
   const rows = await readRequests();
   const found = rows.find((row) => sameAccount(row.account, account) && row.state === "asked");
   if (!found) return { ok: false, message: "That request is not open any more." };
+  if (state === "granted" && expectedPlan && found.wanted !== expectedPlan) return { ok: false, message: "Only Pro upgrades can be granted now." };
 
   if (state === "granted" && !(await setPlan(found.account, found.wanted, by))) {
     return { ok: false, message: "That account could not be read, so nothing was changed." };

@@ -92,7 +92,7 @@ function HeritageBody({ card, compact }: { card: Extract<DirectoryCard, { kind: 
               hachaim on record", which describes the site's own filing rather
               than the town — the same habit as "checked information" and
               "being verified", and the guard test in tests/customer-copy.ts
-              caught it. A traveller wants to know there are three. */}
+              caught it. A traveler wants to know there are three. */}
           {card.kevarim > 0
             ? `${card.kevarim} ${card.kevarim === 1 ? "beis hachaim" : "batei hachaim"}`
             : "Jewish heritage"}

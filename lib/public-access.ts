@@ -21,11 +21,19 @@ export const PUBLIC_PAGE_PREFIXES = [
   "/itinerary",
   "/book",
   "/go", // partner hand-off links
+  // The old Travel menu's partner pages, back at the owner's word (18 November 2026).
+  "/transfers",
+  "/esim",
+  "/travel-insurance",
   "/sample-itinerary",
+  "/sample-itineraries",
+  // One search per page, for phones and the Find travel menu (20 November 2026).
+  "/find",
+  // The general travel assistant, on free Gemini (owner, 20 November 2026).
+  "/assistant",
   "/packing",
   "/optimize",
   "/translate",
-  "/my-route",
   "/command-center",
   // Accounts and access.
   "/login",
@@ -39,15 +47,18 @@ export const PUBLIC_PAGE_PREFIXES = [
   "/t",
   "/p",
   "/f",
-  "/r",
   "/a",
   "/form",
   "/rate",
   // The company pages.
   "/about",
   "/contact",
+  // Where an old alert email's unsubscribe link lands — signups are closed, unsubscribing is not.
+  "/alerts/unsubscribed",
   "/privacy",
   "/terms",
+  // Google Play's data-deletion URL: how to delete an account and its data.
+  "/delete-account",
   // Machine endpoints that are routes rather than files.
   "/version",
   "/site-overview.md",
@@ -93,6 +104,14 @@ export const DIRECTORY_SEARCH_IS_PUBLIC = false;
  */
 export const ADVISER_SCREENS_ARE_PUBLIC = false;
 
+/**
+ * Whether the saved-route screen (/my-route) is offered. Off at the owner's
+ * word, 18 November 2026 ("remove route"): no menu, header icon, bottom bar or
+ * account panel points at it, and the page answers "not available" to the
+ * public. Saved routes stay in each account.
+ */
+export const ROUTE_IS_PUBLIC = false;
+
 function under(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
@@ -118,4 +137,14 @@ export function isPublicPage(pathname: string): boolean {
 /** True when this API reads the directory for a visitor. */
 export function isDirectoryApi(pathname: string): boolean {
   return DIRECTORY_API_PREFIXES.some((prefix) => under(pathname, prefix));
+}
+
+/** Public discovery is available only on the dedicated travel-research host. */
+export function isKosherDiscoveryPage(pathname: string): boolean {
+  return ["/destinations","/vacations","/things-to-do","/attractions","/kosher","/kosher-food","/shuls","/mikvaos","/mikvah","/heritage","/cemeteries","/kevarim","/map","/directory","/stays","/where-to-stay","/search","/plan","/zmanim","/travel","/sources","/my-route","/hotels","/essentials","/near","/chabad-directory","/eruvin","/tzaddikim","/hechsherim","/shabbos","/stops","/info","/travel-guide","/travel-gear","/kosher-travel"].some(prefix=>under(pathname,prefix));
+}
+
+/** The templates catalogue belongs to the itinerary product. */
+export function isItineraryTemplateCatalogue(pathname: string): boolean {
+  return under(pathname, "/sample-itineraries");
 }

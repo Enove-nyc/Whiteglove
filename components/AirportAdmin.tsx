@@ -309,7 +309,7 @@ export default function AirportAdmin({
               <input name="code" required maxLength={3} defaultValue={editingMetro?.code ?? ""} placeholder="KRW" className={`${inputClass} uppercase`} />
             </label>
             <label className="block sm:col-span-2">
-              <span className={caption}>What a traveller sees</span>
+              <span className={caption}>What a traveler sees</span>
               <input name="label" required defaultValue={editingMetro?.label ?? ""} placeholder="Kraków — all airports" className={inputClass} />
             </label>
             <label className="block sm:col-span-3">

@@ -14,15 +14,7 @@ export default async function PlanLimitsSettings() {
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <PageHeader eyebrow="White Glove admin" title="Limits" />
-            <p className="mt-4 max-w-2xl text-sm leading-6 text-stone-600">
-              Two limits, and only these two. Everything else on the site is the same on every plan — every kever,
-              every guide, the planner, the map, and sharing a trip with anybody.
-            </p>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-stone-600">
-              <strong className="font-semibold text-[var(--navy)]">Nothing already made is ever taken away.</strong>{" "}
-              Lowering a number stops new trips being started; it does not close, hide or delete a trip somebody
-              already has. Somebody with five trips keeps five, and can still open, edit, print and share all of them.
-            </p>
+            <p className="mt-4 max-w-2xl text-sm leading-6 text-stone-600">Regular and Pro accounts may keep two saved itineraries at a time. Existing trips above the limit remain available to open and edit.</p>
           </div>
           <Link
             href="/admin/settings"
@@ -47,7 +39,7 @@ export default async function PlanLimitsSettings() {
         </p>
       </section>
 
-      <PlanLimitsForm current={current} storeReady={limitsStoreAvailable()} />
+      <details className="mt-6 rounded-xl border p-4"><summary className="cursor-pointer font-semibold">Advanced print and legacy limits</summary><p className="mt-2 text-sm text-stone-600">The two-itinerary limit is enforced separately for every account. These historical settings do not override it.</p><PlanLimitsForm current={current} storeReady={limitsStoreAvailable()} /></details>
     </>
   );
 }

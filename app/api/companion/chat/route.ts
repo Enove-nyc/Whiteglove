@@ -5,6 +5,7 @@ import {
   getCurrentAccountData,
   getSharedTraveler,
   readAccountPushSubscriptions,
+  readInvitePushSubscriptions,
   removeAccountPushSubscription,
   resolveCompanionShare,
 } from "@/lib/account-store";
@@ -33,17 +34,18 @@ import {
 } from "@/lib/companion-chat-store";
 import {
   audioUploadsAvailable,
+  diskMediaActive,
   docUploadLimit,
   effectiveMediaLimit,
   MAX_CHAT_AUDIO_BYTES,
   MAX_CHAT_VIDEO_BYTES,
   mediaStoreAvailable,
-  putMedia,
+  putChatMedia,
   videoUploadsAvailable,
 } from "@/lib/media";
 import { mayServeCompanionClients } from "@/lib/account-limits";
 import { getPlan } from "@/lib/account-plan-store";
-import { parseChatDataUrl } from "@/lib/chat-media";
+import { AUDIO_TYPE_ALIASES, decodedBase64Size, splitChatDataUrl, TRIP_CHAT_AUDIO_BYTES } from "@/lib/chat-media";
 import { identityKey } from "@/lib/identity";
 import { rateLimit } from "@/lib/rate-limit";
 import { sameOrigin } from "@/lib/secure-access";
@@ -71,9 +73,11 @@ type ChatMediaKind = "image" | "video" | "audio" | "file";
 function mediaKindFor(contentType: string): { kind: ChatMediaKind; limit: number; available: () => boolean } | null {
   if (CHAT_IMAGE_TYPES.has(contentType)) return { kind: "image", limit: effectiveMediaLimit(), available: mediaStoreAvailable };
   if (CHAT_VIDEO_TYPES.has(contentType)) return { kind: "video", limit: MAX_CHAT_VIDEO_BYTES, available: videoUploadsAvailable };
-  if (CHAT_AUDIO_TYPES.has(contentType)) return { kind: "audio", limit: MAX_CHAT_AUDIO_BYTES, available: audioUploadsAvailable };
+  // Off the disk (Cloudflare R2) a voice note here is still base64 in JSON, so
+  // it is held to the trip chat's 2 MB: decoding more would not fit a Worker's CPU.
+  if (CHAT_AUDIO_TYPES.has(contentType)) return { kind: "audio", limit: diskMediaActive() ? MAX_CHAT_AUDIO_BYTES : TRIP_CHAT_AUDIO_BYTES, available: audioUploadsAvailable };
   // A PDF stores like a picture — base64 in the same store — but a document is
-  // not a portrait: it gets its own, roomier cap (docUploadLimit), honoured
+  // not a portrait: it gets its own, roomier cap (docUploadLimit), honored
   // where the disk is and falling back to the small Redis ceiling where it is
   // not. This is what lets a real booking confirmation through.
   if (CHAT_DOC_TYPES.has(contentType)) return { kind: "file", limit: docUploadLimit(), available: mediaStoreAvailable };
@@ -100,31 +104,31 @@ const NOUN_FOR: Record<ChatMediaKind, string> = { image: "picture", video: "vide
  */
 async function sideFor(
   shareId: string,
-): Promise<{ owner: string; side: CompanionChatSide; chatKey: string; traveler?: { id: string; name?: string } } | null> {
-  const resolved = await resolveCompanionShare(shareId);
-  if (!resolved) return null;
+): Promise<{ owner: string; side: CompanionChatSide; chatKey: string; privateInvite?: boolean; traveler?: { id: string; name?: string } } | null> {
+  const cookie = (await cookies()).get(accountCookieName())?.value;
+  const account = await getCurrentAccountData(cookie);
+  const resolved = await resolveCompanionShare(shareId, account?.email);
+  if (!resolved || resolved.privateInvite) return null;
   const { ownerEmail: owner, chatKey } = resolved;
   // The thread is the client-facing app, so it is Business-only — the SAME gate
   // as the client app page (app/i/[shareId]/app) and the inbox. A share link
   // from a Gold or Traveler account is a real read-only itinerary, never a
   // message or image channel; without this check the plan boundary would be UI
   // only, and any share token a link-holder could POST pictures into the store.
-  if (!mayServeCompanionClients(await getPlan(owner))) return null;
-  const cookie = (await cookies()).get(accountCookieName())?.value;
-  const account = await getCurrentAccountData(cookie);
+  if (!resolved.privateInvite && !mayServeCompanionClients(await getPlan(owner))) return null;
   const side: CompanionChatSide =
     account?.email && identityKey(account.email) === identityKey(owner) ? "advisor" : "client";
-  // WHICH traveller, when the client came in by their own per-traveler link.
+  // WHICH traveler, when the client came in by their own per-traveler link.
   // Detected without a second read for the common cases: a whole-trip token has
-  // chatKey === shareId, and the advisor never has a traveller identity — only a
-  // client on a /t/ token (chatKey differs) does, and only then is the traveller
+  // chatKey === shareId, and the advisor never has a traveler identity — only a
+  // client on a /t/ token (chatKey differs) does, and only then is the traveler
   // record read. This is what lets messages and votes carry a name.
   let traveler: { id: string; name?: string } | undefined;
-  if (side === "client" && chatKey !== shareId) {
-    const t = await getSharedTraveler(shareId).catch(() => null);
+  if (side === "client" && (chatKey !== shareId || resolved.privateInvite)) {
+    const t = await getSharedTraveler(shareId, account?.email).catch(() => null);
     if (t?.traveler) traveler = { id: t.traveler.id, name: t.traveler.name?.trim() || undefined };
   }
-  return { owner, side, chatKey, traveler };
+  return { owner, side, chatKey, traveler, privateInvite: resolved.privateInvite };
 }
 
 const otherSideOf = (side: CompanionChatSide): CompanionChatSide => (side === "advisor" ? "client" : "advisor");
@@ -156,7 +160,7 @@ export async function GET(request: NextRequest) {
     messages,
     side: who.side,
     // The caller's own poll-vote key, so the app can mark which option is theirs
-    // — the advisor's is fixed, a named traveller's is their traveller id, and a
+    // — the advisor's is fixed, a named traveler's is their traveler id, and a
     // whole-trip client has none here and falls back to its own device id.
     voterKey: who.side === "advisor" ? "advisor" : who.traveler ? `t:${who.traveler.id}` : undefined,
     available: chatStoreAvailable(),
@@ -273,30 +277,24 @@ export async function POST(request: NextRequest) {
   // WHO, by name, is writing — resolved from the LINK (in sideFor), never the
   // body. Only a client on their own per-traveler link (/t/…) has a name; a
   // whole-trip link and the advisor do not. This is what the advisor (and the
-  // family) read to tell one traveller's messages from another's.
+  // family) read to tell one traveler's messages from another's.
   const sender = who.traveler ?? null;
   const senderFields = sender ? { senderId: sender.id, senderName: sender.name } : {};
 
-  // When the CLIENT writes, tell the advisor on their phone — best-effort, and
-  // only if they turned notifications on (their devices live on the account,
-  // /api/account/push). Never the other way: the client's own alerts are the
-  // per-trip subscription. Fire-and-forget so it never holds up the reply.
-  const notifyAdvisor = (summary: string) => {
-    if (who.side !== "client") return;
-    void (async () => {
-      try {
-        const subs = await readAccountPushSubscriptions(who.owner);
-        if (!subs.length) return;
-        const result = await sendPushToSubscriptions(subs, {
-          title: sender?.name ? `New message from ${sender.name}` : "New message from a client",
-          body: summary.slice(0, 140) || "You have a new message.",
-          url: "/advisor",
-        });
-        for (const endpoint of result.expired) await removeAccountPushSubscription(who.owner, endpoint);
-      } catch {
-        /* a failed push is never a failed send */
-      }
-    })();
+  const notifyChatRecipient = async () => {
+    if (who.side !== "client" && !who.privateInvite) return;
+    try {
+      const subs = who.side === "advisor" ? await readInvitePushSubscriptions(shareId!, who.owner) : await readAccountPushSubscriptions(who.owner);
+      if (!subs.length) return;
+      const result = await sendPushToSubscriptions(subs, {
+        title: "New trip message",
+        body: "Open White Glove to read your message.",
+        url: who.privateInvite ? `/t/${encodeURIComponent(shareId!)}/app?screen=messages` : "/advisor",
+      });
+      if (who.side === "client") for (const endpoint of result.expired) await removeAccountPushSubscription(who.owner, endpoint);
+    } catch {
+      // Delivery to the conversation succeeds independently of push.
+    }
   };
 
   // "I am typing" — a courtesy signal, not a message. No rate limit: it is
@@ -321,7 +319,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ messages });
   }
 
-  // A vote on a poll. The advisor votes as the fixed id "advisor"; a traveller
+  // A vote on a poll. The advisor votes as the fixed id "advisor"; a traveler
   // votes under their own device id (prefixed so it can never collide with the
   // advisor's), so several family members on the one link each count once.
   if (typeof body?.pollVoteAt === "string" && body.pollVoteAt && typeof body?.pollOption === "number") {
@@ -329,8 +327,8 @@ export async function POST(request: NextRequest) {
     if (!limited.ok) {
       return NextResponse.json({ error: "That is a lot of votes at once — try again shortly." }, { status: 429 });
     }
-    // A voter's id: the advisor is the fixed "advisor"; a traveller on their
-    // own link votes under their traveller id (so they count once across
+    // A voter's id: the advisor is the fixed "advisor"; a traveler on their
+    // own link votes under their traveler id (so they count once across
     // devices and their name can be shown), and a whole-trip link holder falls
     // back to their device id, prefixed so it can never collide with either.
     const voterId =
@@ -369,7 +367,7 @@ export async function POST(request: NextRequest) {
       at: new Date().toISOString(),
       ...senderFields,
     }, channel);
-    notifyAdvisor(`Poll: ${question}`);
+    await notifyChatRecipient();
     return NextResponse.json({ messages, side: who.side });
   }
 
@@ -393,11 +391,14 @@ export async function POST(request: NextRequest) {
   // data URL's own declared type, never from a separate field the caller
   // could mismatch.
   if (typeof body?.dataUrl === "string" && body.dataUrl) {
-    // parseChatDataUrl tolerates a codec parameter (audio/webm;codecs=opus) and
+    if (who.privateInvite) return NextResponse.json({ error: "Use the trip wallet to share tickets and boarding passes." }, { status: 400 });
+    // splitChatDataUrl tolerates a codec parameter (audio/webm;codecs=opus) and
     // returns the base content type — see lib/chat-media.ts, tested there.
-    const parsed = parseChatDataUrl(body.dataUrl);
+    const parsed = splitChatDataUrl(body.dataUrl);
     if (!parsed) return NextResponse.json({ error: "Share a photo, a video, a voice note or a PDF." }, { status: 400 });
-    const { contentType, base64 } = parsed;
+    // audio/aac and audio/x-m4a are AAC in MP4 under another name; stored as audio/mp4.
+    const contentType = AUDIO_TYPE_ALIASES[parsed.contentType] ?? parsed.contentType;
+    const { base64 } = parsed;
     const media = mediaKindFor(contentType);
     if (!media) {
       return NextResponse.json(
@@ -417,14 +418,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "That is a lot at once — try again shortly." }, { status: 429 });
     }
 
-    const bytes = Math.floor((base64.length * 3) / 4);
+    const bytes = decodedBase64Size(base64);
     if (bytes > media.limit) {
       return NextResponse.json(
         { error: `That ${NOUN_FOR[media.kind]} is too large (max ${Math.round(media.limit / 1024 / 1024)} MB).` },
         { status: 413 },
       );
     }
-    const id = await putMedia(contentType, base64);
+    // Private to this conversation from 2.0.3: /api/media serves it only to
+    // someone holding this trip's chat (lib/chat-media-access.ts).
+    const decoded = new Uint8Array(Buffer.from(base64, "base64"));
+    const id = decoded.length ? await putChatMedia(contentType, decoded, { kind: "companion", chatKey: who.chatKey }) : null;
     if (!id) return NextResponse.json({ error: `Could not save the ${NOUN_FOR[media.kind]}.` }, { status: 503 });
     const messages = await appendChat(who.chatKey, {
       from: who.side,
@@ -436,7 +440,7 @@ export async function POST(request: NextRequest) {
       itineraryRef,
       ...senderFields,
     }, channel);
-    notifyAdvisor(`Sent a ${NOUN_FOR[media.kind]}`);
+    await notifyChatRecipient();
     return NextResponse.json({ messages, side: who.side });
   }
 
@@ -456,7 +460,7 @@ export async function POST(request: NextRequest) {
       itineraryRef,
       ...senderFields,
     }, channel);
-    notifyAdvisor("Shared a location");
+    await notifyChatRecipient();
     return NextResponse.json({ messages, side: who.side });
   }
 
@@ -474,7 +478,7 @@ export async function POST(request: NextRequest) {
       itineraryRef,
       ...senderFields,
     }, channel);
-    notifyAdvisor("Shared a location");
+    await notifyChatRecipient();
     return NextResponse.json({ messages, side: who.side });
   }
 
@@ -490,6 +494,6 @@ export async function POST(request: NextRequest) {
     itineraryRef,
     ...senderFields,
   }, channel);
-  notifyAdvisor(text);
+  await notifyChatRecipient();
   return NextResponse.json({ messages, side: who.side });
 }

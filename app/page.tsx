@@ -1,5 +1,4 @@
 import HomeSearchHero from "@/components/HomeSearchHero";
-import CaseStudiesSection from "@/components/CaseStudiesSection";
 import DestinationSearch from "@/components/DestinationSearch";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
@@ -9,7 +8,6 @@ import SeasonalSpotlight from "@/components/SeasonalSpotlight";
 import { PlanningNowRow } from "@/components/PlanningNowRow";
 import StructuredData from "@/components/StructuredData";
 import { getActivePromotions } from "@/lib/admin-content";
-import { readPublicCaseStudies } from "@/lib/case-studies-store";
 import { pageMetadata } from "@/lib/seo";
 import { Icon } from "@/components/icons/Icon";
 import Image from "next/image";
@@ -21,9 +19,7 @@ import { currentSpotlight } from "@/lib/seasonal-spotlight-view";
 import { planningNow } from "@/data/planning-now";
 import { readPlanningChips } from "@/lib/planning-now-store";
 import { website } from "@/lib/structured-data";
-import { ITINERARIES_DESCRIPTION, ITINERARIES_TITLE, itinerariesStructuredData } from "@/lib/itineraries-discovery";
-import ItinerariesHome from "@/components/ItinerariesHome";
-import StandaloneAppRedirect from "@/components/StandaloneAppRedirect";
+import ItinerariesHomeView, { itinerariesHomeMetadata } from "@/components/page-views/ItinerariesHomeView";
 import { brandFromRequestHeaders, currentBrand } from "@/lib/site-brand";
 import { accountCookieName, getCurrentAccountSummary, readSessionEmail } from "@/lib/account-store";
 import { getPlan } from "@/lib/account-plan-store";
@@ -38,14 +34,11 @@ import Link from "next/link";
 // origin so search does not fold the two into one.
 export async function generateMetadata() {
   if ((await currentBrand()) === "itineraries") {
-    return pageMetadata({
-      title: ITINERARIES_TITLE,
-      description: ITINERARIES_DESCRIPTION,
-      path: "/",
-    });
+    return itinerariesHomeMetadata();
   }
   return pageMetadata({
     title: "Jewish Travel Guide — Kosher Destinations & Trip Planning",
+    brand: "kosher",
     description:
       "A Jewish travel guide for kosher trips: destinations, kosher food, Shabbos, shuls and mikvaos — plan your own itinerary or search booking partners.",
     path: "/",
@@ -104,38 +97,47 @@ const HOME_CATEGORIES: ReadonlyArray<{ label: string; blurb: string; href: strin
   { label: "Local help", blurb: "Drivers, guides and agencies — their businesses, not ours.", href: "/directory", photo: "local-help" },
 ];
 
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const requestHeaders = await headers();
   // The itineraries domain gets its own front door; everything below is the
   // kosher site, unchanged. Read through the same helper generateMetadata uses,
-  // so the proxy's brand header and the Host are honoured the one same way.
+  // so the proxy's brand header and the Host are honored the one same way.
   if (brandFromRequestHeaders(requestHeaders) === "itineraries") {
     // SIGNED IN, THE FRONT DOOR IS THE DASHBOARD, NOT THE PITCH (AGENTS.md).
     // An adviser lands on the advisor dashboard; anyone else signed in lands
     // on their own trips. Signed out, the front door is unchanged. Read the
     // same way /app reads it, so the two agree on who is signed in.
+    // THE BOOKING SEARCH LIVES HERE NOW (/book redirects here, 20 November
+    // 2026). A link that carries a search — the menu's Flights, the planner's
+    // "Book the flights" — is somebody asking for the search, signed in or not,
+    // so it is shown rather than redirected to their trips.
+    const params = await searchParams;
+    const first = (key: string) => {
+      const value = params[key];
+      return (Array.isArray(value) ? value[0] : value)?.slice(0, 80) || undefined;
+    };
+    const type = first("type");
+    const initialTab = type === "flights" || type === "hotels" || type === "cars" || type === "activities" ? type : undefined;
+    const prefill = { from: first("from"), to: first("to"), depart: first("depart"), ret: first("return"), destination: first("destination") };
+    const askingForSearch = Boolean(initialTab || Object.values(prefill).some(Boolean));
     const cookie = (await cookies()).get(accountCookieName())?.value;
-    const account = await getCurrentAccountSummary(cookie);
-    const who = account?.email || readSessionEmail(cookie) || "";
+    const account = askingForSearch ? null : await getCurrentAccountSummary(cookie);
+    const who = askingForSearch ? "" : account?.email || readSessionEmail(cookie) || "";
     if (who) {
       const plan = await getPlan(who).catch(() => "free" as const);
-      redirect(ADVISER_SCREENS_ARE_PUBLIC && mayServeCompanionClients(plan) ? "/advisor" : "/app");
+      redirect(ADVISER_SCREENS_ARE_PUBLIC && mayServeCompanionClients(plan) ? "/advisor" : "/itinerary");
     }
-    return (
-      <>
-        <StandaloneAppRedirect />
-        <StructuredData data={itinerariesStructuredData()} />
-        <ItinerariesHome />
-      </>
-    );
+    return <ItinerariesHomeView initialTab={initialTab} prefill={prefill} />;
   }
   const userAgent = requestHeaders.get("user-agent") || "";
   const device = /Mobi|Android/i.test(userAgent) ? "mobile" : "desktop";
-  const [homepagePromotions, inlinePromotions, caseStudies, booking, spotlight, planningChips] = await Promise.all([
+  const [homepagePromotions, inlinePromotions, booking, spotlight, planningChips] = await Promise.all([
     getActivePromotions("homepage-promo", "/", device),
     getActivePromotions("inline-content", "/", device),
-    // Genuine, permitted, approved only — section renders nothing when empty.
-    readPublicCaseStudies(),
     readBookingLink(),
     // Null for most of the year, and then the section below is not there at
     // all — a seasonal prompt that is always on the front page is not
@@ -148,7 +150,7 @@ export default async function Home() {
     <main className="wg-travel-home min-h-screen overflow-x-clip bg-[var(--cream)] text-[var(--ink)]">
       <StructuredData data={website()} />
       <SearchMemory />
-      <Navbar />
+      <Navbar brand="kosher" />
 
       {/* ---- 1. The hero: one place, one search ---------------------------
           NO overflow-hidden on this section — the search dropdown is
@@ -163,6 +165,7 @@ export default async function Home() {
           <h1 className="sr-only">Jewish travel guide — kosher destinations and trip planning</h1>
 
           <DestinationSearch id="home-hero-search" placeholder="Search destinations" />
+          <div className="mt-4 text-center"><a href="https://www.whitegloveitineraries.com/itinerary" className="inline-flex min-h-11 items-center rounded-xl bg-[#15204A] px-5 font-semibold text-white">Build and organize your trip in White Glove Itineraries</a></div>
 
           {homepagePromotions.length > 0 && (
             <div className="mt-10">
@@ -260,7 +263,7 @@ export default async function Home() {
       </section>
 
       {/* ---- 4. The AI assistant ------------------------------------------
-          Public, and labelled as what it is. It sits below the three doors and
+          Public, and labeled as what it is. It sits below the three doors and
           well below the search box at the top, because the search returns
           pages this site checked and this returns prose a model wrote — the
           quieter of the two belongs lower. Everything it claims about itself
@@ -285,9 +288,8 @@ export default async function Home() {
 
       {/* Genuine case studies only — the component returns null when none are
           approved, and no quote is invented here to fill the space. */}
-      <CaseStudiesSection studies={caseStudies} />
 
-      <Footer />
+      <Footer brand="kosher" />
     </main>
   );
 }

@@ -92,7 +92,7 @@ export default function EarningsForm({
 
               {/* THE PARTNER IS A CHOICE, not a fact about the code. It used to
                   be typed in — every flight and car search opened Kayak — so a
-                  programme this account was actually approved for could not be
+                  program this account was actually approved for could not be
                   used at all. Changing it here re-checks the link below
                   straight away. */}
               {choices.length > 1 && (

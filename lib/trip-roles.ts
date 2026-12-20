@@ -28,9 +28,9 @@ export type TripRole = (typeof TRIP_ROLES)[number];
 export const DEFAULT_ROLE: TripRole = "viewer";
 
 export const ROLE_LABELS: Record<TripRole, string> = {
-  viewer: "Can view",
+  viewer: "Viewer",
   commenter: "Can comment",
-  editor: "Can edit",
+  editor: "Co-organizer",
 };
 
 /** Said as what the person can do, not as a permission name. */

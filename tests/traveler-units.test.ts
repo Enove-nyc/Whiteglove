@@ -75,6 +75,12 @@ describe("what one traveler's own link may see of everyone else", () => {
     assert.equal(mate?.notes, "Passport A5678");
   });
 
+  it("keeps personal details private even from another traveler in the same family", () => {
+    const redacted = redactForTraveler(itin, "smith-1", { individual: true });
+    assert.equal(redacted.travelers?.find((t) => t.id === "smith-1")?.notes, "Passport A1234");
+    assert.equal(redacted.travelers?.find((t) => t.id === "smith-2")?.notes, undefined);
+  });
+
   it("strips another unit's notes, email and phone — but keeps their name and kind, since the roster is not secret", () => {
     const redacted = redactForTraveler(itin, "smith-1");
     const other = redacted.travelers?.find((t) => t.id === "green-1");
@@ -158,9 +164,11 @@ describe("the traveler-scoped app page and its share route keep the same fences 
     assert.ok(idx > -1 && idx < buildIdx, "redaction must happen before the companion trip is built");
   });
 
-  it("Business-gated, the same as handing a trip to a client at all", () => {
-    assert.match(PAGE, /mayServeCompanionClients/);
-    assert.match(ROUTE, /mayServeCompanionClients/);
+  it("allows regular accounts to create personal codes with an isolated wallet", () => {
+    assert.doesNotMatch(ROUTE, /mayServeCompanionClients/);
+    assert.match(PAGE, /personalWalletKey=\{shared.privateInvite \? undefined : shared.walletKey\}/);
+    assert.match(PAGE, /individual: true/);
+    assert.match(PAGE, /chat=\{hasClientFeatures \? chat : undefined\}/);
   });
 
   it("the share route checks same-origin and sign-in before creating a link", () => {
@@ -170,13 +178,14 @@ describe("the traveler-scoped app page and its share route keep the same fences 
     assert.ok(post.indexOf("sameOrigin") < post.indexOf("Please log in first"));
   });
 
-  it("a traveler-scoped link strips attachments the same way every client link does", () => {
-    const fn = STORE.slice(STORE.indexOf("export async function getSharedTraveler"), STORE.indexOf("export async function getSharedTraveler") + 800);
+  it("private traveler links expose only assigned attachments, and legacy links strip them", () => {
+    const fn = STORE.slice(STORE.indexOf("export async function getSharedTraveler"), STORE.indexOf("export async function resolveCompanionShare"));
     assert.match(fn, /withoutAttachments/);
+    assert.match(fn, /travelerAttachments\([^\n]+, traveler\.id\)/);
   });
 
   it("ensures the trip's own share exists so the traveler's link has a chat thread to open", () => {
-    const fn = STORE.slice(STORE.indexOf("export async function ensureTravelerShare"), STORE.indexOf("export async function getSharedTraveler"));
-    assert.match(fn, /ensureTripShare/);
+    const fn = STORE.slice(STORE.indexOf("export async function changeTravelerShare"), STORE.indexOf("export async function getSharedTraveler"));
+    assert.match(fn, /shareKey\(groupCode/);
   });
 });

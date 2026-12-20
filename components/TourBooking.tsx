@@ -7,7 +7,7 @@ import { readTravelEssentials } from "@/lib/travel-essentials-store";
  * Tickets and guided visits, as a tracked hand-off.
  *
  * Not a form. This site cannot list tour results, so a city picker here only
- * makes the traveller choose again on the partner. Destination pages still
+ * makes the traveler choose again on the partner. Destination pages still
  * pass the place they are about through /go when Stay22 can carry it; this
  * page does not ask for one.
  *

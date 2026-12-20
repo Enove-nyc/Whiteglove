@@ -63,7 +63,7 @@ export function useSavedPlaces() {
   /**
    * Save or unsave, showing the change immediately and putting it back if the
    * server refuses. A heart that stays filled after a failed save is a lie the
-   * traveller only discovers on another device.
+   * traveler only discovers on another device.
    */
   const toggle = useCallback(async (place: SavedPlace): Promise<boolean> => {
     const before = cache ?? [];

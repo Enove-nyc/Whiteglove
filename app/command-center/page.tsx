@@ -94,7 +94,7 @@ export default async function CommandCenterPage() {
    *
    * Dropped HERE rather than inside tripAlerts, which stays the pure "what is
    * true about this trip" answer and is shared with the deployment whose
-   * travellers all want it.
+   * travelers all want it.
    */
   const kosher = (await getAppPrefs(account.email).catch(() => ({ kosherFeatures: false }))).kosherFeatures;
   const alerts = tripAlerts({

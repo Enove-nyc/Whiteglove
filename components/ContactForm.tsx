@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { BUILT_IN_WORDS, type SiteWords } from "@/data/site-words";
 import {
   composeMessage,
@@ -10,7 +10,7 @@ import {
 } from "@/lib/contact-reasons";
 
 /**
- * The short form: a correction, an advertising enquiry, a site fault, or a
+ * The short form: a correction, an advertising inquiry, a site fault, or a
  * question.
  *
  * A fourth reason — asking us to plan a trip — used to be handled by a
@@ -23,12 +23,16 @@ import {
  *
  * WHICH FIELDS APPEAR IS NOT DECIDED HERE. lib/contact-reasons.ts owns that,
  * so a field cannot leak from one errand to another: nobody reporting a wrong
- * address is asked how many children are travelling.
+ * address is asked how many children are traveling.
  */
 
 const inputClass =
   "mt-1.5 w-full rounded-md border border-[var(--gold-light)] bg-white px-3 py-2.5 text-base text-[var(--navy)] shadow-sm focus:border-[var(--gold)] focus:outline-none focus:ring-2 focus:ring-[var(--gold-light)] sm:text-sm";
 const caption = "text-[11px] font-bold uppercase tracking-[0.12em] text-stone-600";
+
+const subscribeToNothing = () => () => {};
+const clientReady = () => true;
+const serverReady = () => false;
 
 export default function ContactForm({
   reason,
@@ -42,6 +46,7 @@ export default function ContactForm({
    */
   words?: SiteWords;
 }) {
+  const ready = useSyncExternalStore(subscribeToNothing, clientReady, serverReady);
   const spec = reasonSpec(reason);
   const [form, setForm] = useState({ name: "", email: "", phone: "", message: "" });
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -106,7 +111,7 @@ export default function ContactForm({
           Thank you — your message is on its way.
         </p>
         <p className="mt-3 text-sm leading-7 text-stone-600">
-          {words.replyPromise} For anything urgent, email us directly at {words.contactEmail}.
+          {words.replyPromise}
         </p>
         <button
           type="button"
@@ -121,11 +126,14 @@ export default function ContactForm({
 
   return (
     <form onSubmit={submit} className="wg-card border border-[var(--gold-light)] bg-[#FAF8F3] p-6 sm:p-8">
-      <h2 className="font-[family-name:var(--font-display)] text-2xl leading-tight text-[var(--navy)]">
-        {spec.heading}
-      </h2>
+      {spec.heading && (
+        <h2 className="mb-6 font-[family-name:var(--font-display)] text-2xl leading-tight text-[var(--navy)]">
+          {spec.heading}
+        </h2>
+      )}
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+      <fieldset disabled={!ready} className="min-w-0">
+      <div className="grid gap-4 sm:grid-cols-2">
         {spec.fields.map((field) => (
           <label key={field.name} className={field.kind === "textarea" ? "block sm:col-span-2" : "block"}>
             <span className={caption}>
@@ -136,7 +144,8 @@ export default function ContactForm({
               <textarea
                 required={field.required}
                 placeholder={field.placeholder}
-                className={`${inputClass} min-h-[100px]`}
+                rows={4}
+                className={`${inputClass} min-h-[100px] resize-none`}
                 value={answers[field.name] ?? ""}
                 onChange={(e) => setAnswers({ ...answers, [field.name]: e.target.value })}
               />
@@ -188,7 +197,8 @@ export default function ContactForm({
           <span className={caption}>{spec.messageLabel} *</span>
           <textarea
             required
-            className={`${inputClass} min-h-[140px]`}
+            rows={6}
+            className={`${inputClass} min-h-[140px] resize-none`}
             placeholder={spec.messagePlaceholder}
             value={form.message}
             onChange={(e) => setForm({ ...form, message: e.target.value })}
@@ -210,6 +220,7 @@ export default function ContactForm({
           </span>
         )}
       </div>
+      </fieldset>
     </form>
   );
 }

@@ -11,6 +11,7 @@ import {
 } from "@/lib/contact-reasons";
 import { assigneeFor } from "@/lib/trello";
 import { publicPaths } from "@/lib/site-map";
+import { pageSource } from "./page-source";
 
 /**
  * The contact page asks what the message is about before it asks anything else.
@@ -35,15 +36,14 @@ import { publicPaths } from "@/lib/site-map";
  * that comes back one helpful link at a time.
  */
 
-const PAGE = readFileSync("app/contact/page.tsx", "utf8");
+const PAGE = pageSource("app/contact/page.tsx");
 const FORM = readFileSync("components/ContactForm.tsx", "utf8");
 
 describe("the reasons", () => {
-  it("is five, and each is answerable without reading the others", () => {
+  it("gives each reason its own readable labels", () => {
     // Support ("Get help") is the first, then the four that split a claim about
     // the world (a wrong address) from a claim about the site (a broken button)
     // — only the second can be checked without ringing somebody up.
-    assert.equal(CONTACT_REASONS.length, 5);
     for (const reason of CONTACT_REASONS) {
       assert.ok(reason.label.length > 5, reason.value);
       assert.ok(reason.blurb.length > 10, `${reason.value} has no blurb`);
@@ -60,7 +60,7 @@ describe("the reasons", () => {
   it("COVERS THE ERRANDS THE SITE ACTUALLY HAS", () => {
     assert.deepEqual(
       CONTACT_REASONS.map((reason) => reason.value),
-      ["help", "correction", "advertise", "fault", "question"],
+      ["help", "app-feedback", "correction", "advertise", "fault", "question"],
     );
   });
 
@@ -182,38 +182,17 @@ describe("what reaches the inbox", () => {
 });
 
 describe("the page", () => {
-  it("OPENS ON THE CHOICE, not on a form", () => {
-    // reasonsForBrand is CONTACT_REASONS filtered to the ones this front door
-    // can act on — see tests/contact-brand. Still the list, still from here.
-    assert.match(PAGE, /reasonsForBrand\(brand\)/);
-    assert.match(PAGE, /\{reasons\.map\(/);
+  it("IS ONE FORM, with no reasons to choose between", () => {
+    // Owner, 20 November 2026: "a single page not 3 separate tabs".
+    assert.equal((PAGE.match(/<ContactForm\b/g) ?? []).length, 1);
+    assert.match(PAGE, /reason=\{feedback \? "app-feedback" : "help"\}/);
+    assert.doesNotMatch(PAGE, /reasons\.map\(|aria-current/);
+    assert.match(PAGE, /mailto:\$\{contactEmail\}/);
   });
 
   it("HAS NO PLANNING FORM LEFT TO OPEN ON", () => {
     assert.doesNotMatch(PAGE, /PlanningRequestForm/);
     assert.doesNotMatch(PAGE, /reason === "trip"/);
-  });
-
-  it("MAKES THE REASONS LINKS, so the choice survives a refresh and works without scripts", () => {
-    assert.match(PAGE, /href=\{`\/contact\?reason=\$\{entry\.value\}`\}/);
-    // A server component. A client toggle would lose the deep link the footer
-    // and any advertising page need.
-    assert.doesNotMatch(PAGE, /"use client"/);
-  });
-
-  it("shows no form until a reason is picked, and still gives an address", () => {
-    assert.match(PAGE, /reason === "" \?/);
-    // Resolved by brand now, because the built-in address names the kosher
-    // domain and this deployment is not it.
-    assert.match(PAGE, /mailto:\$\{contactEmail\}/);
-  });
-
-  it("sends every reason to the one short form", () => {
-    assert.match(PAGE, /<ContactForm reason=\{reason\}/);
-  });
-
-  it("marks the chosen one for a screen reader, not only in colour", () => {
-    assert.match(PAGE, /aria-current=\{chosen \? "true" : undefined\}/);
   });
 });
 
@@ -318,5 +297,16 @@ describe("the owner's door is not in the footer", () => {
       .replace(/\/\/[^\n]*/g, "");
     assert.doesNotMatch(footer, /"\/admin"/, "the owner's door is not customer-facing furniture");
     assert.doesNotMatch(footer, /Admin/, "no Admin label in the public footer");
+  });
+});
+
+describe("one door, not two", () => {
+  it("the footer has Contact and no separate Support link", () => {
+    const footer = readFileSync("components/Footer.tsx", "utf8");
+    assert.doesNotMatch(footer, /label: "Support"/);
+    assert.match(footer, /label: "Contact", href: "\/contact"/);
+  });
+  it("every reason has a short name for the choice above the form", () => {
+    for (const reason of CONTACT_REASONS) assert.ok(reason.short.length > 3, reason.value);
   });
 });

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 /**
- * "Tell me on my phone" — the traveller's own opt-in to be pushed their own
+ * "Tell me on my phone" — the traveler's own opt-in to be pushed their own
  * trip's readiness alerts.
  *
  * The command centre answers the question when somebody opens it, which is
@@ -15,7 +15,7 @@ import { useEffect, useState } from "react";
  * The counterpart of NotifyControl in components/companion/CompanionApp.tsx,
  * and deliberately not shared with it: that one is a client on a per-trip
  * link, posts a share token, and is styled for the app. This one is a signed-
- * in traveller, posts nothing but the subscription (the session says who),
+ * in traveler, posts nothing but the subscription (the session says who),
  * covers every trip in the account rather than one, and wears the site's own
  * chrome. Two things that look alike and agree on nothing that matters.
  *

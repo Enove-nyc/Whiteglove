@@ -67,6 +67,13 @@ export const DEPLOYMENT_SETTINGS: Connection[] = [
     where: "Set it on the deployment itself — Railway → the service → Variables.",
   },
   {
+    vars: ["NEXT_PUBLIC_ITINERARIES_PLAY_STORE_AVAILABLE"],
+    what: "Show the Google Play link for White Glove Itineraries.",
+    without: "Travelers can open their trips in the browser. The Google Play button appears once the listing is available.",
+    weight: "nicety",
+    where: "Set to 1 in the Cloudflare build settings once the Google Play listing is accessible to travelers.",
+  },
+  {
     vars: ["MEDIA_STORE", "NETLIFY_BLOBS_CONTEXT"],
     what: "Where uploaded photos, documents, voice notes and videos are kept on Netlify.",
     without:
@@ -107,6 +114,27 @@ export const CONNECTIONS: Connection[] = [
     weight: "essential",
   },
   {
+    vars: ["WGI_TRAVELER_CODES"],
+    what: "Turns on personal traveler codes and app sign-in (set to 1): each traveler gets their own code, and the app gets its own sign-in tokens.",
+    without:
+      "Off: travelers open the trip and its chat exactly as before — the email invitation only — and the /api/native/v1/identity and /api/trip-identity routes answer 404.",
+    weight: "feature",
+  },
+  {
+    vars: ["WGI_IDENTITY_SECRET"],
+    what: "What signs traveler sign-in tokens and protects personal codes at rest. Changing it signs every code and app sign-in out.",
+    without:
+      "The session secret (or the admin password) is used instead, so changing either of those also signs every traveler out of the app.",
+    weight: "feature",
+  },
+  {
+    vars: ["FIREBASE_SERVICE_ACCOUNT_JSON", "FCM_SERVICE_ACCOUNT_JSON"],
+    what: "Push notifications to the Android app (new trip chat messages, trip updates) through Firebase Cloud Messaging.",
+    without: "Nothing is pushed to phones. The app still shows new messages and updates when it is opened.",
+    weight: "nicety",
+    where: "Firebase console → Project settings → Service accounts → Generate new private key. Store the whole JSON file as a Workers secret, piped from the file. Never paste it anywhere.",
+  },
+  {
     vars: ["WHITE_GLOVE_SESSION_SECRET"],
     what: "What signs the session cookies.",
     without:
@@ -130,13 +158,20 @@ export const CONNECTIONS: Connection[] = [
     where: "Google Cloud console, under APIs & Services → Credentials → OAuth client ID (Web application). The redirect URI must be exactly https://www.whiteglovekoshertravel.com/api/account/google/callback — with the www. Google matches it as text, so the version without the www is a different address to it and sign-in fails with redirect_uri_mismatch. Keeping both listed costs nothing and covers an older deployment.",
   },
   {
-    vars: ["RESEND_API_KEY", "RESEND_FROM_EMAIL", "RESEND_FROM_EMAIL_ITINERARIES"],
+    vars: ["RESEND_API_KEY"],
     what: "Sending email.",
     without:
       "No verification code, no password reset, no share invitation, and nothing in your inbox when somebody writes in or leaves a note on a trip. Accounts still work; the emails simply never arrive. Messages sent from the website are still kept and counted on the dashboard — that half does not depend on this.",
     weight: "feature",
     where:
-      "Resend. RESEND_FROM_EMAIL_ITINERARIES is optional and only matters on the deployment serving whitegloveitineraries.com: without it that site's email arrives from the kosher travel address, which tells a recipient who never asked about kosher travel that there is another business behind the one they signed up to. It needs its own verified domain in Resend. Left unset, everything still sends — from the shared address.",
+      "Resend sends site email from White Glove Itineraries <no-reply@whitegloveitineraries.com>. The domain must be verified for sending in Resend.",
+  },
+  {
+    vars: ["ITINERARIES_RESEND_API_KEY"],
+    what: "A separate Resend key for mail sent as White Glove Itineraries.",
+    without: "Mail still sends with the main Resend key. Set this only when Itineraries mail should use its own key.",
+    weight: "nicety",
+    where: "Resend. Optional. When it is absent, the main Resend key is used.",
   },
   {
     vars: ["INBOUND_EMAIL_SECRET", "INBOUND_EMAIL_DOMAIN"],
@@ -216,6 +251,76 @@ export const CONNECTIONS: Connection[] = [
     without: "The admin Duffel screen cannot search until a real token is added. Visitors are unaffected — they use partner links on /book.",
     weight: "nicety",
     where: "Duffel dashboard (duffel.com → Developers). A placeholder value is not a token.",
+  },
+  {
+    vars: ["DUFFEL_TEST_ACCESS_TOKEN"],
+    what: "Duffel test token for sample fares on a booking preview, and whenever test mode is selected.",
+    without: "The live booking site keeps its own token. A preview cannot search or book, and it will not fall back to the live token.",
+    weight: "nicety",
+    where: "Duffel dashboard → Developers, the test token. Store it as a Cloudflare Workers secret. Never put a live token in this variable.",
+  },
+  {
+    vars: ["DUFFEL_MODE"],
+    what: "Selects Duffel test mode for this deployment when the value is test.",
+    without: "The booking site and the admin Duffel screens keep using the main Duffel token. A preview still accepts only a test token.",
+    weight: "nicety",
+    where: "Set the value to test on a preview when every Duffel call on that deployment should use the test token. Leave it unset in production while real bookings should go through.",
+  },
+  {
+    vars: ["DUFFEL_WEBHOOK_SECRET"],
+    what: "Checks that a live Duffel booking event really came from Duffel before support is emailed.",
+    without: "Live booking events are not accepted. Search and ticketing still work. Test events use the other secret.",
+    weight: "nicety",
+    where: "Duffel dashboard → Developers → Webhooks, the signing secret for the live webhook.",
+  },
+  {
+    vars: ["DUFFEL_TEST_WEBHOOK_SECRET"],
+    what: "Checks Duffel test-mode webhook deliveries. Those events are acknowledged and do not email support.",
+    without: "Test-mode webhook pings are not checked. Live events use the live secret.",
+    weight: "nicety",
+    where: "Duffel dashboard → Developers → Webhooks, the signing secret for the test webhook. It must be different from the live secret.",
+  },
+  {
+    vars: ["PRIVATE_BOOKING_PASSWORD", "PRIVATE_BOOKING_SIGNING_SECRET"],
+    what: "The password on the private flight booking site, book.whitegloveitineraries.com, and the key that signs its sign-in cookie.",
+    without: "The booking site stays locked for everybody: every page asks for the password and none is accepted. The signing key falls back to the site's own session key.",
+    weight: "feature",
+    where: "Cloudflare → Workers → whiteglove → Settings → Variables and Secrets, as secrets. The initial password needs at least 8 characters. The signing key needs at least 24 and must differ from the password. A password saved through the booking recovery link takes priority over the initial password.",
+  },
+  {
+    vars: ["PRIVATE_BOOKING_PREVIEW_HOST", "PRIVATE_BOOKING_PREVIEW_GUEST_PASSES"],
+    what: "A workers.dev preview address allowed to act as the booking site, for testing an undeployed version. The second one, set to true, lets that preview accept guest passes too (they need a preview-only Redis).",
+    without: "Nothing on the live site. A preview version cannot be tested as the booking site, and cannot take guest passes.",
+    weight: "nicety",
+    where: "Set only on a preview, in the \"previews\" block of wrangler.jsonc. Never on production.",
+  },
+  {
+    vars: ["PRIVATE_BOOKING_PUBLIC"],
+    what: "Opens the booking hostname without the password when the value is true.",
+    without: "The booking site stays behind the password. Only the booking hostname reads this, and any other value leaves the password in place.",
+    weight: "nicety",
+    where: "Cloudflare Workers. Set it only when the booking site should be open. Hotel checkout stays in test mode separately.",
+  },
+  {
+    vars: ["PRIVATE_BOOKING_BUSINESS_ADDRESS"],
+    what: "The business address shown on the private booking pages.",
+    without: "The booking pages still name the company and the support email. They omit the street address until this is set.",
+    weight: "nicety",
+    where: "The verified business address, as plain text. It is shown to someone who has opened the booking site.",
+  },
+  {
+    vars: ["WGI_DUFFEL_PUBLIC_BOOKING"],
+    what: "Lets a booking host opened to everyone (PRIVATE_BOOKING_PUBLIC) use Duffel without a signed-in session. Off by default.",
+    without: "Duffel on the booking host stays limited to an admin session, the owner's booking password, and guest-pass sessions (those are password-gated, so they are not public). A host opened to anyone with no session is refused. Public flight searches go to Kayak and Travelpayouts.",
+    weight: "nicety",
+    where: "Leave unset. Set to 1 in Cloudflare only when Avraham says Duffel public booking is going live.",
+  },
+  {
+    vars: ["DUFFEL_ASSISTANT_LIVE"],
+    what: "Turns on Duffel's Assistant on the booking confirmation page with a live token.",
+    without: "With a live token the Assistant stays off; with a test token it is on.",
+    weight: "nicety",
+    where: "Set to 1 in Cloudflare only after Duffel has approved the account for production Assistant use.",
   },
   {
     vars: ["AERODATABOX_API_KEY"],
@@ -441,6 +546,8 @@ const ANY_ONE_OF: Record<string, string[][]> = {
   TWILIO_ACCOUNT_SID: [["TWILIO_MESSAGING_SERVICE_SID", "TWILIO_FROM_NUMBER"]],
   ANTHROPIC_API_KEY: [["ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY"]],
   OPENAI_API_KEY: [["ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY"]],
+  // Either name of the Firebase service account works (FIREBASE_SERVICE_ACCOUNT_JSON is read first).
+  FIREBASE_SERVICE_ACCOUNT_JSON: [["FIREBASE_SERVICE_ACCOUNT_JSON", "FCM_SERVICE_ACCOUNT_JSON"]],
   OWNER_NOTIFICATION_EMAIL: [["OWNER_NOTIFICATION_EMAIL", "CONTACT_NOTIFICATION_EMAIL", "CONTACT_NOTIFICATION_EMAIL_ITINERARIES", "OWNER_EMAIL"]],
 };
 

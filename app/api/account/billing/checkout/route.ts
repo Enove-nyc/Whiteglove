@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
   });
 
   if (!session.ok || !session.data.url) {
-    // The real reason goes to the log for the owner; the traveller gets a
+    // The real reason goes to the log for the owner; the traveler gets a
     // sentence they can act on, because Stripe's messages are written for
     // developers and would only worry them.
     console.error("[billing] checkout failed:", session.ok ? "no url returned" : session.error);

@@ -29,6 +29,10 @@ import {
   travelerSummary,
   travelersOf,
 } from "@/data/itinerary";
+import { normalizeTripBudget } from "@/data/trip-budget";
+import { AIRPORTS } from "@/data/airports";
+import { coordinatesToPoint } from "@/data/route-utils";
+import { timeZoneAt } from "@/lib/place-lookup";
 import type { ZmanimDay } from "@/lib/zmanim-day";
 import type {
   CompanionDay,
@@ -157,12 +161,22 @@ function shortLabel(day: ItineraryDay, index: number, lastIndex: number, kosher:
   return "Open";
 }
 
+function zoneForCoordinates(coords?: string) {
+  const point = coordinatesToPoint(coords);
+  return point ? timeZoneAt(point.lat, point.lng) ?? undefined : undefined;
+}
+function zoneForAirport(name: string) {
+  const code = /\(([A-Z]{3})\)$/.exec(name.trim())?.[1] ?? name.trim().toUpperCase();
+  const airport = AIRPORTS.find(a => a.code === code);
+  return airport ? timeZoneAt(airport.lat, airport.lng) ?? undefined : undefined;
+}
 function itemsForDay(day: ItineraryDay, kosher: boolean): CompanionItem[] {
   const items: CompanionItem[] = [];
 
   for (const f of day.flightsArriving) {
     items.push({
       time: f.arriveTime ?? "",
+      timeZone: zoneForAirport(f.to),
       title: `Land at ${f.to}`,
       place: f.airline ? `${f.airline}${f.flightNo ? " " + f.flightNo : ""}` : "By air",
       kind: "travel",
@@ -179,7 +193,10 @@ function itemsForDay(day: ItineraryDay, kosher: boolean): CompanionItem[] {
     items.push({
       time,
       title: a.name,
+      event: { kind: "activity", id: a.id },
       place: a.address || a.country || "",
+      coordinates: a.coordinates,
+      timeZone: zoneForCoordinates(a.coordinates),
       kind: STOP_KIND,
       note: a.notes || "",
       ...(walk ? { walk } : {}),
@@ -191,13 +208,30 @@ function itemsForDay(day: ItineraryDay, kosher: boolean): CompanionItem[] {
   for (const f of day.flightsDeparting) {
     items.push({
       time: f.departTime ?? "",
+      timeZone: zoneForAirport(f.from),
       title: `${f.from} → ${f.to}`,
+      event: { kind: "flight", id: f.id },
       // The airline/flight, like an arriving leg — a landing time is not a
       // place, and doesn't belong in the "Where" row it used to sit in.
       place: f.airline ? `${f.airline}${f.flightNo ? " " + f.flightNo : ""}` : "By air",
       kind: "travel",
       note: f.confirmation ? `Reference ${f.confirmation}.` : "",
       ...(f.arriveTime ? { arriveNote: `Lands ${f.arriveTime}${f.arriveDate ? " next day" : ""}` } : {}),
+    });
+  }
+
+  const stay = day.lodging;
+  if (stay && stay.type !== "overnight-transit" && stay.checkIn === day.date) {
+    items.push({
+      time: "",
+      title: `Check in · ${stay.name || "Where you are staying"}`,
+      place: stay.address || "",
+      coordinates: stay.coordinates,
+      timeZone: zoneForCoordinates(stay.coordinates),
+      kind: "rest",
+      note: stay.notes || "",
+      phone: stay.phone,
+      event: { kind: "lodging", id: stay.id },
     });
   }
 
@@ -232,7 +266,7 @@ function dayFor(
   const start = day.startTime;
   const end = day.endTime;
   const timeChip = start && end ? `${start}–${end}` : start ? `From ${start}` : "";
-  const travelChip = day.travelHours > 0 ? `≈${day.travelHours}h travelling` : "";
+  const travelChip = day.travelHours > 0 ? `≈${day.travelHours}h traveling` : "";
 
   const out: CompanionDay = {
     date: day.date,
@@ -275,6 +309,8 @@ function walletGroupsFor(itin: Itinerary): CompanionWalletGroup[] {
   const flightRows: CompanionWalletRow[] = itin.flights.map((f) => ({
     title: `${f.from} → ${f.to}`,
     ref: f.confirmation ? `ref ${f.confirmation}` : "",
+    ...(f.confirmation ? { refKind: "ref" as const, refCode: f.confirmation } : {}),
+    when: { date: f.date, time: f.departTime || undefined, tail: [f.airline].filter(Boolean) as string[] },
     sub: [fmt(f.date, { weekday: "short", day: "numeric", month: "short" }), f.departTime, f.airline]
       .filter(Boolean)
       .join(" · "),
@@ -289,6 +325,8 @@ function walletGroupsFor(itin: Itinerary): CompanionWalletGroup[] {
     .map((l) => ({
       title: l.name || "Where you are staying",
       ref: l.confirmation ? `conf ${l.confirmation}` : "",
+      ...(l.confirmation ? { refKind: "conf" as const, refCode: l.confirmation } : {}),
+      ...(l.checkIn && l.checkOut ? { when: { date: l.checkIn, endDate: l.checkOut } } : {}),
       sub:
         l.checkIn && l.checkOut
           ? `${fmt(l.checkIn, { day: "numeric", month: "short" })} – ${fmt(l.checkOut, { day: "numeric", month: "short" })}`
@@ -306,6 +344,8 @@ function walletGroupsFor(itin: Itinerary): CompanionWalletGroup[] {
     .map((a) => ({
       title: a.name,
       ref: a.bookedOnSite ? "booked" : "",
+      ...(a.bookedOnSite ? { refKind: "booked" as const } : {}),
+      when: { date: a.date || undefined, tail: [a.address].filter(Boolean) as string[] },
       sub: [a.date ? fmt(a.date, { weekday: "short", day: "numeric", month: "short" }) : "", a.address]
         .filter(Boolean)
         .join(" · "),
@@ -433,7 +473,7 @@ export function itineraryToCompanionTrip(
       : `Day 1 of ${compDays.length}`;
 
   const prefs = [
-    who ? { label: "Travelling", value: who } : null,
+    who ? { label: "Traveling", value: who } : null,
     itin.dayStartTime ? { label: "Starts each day", value: itin.dayStartTime } : null,
   ].filter(Boolean) as { label: string; value: string }[];
 
@@ -467,6 +507,7 @@ export function itineraryToCompanionTrip(
     familyMeta,
     days: compDays,
     walletGroups: walletGroupsFor(itin),
+    budget: normalizeTripBudget(itin.budget),
     prefs,
     guideSections,
   };

@@ -1,7 +1,9 @@
 "use client";
 
+import { useBookingLink } from "@/components/BookingLinkProvider";
+import { useOpenTravelAssistant } from "@/components/TravelAssistantPopup";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePublicPathname as usePathname } from "@/lib/use-public-pathname";
 import { Icon, type IconName } from "@/components/icons/Icon";
 import { isCurrent } from "@/lib/navigation";
 import { useOpenSignIn } from "@/components/SignInGate";
@@ -25,12 +27,21 @@ const ITEMS: Array<{ key: string; icon: IconName; label: string; href: string }>
 
 export default function MobileBottomBar({ signedIn, brand }: { signedIn: boolean; brand?: SiteBrand }) {
   const pathname = usePathname();
+  const booking = useBookingLink();
+  const openTravelAssistant = useOpenTravelAssistant();
   const openSignIn = useOpenSignIn();
   const items = [
     // The itineraries brand omits Search (the desktop header does too): every
     // result bounces to the kosher domain, so a "search here" door that always
     // leads away is dropped rather than kept.
-    ...ITEMS.filter((item) => !(item.key === "search" && brand === "itineraries")),
+    // No search and no Route on Itineraries (Route came off at the owner's word, 18 November 2026).
+    ...ITEMS.filter((item) => !((item.key === "search" || item.key === "route") && brand === "itineraries")),
+    // The travel assistant, on the phone too (owner, 20 November 2026).
+    ...(brand === "itineraries" ? [
+      { key: "templates", icon: "list" as IconName, label: "Templates", href: "/sample-itineraries" },
+      { key: "booking", icon: "plane" as IconName, label: "Find travel", href: booking.searchIsPublic ? "/find/flights" : booking.href },
+      { key: "assistant", icon: "sparkle" as IconName, label: "Ask AI", href: "/assistant" },
+    ] : []),
     {
       key: "account",
       icon: "account" as IconName,
@@ -73,7 +84,9 @@ export default function MobileBottomBar({ signedIn, brand }: { signedIn: boolean
           );
         }
         return (
-          <Link key={item.key} href={item.href} aria-current={active ? "page" : undefined} className={shared}>
+          <Link key={item.key} href={item.href} onNavigate={item.key === "assistant" ? (event) => {
+            if (openTravelAssistant()) event.preventDefault();
+          } : undefined} aria-current={active ? "page" : undefined} className={shared}>
             {inner}
           </Link>
         );

@@ -39,13 +39,14 @@
  * commission on it is not, and both live in the same list.
  */
 
-export const ATTACHMENT_KINDS = ["boarding-pass", "ticket", "booking", "other"] as const;
+export const ATTACHMENT_KINDS = ["boarding-pass", "ticket", "booking", "photo", "other"] as const;
 export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
 
 export const KIND_LABELS: Record<AttachmentKind, { label: string; hint: string }> = {
   "boarding-pass": { label: "Boarding pass", hint: "The pass itself, or the PDF the airline sent." },
   ticket: { label: "Ticket", hint: "An attraction, a museum, a train." },
   booking: { label: "Booking confirmation", hint: "A hotel, a car, a transfer." },
+  photo: { label: "Photo", hint: "Choose a photo from your device." },
   other: { label: "Something else", hint: "Anything else worth having on your phone." },
 };
 
@@ -132,6 +133,8 @@ export function attachmentProblem(input: {
       : "That has to be a PDF or a picture — PDF, PNG, JPEG or WebP.";
   }
 
+  if (input.kind === "photo" && !type.startsWith("image/")) return "Choose a JPEG, PNG or WebP photo.";
+
   const bytes = dataUrlBytes(input.dataUrl);
   if (bytes <= 0) return "That file came through empty.";
   if (bytes > MAX_ATTACHMENT_BYTES) {
@@ -184,8 +187,10 @@ export function withoutAttachments<T extends { flights?: unknown[]; lodging?: un
       return rest as R;
     });
 
+  const copy = { ...itinerary } as T & { coverPhoto?: unknown };
+  delete copy.coverPhoto;
   return {
-    ...itinerary,
+    ...copy,
     ...(itinerary.flights ? { flights: strip(itinerary.flights) } : {}),
     ...(itinerary.lodging ? { lodging: strip(itinerary.lodging) } : {}),
     ...(itinerary.activities ? { activities: strip(itinerary.activities) } : {}),
@@ -204,13 +209,13 @@ export function withoutAttachments<T extends { flights?: unknown[]; lodging?: un
  */
 export function travelerAttachments<
   T extends { flights?: unknown[]; lodging?: unknown[]; activities?: unknown[] },
->(itinerary: T): T {
+>(itinerary: T, travelerId?: string): T {
   const keep = <R,>(rows: R[] | undefined): R[] | undefined =>
     rows?.map((row) => {
       if (!row || typeof row !== "object" || !("attachments" in row)) return row;
       const rest = { ...(row as Record<string, unknown>) };
       const shared = Array.isArray(rest.attachments)
-        ? (rest.attachments as Array<{ shared?: boolean }>).filter((a) => a?.shared === true)
+        ? (rest.attachments as Array<{ shared?: boolean; travelerId?: string }>).filter((a) => travelerId ? a?.travelerId === travelerId : a?.shared === true && !a.travelerId)
         : [];
       if (shared.length) rest.attachments = shared;
       else delete rest.attachments;
@@ -226,18 +231,18 @@ export function travelerAttachments<
 }
 
 /** Every attachment id on a trip that the traveler was given. */
-type RowWithFiles = { id?: string; attachments?: Array<{ id?: string; shared?: boolean }> };
+type RowWithFiles = { id?: string; attachments?: Array<{ id?: string; shared?: boolean; travelerId?: string }> };
 
 export function sharedAttachmentIds(itinerary: {
   flights?: RowWithFiles[];
   lodging?: RowWithFiles[];
   activities?: RowWithFiles[];
-}): Set<string> {
+}, travelerId?: string): Set<string> {
   const ids = new Set<string>();
   for (const rows of [itinerary.flights, itinerary.lodging, itinerary.activities]) {
     for (const row of rows ?? []) {
       for (const attachment of row?.attachments ?? []) {
-        if (attachment?.shared === true && typeof attachment.id === "string") ids.add(attachment.id);
+        if (typeof attachment?.id === "string" && (travelerId ? attachment.travelerId === travelerId : attachment.shared === true && !attachment.travelerId)) ids.add(attachment.id);
       }
     }
   }
@@ -252,4 +257,23 @@ export function countAttachments(itinerary: {
 }): number {
   const rows = [...(itinerary.flights ?? []), ...(itinerary.lodging ?? []), ...(itinerary.activities ?? [])];
   return rows.reduce((sum, row) => sum + (row.attachments?.length ?? 0), 0);
+}
+
+
+/** Build the photo list from an itinerary already scoped to its viewer. */
+export function sharedTripPictures(itinerary: Pick<import("@/data/itinerary").Itinerary, "coverPhoto" | "lodging" | "activities">) {
+  const cover = itinerary.coverPhoto?.kind === "photo" ? itinerary.coverPhoto.id : undefined;
+  const photos = [...itinerary.lodging, ...itinerary.activities].flatMap((stop) =>
+    (stop.attachments ?? []).filter((file) => file.kind === "photo" && file.shared === true)
+      .map((file) => ({ id: file.id, label: stop.name })),
+  );
+  return { cover, photos };
+}
+
+export function tripPictureUrls(pictures: ReturnType<typeof sharedTripPictures>, code: string) {
+  const url = (id: string) => `/api/trip-file/${encodeURIComponent(code)}?id=${encodeURIComponent(id)}`;
+  return {
+    cover: pictures.cover ? url(pictures.cover) : undefined,
+    photos: pictures.photos.map(({ id, label }) => ({ src: url(id), label })),
+  };
 }

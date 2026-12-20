@@ -371,7 +371,7 @@ export default function KeverEditor({ cemeteries, orphans = [] }: { cemeteries: 
                 slug={selected.slug}
                 photos={selected.photos}
                 heading={`Pictures of ${selected.city}`}
-                intro="The gate, the path, the ohel — what a traveler needs to recognise the place when they arrive. A picture goes on the page only once it has a credit; whoever took it owns it."
+                intro="The gate, the path, the ohel — what a traveler needs to recognize the place when they arrive. A picture goes on the page only once it has a credit; whoever took it owns it."
               />
             </div>
           </>

@@ -8,7 +8,7 @@ import { sameOrigin } from "@/lib/secure-access";
 export const dynamic = "force-dynamic";
 
 /**
- * The traveller's own boarding passes and tickets.
+ * The traveler's own boarding passes and tickets.
  *
  * NOT /api/media. That route is public, cached for a year, and its access
  * model is "the id is unguessable" — right for a banner image, wrong for a
@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
       "content-disposition": `inline; filename="${file.name.replace(/["\\\r\n]/g, "")}"`,
       "x-content-type-options": "nosniff",
       // A PDF that could run script would run it on this origin, next to the
-      // traveller's session. Nothing in one of these needs to.
+      // traveler's session. Nothing in one of these needs to.
       "content-security-policy": "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox",
       "referrer-policy": "no-referrer",
     },

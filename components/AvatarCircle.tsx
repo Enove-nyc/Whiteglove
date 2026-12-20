@@ -4,7 +4,7 @@
  * component so the same person looks the same everywhere, rather than each
  * screen drawing its own circle a shade off.
  *
- * No photo means initials in navy on cream lettering, not a grey silhouette:
+ * No photo means initials in navy on cream lettering, not a gray silhouette:
  * most accounts will never upload a picture, so the fallback is the common
  * case and has to look deliberate.
  */

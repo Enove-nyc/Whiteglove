@@ -7,7 +7,7 @@ import { readTravelEssentials } from "@/lib/travel-essentials-store";
  * The transfer hand-off, given the weight of a booking panel.
  *
  * Not a form. Kiwitaxi and similar publish no search this site can show, so
- * collecting an airport or a date here only makes the traveller type it again
+ * collecting an airport or a date here only makes the traveler type it again
  * on the partner. One tracked link; they complete the booking there.
  *
  * Not gated on a page-type checkbox — this page is the offer. Disabled or

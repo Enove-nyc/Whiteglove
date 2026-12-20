@@ -41,13 +41,16 @@ async function redis<T>(path: string, body?: string): Promise<T | null> {
 }
 
 /** Never throws: an unreachable or unparseable store reads as no itineraries. */
-async function read(): Promise<FlightItinerary[]> {
+async function read(strict = false): Promise<FlightItinerary[]> {
   const raw = await redis<string>(`get/${KEY}`);
+  if (raw == null && strict) throw new Error("Could not read saved flight itineraries.");
   if (!raw) return [];
   try {
     const list = JSON.parse(raw);
-    return Array.isArray(list) ? (list as FlightItinerary[]) : [];
-  } catch {
+    if (Array.isArray(list)) return list as FlightItinerary[];
+    throw new Error("Invalid itinerary data.");
+  } catch (error) {
+    if (strict) throw error;
     return [];
   }
 }
@@ -57,8 +60,8 @@ async function read(): Promise<FlightItinerary[]> {
  * is an owner-only screen and a share link the owner has just sent, so a stale
  * read here would show him the wrong thing at the one moment it matters.
  */
-export async function listFlightItineraries(): Promise<FlightItinerary[]> {
-  return read();
+export async function listFlightItineraries(strict = false): Promise<FlightItinerary[]> {
+  return read(strict);
 }
 
 /** One itinerary by its share address, or null if it is not there. */
@@ -91,4 +94,40 @@ export async function removeFlightItinerary(id: string): Promise<boolean> {
   if (!(await write(list.filter((item) => item.id !== key)))) return false;
   if (removed) revalidatePath(`/f/${removed.shareId}`);
   return true;
+}
+
+
+/** Retain the existing share link and avoid overwriting a concurrent edit. */
+export async function updateFlightItinerary(id: string, replacement: FlightItinerary): Promise<boolean> {
+  const url = process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!url || !token) return false;
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const raw = await redis<string>(`get/${KEY}`);
+      if (!raw) return false;
+      const list = JSON.parse(raw) as FlightItinerary[];
+      const index = list.findIndex(item => item.id === id);
+      if (index < 0) return false;
+      const current = list[index];
+      list[index] = { ...current, title: replacement.title, passengers: replacement.passengers,
+        reference: replacement.reference, notes: replacement.notes, legs: replacement.legs };
+      const script = "if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end; redis.call('SET', KEYS[1], ARGV[2]); return 1";
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify(["EVAL", script, 1, KEY, raw, JSON.stringify(list)]),
+      });
+      if (!response.ok) return false;
+      const { result } = await response.json() as { result: number };
+      if (result !== 1) continue;
+      revalidatePath("/admin/flight-itineraries");
+      revalidatePath(`/f/${current.shareId}`);
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
 }

@@ -66,6 +66,7 @@ export default function AreaMap({
   radiusKm = 25,
   loadKosher = true,
   height = 460,
+  tripOnly = false,
 }: {
   /** Null until somebody searches: the map then frames the curated collection. */
   center: { lat: number; lng: number } | null;
@@ -75,6 +76,7 @@ export default function AreaMap({
   /** Include curated kosher listings in the map. */
   loadKosher?: boolean;
   height?: number;
+  tripOnly?: boolean;
 }) {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -84,6 +86,7 @@ export default function AreaMap({
   const ginfoRef = useRef<GInfoWindow | null>(null);
   const [engine, setEngine] = useState<"deciding" | "google" | "osm">("deciding");
   const [zoom, setZoom] = useState(11);
+  const [tileError, setTileError] = useState(false);
   const [shown, setShown] = useState<Record<MapKind, boolean>>({
     center: true, kever: true, attraction: true, stay: true, kosher: true, shul: true, airport: true,
   });
@@ -130,12 +133,14 @@ export default function AreaMap({
       // Leaflet touches window on import, so it can only be loaded in the browser.
       const leaflet = (await import("leaflet")).default;
       if (cancelled || !boxRef.current || mapRef.current) return;
-      const map = leaflet.map(boxRef.current, { scrollWheelZoom: false, attributionControl: true }).setView([48, 14], 4);
+      const map = leaflet.map(boxRef.current, { scrollWheelZoom: false, attributionControl: true, zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false }).setView([48, 14], 4);
       leaflet
         .tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
           maxZoom: 18,
           attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
         })
+        .on("tileerror", () => setTileError(true))
+        .on("tileload", () => setTileError(false))
         .addTo(map);
       map.on("click", () => map.scrollWheelZoom.enable());
       map.on("zoomend", () => setZoom(map.getZoom()));
@@ -173,6 +178,9 @@ export default function AreaMap({
     }
 
     void (async () => {
+      // Trip maps are requested explicitly and use the existing OSM tile path.
+      // Avoid introducing new billable Google Maps loads for the companion.
+      if (tripOnly) { await drawOsm(); return; }
       authOff = onGoogleMapsAuthFailure(() => {
         if (!cancelled) void drawOsm();
       });
@@ -189,6 +197,7 @@ export default function AreaMap({
     return () => {
       cancelled = true;
       authOff?.();
+      mapRef.current?.stop();
       mapRef.current?.remove();
       mapRef.current = null;
       layersRef.current = {};
@@ -197,14 +206,14 @@ export default function AreaMap({
       gmapRef.current = null;
       ginfoRef.current = null;
     };
-  }, []);
+  }, [tripOnly]);
 
   // A searched place stays at the centre. Otherwise frame curated markers.
   useEffect(() => {
     if (engine === "deciding") return;
 
     if (center) {
-      mapRef.current?.setView([center.lat, center.lng], 11);
+      mapRef.current?.setView([center.lat, center.lng], 11, { animate: false });
       gmapRef.current?.setCenter({ lat: center.lat, lng: center.lng });
       gmapRef.current?.setZoom(11);
       return;
@@ -225,7 +234,7 @@ export default function AreaMap({
         [frame.south, frame.west],
         [frame.north, frame.east],
       ],
-      { padding: [56, 56] },
+      { padding: [56, 56], animate: false },
     );
   }, [center, frame, engine]);
 
@@ -250,7 +259,7 @@ export default function AreaMap({
 
       void (async () => {
         // Google's icon is a URL, so the mark arrives already tinted — the same
-        // MAP_STYLE colour the legend paints, drawn onto the same artwork. One
+        // MAP_STYLE color the legend paints, drawn onto the same artwork. One
         // image per kind however many markers there are; the untinted mark is
         // the fallback if a browser will not give us a canvas, since gold line
         // art still beats a red Google balloon.
@@ -368,7 +377,7 @@ export default function AreaMap({
 
       for (const item of visible) {
         // A div icon, not an image: Leaflet cannot tint an <img>, and the mark
-        // is coloured by masking the line art the legend chips use. Leaflet
+        // is colored by masking the line art the legend chips use. Leaflet
         // still puts the title, tabindex and role=button on whatever element
         // the icon returns, so the pins stay reachable by keyboard.
         const pin = markPinFor(item.kind, zoom);
@@ -395,11 +404,11 @@ export default function AreaMap({
   return (
     <div>
       <p className="text-sm leading-6 text-[var(--navy)]">
-        Places {where}
+        {tripOnly ? "Your itinerary locations" : `Places ${where}`}
       </p>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        {TOGGLEABLE_KINDS.map((kind) => (
+        {TOGGLEABLE_KINDS.filter((kind) => !tripOnly || all.some((marker) => marker.kind === kind)).map((kind) => (
           <button
             key={kind}
             type="button"
@@ -421,15 +430,16 @@ export default function AreaMap({
         style={{ height }}
         className="wg-map-box mt-3 w-full border border-[var(--gold-light)] bg-[#FAF8F3]"
         role="application"
-        aria-label={centerName ? `Map of what is around ${centerName}` : "Map of curated White Glove listings"}
+        aria-label={tripOnly ? "Map of places on your itinerary" : centerName ? `Map of what is around ${centerName}` : "Map of curated White Glove listings"}
       />
 
+      {tripOnly && tileError && engine === "osm" && <p role="status" className="mt-2 text-sm text-stone-600">Map imagery is unavailable. Use the directions links below.</p>}
       <p className="mt-2 text-xs leading-5 text-stone-500">
         {engine === "deciding"
           ? "Loading the map…"
           : engine === "google"
             ? "Hold ctrl (or use two fingers) to zoom, so the page still scrolls past the map on a phone."
-            : "Scroll-zoom turns on once you click the map, so the page still scrolls past it on a phone. Map tiles from OpenStreetMap; listings are White Glove curated content."}
+            : "Scroll-zoom turns on once you click the map, so the page still scrolls past it on a phone. Map tiles from OpenStreetMap."}
       </p>
     </div>
   );

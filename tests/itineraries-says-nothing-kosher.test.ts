@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { SITE_SEARCH_PLACEHOLDER, siteSearchPlaceholder } from "@/lib/site-search-labels";
+import { pageSource } from "./page-source";
 
 /**
  * THE ITINERARIES PRODUCT DOES NOT DESCRIBE ITSELF AS A KOSHER ONE.
@@ -33,7 +34,7 @@ const KOSHER_WORDS = /kosher|kashrus|shabbos|shabbat|mikva|kever|kevarim|shul|he
 
 /** Comments explain the split and are allowed to name what they are about. */
 function code(path: string): string {
-  return readFileSync(path, "utf8")
+  return pageSource(path)
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/^\s*\/\/.*$/gm, "");
 }

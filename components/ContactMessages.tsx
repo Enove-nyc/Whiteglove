@@ -110,7 +110,7 @@ export default function ContactMessages({ messages, now }: { messages: ContactMe
           <div className="mt-6 border border-dashed border-[var(--gold-light)] p-10 text-center">
             <p className="font-[family-name:var(--font-display)] text-2xl text-[var(--navy)]">Nobody is waiting.</p>
             <p className="mt-2 text-sm text-stone-600">
-              Messages from the contact page, the trip enquiry and the flight request all arrive here.
+              Messages from the contact page, the trip inquiry and the flight request all arrive here.
             </p>
           </div>
         ) : (

@@ -18,8 +18,8 @@
  * earns when Localrent is approved on the account; otherwise the Cars tab
  * still has a tracked /go hand-off for the car partner on the earnings screen.
  *
- * Project id 559771 is the same number already on every public page in
- * components/TravelpayoutsScript.tsx (the Emerald verification snippet).
+ * Project id 559771 is the same number the Emerald verification snippet
+ * (emrldco.com, removed from the root layout for G-01) carried.
  */
 
 import { previousDay, today, usableFlightDates } from "@/lib/date-range";

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { PREFERENCE_GROUPS } from "@/data/travel-preferences";
+import { pageSource } from "./page-source";
 
 /**
  * THE POLICY HAS TO MATCH THE PRODUCT, AND SAY WHEN IT LAST DID.
@@ -16,7 +17,7 @@ import { PREFERENCE_GROUPS } from "@/data/travel-preferences";
  * is only worth anything while it is true.
  */
 
-const POLICY = readFileSync("app/privacy/page.tsx", "utf8");
+const POLICY = pageSource("app/privacy/page.tsx");
 const PREFS = readFileSync("data/travel-preferences.ts", "utf8");
 
 /** The month the preferences section went in. */

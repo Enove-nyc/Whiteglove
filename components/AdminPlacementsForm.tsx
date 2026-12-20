@@ -80,7 +80,7 @@ export default function AdminPlacementsForm({
       {landingNotes.length > 0 && (
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-stone-500">
-            Transfers, tours, insurance, eSIM and programmes
+            Transfers, tours, insurance, eSIM and programs
           </p>
           <p className="mt-1 text-sm leading-6 text-stone-500">
             Configured under Cards on the pages below, not as empty buttons here. Each line is the live state — including

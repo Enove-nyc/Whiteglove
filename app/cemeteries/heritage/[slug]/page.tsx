@@ -109,7 +109,7 @@ export default async function HeritageCemeteryPage({ params }: { params: Promise
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--gold-ink)]">Access &amp; details</p>
           <p className="mt-3 leading-7 text-stone-600">
             Access, hours and contacts for this bais hachaim are kept by Nesiya Tova. Many grounds are locked —
-            confirm access before travelling.
+            confirm access before traveling.
           </p>
           <a
             href={cem.sourceUrl}

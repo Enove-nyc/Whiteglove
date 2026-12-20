@@ -65,7 +65,14 @@ export type IconName =
   | "car"
   | "ticket"
   | "users"
-  | "calendar";
+  | "calendar"
+  | "phone-off"
+  | "volume"
+  | "volume-off"
+  | "info"
+  | "plus"
+  | "refresh"
+  | "download";
 
 const PATHS: Record<IconName, React.ReactNode> = {
   search: (
@@ -179,7 +186,7 @@ const PATHS: Record<IconName, React.ReactNode> = {
     </>
   ),
   // Seasonal, for the "Planning now" chips. Stroke-only at the set's weight,
-  // like everything else here — no fill, no second colour.
+  // like everything else here — no fill, no second color.
   sun: (
     <>
       <circle cx="12" cy="12" r="4" />
@@ -379,6 +386,54 @@ const PATHS: Record<IconName, React.ReactNode> = {
       <rect x="3" y="3.5" width="18" height="17" rx="3" />
       <circle cx="8.5" cy="9" r="1.7" />
       <path d="M4 17.5 9.2 12.6a2 2 0 0 1 2.7-.1l3 2.6M14 13.5l1.8-1.7a2 2 0 0 1 2.7 0L21 14" />
+    </>
+  ),
+  // A phone with a slash through it: a missed or declined call (trip chat call-history rows).
+  "phone-off": (
+    <>
+      <path d="M6.5 4h3l1.5 4.5-2 1.7a12 12 0 0 0 5.3 5.3l1.7-2 4.5 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.5 6.2 2 2 0 0 1 6.5 4Z" />
+      <path d="M3 3l18 18" />
+    </>
+  ),
+  // A speaker with sound waves, and the same speaker with a slash: call sounds on and off.
+  volume: (
+    <>
+      <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" />
+      <path d="M15.5 9a4 4 0 0 1 0 6" />
+      <path d="M18 6.5a7.5 7.5 0 0 1 0 11" />
+    </>
+  ),
+  info: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5.5" />
+      <path d="M12 7.6v.1" />
+    </>
+  ),
+  "volume-off": (
+    <>
+      <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" />
+      <path d="M16 9.5l5 5" />
+      <path d="M21 9.5l-5 5" />
+    </>
+  ),
+  plus: (
+    <>
+      <path d="M12 5v14" />
+      <path d="M5 12h14" />
+    </>
+  ),
+  refresh: (
+    <>
+      <path d="M20 12a8 8 0 1 1-2.5-5.8" />
+      <path d="M20 4v4.5h-4.5" />
+    </>
+  ),
+  download: (
+    <>
+      <path d="M12 4v11" />
+      <path d="m7.5 11 4.5 4.5 4.5-4.5" />
+      <path d="M5 19.5h14" />
     </>
   ),
   send: (

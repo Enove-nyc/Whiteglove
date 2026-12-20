@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
     // Doing it in that order means a failed write leaves the suggestion
     // waiting rather than marked approved with nothing having happened.
     if (payload.status === "approved" && payload.apply) {
-      // A place a traveller sent in from the planner publishes as a real
+      // A place a traveler sent in from the planner publishes as a real
       // listing; anything else is a directory submission. Try the place path
       // first and fall through to the directory path when it is not one.
       const place = await applyPlaceSuggestion(payload.id);

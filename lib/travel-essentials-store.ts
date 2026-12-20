@@ -87,7 +87,7 @@ export async function saveTravelEssentials(
   }
   updateTag(TRAVEL_ESSENTIALS_TAG);
   updateTag(AFFILIATE_CONFIG_TAG);
-  revalidatePath("/admin/settings/travel-essentials");
+  revalidatePath("/admin/settings/earnings");
   revalidatePath("/book");
   revalidatePath("/itinerary");
   revalidatePath("/destinations");

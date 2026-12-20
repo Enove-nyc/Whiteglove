@@ -5,6 +5,7 @@ import { buildDays, travelersOf } from "@/data/itinerary";
 import { buildPrintTimeline } from "@/data/itinerary-print";
 import { SAMPLE_ITINERARY, SAMPLE_NOTICE, WHAT_IS_IN_IT } from "@/data/sample-itinerary";
 import { publicPaths } from "@/lib/site-map";
+import { pageSource } from "./page-source";
 
 /**
  * The sample itinerary is the proof the free tools produce something real.
@@ -18,7 +19,7 @@ import { publicPaths } from "@/lib/site-map";
  * were removed. This half had nothing to do with either.
  */
 
-const SAMPLE_PAGE = readFileSync("app/sample-itinerary/page.tsx", "utf8");
+const SAMPLE_PAGE = pageSource("app/sample-itinerary/page.tsx");
 const VIEWS = readFileSync("components/SampleItineraryViews.tsx", "utf8");
 const SAMPLE_DATA = readFileSync("data/sample-itinerary.ts", "utf8");
 
@@ -143,12 +144,11 @@ describe("the sample itinerary", () => {
     assert.ok(WHAT_IS_IN_IT.length >= 5);
     const paths = new Set(publicPaths().map((entry) => entry.path));
     assert.ok(paths.has("/sample-itinerary"), "the sample is not in the sitemap");
-    // The header dropdowns are five short categories and the footer is five
-    // links — neither has room for every page. This one is linked directly
-    // from the itinerary planner, where somebody deciding whether to start
-    // building a trip would actually look for it.
-    const ITINERARY = readFileSync("app/itinerary/page.tsx", "utf8");
-    assert.match(ITINERARY, /href="\/sample-itinerary"/, "no way to the sample from the itinerary planner");
+    // Linked from the list of sample itineraries (which the footer and the
+    // home page link) — the planner itself carries no explanatory line now.
+    const LIST = pageSource("app/sample-itineraries/page.tsx");
+    assert.match(LIST, /href:\s*"\/sample-itinerary"/, "the template catalogue must include Lake Como");
+    assert.match(readFileSync("components/ItineraryTemplateExplorer.tsx", "utf8"), /<Link href=\{t\.href\}/, "the catalogue must render each template link");
   });
 });
 

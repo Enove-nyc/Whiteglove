@@ -67,7 +67,7 @@ function Field({ label, children, className = "" }: { label: string; children: R
 const uid = () => (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `id-${Math.random().toString(36).slice(2)}`);
 
 /**
- * Hand the traveller off, by asking /go for the partner rather than knowing one.
+ * Hand the traveler off, by asking /go for the partner rather than knowing one.
  *
  * THIS PAGE USED TO BUILD THE PARTNER URL ITSELF, which meant the page had to
  * be handed the money to build it with: the Stay22 ID, the Travelpayouts
@@ -76,7 +76,7 @@ const uid = () => (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.r
  * readable in view-source by anybody who pressed Ctrl-U. Measured on the built
  * page before this changed, not assumed.
  *
- * Now it sends what the traveller typed to /go, which resolves the partner on
+ * Now it sends what the traveler typed to /go, which resolves the partner on
  * the server, records the click and redirects. Same door out as the rest of
  * the site — the reason for one door is still the months of car hire that went
  * out untagged while the settings screen said otherwise — and the account
@@ -95,7 +95,7 @@ function openPartner(request: AffiliateRequest) {
 /** What a form would put on the trip, once we know it was actually booked. */
 export type PendingBooking = {
   kind: "flight" | "hotel" | "car";
-  /** A line the traveler will recognise: "JFK → KRK, 11 Aug". */
+  /** A line the traveler will recognize: "JFK → KRK, 11 Aug". */
   summary: string;
   /** Puts it on the trip, with the reference they were given. */
   save: (confirmation: string) => void;
@@ -114,8 +114,15 @@ export type PendingBooking = {
 export default function BookPartners({
   prefill,
   initialKind = "hotels",
+  milesOnly = false,
 }: {
   prefill?: Prefill;
+  /**
+   * Only the miles & points side. The cash searches are the shared
+   * TravelSearch box now, the same one the home page uses; this stays for the
+   * award tools, which that box does not have.
+   */
+  milesOnly?: boolean;
   /**
    * Which tab opens. HOTELS BY DEFAULT, not flights: accommodation is the one
    * product this site knows something a comparison site does not — which
@@ -131,7 +138,7 @@ export default function BookPartners({
    */
   initialKind?: Kind;
 }) {
-  const [pay, setPay] = useState<Pay>("cash");
+  const [pay, setPay] = useState<Pay>(milesOnly ? "miles" : "cash");
   const requireSignIn = useRequireSignIn();
   const [kind, setKind] = useState<Kind>(initialKind);
 
@@ -151,7 +158,8 @@ export default function BookPartners({
    */
   const chooseKind = (next: Kind) => {
     setKind(next);
-    if (typeof window === "undefined") return;
+    // The search box above owns ?type= on this page now.
+    if (milesOnly || typeof window === "undefined") return;
     const url = new URL(window.location.href);
     url.searchParams.set("type", next);
     window.history.replaceState(null, "", url);
@@ -230,7 +238,7 @@ export default function BookPartners({
     <div className="overflow-visible rounded-[2rem] border border-[var(--gold-light)] bg-white shadow-[0_24px_60px_rgba(23,45,82,.10)]">
       {/* ---- How are you paying? A segmented control, so the choice reads as
            one control with two settings rather than two competing panels. ---- */}
-      <div className="flex flex-wrap items-center justify-between gap-5 border-b border-[var(--gold-light)] bg-[#FAF8F3] px-5 py-5 sm:px-8 sm:py-6">
+      {!milesOnly && <div className="flex flex-wrap items-center justify-between gap-5 border-b border-[var(--gold-light)] bg-[#FAF8F3] px-5 py-5 sm:px-8 sm:py-6">
         <div className="relative grid h-14 w-full max-w-[21rem] min-w-0 grid-cols-2 overflow-hidden rounded-full border border-[var(--gold-light)] bg-white p-1.5 shadow-[0_4px_14px_rgba(23,45,82,.08)]">
           <span aria-hidden="true" className={`absolute bottom-1.5 left-1.5 top-1.5 w-[calc(50%-0.375rem)] rounded-full bg-[var(--navy)] shadow-sm transition-transform duration-300 ease-out ${pay === "miles" ? "translate-x-full" : "translate-x-0"}`} />
           <PayToggle active={pay === "cash"} onClick={() => setPay("cash")}>Cash</PayToggle>
@@ -241,7 +249,7 @@ export default function BookPartners({
             ? "Find the award, check the value, book it in your own program."
             : "Booking and payment happen with a trusted partner."}
         </p>
-      </div>
+      </div>}
 
       {/* ---- What are you booking? ---- */}
       <div className="grid grid-cols-3 gap-1.5 border-b border-[var(--gold-light)] bg-white px-5 py-4 sm:px-8">
@@ -391,7 +399,7 @@ function FlightsForm({
    * The partner is NAMED because this form shows two of them side by side: one
    * button says it opens Aviasales and the other says Kayak, and a single
    * "the flight partner" setting cannot answer both. What the name buys is a
-   * results list — the traveller lands on the fares for the route and dates
+   * results list — the traveler lands on the fares for the route and dates
    * they just typed, rather than on a second empty search box, which is what
    * the page did before.
    */

@@ -59,7 +59,7 @@ function read(key: string): SavedPlace[] {
 }
 
 /**
- * The saved route and favourites, read from storage rather than copied into
+ * The saved route and favorites, read from storage rather than copied into
  * state.
  *
  * Copying them into state in an effect meant this bar could disagree with the
@@ -110,7 +110,7 @@ export default function DestinationActions({
   const route = useSavedPlaces(ROUTE_KEY);
   // Favorites are ACCOUNT-FIRST (optimistic, with rollback) — the account is
   // the truth, so a place saved on a phone is there on the laptop, and a failed
-  // save never leaves a filled heart the traveller only discovers on another
+  // save never leaves a filled heart the traveler only discovers on another
   // device. This is the same hook the listing cards use; the old localStorage-
   // first path here silently broke the cross-device saving the account is sold
   // on. (Route is still local — a separate collection this hook doesn't hold.)
@@ -225,7 +225,7 @@ export default function DestinationActions({
         </MoreActions>
       </div>
 
-      {/* An icon that changes colour does not say which of several trips the
+      {/* An icon that changes color does not say which of several trips the
           stop landed on. This does. */}
       {trip.phase.kind === "added" && (
         <p className="mt-2" role="status">

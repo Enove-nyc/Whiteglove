@@ -15,6 +15,11 @@ import { blockedOrigin, parseViolations } from "@/lib/csp-reports";
 const CSP = contentSecurityPolicy("/api/csp-report");
 
 describe("the policy names what the site actually loads", () => {
+  it("allows Duffel airline logos in images", () => {
+    const images = CSP.split(";").find((directive) => directive.trim().startsWith("img-src "));
+    assert.match(images ?? "", /https:\/\/assets\.duffel\.com(?:\s|$)/);
+  });
+
   it("carries the hosts found by reading the app", () => {
     // Each of these is in the code: the map script, the OSM tiles, the address
     // autocomplete, the Travelpayouts snippet and widget, and the Duffel /
@@ -60,6 +65,17 @@ describe("the policy names what the site actually loads", () => {
     // background request, which is what the report showed.
     const connect = CSP.split(";").find((d) => d.trim().startsWith("connect-src")) ?? "";
     assert.ok(connect.includes("https://emrldco.com"), "emrldco must be in connect-src");
+  });
+
+  it("allows the widget's Sentry relay and Cloudflare's own Web Analytics, so a page logs no console errors for them", () => {
+    const directive = (name: string) => CSP.split(";").map((d) => d.trim()).find((d) => d.startsWith(`${name} `)) ?? "";
+    assert.ok(directive("connect-src").includes("https://sentry-relay.avs.io"), "the Sentry relay is in connect-src");
+    assert.ok(directive("connect-src").includes("https://cloudflareinsights.com"), "the analytics beacon reports from connect-src");
+    assert.ok(directive("script-src").includes("https://static.cloudflareinsights.com"), "the analytics beacon loads from script-src");
+    // Narrow on purpose: neither host is added anywhere it is not needed.
+    assert.ok(!directive("script-src").includes("sentry-relay.avs.io"));
+    assert.ok(!directive("img-src").includes("cloudflareinsights"));
+    assert.ok(!directive("default-src").includes("cloudflareinsights"));
   });
 
   it("GRANTS unsafe-eval and blob: on script-src — the map needs them, and enforcing proved it", () => {
@@ -128,7 +144,10 @@ describe("the report sink understands the browser", () => {
 describe("the header is wired in and now enforces", () => {
   it("ships as the enforcing Content-Security-Policy, not Report-Only", async () => {
     const { readFileSync } = await import("node:fs");
-    const config = readFileSync("next.config.ts", "utf8");
+    // next.config.ts takes its "/:path*" headers from lib/response-headers.ts,
+    // the one list the Worker's own answers share.
+    assert.match(readFileSync("next.config.ts", "utf8"), /headers: siteResponseHeaders\(\)/);
+    const config = readFileSync("lib/response-headers.ts", "utf8");
     // The report-only pass is done: real use of the maps, the booking search
     // and the card form reported nothing left to allow, so the header enforces.
     assert.match(config, /key: "Content-Security-Policy",/, "the header should enforce now");

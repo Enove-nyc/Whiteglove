@@ -1,3 +1,4 @@
+import { flightManageAccessPath } from "@/lib/duffel-manage-link";
 import { NextRequest, NextResponse } from "next/server";
 import {
   adminHostEntry,
@@ -15,14 +16,17 @@ import {
   edgeSiteIsLocked,
 } from "@/lib/edge-lock";
 import { MIGRATION_LISTS, movedTo } from "@/lib/route-migration";
-import { guideAnswer } from "@/lib/guide-paths";
-import { isDirectoryApi, isPublicPage } from "@/lib/public-access";
-import { BRAND_HEADER, brandFromRequestHeaders } from "@/lib/site-brand-core";
+import { guideAnswer, isGuidePath } from "@/lib/guide-paths";
+import { isDirectoryApi, isPublicPage, isKosherDiscoveryPage, isItineraryTemplateCatalogue } from "@/lib/public-access";
+import { BRAND_HEADER, BRAND_HOSTS, BRAND_ORIGIN, brandFromRequestHeaders } from "@/lib/site-brand-core";
 import { KOSHER_SITE_PREFIX, kosherSiteRoute, refererPath } from "@/lib/kosher-site-archive";
-import { CLOSURE_HTML, closureAction, isClosedKosherHost } from "@/lib/kosher-closure";
-import { isAndroidAppHeaders } from "@/lib/android-app";
+import { isRetiredKosherSubdomain } from "@/lib/kosher-closure";
+import { ANDROID_PLAY_STORE_URL, isAndroidAppHeaders } from "@/lib/android-app";
 import { isMainstreamPath } from "@/lib/mainstream-property-check";
+import { getBookingOrigin, hasBookingAccess } from "@/lib/private-booking";
 import { prefersMarkdown } from "@/lib/markdown-request";
+import { isStaticVariantPath, staticVariantFor } from "@/lib/static-variants";
+import { guardAccountCookie, responseSetsAccountCookie, upgradedAccountCookie } from "@/lib/account-session-revocation";
 
 /*
  * The guide lives on the kosher site; the itineraries site is strictly the
@@ -253,33 +257,105 @@ async function siteLockRedirect(request: NextRequest, pathname: string): Promise
  * every page and every directory search as before; nobody else does. See
  * lib/public-access.ts.
  */
+/** True when the request arrived on whitegloveitineraries.com without the www. */
+function isBareItinerariesHost(headers: { get(name: string): string | null }): boolean {
+  const bare = (value: string | null) => (value ?? "").toLowerCase().split(",")[0].split(":")[0].trim();
+  return bare(headers.get("x-forwarded-host") || headers.get("host")) === "whitegloveitineraries.com";
+}
+
 async function isOwner(request: NextRequest): Promise<boolean> {
   const token = await edgeAccessToken("admin");
   return timingSafeEqual(request.cookies.get("white_glove_admin")?.value, token);
 }
 
-export async function middleware(request: NextRequest) {
+async function routeRequest(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // White Glove Kosher Travel has closed. On its own domain, and any subdomain
-  // of it, every address is the one closing notice — no admin, no API, no
-  // forwarding (the owner's word, 18 November 2026). See lib/kosher-closure.ts.
-  if (isClosedKosherHost(request.headers)) {
-    const action = closureAction(pathname);
-    if (action.kind === "notice") {
-      return new NextResponse(CLOSURE_HTML, {
-        status: 200,
-        headers: {
-          "content-type": "text/html; charset=utf-8",
-          "cache-control": "public, max-age=300",
-          "x-robots-tag": "noindex",
-        },
-      });
+  // The prerendered twins (lib/static-variants.ts) are reached only by the
+  // rewrite at the bottom of this function, which does not come back through
+  // here. Anybody asking for one by address gets nothing.
+  if (isStaticVariantPath(pathname)) return new NextResponse("Not found", { status: 404 });
+
+  if (request.nextUrl.hostname === "app.whitegloveitineraries.com") {
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return new NextResponse(null, { status: 405, headers: { Allow: "GET, HEAD" } });
     }
+    const path = /^\/(?:i|t)\/[A-Za-z0-9_-]+\/app\/?$/.test(pathname) ? pathname : "/app";
+    const target = new URL(path, "https://www.whitegloveitineraries.com");
+    if (path === "/app" && request.nextUrl.searchParams.get("enter") === "1") {
+      target.searchParams.set("enter", "1");
+    }
+    return NextResponse.redirect(target, 307);
+  }
+
+  const bookingOrigin = getBookingOrigin(request.headers);
+  if (bookingOrigin) {
+    const login = "/private-booking/access";
+    const api = pathname.startsWith("/api/");
+    const headers = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer" };
+    const accessible = [login, "/api/private-booking/access", "/private-booking/reset",
+      "/api/private-booking/forgot", "/api/private-booking/reset"].includes(pathname);
+    const bookingRoutes = [
+      "/", "/private-booking", "/private-booking/review", "/private-booking/manage", "/private-booking/hotels", "/private-booking/booking-terms", "/api/airports",
+      "/api/flights/search", "/api/flights/price", "/api/flights/book", "/api/hotels/search", "/api/hotels/rates", "/api/hotels/quote", "/api/hotels/book", "/api/duffel/component-key", "/api/private-booking/assistant",
+    ];
+    if (!accessible && !bookingRoutes.includes(pathname)) {
+      return new NextResponse("Not found", { status: 404, headers });
+    }
+    if (!accessible && !(await hasBookingAccess(request))) {
+      if (api) return NextResponse.json({ message: "Please unlock booking first." }, { status: 401, headers });
+      const target = new URL(login, bookingOrigin);
+      const token = request.nextUrl.searchParams.get("booking");
+      if (pathname === "/private-booking/manage" && token && flightManageAccessPath(token)) target.searchParams.set("booking", token);
+      return NextResponse.redirect(target, { headers });
+    }
+    if (pathname === "/") {
+      const target = request.nextUrl.clone();
+      target.pathname = "/private-booking";
+      return NextResponse.rewrite(target, { headers });
+    }
+    return NextResponse.next({ headers });
+  }
+
+  if (pathname.startsWith("/private-booking") || pathname.startsWith("/api/private-booking")) {
+    return new NextResponse("Not found", { status: 404 });
+  }
+
+
+  // Both products are active; only their actual public hosts select discovery.
+  if (isRetiredKosherSubdomain(request.headers)) return new NextResponse("Not found", {status:404});
+  const kosherHost = BRAND_HOSTS.kosher.includes((request.headers.get("host") ?? "").toLowerCase().split(":")[0]);
+  // The Android beta page is gone. An old link goes, permanently, to the app's Google Play listing.
+  if (pathname === "/android-beta") {
+    return NextResponse.redirect(ANDROID_PLAY_STORE_URL, 301);
+  }
+  if (kosherHost && isItineraryTemplateCatalogue(pathname)) {
+    return NextResponse.redirect(new URL(pathname + request.nextUrl.search, BRAND_ORIGIN.itineraries), 308);
+  }
+  if (kosherHost && request.headers.get("host")?.split(":")[0] === "whiteglovekoshertravel.com") {
+    return NextResponse.redirect(new URL(pathname + request.nextUrl.search, "https://www.whiteglovekoshertravel.com"), 308);
+  }
+
+  // THE ADMIN LIVES ONLY ON ITS OWN HOSTNAME (owner, 8 December 2026). On the
+  // public hosts, www and the bare domain alike, /admin and everything under it
+  // answer the ordinary 404: no redirect to the admin host, no sign-in page, no
+  // hint that an admin exists here. This runs before the bare-domain redirect so
+  // the apex answers 404 itself instead of bouncing to www first. Only the exact
+  // segment counts: /admin.webmanifest is a different file.
+  if ((pathname === "/admin" || pathname.startsWith("/admin/")) && !isAdminHost(request)) {
+    return goneResponse();
+  }
+
+  // The bare domain is one address for the site, www is the other: send it to
+  // www, which every link, email and the closing notice already use. Netlify
+  // did this itself; on Cloudflare the site has to (18 November 2026).
+  if (isBareItinerariesHost(request.headers)) {
+    const to = new URL(request.nextUrl.pathname + request.nextUrl.search, "https://www.whitegloveitineraries.com");
+    return NextResponse.redirect(to, 308);
   }
 
   // The directory's own searches are the owner's alone now (lib/public-access.ts).
-  if (isDirectoryApi(pathname) && !(await isOwner(request))) {
+  if (!kosherHost && isDirectoryApi(pathname) && !(await isOwner(request))) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
@@ -339,6 +415,8 @@ export async function middleware(request: NextRequest) {
     }
     const route = kosherSiteRoute(pathname, fromPath);
     if (route) {
+      // The Kosher Travel archive is part of the admin, so it too answers only on the admin host.
+      if (!onAdminHost) return goneResponse();
       if (!(await isOwner(request))) {
         const login = new URL(onAdminHost ? "/login" : "/admin/login", request.url);
         login.searchParams.set("next", pathname);
@@ -368,7 +446,7 @@ export async function middleware(request: NextRequest) {
   //
   // NEVER on the admin host, and never for /admin itself: the admin has its
   // own sign-in below.
-  if (!onAdminHost && !pathname.startsWith("/admin") && !isPublicPage(pathname) && !(await isOwner(request))) {
+  if (!onAdminHost && !pathname.startsWith("/admin") && !isPublicPage(pathname) && !(kosherHost && (isKosherDiscoveryPage(pathname) || isGuidePath(pathname) && !pathname.startsWith("/alerts"))) && !(await isOwner(request))) {
     const answer = guideAnswer(pathname);
     if (answer?.kind === "redirect" && isPublicPage(answer.to)) {
       return NextResponse.redirect(new URL(answer.to + request.nextUrl.search, request.url), 307);
@@ -507,10 +585,40 @@ export async function middleware(request: NextRequest) {
   // Negotiate only the public Itineraries homepage, after the existing lock.
   // Private routes and all ordinary HTML/session redirects keep their handlers.
   const homepage = pathname === "/" && brandFromRequestHeaders(request.headers) === "itineraries";
-  const response = homepage && prefersMarkdown(request.headers.get("accept"))
-    ? NextResponse.rewrite(new URL("/site-overview.md", request.url))
-    : NextResponse.next();
+  const wantsMarkdown = homepage && prefersMarkdown(request.headers.get("accept"));
+  // A signed-out visitor to a public page, with nothing in the address that
+  // makes it theirs alone, gets the page's prerendered twin: same markup, none
+  // of the per-request rendering that ran past the free plan's 10 ms of CPU.
+  // This is last on purpose: the site lock, the redirects and the admin checks
+  // above have all had their say by now.
+  const twin = !wantsMarkdown && brandFromRequestHeaders(request.headers) === "itineraries" ? staticVariantFor(request) : null;
+  let response: NextResponse;
+  if (wantsMarkdown) {
+    response = NextResponse.rewrite(new URL("/site-overview.md", request.url));
+  } else if (twin) {
+    const target = new URL(twin, request.url);
+    target.search = request.nextUrl.search;
+    response = NextResponse.rewrite(target);
+  } else {
+    response = NextResponse.next();
+  }
   if (homepage) response.headers.append("Vary", "Accept");
+  return response;
+}
+
+/**
+ * Account session check (Tester #567 B1), before any routing. A revoked account
+ * cookie is removed from the request, so every reader below sees a signed-out
+ * visitor. A valid old-format cookie is upgraded to one with a session id.
+ */
+export async function middleware(request: NextRequest) {
+  const guard = await guardAccountCookie(request);
+  const forwarded = guard.request === request ? request : new NextRequest(guard.request);
+  const response = await routeRequest(forwarded);
+  if (guard.upgradeEmail && !responseSetsAccountCookie(response)) {
+    const cookie = await upgradedAccountCookie(guard.upgradeEmail);
+    if (cookie) response.headers.append("set-cookie", cookie);
+  }
   return response;
 }
 

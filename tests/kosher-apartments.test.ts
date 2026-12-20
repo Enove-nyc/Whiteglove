@@ -9,7 +9,7 @@ import {
 } from "@/lib/kosher-apartments";
 import { ADMIN_HOST_SEGMENTS } from "@/lib/admin-host";
 import { areaForPath } from "@/lib/admin-permissions";
-import { allAdminDestinations } from "@/lib/admin-nav";
+import { adminSearchDestinations } from "@/lib/admin-nav";
 
 const good: ApartmentInput = {
   name: "Kosher Apartments Jerusalem",
@@ -72,7 +72,7 @@ describe("the admin screen is wired in", () => {
     assert.equal(areaForPath("/admin/kosher-apartments"), "directory");
   });
 
-  it("is reachable from the admin nav", () => {
-    assert.ok(allAdminDestinations().some((d) => d.href === "/admin/kosher-apartments"));
+  it("stays reachable from the archive, not the daily menu", () => {
+    assert.ok(adminSearchDestinations().some((d) => d.href === "/admin/kosher-apartments"));
   });
 });

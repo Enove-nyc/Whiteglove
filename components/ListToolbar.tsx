@@ -10,7 +10,7 @@ import { IconLink } from "@/components/icons/IconAction";
 //
 // It is only the controls — the page keeps its own markup for the list itself,
 // so the look of each page stays the page's own. What is shared is the
-// behaviour and the shape of the controls, so a search box means the same
+// behavior and the shape of the controls, so a search box means the same
 // thing and sits in the same place wherever it appears.
 //
 // ONE SEARCH BAR, ONE FILTER BUTTON, TAGS FOR WHAT IS SET. The selects used

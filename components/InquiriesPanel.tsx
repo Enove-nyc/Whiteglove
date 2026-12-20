@@ -14,13 +14,13 @@ import {
 } from "@/data/inquiries";
 
 /**
- * The enquiries tab on the pipeline — the calls that are not trips yet.
+ * The inquiries tab on the pipeline — the calls that are not trips yet.
  *
  * ONE SCREEN, NOT A FIFTH PLACE TO CHECK. The owner's spec asks for one
  * operational dashboard, so this sits as a view on the pipeline beside the
  * trips rather than on a page of its own. The form asks for a contact and
  * nothing else as a must; the list leads with what is late; and a finished
- * enquiry drops out of the working list but stays one press away.
+ * inquiry drops out of the working list but stays one press away.
  *
  * Built for a phone first: an advisor writes these down between calls, on
  * whatever is in their hand. Every control is at least 44px tall and the
@@ -153,7 +153,7 @@ export default function InquiriesPanel() {
       const res = await fetch("/api/account/inquiries", { cache: "no-store" });
       const data = (await res.json().catch(() => null)) as { inquiries?: Inquiry[]; today?: string; error?: string } | null;
       if (!res.ok || !data?.inquiries) {
-        setError(data?.error ?? "Could not load enquiries.");
+        setError(data?.error ?? "Could not load inquiries.");
         return;
       }
       setRows(data.inquiries);
@@ -227,7 +227,7 @@ export default function InquiriesPanel() {
   }
 
   async function remove(inquiry: Inquiry) {
-    if (!window.confirm(`Delete the enquiry from ${inquiry.contact}? This can't be undone.`)) return;
+    if (!window.confirm(`Delete the inquiry from ${inquiry.contact}? This can't be undone.`)) return;
     setBusy(inquiry.id);
     try {
       await post({ action: "delete", id: inquiry.id });
@@ -246,7 +246,7 @@ export default function InquiriesPanel() {
           The calls that are not trips yet. Write down what you know and come back to it — nothing here needs more than a name.
         </p>
         {editing === null && (
-          <button type="button" onClick={() => setEditing("new")} className={primary}>+ New enquiry</button>
+          <button type="button" onClick={() => setEditing("new")} className={primary}>+ New inquiry</button>
         )}
       </div>
 
@@ -264,7 +264,7 @@ export default function InquiriesPanel() {
           <div className="h-3 w-1/2 rounded bg-[var(--cream-deep)]" />
         </div>
       ) : open.length === 0 && editing !== "new" ? (
-        <p className="mt-4 text-sm text-stone-500">No open enquiries.</p>
+        <p className="mt-4 text-sm text-stone-500">No open inquiries.</p>
       ) : (
         <ul className="mt-4 flex flex-col gap-3">
           {open.map((inquiry) =>

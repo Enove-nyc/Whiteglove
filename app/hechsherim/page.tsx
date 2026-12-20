@@ -26,7 +26,7 @@ export const metadata = pageMetadata({
  *
  * WHY THIS PAGE EXISTS. The site holds a list of certifying bodies and used it
  * in exactly two places: to draw a small circle on a listing, and to print its
- * own length in a sentence on /kosher-travel. A traveller who saw an
+ * own length in a sentence on /kosher-travel. A traveler who saw an
  * unfamiliar mark on a restaurant had nowhere on the site to find out whose it
  * was. That is a question the site can simply answer, so it does.
  *
@@ -84,7 +84,7 @@ export default async function HechsherimPage() {
         <div className="mt-14 rounded-2xl border border-[var(--gold-light)] bg-[#FAF8F3] p-6 sm:p-8">
           <SectionHeading eyebrow="On a listing" title="What the circle beside a place means" />
           <p className="mt-5 max-w-3xl leading-7 text-stone-600">
-            Gold means the hechsher was confirmed against a teudah, the rov, or the agency&rsquo;s list; grey means it
+            Gold means the hechsher was confirmed against a teudah, the rov, or the agency&rsquo;s list; gray means it
             wasn&rsquo;t. Supervision changes hands — always ask to see the current teudah before you eat.
           </p>
           <p className="mt-6 flex flex-wrap gap-x-6 gap-y-3">

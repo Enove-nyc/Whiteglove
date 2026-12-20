@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { publicPaths } from "@/lib/site-map";
 import { GUIDE_ONLY_PREFIXES } from "@/lib/guide-paths";
+import { pageSource } from "./page-source";
 
 /**
  * The page that answers "what do I actually get", on the site that charges for it.
@@ -47,7 +48,7 @@ describe("the sample is reachable on the domain that sells it", () => {
   it("does not send the reader anywhere that is guide-only", () => {
     // Every internal link on the page, checked against the same list. A link
     // out to the other brand is the bug this page was moved to stop.
-    const source = readFileSync("app/sample-itinerary/page.tsx", "utf8");
+    const source = pageSource("app/sample-itinerary/page.tsx");
     const guideOnly = guideOnlyPrefixes();
     const links = [...source.matchAll(/href=(?:"([^"]+)"|\{[^}]*?"(\/[^"]+)"[^}]*?\})/g)]
       .flatMap((m) => [m[1], m[2]])
@@ -71,7 +72,7 @@ describe("the sample is reachable on the domain that sells it", () => {
 });
 
 describe("the sample says true things on each brand", () => {
-  const source = readFileSync("app/sample-itinerary/page.tsx", "utf8");
+  const source = pageSource("app/sample-itinerary/page.tsx");
 
   it("makes no free-of-charge promise on the paid brand", () => {
     // AGENTS.md: no blanket payment promises. "Free, either way" is true on the
@@ -108,7 +109,7 @@ describe("the sample says true things on each brand", () => {
  * the other company's deliverable as proof of what this one produces.
  */
 describe("the printed sample carries the brand of the site showing it", () => {
-  const source = readFileSync("app/sample-itinerary/page.tsx", "utf8");
+  const source = pageSource("app/sample-itinerary/page.tsx");
 
   it("passes the brand rather than taking the default", () => {
     //

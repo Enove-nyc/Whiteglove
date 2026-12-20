@@ -33,7 +33,10 @@ export type TripAlertKind =
   | "itinerary_update"
   /** Something the advisor sent the traveler by hand — "your driver is running
    *  twenty minutes late" — that no data feed would ever produce on its own. */
-  | "advisor_alert";
+  | "advisor_alert"
+  | "departure_reminder";
+
+export type TripEventTarget = { kind: "flight" | "lodging" | "activity"; id: string };
 
 export type TripAlert = {
   id: string;
@@ -41,6 +44,7 @@ export type TripAlert = {
   /** The flight a live-status alert is about. Absent on itinerary_update,
    *  which is about the plan rather than any one flight. */
   flightId?: string;
+  targets?: TripEventTarget[];
   title: string;
   note: string;
   createdAt: string; // ISO timestamp

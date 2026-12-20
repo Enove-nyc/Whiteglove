@@ -5,6 +5,7 @@ import { ITINERARIES_ABOUT_BLOCKS } from "@/data/about-itineraries";
 import { BUILT_IN_WORDS } from "@/data/site-words";
 import { TRIP_KINDS } from "@/lib/trip-plan";
 import { wordsFor } from "@/lib/site-words";
+import { pageSource } from "./page-source";
 
 /**
  * This site sells general travel, and had the other one's vocabulary on it.
@@ -76,26 +77,15 @@ describe("a group trip on this site is not a Jewish group trip", () => {
 
 describe("the sign-in page does not promise to save kevarim", () => {
   it("says something true of this product instead", () => {
-    const login = readFileSync("app/login/page.tsx", "utf8");
-    assert.match(login, /itineraries\s*\?\s*"Save the places you like/);
+    const login = readFileSync("components/page-views/LoginView.tsx", "utf8"); // the markup of app/login/page.tsx and its twins
+    assert.match(login, /itineraries\s*\?\s*"Your itineraries, kept with your account/);
     assert.match(login, /"Save kevarim/, "the kosher site's own line should stay");
   });
 });
 
 describe("the About page introduces this company, not the other one", () => {
-  it("has its own built-in blocks", () => {
-    assert.ok(ITINERARIES_ABOUT_BLOCKS.length >= 4);
-    const text = JSON.stringify(ITINERARIES_ABOUT_BLOCKS);
-    assert.doesNotMatch(text, FORBIDDEN);
-  });
-
-  it("keeps the shape worth keeping", () => {
-    // Why it exists, how it works, how the business is paid, what it will not
-    // do. The last one is the reason the kosher page is any good.
-    const ids = ITINERARIES_ABOUT_BLOCKS.map((block) => block.id);
-    for (const id of ["about-why", "about-how", "about-paid", "about-not"]) {
-      assert.ok(ids.includes(id), `the itineraries About is missing ${id}`);
-    }
+  it("is the heading and one line, no blocks (owner, 22 November 2026: the least wording possible)", () => {
+    assert.equal(ITINERARIES_ABOUT_BLOCKS.length, 0);
   });
 
   it("names no person, the same as the other one", () => {
@@ -105,7 +95,7 @@ describe("the About page introduces this company, not the other one", () => {
   });
 
   it("is used only when he has not written the page himself", () => {
-    const about = readFileSync("app/about/page.tsx", "utf8");
+    const about = pageSource("app/about/page.tsx");
     assert.match(about, /siteBrand === "itineraries" && !page\?\.edited/);
   });
 });

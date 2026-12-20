@@ -119,5 +119,7 @@ type HeaderBag = { get(name: string): string | null };
  * bag only (no next/headers), so the edge middleware can call it too.
  */
 export function brandFromRequestHeaders(h: HeaderBag): SiteBrand {
-  return brandFromHeader(h.get(BRAND_HEADER)) ?? brandForHost(h.get("host"));
+  const host = (h.get("host") ?? "").toLowerCase().split(":")[0];
+  if (BRAND_HOSTS.kosher.includes(host) || BRAND_HOSTS.itineraries.includes(host)) return brandForHost(host);
+  return brandFromHeader(h.get(BRAND_HEADER)) ?? brandForHost(host);
 }

@@ -57,7 +57,7 @@ const TONE: Record<TrustLabel["tone"], string> = {
  * kever, and "62% complete" answers no question anybody is asking. The
  * percentage lives in the admin, where it is a work queue.
  *
- * The glyph carries the state as well as the colour, so it survives being
+ * The glyph carries the state as well as the color, so it survives being
  * printed, or being read by somebody who cannot separate the two ambers.
  */
 function Status({ section }: { section: PracticalSection }) {
@@ -69,8 +69,8 @@ function Status({ section }: { section: PracticalSection }) {
   // words reads as the day the instruction stopped applying, which is why
   // lib/trust-status.ts refuses to put one there. Said separately it means
   // what it says: this is when somebody last looked. A minyan time, a
-  // seasonal programme and a phone number all age, and the age of the answer
-  // is what tells a traveller how hard to lean on it.
+  // seasonal program and a phone number all age, and the age of the answer
+  // is what tells a traveler how hard to lean on it.
   const on = section.lastChecked ? checkedOn(section.lastChecked) : null;
   return (
     <>
@@ -105,7 +105,7 @@ function PlacePhotos({ photos, name }: { photos: GalleryPhoto[]; name: string })
       {photos.map((photo) => (
         <figure key={photo.id}>
           {/* eslint-disable-next-line @next/next/no-img-element -- an uploaded
-              blob served from /api/media; next/image cannot optimise it and
+              blob served from /api/media; next/image cannot optimize it and
               would only add a second fetch. */}
           <img
             src={photo.url}
@@ -190,7 +190,7 @@ export default async function PracticalInformation({
           // "Information is not available yet. Kosher food information will be
           // published only after it is checked for this exact destination."
           // Five of those on every town guide: a screen of our publishing
-          // schedule where a traveller was looking for somewhere to eat. The
+          // schedule where a traveler was looking for somewhere to eat. The
           // same absence, said by not saying it.
           //
           // Only the empty ones go. Verified, partially verified,

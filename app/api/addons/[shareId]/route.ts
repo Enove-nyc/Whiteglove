@@ -5,6 +5,7 @@ import { isPhoneIdentity } from "@/lib/identity";
 import { rateLimit } from "@/lib/rate-limit";
 import { sameOrigin } from "@/lib/secure-access";
 import { siteOrigin } from "@/lib/seo";
+import { keepAlive } from "@/lib/keep-alive";
 
 export const dynamic = "force-dynamic";
 
@@ -62,6 +63,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const result = await applyAddonClientAction(shareId, body.id, body.accepted);
   if (!result) return NextResponse.json({ error: "That didn't go through." }, { status: 400 });
-  void notifyOwner(result.ownerEmail, result.tripName, result.addon.name, body.accepted, request);
+  await keepAlive(notifyOwner(result.ownerEmail, result.tripName, result.addon.name, body.accepted, request));
   return NextResponse.json({ ok: true, items: result.items });
 }

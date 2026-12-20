@@ -81,7 +81,7 @@ export default async function EarningsSettings() {
       <section className="mt-8 rounded-lg border border-[var(--gold-light)] bg-white p-5">
         <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">Where to get each link</h2>
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-6 text-stone-600">
-          <li>Sign in to Travelpayouts and open the link builder for the programme you want.</li>
+          <li>Sign in to Travelpayouts and open the link builder for the program you want.</li>
           <li>
             Paste in the partner&rsquo;s own address — whichever one you picked in the matching box below — and let it
             generate the link.
@@ -89,34 +89,34 @@ export default async function EarningsSettings() {
           <li>Copy the whole thing it gives you back and paste it into the matching box below.</li>
         </ol>
         <p className="mt-3 text-sm leading-6 text-stone-600">
-          The link already carries your marker and your programme number, so there is nothing else to copy. Each box
+          The link already carries your marker and your program number, so there is nothing else to copy. Each box
           below checks that the link forwards to the partner that search actually opens, and refuses it if not — a link
           made for one partner does not track another, and there would be no way to tell from the outside.
         </p>
         <p className="mt-3 text-sm leading-6 text-stone-600">
-          If a programme you want is not on Travelpayouts, that search stays as it is. Nothing here changes what a
-          traveller sees or where they end up.
+          If a program you want is not on Travelpayouts, that search stays as it is. Nothing here changes what a
+          traveler sees or where they end up.
         </p>
       </section>
 
       <section className="mt-12 rounded-lg border border-[var(--gold-light)] bg-white p-5">
         <h2 className="font-[family-name:var(--font-display)] text-3xl text-[var(--navy)]">Hotels, through Stay22</h2>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-stone-600">
-          Booking.com turned this site down for their own programme, and the Travelpayouts account came back with
+          Booking.com turned this site down for their own program, and the Travelpayouts account came back with
           flights and car hire but no hotels — so of the three searches, the one most likely to be used was the one
           with no way to earn. Stay22 sits in front of Booking.com, Expedia, Hotels.com, Vrbo and Agoda under a single
           ID, and takes sites the big ones turn down.
         </p>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-stone-600">
           Nothing to paste here but the ID. The place, the dates and the number of guests are already on the search
-          form, so the hotel search is built for Stay22 properly rather than wrapped — which means what a traveller
+          form, so the hotel search is built for Stay22 properly rather than wrapped — which means what a traveler
           typed survives the hand-off.
         </p>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-stone-600">
           Live inventory on Search booking partners uses a server API key (
           <code className="rounded bg-[#FAF8F3] px-1.5 py-0.5 text-xs">STAY22_API_KEY</code>
           ), not this ID. Kayak flights earn from this ID — Stay22 has no flights
-          inventory API, so travellers compare on Kayak and book with the partner.
+          inventory API, so travelers compare on Kayak and book with the partner.
           A Travelpayouts fare list is optional (
           <code className="rounded bg-[#FAF8F3] px-1.5 py-0.5 text-xs">TRAVELPAYOUTS_TOKEN</code>
           ) and is not required for flights to work or earn. Keys belong in
@@ -169,7 +169,7 @@ export default async function EarningsSettings() {
           Splitting them meant the answer to "is this site earning" lived in two
           places, and the one you were not on always looked complete.
 
-          The programme checklist that opened the old screen is gone rather than
+          The program checklist that opened the old screen is gone rather than
           moved. It listed each category and told the owner to confirm it in the
           partner dashboard — while every card below already says exactly where
           it stands in its own words, from what is actually saved. Two accounts
@@ -180,7 +180,7 @@ export default async function EarningsSettings() {
           Cards on the pages
         </h2>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-stone-600">
-          Insurance, eSIM, transfers, tours and seasonal programmes. Enable each one, paste the approved link, and
+          Insurance, eSIM, transfers, tours and seasonal programs. Enable each one, paste the approved link, and
           choose which pages it appears on. A card with no working hand-off is not shown to anybody. A link that works
           but is not tracked still shows, and the line under each card says so — that is the “earns nothing” state,
           kept visible rather than hidden.

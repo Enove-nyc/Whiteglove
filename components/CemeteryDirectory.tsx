@@ -153,7 +153,7 @@ export default function CemeteryDirectory({
       {showsLocated && (
         <p className="mt-8 max-w-3xl text-sm leading-6 text-stone-500">
           Entries marked <span className="font-semibold text-[var(--gold-ink)]">Location</span> open with directions
-          only — many grounds are locked, so confirm access before travelling.
+          only — many grounds are locked, so confirm access before traveling.
         </p>
       )}
 
@@ -219,7 +219,7 @@ export default function CemeteryDirectory({
       {!narrowed && hasHeritage && (
         <p className="mt-10 max-w-3xl border-l-4 border-[var(--gold)] bg-[#FAF8F3] px-5 py-4 text-sm leading-6 text-stone-600">
           Search a town or choose a country to include the batei hachaim located worldwide from Nesiya Tova. Many grounds
-          are locked; confirm access before travelling.
+          are locked; confirm access before traveling.
         </p>
       )}
     </>

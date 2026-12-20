@@ -30,7 +30,7 @@
  *      box.
  */
 
-import { BOOKING_SEARCH_PATH, type BookingLink } from "@/lib/booking-access";
+import { type BookingLink } from "@/lib/booking-access";
 
 export type NavLink = {
   /** The word on the link. Short — this is a dropdown, not a page. */
@@ -164,9 +164,9 @@ export function travelCategoryFor(booking: BookingLink): NavCategory {
   const travel = NAV_CATEGORIES.find((category) => category.label === "Travel")!;
   const bookingLinks: NavLink[] = booking.searchIsPublic
     ? [
-        { label: "Flights", href: `${BOOKING_SEARCH_PATH}?type=flights` },
-        { label: "Hotels", href: `${BOOKING_SEARCH_PATH}?type=hotels` },
-        { label: "Cars", href: `${BOOKING_SEARCH_PATH}?type=cars` },
+        { label: "Flights", href: "/find/flights" },
+        { label: "Hotels", href: "/find/hotels" },
+        { label: "Cars", href: "/find/car-rentals" },
       ]
     : [{ label: booking.label, href: booking.href, description: booking.description }];
   // Booking sits between Transport and Insurance — the searches beside the
@@ -206,13 +206,24 @@ export const ITINERARIES_CATEGORIES: readonly NavCategory[] = [
     label: "My itineraries",
     links: [
       { label: "Build a trip", href: "/itinerary" },
-      { label: "Your route", href: "/my-route" },
-      // Get recommendations, the app pages, pricing and the adviser screens
-      // came off the public site at the owner's word (18 November 2026). The
-      // trip app still opens from a trip code; it is just not advertised.
+      { label: "Open trip app", href: "/app" },
+      // Public, copyable day-by-day trips (owner, 19 November 2026).
+      { label: "Sample itineraries", href: "/sample-itineraries" },
+      // Back for everyone, on free Gemini (owner, 20 November 2026).
+      { label: "Ask AI", href: "/assistant" },
+      // "Your route" came off the menu at the owner's word (18 November 2026).
+      // Get recommendations, pricing and the adviser screens came off the
+      // public site at the owner's word (18 November 2026).
     ],
   },
 ] as const;
+
+/** eSIM, insurance and transfers — the old Travel menu's partner pages. */
+export const ITINERARIES_TRAVEL_EXTRAS: readonly NavLink[] = [
+  { label: "Transfers", href: "/transfers" },
+  { label: "eSIM", href: "/esim" },
+  { label: "Travel insurance", href: "/travel-insurance" },
+];
 
 /** Book, resolved to the Flights/Hotels/Cars searches through the booking lock
  *  — the itineraries mirror of travelCategoryFor. Search only, never a browse. */
@@ -220,14 +231,16 @@ export function itinerariesBookingCategoryFor(booking: BookingLink): NavCategory
   const book = ITINERARIES_CATEGORIES.find((category) => category.label === "Find travel")!;
   const bookingLinks: NavLink[] = booking.searchIsPublic
     ? [
-        { label: "Flights", href: `${BOOKING_SEARCH_PATH}?type=flights` },
-        { label: "Hotels", href: `${BOOKING_SEARCH_PATH}?type=hotels` },
-        { label: "Car rentals", href: `${BOOKING_SEARCH_PATH}?type=cars` },
-        // GetYourGuide through the owner's Stay22 desk (app/go).
-        { label: "Things to do", href: "/go?product=activity&page=%2F&placement=nav" },
+        // Each search on its own page (owner, 20 November 2026).
+        { label: "Flights", href: "/find/flights" },
+        { label: "Hotels", href: "/find/hotels" },
+        { label: "Car rentals", href: "/find/car-rentals" },
+        { label: "Things to do", href: "/find/things-to-do" },
       ]
     : [{ label: booking.label, href: booking.href, description: booking.description }];
-  return { ...book, links: bookingLinks };
+  // The partner pages from the old Travel menu, back at the owner's word
+  // (18 November 2026). Partner pages, not the directory.
+  return { ...book, links: [...bookingLinks, ...ITINERARIES_TRAVEL_EXTRAS] };
 }
 
 /** The bar for a brand: the kosher four, or the itineraries four. */

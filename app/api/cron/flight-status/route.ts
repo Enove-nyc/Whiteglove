@@ -1,4 +1,7 @@
+import { bearerMatches } from "@/lib/cron-auth";
 import { NextRequest, NextResponse } from "next/server";
+import { runTravelerDepartureReminders } from "@/lib/account-store";
+import { runBookingReminders } from "@/lib/booking-reminder-store";
 import { runFlightStatusSweep } from "@/lib/cron-tasks";
 
 export const dynamic = "force-dynamic";
@@ -21,10 +24,20 @@ export async function GET(request: NextRequest) {
     console.error("[cron] flight-status endpoint hit but CRON_SECRET is not set.");
     return NextResponse.json({ error: "Not configured." }, { status: 500 });
   }
-  if (request.headers.get("authorization") !== `Bearer ${secret}`) {
+  if (!bearerMatches(request.headers.get("authorization"), secret)) {
     return NextResponse.json({ error: "Not authorized." }, { status: 401 });
   }
 
-  const result = await runFlightStatusSweep();
-  return NextResponse.json({ ok: true, ...result });
+  const [result, bookingReminders, travelerReminders] = await Promise.all([
+    runFlightStatusSweep(),
+    runBookingReminders().catch(() => {
+      console.error("[cron] Could not process booking email reminders.");
+      return null;
+    }),
+    runTravelerDepartureReminders().catch((error) => {
+      console.error("[cron] Could not process family trip reminders.", error instanceof Error ? error.message : "Unknown error");
+      return 0;
+    }),
+  ]);
+  return NextResponse.json({ ok: true, ...result, travelerReminders, bookingReminders });
 }

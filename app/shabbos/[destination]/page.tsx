@@ -84,7 +84,7 @@ function shabbosTimes(coordinates: string | null, country: string, friday: strin
  * IT USED TO SAY "No mikvah is listed here yet." That is the site telling a
  * customer which records the owner has not filled in — a status line about the
  * database dressed as information about the town — and "yet" makes it a
- * promise as well. A traveller who needs a mikvah in Rome learns nothing from
+ * promise as well. A traveler who needs a mikvah in Rome learns nothing from
  * it except that we do not have one, which is what an absent section says
  * anyway, without the apology.
  *

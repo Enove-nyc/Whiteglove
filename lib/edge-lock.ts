@@ -39,10 +39,21 @@ function edgeSecret(): string | null {
 }
 
 /** The token for a scope, or null when nothing can be signed at all. */
+// Imported HMAC keys, kept per isolate so each check does not import again (CPU).
+const edgeHmacKeys = new Map<string, Promise<CryptoKey>>();
+function edgeHmacKey(secret: string): Promise<CryptoKey> {
+  let key = edgeHmacKeys.get(secret);
+  if (!key) {
+    key = crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    edgeHmacKeys.set(secret, key);
+  }
+  return key;
+}
+
 export async function edgeAccessToken(scope: "admin" | "site"): Promise<string | null> {
   const secret = edgeSecret();
   if (!secret) return null;
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const key = await edgeHmacKey(secret);
   const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`white-glove:${scope}`));
   return toBase64Url(signature);
 }
@@ -84,7 +95,7 @@ export async function edgeMintSiteAccess(generation: number, minutes?: number): 
   // Return one that will never verify (edgeSiteAccessValid fails closed on the
   // same null secret) rather than signing with the public development key.
   if (!secret) return `${expires}.${generation}.`;
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const key = await edgeHmacKey(secret);
   const bytes = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`white-glove:site:${expires}:${generation}`));
   return `${expires}.${generation}.${toBase64Url(bytes)}`;
 }
@@ -117,7 +128,7 @@ export async function edgeSiteAccessValid(value: string | undefined, generation:
   if (!Number.isFinite(expires) || !Number.isFinite(cookieGeneration)) return false;
   if (cookieGeneration !== generation) return false;
 
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const key = await edgeHmacKey(secret);
   const signatureBytes = await crypto.subtle.sign(
     "HMAC",
     key,
@@ -167,33 +178,72 @@ export function withRenamedSections(paths: string[]): string[] {
   return result;
 }
 
-export async function edgeLockedPaths(): Promise<string[]> {
+/**
+ * HOW LONG A LOCK READING IS KEPT IN MEMORY (free plan, 10 ms of CPU).
+ *
+ * Every page request asked Upstash twice — is the site locked, and which
+ * sections are — before anything else ran. Each Worker isolate now keeps the
+ * answer for 45 seconds, so a busy isolate asks at most twice a minute. The
+ * cost: a lock or unlock in the admin reaches every visitor within 45 seconds
+ * rather than at once. SITE_LOCK_ENABLED=true still locks straight away, and a
+ * visitor's own access cookie is still checked on every request (access
+ * generation is NOT cached, so a revoke is immediate once a page is locked).
+ *
+ * A failed read is not kept: the next request asks again.
+ */
+export const EDGE_LOCK_CACHE_MS = 45_000;
+
+type Remembered<T> = { value: T; until: number };
+const remembered: { siteLock?: Remembered<boolean>; lockedPaths?: Remembered<string[]> } = {};
+
+/** Tests (and nothing else) start each case with an empty memory. */
+export function forgetEdgeLockCache() {
+  delete remembered.siteLock;
+  delete remembered.lockedPaths;
+}
+
+/** The raw Upstash value for a key, or undefined when it could not be read. */
+async function readLockKey(key: string): Promise<string | null | undefined> {
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (!url || !token) return [];
+  if (!url || !token) return null;
   try {
-    const response = await fetch(`${url.replace(/\/$/, "")}/get/white-glove:locked-paths`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
-    const payload = (await response.json()) as { result?: string };
-    if (!payload.result) return [];
-    const parsed = JSON.parse(payload.result);
-    return Array.isArray(parsed) ? withRenamedSections(parsed.filter((p): p is string => typeof p === "string")) : [];
+    const response = await fetch(`${url.replace(/\/$/, "")}/get/${key}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+    if (!response.ok) return undefined;
+    const payload = (await response.json()) as { result?: string | null };
+    return payload.result ?? null;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function edgeLockedPaths(): Promise<string[]> {
+  const now = Date.now();
+  const kept = remembered.lockedPaths;
+  if (kept && kept.until > now) return kept.value;
+  const raw = await readLockKey("white-glove:locked-paths");
+  if (raw === undefined) return [];
+  let value: string[] = [];
+  try {
+    const parsed = raw ? JSON.parse(raw) : [];
+    value = Array.isArray(parsed) ? withRenamedSections(parsed.filter((p): p is string => typeof p === "string")) : [];
   } catch {
     return [];
   }
+  remembered.lockedPaths = { value, until: now + EDGE_LOCK_CACHE_MS };
+  return value;
 }
 
 export async function edgeSiteIsLocked() {
   if (process.env.SITE_LOCK_ENABLED === "true") return true;
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (!url || !token) return false;
-  try {
-    const response = await fetch(`${url.replace(/\/$/, "")}/get/white-glove:site-lock`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
-    const payload = (await response.json()) as { result?: string };
-    return payload.result === "on";
-  } catch {
-    return false;
-  }
+  const now = Date.now();
+  const kept = remembered.siteLock;
+  if (kept && kept.until > now) return kept.value;
+  const raw = await readLockKey("white-glove:site-lock");
+  if (raw === undefined) return false;
+  const value = raw === "on";
+  remembered.siteLock = { value, until: now + EDGE_LOCK_CACHE_MS };
+  return value;
 }
 
 /**
@@ -205,10 +255,24 @@ export async function edgeSiteIsLocked() {
  */
 export async function edgeAccountEmail(cookieValue?: string): Promise<string | null> {
   if (!cookieValue) return null;
-  const separator = cookieValue.lastIndexOf(".");
-  if (separator <= 0) return null;
-  const encodedEmail = cookieValue.slice(0, separator);
-  const signature = cookieValue.slice(separator + 1);
+  // Newer cookies: encodedEmail.sid_<32 hex>.signature, signed over email + session id
+  // (lib/account-session-revocation.ts). Revoked cookies are removed before this runs.
+  let encodedEmail: string;
+  let signature: string;
+  let sid: string | null = null;
+  const parts = cookieValue.split(".");
+  const marker = parts.length >= 3 ? parts[parts.length - 2] : "";
+  if (marker.startsWith("sid_")) {
+    sid = marker.slice(4);
+    if (!/^[0-9a-f]{32}$/.test(sid)) return null;
+    encodedEmail = parts.slice(0, -2).join(".");
+    signature = parts[parts.length - 1];
+  } else {
+    const separator = cookieValue.lastIndexOf(".");
+    if (separator <= 0) return null;
+    encodedEmail = cookieValue.slice(0, separator);
+    signature = cookieValue.slice(separator + 1);
+  }
   if (!encodedEmail || !signature) return null;
 
   let email: string;
@@ -222,8 +286,8 @@ export async function edgeAccountEmail(cookieValue?: string): Promise<string | n
   // admin and site-access checks, never falling back to the public dev key.
   const secret = edgeSecret();
   if (!secret) return null;
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const expectedBytes = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(email));
+  const key = await edgeHmacKey(secret);
+  const expectedBytes = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(sid ? email + "\nsession:" + sid : email));
   const expected = toBase64Url(expectedBytes);
 
   // Constant-time compare: a length check first, then every byte.

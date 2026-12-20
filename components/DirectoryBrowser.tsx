@@ -119,7 +119,7 @@ export default function DirectoryBrowser({
           )}
           {options.specialties.length > 1 && (
             <label className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--navy)]">
-              Specialises in
+              Specializes in
               <select value={specialty} onChange={(e) => setSpecialty(e.target.value)} className="mt-1.5 block min-h-11 w-full min-w-48 rounded-md border border-[var(--gold-light)] bg-white px-3 text-sm font-normal normal-case tracking-normal text-[var(--navy)]">
                 <option value="">Anything</option>
                 {options.specialties.map((value) => <option key={value} value={value}>{value}</option>)}

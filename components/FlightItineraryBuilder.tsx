@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useFocusTrap } from "@/components/useFocusTrap";
 import { useActionState } from "react";
+import { FLIGHT_EXTRA_FIELDS, flightPassengerRows, type FlightExtraField, type FlightPassengerDetails } from "@/lib/flight-passenger-details";
+import type { FlightItinerary, FlightLeg } from "@/lib/flight-itinerary";
 import { addFlightItineraryAction } from "@/app/admin/flight-itineraries/actions";
 
 /**
@@ -34,6 +36,8 @@ type LegDraft = {
   cabin: string;
   confirmation: string;
   notes: string;
+  extra: Partial<Record<FlightExtraField, string>>;
+  passengerDetails: FlightPassengerDetails[];
 };
 
 type ListName = "outbound" | "returnLegs";
@@ -68,6 +72,8 @@ function blankLeg(key: string): LegDraft {
     cabin: "",
     confirmation: "",
     notes: "",
+    extra: {},
+    passengerDetails: [],
   };
 }
 
@@ -118,7 +124,8 @@ function legForSaving(leg: LegDraft) {
 function isEmptyForm(form: FormState): boolean {
   if (form.title || form.passengers || form.reference || form.notes) return false;
   const anyLegFilled = [...form.outbound, ...form.returnLegs].some((leg) =>
-    Object.entries(leg).some(([k, v]) => k !== "key" && v.trim() !== ""),
+    Object.entries(leg).some(([key, value]) => key !== "key" && typeof value === "string" && value.trim() !== "")
+      || Object.values(leg.extra).some(Boolean) || leg.passengerDetails.some(row => Object.values(row).some(Boolean)),
   );
   return !anyLegFilled;
 }
@@ -175,12 +182,25 @@ function pickLeg(leg: unknown): Partial<LegDraft> {
   ] as const) {
     if (typeof source[k] === "string") out[k] = source[k] as string;
   }
+  const extra = (source.extra ?? {}) as Record<string, unknown>;
+  out.extra = Object.fromEntries(Object.keys(FLIGHT_EXTRA_FIELDS).map(key => [key, str(extra[key])]));
+  out.passengerDetails = flightPassengerRows(source.passengerDetails);
   return out;
 }
 
-export default function FlightItineraryBuilder({ storeReady }: { storeReady: boolean }) {
+function existingForm(initial: FlightItinerary): FormState {
+  const outbound = initial.legs.filter(leg => leg.direction !== "return");
+  const returning = initial.legs.filter(leg => leg.direction === "return");
+  const drafts = (legs: FlightLeg[]) => legs.map(leg => ({ ...blankLeg(leg.id), ...pickLeg(leg) }));
+  return { title: initial.title, passengers: initial.passengers, reference: initial.reference, notes: initial.notes,
+    outbound: drafts(outbound), returnLegs: drafts(returning) };
+}
+
+const passengerLabels = { name: "Traveler name", seat: "Seat", carryOn: "Carry-on allowance", checkedBags: "Checked bags and weight" } as const;
+
+export default function FlightItineraryBuilder({ storeReady, initial }: { storeReady: boolean; initial?: FlightItinerary }) {
   const [state, act, busy] = useActionState(addFlightItineraryAction, null);
-  const [form, setForm] = useState<FormState>(emptyForm);
+  const [form, setForm] = useState<FormState>(() => initial ? existingForm(initial) : emptyForm());
   const [nextKey, setNextKey] = useState(1);
   // Which flight is open for editing. A leg has twelve fields, so a return
   // trip with a connection each way was some fifty boxes stacked down the
@@ -199,13 +219,14 @@ export default function FlightItineraryBuilder({ storeReady }: { storeReady: boo
   // nothing), hence the scoped disable of the no-setState-in-effect rule.
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
+    if (initial) return;
     const draft = loadDraft();
     if (draft && !isEmptyForm(draft)) {
       setForm(draft);
       setRestored(true);
     }
     setHydrated(true);
-  }, []);
+  }, [initial]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   // Mirror the form to storage as it changes, and clear it once there is
@@ -227,7 +248,7 @@ export default function FlightItineraryBuilder({ storeReady }: { storeReady: boo
   const [handledState, setHandledState] = useState(state);
   if (state !== handledState) {
     setHandledState(state);
-    if (state?.ok) {
+    if (state?.ok && !initial) {
       setForm(emptyForm());
       setNextKey(1);
       setRestored(false);
@@ -355,9 +376,40 @@ export default function FlightItineraryBuilder({ storeReady }: { storeReady: boo
             <span className={label}>Confirmation (optional)</span>
             <input value={leg.confirmation} onChange={(e) => update(listName, leg.key, { confirmation: e.target.value })} disabled={busy} className={field} placeholder="ABC123" />
           </label>
+          <details className="sm:col-span-2 rounded-lg border border-[var(--gold-light)] p-3">
+            <summary className="cursor-pointer font-semibold">Terminal, gate and check-in</summary>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {(Object.entries(FLIGHT_EXTRA_FIELDS) as [FlightExtraField, string][]).map(([key, title]) => (
+                <label key={key} className="block"><span className={label}>{title}</span>
+                  <input value={leg.extra[key] ?? ""} maxLength={240} disabled={busy} className={field}
+                    onChange={event => update(listName, leg.key, { extra: { ...leg.extra, [key]: event.target.value } })} />
+                </label>
+              ))}
+            </div>
+          </details>
+          <div className="sm:col-span-2 rounded-lg border border-[var(--gold-light)] p-3">
+            <h4 className="font-semibold">Traveler seats and baggage</h4>
+            <p className="mt-1 text-sm text-stone-600">Add one row per traveler for this flight. These details appear on the shared itinerary.</p>
+            {leg.passengerDetails.map((row, rowIndex) => (
+              <fieldset key={rowIndex} className="mt-3 grid gap-2 border-t pt-3 sm:grid-cols-2">
+                <legend className="sr-only">Traveler {rowIndex + 1}</legend>
+                {(Object.entries(passengerLabels) as [keyof FlightPassengerDetails, string][]).map(([key, title]) => (
+                  <label key={key} className="block"><span className={label}>{title}</span>
+                    <input value={row[key]} maxLength={key === "seat" ? 80 : 160} disabled={busy} className={field}
+                      onChange={event => update(listName, leg.key, { passengerDetails: leg.passengerDetails.map((person, index) =>
+                        index === rowIndex ? { ...person, [key]: event.target.value } : person) })} />
+                  </label>
+                ))}
+                <button type="button" disabled={busy} className="min-h-11 text-left text-sm underline"
+                  onClick={() => update(listName, leg.key, { passengerDetails: leg.passengerDetails.filter((_, index) => index !== rowIndex) })}>Remove traveler row</button>
+              </fieldset>
+            ))}
+            <button type="button" disabled={busy || leg.passengerDetails.length >= 60} className="min-h-11 text-sm font-semibold underline"
+              onClick={() => update(listName, leg.key, { passengerDetails: [...leg.passengerDetails, { name: "", seat: "", carryOn: "", checkedBags: "" }] })}>Add traveler details</button>
+          </div>
           <label className="block sm:col-span-2">
             <span className={label}>Note for this flight (optional)</span>
-            <input value={leg.notes} onChange={(e) => update(listName, leg.key, { notes: e.target.value })} disabled={busy} className={field} placeholder="Seats 14A–14C · Terminal 4" />
+            <input value={leg.notes} onChange={(e) => update(listName, leg.key, { notes: e.target.value })} disabled={busy} className={field} placeholder="Connection instructions, meal or other traveler-facing details" />
           </label>
         </div>
       </fieldset>
@@ -372,11 +424,11 @@ export default function FlightItineraryBuilder({ storeReady }: { storeReady: boo
         </p>
       )}
 
-      <p className="text-xs leading-5 text-stone-500">
+      {initial ? <input type="hidden" name="itineraryId" value={initial.id} /> : <p className="text-xs leading-5 text-stone-500">
         This form saves as you type. Close the page and come back — what you entered will still be here, until you save
         it.
         {restored ? <span className="font-semibold text-[var(--gold-ink)]"> Draft restored.</span> : null}
-      </p>
+      </p>}
 
       <input type="hidden" name="legsOutbound" value={legsOutboundJson} />
       <input type="hidden" name="legsReturn" value={legsReturnJson} />

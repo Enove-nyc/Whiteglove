@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { codeOf } from "./helpers/source";
+import { pageSource } from "./page-source";
 
 /**
  * The front page listed its six sections twice: once as the Featured picture
@@ -13,7 +14,7 @@ import { codeOf } from "./helpers/source";
  * page afterwards.
  */
 
-const PAGE = readFileSync("app/page.tsx", "utf8");
+const PAGE = pageSource("app/page.tsx");
 // The page's own comments RECORD these decisions in prose — "No 'trending',
 // no counts" — so a naive read finds the note, not a breach of it.
 const RENDERED = codeOf("app/page.tsx");

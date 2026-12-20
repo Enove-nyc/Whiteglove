@@ -76,14 +76,14 @@ export default function PrintableItinerary({
    * such flag to pass. The line is small and it is not an advertisement; it is
    * the one true statement about where the document came from.
    *
-   * Null — which is what every traveller and every Pro account gets — is the
+   * Null — which is what every traveler and every Pro account gets — is the
    * White Glove document exactly as it was.
    */
   brand = null,
   /**
    * Who the trip was planned for, when somebody planned it on their behalf.
    *
-   * ONLY EVER SHOWN ON A BRANDED DOCUMENT. A traveller's own printout saying
+   * ONLY EVER SHOWN ON A BRANDED DOCUMENT. A traveler's own printout saying
    * "Prepared for" their own name would be strange; the line means something
    * precisely because a business is handing it to somebody else. So it is drawn
    * only when there is a brand, which is checked here rather than left to each
@@ -144,7 +144,7 @@ export default function PrintableItinerary({
     brand && preparedFor.trim() && { label: "Prepared for", value: preparedFor.trim() },
     dates && { label: "When", value: dates },
     countries && { label: "Where", value: countries },
-    travelerSummary(itin) && { label: "Travelling", value: travelerSummary(itin) },
+    travelerSummary(itin) && { label: "Traveling", value: travelerSummary(itin) },
     days.length > 0 && { label: "Days", value: `${days.length}` },
     itin.flights.length > 0 && { label: "Flights", value: `${itin.flights.length}` },
     itin.lodging.length > 0 && { label: "Where you sleep", value: `${itin.lodging.length} booked` },

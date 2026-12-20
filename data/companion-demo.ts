@@ -30,9 +30,12 @@ import type { TripAlert } from "@/data/trip-alerts";
 export type CompanionKind = "travel" | "sight" | "meal" | "rest" | "shabbos";
 
 export type CompanionItem = {
+  event?: import("@/data/trip-alerts").TripEventTarget;
   time: string;
   title: string;
   place: string;
+  coordinates?: string;
+  timeZone?: string;
   kind: CompanionKind;
   note: string;
   /** How far on foot, when it is worth saying. */
@@ -83,6 +86,10 @@ export type CompanionGuideItem = { title: string; note: string; tint: string };
 export type CompanionGuideSection = { name: string; items: CompanionGuideItem[] };
 
 export type CompanionWalletRow = {
+  /** Raw parts of the two lines below, so the page can rebuild them in the viewer's language (lib/trip-wallet-copy.ts). */
+  when?: { date?: string; endDate?: string; time?: string; tail?: string[] };
+  refKind?: "ref" | "conf" | "booked";
+  refCode?: string;
   title: string;
   ref: string;
   sub: string;
@@ -211,6 +218,7 @@ export type CompanionTrip = {
   familyMeta: string;
   days: CompanionDay[];
   walletGroups: CompanionWalletGroup[];
+  budget?: import("./trip-budget").TripExpense[];
   prefs: CompanionPref[];
   guideSections: CompanionGuideSection[];
   /**

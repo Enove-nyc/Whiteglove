@@ -224,25 +224,24 @@ describe("what the owner is told", () => {
 });
 
 describe("a card can never cost a visitor their submission", () => {
-  const sources = ["app/api/ratings/route.ts", "app/api/content/suggestions/route.ts", "app/api/account/plan/route.ts"];
+  // Ratings and suggestions came off the site (owner, 18 November 2026).
+  const sources = ["app/api/account/plan/route.ts"];
 
-  it("IS NEVER AWAITED AT ANY CALL SITE", () => {
+  it("IS NEVER AWAITED INTO THE RESPONSE AT ANY CALL SITE", () => {
     // THE ONE THAT MATTERS. Somebody who just rated a trip does not care whether
     // the owner uses Trello, and Trello being slow must not fail their request.
+    // The card goes through keepAlive (lib/keep-alive.ts): on the Worker it is
+    // handed to ctx.waitUntil, so it finishes after the response without
+    // holding it, and a bare `void` — which the Worker cancels — is not used.
     for (const file of sources) {
       const source = readFileSync(file, "utf8");
       const at = source.indexOf("cardIfWanted(");
       assert.ok(at !== -1, `${file} sends no card`);
-      assert.match(source.slice(Math.max(0, at - 6), at), /void /, `${file} awaits the card`);
+      assert.match(source.slice(Math.max(0, at - 20), at), /keepAlive\($/, `${file} does not hand the card to keepAlive`);
+      assert.doesNotMatch(source, /void cardIfWanted/);
     }
   });
 
-  it("sends the card after the thing is safely stored", () => {
-    // A card about a submission that then failed to save has somebody working
-    // on an item that is not in the queue.
-    const ratings = readFileSync("app/api/ratings/route.ts", "utf8");
-    assert.ok(ratings.indexOf("cardIfWanted(") > ratings.indexOf("saveExperienceRating"));
-  });
 
   it("swallows its own failures", () => {
     const store = readFileSync("lib/trello-store.ts", "utf8");

@@ -1,3 +1,11 @@
+import { GROWTH_EVENTS, type GrowthEvent } from "@/lib/growth-events";
+import { SAMPLE_ITINERARIES } from "@/data/sample-itineraries";
+
+const samplePaths = [
+  { path: "/sample-itinerary", title: "A week on Lake Como" },
+  ...SAMPLE_ITINERARIES.map(({ slug, title }) => ({ path: `/sample-itineraries/${slug}`, title })),
+];
+
 type RedisResult<T> = { result?: T };
 
 export type DashboardStats = {
@@ -316,6 +324,45 @@ export async function getTopVisitedPaths(limit = 40): Promise<Array<{ path: stri
   if (!analyticsIsConfigured()) return [];
   const pages = await redis<unknown>(`zrevrange/white-glove:pages/0/${Math.max(0, limit - 1)}/WITHSCORES`);
   return pairs(pages?.result).map(({ label, count }) => ({ path: label, count }));
+}
+
+export async function trackSampleCopy(path: string) {
+  if (!samplePaths.some((sample) => sample.path === path)) return false;
+  await redis(`zincrby/white-glove:sample-copies/1/${encodeURIComponent(path)}`);
+  return true;
+}
+
+export async function trackGrowthEvent(event: GrowthEvent) {
+  const key = `white-glove:growth:${todayKey()}`;
+  await redis(`hincrby/${key}/${event}/1`);
+  await redis(`expire/${key}/${35 * 24 * 60 * 60}`);
+}
+
+export async function getGrowthEventStats(days = 30) {
+  if (!analyticsIsConfigured()) return null;
+  const dates = Array.from({ length: Math.max(1, Math.min(days, 30)) }, (_, index) => new Date(Date.now() - index * 86_400_000).toISOString().slice(0, 10));
+  const totals = Object.fromEntries(GROWTH_EVENTS.map(event => [event, 0])) as Record<GrowthEvent, number>;
+  const results = await Promise.all(dates.map(date => redis<Array<string | number | null>>(`hmget/white-glove:growth:${date}/${GROWTH_EVENTS.join("/")}`)));
+  if (results.some(row => !Array.isArray(row?.result))) return null;
+  for (const row of results) GROWTH_EVENTS.forEach((event, index) => { totals[event] += Number(row?.result?.[index] ?? 0); });
+  return totals;
+}
+
+export async function getSampleTemplateStats() {
+  if (!analyticsIsConfigured()) return null;
+  const members = samplePaths.map(({ path }) => encodeURIComponent(path)).join("/");
+  const [views, copies] = await Promise.all([
+    redis<Array<number | string | null>>(`zmscore/white-glove:pages/${members}`),
+    redis<Array<number | string | null>>(`zmscore/white-glove:sample-copies/${members}`),
+  ]);
+  if (!Array.isArray(views?.result) || !Array.isArray(copies?.result)) return null;
+  const viewCounts = views.result;
+  const copyCounts = copies.result;
+  return samplePaths.map(({ title }, index) => ({
+    title,
+    views: Number(viewCounts[index] ?? 0),
+    copies: Number(copyCounts[index] ?? 0),
+  }));
 }
 
 export async function getDashboardStats(): Promise<DashboardStats> {

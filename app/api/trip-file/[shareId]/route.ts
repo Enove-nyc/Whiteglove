@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAttachmentFor } from "@/lib/attachment-store";
-import { getSharedItineraryByShareId } from "@/lib/account-store";
-import { sharedAttachmentIds } from "@/lib/attachments";
+import { cookies } from "next/headers";
+import { accountCookieName, getCurrentAccountSummary, readSessionEmail, getSharedTraveler, getSharedItineraryByShareId } from "@/lib/account-store";
+import { sharedAttachmentIds, sharedTripPictures } from "@/lib/attachments";
 import { rateLimit, requesterKey, tooManyMessage } from "@/lib/rate-limit";
+import { requestTraveler, travelerCodesEnabled } from "@/lib/traveler-identity";
 
 export const dynamic = "force-dynamic";
 
@@ -41,17 +43,29 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const id = request.nextUrl.searchParams.get("id");
   if (!shareId || !id) return NextResponse.json({ error: "Not found." }, { status: 404 });
 
-  const shared = await getSharedItineraryByShareId(shareId);
+  const wholeTrip = await getSharedItineraryByShareId(shareId, readSessionEmail((await cookies()).get(accountCookieName())?.value));
+  const viewer = wholeTrip ? null : await getCurrentAccountSummary((await cookies()).get(accountCookieName())?.value);
+  let invite = viewer ? await getSharedTraveler(shareId, viewer.email) : null;
+  // A personal-code holder (door cookie) or the app (bearer token) opens their own door's files.
+  if (!wholeTrip && !invite?.privateInvite && travelerCodesEnabled()) {
+    const { grant, failure } = await requestTraveler(request, shareId).catch(() => ({ grant: null, failure: undefined }));
+    if (failure) return NextResponse.json({ error: failure.message }, { status: failure.status, headers: { "cache-control": "private, no-store" } });
+    if (grant) invite = (await getSharedTraveler(shareId, undefined, grant)) ?? invite;
+  }
+  const shared = wholeTrip ?? invite;
   if (!shared) return NextResponse.json({ error: "Not found." }, { status: 404 });
 
-  // The itinerary this hands back has already had everything unshared removed,
-  // so this set is exactly the files the traveler was given.
-  if (!sharedAttachmentIds(shared.itinerary).has(id)) {
-    return NextResponse.json({ error: "Not found." }, { status: 404 });
-  }
+  const pictures = wholeTrip ? sharedTripPictures(wholeTrip.itinerary) : invite?.pictures;
+  const isPicture = pictures?.cover === id || pictures?.photos.some((photo) => photo.id === id);
+  const travelerId = invite?.privateInvite ? invite.traveler.id : undefined;
+  const isDocument = sharedAttachmentIds(shared.itinerary, travelerId).has(id) &&
+    (!invite || sharedAttachmentIds(invite.currentItinerary, travelerId).has(id));
+  if (!isPicture && !isDocument) return NextResponse.json({ error: "Not found." }, { status: 404 });
 
   const file = await getAttachmentFor(id, shared.ownerEmail);
-  if (!file) return NextResponse.json({ error: "Not found." }, { status: 404 });
+  if (!file || (isPicture && (file.kind !== "photo" || !file.contentType.startsWith("image/")))) {
+    return NextResponse.json({ error: "Not found." }, { status: 404 });
+  }
 
   const buffer = Buffer.from(file.data, "base64");
   return new NextResponse(new Uint8Array(buffer), {
@@ -64,7 +78,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       // PDF renderer and no new-tab model, so an inline PDF opened as a blank
       // page or nothing at all. As an attachment the OS hands it to the system
       // viewer / download manager, which every phone has.
-      "content-disposition": `attachment; filename="${file.name.replace(/["\\\r\n]/g, "")}"`,
+      "content-disposition": `${isPicture ? "inline" : "attachment"}; filename="${file.name.replace(/[^\x20-\x7e]|["\\]/g, "_")}"`,
       "x-content-type-options": "nosniff",
       // A PDF that could run script would run it on this origin. Nothing in a
       // boarding pass needs to.

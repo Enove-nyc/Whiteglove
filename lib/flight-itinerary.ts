@@ -15,6 +15,7 @@
  */
 
 import { randomBytes } from "crypto";
+import { FLIGHT_EXTRA_FIELDS, flightPassengerRows, type FlightExtraField, type FlightPassengerDetails } from "@/lib/flight-passenger-details";
 
 /** Which half of a round trip a flight belongs to. */
 export type FlightDirection = "outbound" | "return";
@@ -61,6 +62,8 @@ export type FlightLeg = {
   cabin: string;
   /** The airline confirmation / booking reference — optional. */
   confirmation: string;
+  extra?: Partial<Record<FlightExtraField, string>>;
+  passengerDetails?: FlightPassengerDetails[];
   /** Anything else about this leg: seats, terminal, layover — optional. */
   notes: string;
 };
@@ -137,6 +140,13 @@ export function flightItineraryFromInput(input: FlightItineraryInput): FlightIti
       arriveTime: trimField(leg.arriveTime),
       cabin: trimField(leg.cabin),
       confirmation: trimField(leg.confirmation),
+      extra: Object.fromEntries(Object.keys(FLIGHT_EXTRA_FIELDS).flatMap(key => {
+        const value = trimField(leg.extra?.[key as FlightExtraField]);
+        return value ? [[key, value]] : [];
+      })),
+      passengerDetails: flightPassengerRows(leg.passengerDetails).map(row => ({
+        name: row.name.trim(), seat: row.seat.trim(), carryOn: row.carryOn.trim(), checkedBags: row.checkedBags.trim(),
+      })).filter(row => row.name || row.seat || row.carryOn || row.checkedBags),
       notes: trimField(leg.notes),
     }));
 

@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { readConversation, withTurns, MAX_TURNS, type AssistantTurn } from "@/lib/assistant-conversation";
 import { NOT_ON_THE_SITE, saysNotOnTheSite, siteAssistantSystemFor } from "@/lib/site-assistant";
 import { isCompanionAppView, isAdvisorAppView } from "@/components/SiteAssistant";
+import { pageSource } from "./page-source";
 
 const SITE_ASSISTANT_SYSTEM = siteAssistantSystemFor("kosher");
 
@@ -286,7 +287,7 @@ describe("the hand-off carries the question", () => {
   });
 
   it("reads it on the server, so the panel does not flicker open", () => {
-    const page = readFileSync("app/assistant/page.tsx", "utf8");
+    const page = pageSource("app/assistant/page.tsx");
     assert.match(page, /searchParams: Promise<\{ ask\?: string \| string\[\] \}>/);
     assert.match(page, /<TravelAssistantBox initialAsk=\{initialAsk\}/);
     // A repeated ?ask= arrives as an array, which would render as one string.

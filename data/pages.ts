@@ -188,7 +188,8 @@ export const editablePages: PageDef[] = [
         // touch." with an eyebrow and an intro. The page is the heading, the
         // reason choices and the form — nothing else to read first.
         eyebrow: "",
-        heading: "Contact",
+        heading: "Contact us",
+        // No line under it (owner, 20 November 2026).
         intro: "",
       },
     ],

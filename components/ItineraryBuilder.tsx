@@ -1,6 +1,10 @@
 "use client";
 
+import TripIdentityPanel from "@/components/identity/TripIdentityPanel";
+import TravelerLinkShare from "@/components/companion/TravelerLinkShare";
 import Link from "next/link";
+import { Icon, type IconName } from "@/components/icons/Icon";
+import { searchHref } from "@/lib/travel-tabs";
 import { tripBarDates } from "@/lib/trip-bar";
 import { useDebouncedSearch } from "@/components/useDebouncedSearch";
 import { useOnValueChange } from "@/components/useOnValueChange";
@@ -15,13 +19,16 @@ import AssistantAnswer from "@/components/AssistantAnswer";
 import { useRequireSignIn } from "@/components/SignInGate";
 import DateField from "@/components/DateField";
 import KosherNearby from "@/components/KosherNearby";
-import SendPlaceIn from "@/components/SendPlaceIn";
 import RoomGroupsPanel from "@/components/RoomGroupsPanel";
 import SendToClientPanel from "@/components/SendToClientPanel";
 import ShareItineraryPanel from "@/components/ShareItineraryPanel";
-import { placeFromStay, placeFromStop, usePlaceOffer } from "@/components/usePlaceOffer";
 import TripProgressStrip, { useDeviceClock } from "@/components/TripProgressStrip";
 import { createItinerarySaveQueue, type SaveState } from "@/lib/itinerary-save-queue";
+import { applySampleDates } from "@/data/sample-itineraries";
+import TravelerDetailsPanel from "@/components/TravelerDetailsPanel";
+import TripCompanionCode from "@/components/companion/TripCompanionCode";
+import TripBudget from "@/components/TripBudget";
+import TripPlacesMap from "@/components/TripPlacesMap";
 import TripSetupPanel from "@/components/TripSetupPanel";
 import type { Crossing } from "@/lib/border-crossings";
 import DayProgress from "@/components/DayProgress";
@@ -31,6 +38,7 @@ import type { ZmanimDay } from "@/lib/zmanim-day";
 import { borderCostForLegs } from "@/lib/border-legs";
 import { documentsForDay, tripDocuments } from "@/lib/trip-documents";
 import { borderIsWorthSaying, formatWait } from "@/lib/border-time";
+import ShareTripWithSupport from "@/components/ShareTripWithSupport";
 import TripSwitcher from "@/components/TripSwitcher";
 import type { AttractionResult } from "@/lib/attraction-search";
 import type { KeverResult } from "@/lib/kever-search";
@@ -41,6 +49,7 @@ import { moveStop, planRoute } from "@/lib/route-plan";
 import { applyTemplate, setupProgress, setupSteps, type TripTemplate } from "@/lib/trip-setup";
 import { BUILT_IN_ASSUMPTIONS, type PlannerAssumptions } from "@/data/planner-assumptions";
 import { correctedEnd, earliestEnd, rangeIsBackwards } from "@/lib/date-range";
+import { TripCoverEditor } from "@/components/TripPictureEditor";
 import StopAttachments from "@/components/StopAttachments";
 import { PreviewDialog } from "@/components/PreviewDialog";
 import PrintableItinerary from "@/components/PrintableItinerary";
@@ -59,6 +68,7 @@ import {
   readOvernightFlight,
   summarize,
   travelersOf,
+  participantsOf,
   unitsOf,
   unscheduledActivities,
   type Itinerary,
@@ -73,11 +83,9 @@ import {
   type TravelLeg,
   type DayAdjustment as ItinAdjustment,
 } from "@/data/itinerary";
-import type { SavedPlace } from "@/data/route-utils";
 import { addImportedItemsToItinerary, type ImportedItem } from "@/data/smart-import";
 import SmartImportPanel from "@/components/SmartImportPanel";
 
-const ROUTE_KEY = "whiteGloveMyRoute";
 
 const inputClass = "mt-1 w-full rounded-md border border-[var(--gold-light)] bg-white px-3 py-2 text-sm text-[var(--navy)] shadow-sm focus:border-[var(--gold)] focus:outline-none focus:ring-2 focus:ring-[var(--gold-light)]";
 const caption = "text-[10px] font-bold uppercase tracking-[0.12em] text-stone-500";
@@ -123,7 +131,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
   /**
    * Whether this account turned the kosher & Shabbos layer on — AppPrefs
    * .kosherFeatures, the switch on /account. On the kosher deployment every
-   * traveller wants zmanim, so `itineraries` is false there and this is not
+   * traveler wants zmanim, so `itineraries` is false there and this is not
    * consulted; on Itineraries it is what decides, instead of the brand deciding
    * for everybody. Off is the default and the honest one for a general product.
    */
@@ -135,7 +143,30 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
   // account has asked for them. Never merely because a trip holds the data.
   const showZmanimHere = !itineraries || kosher;
   const [itin, setItin] = useState<Itinerary>(emptyItinerary());
+  const [draftStatus, setDraftStatus] = useState("");
+  const [browserDraft, setBrowserDraft] = useState<Itinerary | null>(null);
+  const [savingBrowserDraft, setSavingBrowserDraft] = useState(false);
+  useEffect(() => {
+    if (guest || !itineraries) return;
+    const load = window.setTimeout(() => {
+      try {
+        const raw = localStorage.getItem(GUEST_TRIP_KEY);
+        if (raw) setBrowserDraft({ ...emptyItinerary(), ...JSON.parse(raw) });
+      } catch {
+        // Blocked or malformed storage leaves the saved account trips available.
+      }
+    }, 0);
+    return () => window.clearTimeout(load);
+  }, [guest, itineraries]);
   const [tab, setTab] = useState<Tab>(null);
+  // ?import=1 (the "Booked already?" links on Book and the samples) opens Smart
+  // Import straight away for a signed-in traveler. After mount, so the server
+  // and the browser draw the same first frame.
+  useEffect(() => {
+    if (guest || new URLSearchParams(window.location.search).get("import") !== "1") return;
+    const open = window.setTimeout(() => setTab("import"), 0);
+    return () => window.clearTimeout(open);
+  }, [guest]);
   // Which flight the top form is editing, if any. Null means adding a new one.
   const [editingFlightId, setEditingFlightId] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -174,6 +205,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
   // Which trip is loaded, so a per-traveler access link can be requested for
   // it. Read once off the load response; the itinerary itself carries no id.
   const [tripId, setTripId] = useState<string | null>(null);
+  const [detailsSummary,setDetailsSummary]=useState<{tripId:string;complete:number;total:number}|null>(null);
   // The add/edit form sits at the top of the builder, while the flights and
   // hotels it edits are listed further down. Pressing Edit down there opens the
   // top form — so bring it into view, or it reads as nothing happening.
@@ -184,6 +216,8 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
     }
   }, [editingFlightId, editingLodgingId]);
   const [view, setView] = useState<ItineraryView>("days");
+  const [tripQuery, setTripQuery] = useState("");
+  const [mapVisible, setMapVisible] = useState(false);
   const requireSignIn = useRequireSignIn();
 
   // The planner is a CRM now, not one long stacked page: with more than one
@@ -199,6 +233,8 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
   // and opening their only itinerary's editor instead would ignore what they
   // pressed.
   const askedForList = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("list");
+  const openedImport = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("import");
+  const openedSample = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("fromSample");
   const [mode, setMode] = useState<"list" | "edit" | null>(guest ? "edit" : null);
   useEffect(() => {
     if (guest) return;
@@ -212,7 +248,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
           setMode((m) => m ?? "edit");
           return;
         }
-        setMode((m) => (m === null ? (askedForList || d.trips.length >= 2 ? "list" : "edit") : m));
+        setMode((m) => (m === null ? (askedForList || (d.trips.length >= 2 && !openedSample && !openedImport) ? "list" : "edit") : m));
       })
       .catch(() => {
         if (active) setMode((m) => m ?? "edit");
@@ -220,9 +256,9 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
     return () => {
       active = false;
     };
-  }, [reloadKey, askedForList, guest]);
+  }, [reloadKey, askedForList, guest, openedSample, openedImport]);
 
-  // Load. A signed-in traveller's trip comes from their account and nowhere
+  // Load. A signed-in traveler's trip comes from their account and nowhere
   // else. A guest's comes from their own browser (GUEST_TRIP_KEY) — the owner's
   // choice for a site that stores nothing for visitors (AGENTS.md, 18 November
   // 2026); the page says plainly that it is kept on this device only.
@@ -268,11 +304,6 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
     };
   }, [reloadKey, guest]);
 
-  // The one chokepoint every add, edit and reorder in this builder funnels
-  // through. Gated here rather than at each of the dozens of buttons that
-  // call it: the first attempt to change anything, signed out, opens the
-  // sign-in dialog instead of writing a change nowhere it can be got back
-  // from; once signed in, this and every later call go straight through.
   function persist(next: Itinerary): Promise<boolean> {
     if (loadedKey !== reloadKey) return Promise.resolve(false);
     if (guest) {
@@ -293,6 +324,47 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
     return completion;
   }
 
+  async function saveBrowserDraft() {
+    if (!browserDraft || savingBrowserDraft) return;
+    setSavingBrowserDraft(true);
+    setDraftStatus("");
+    try {
+      const response = await fetch("/api/account/trips", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "import", itinerary: browserDraft }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.activeId) throw new Error(result.error || "Could not save the browser draft.");
+      try { localStorage.removeItem(GUEST_TRIP_KEY); } catch { /* The account copy was saved. */ }
+      setBrowserDraft(null);
+      setMode("edit");
+      setReloadKey((key) => key + 1);
+      setDraftStatus("Browser draft saved to your account.");
+    } catch (error) {
+      setDraftStatus(error instanceof Error ? error.message : "Could not save the browser draft.");
+    } finally {
+      setSavingBrowserDraft(false);
+    }
+  }
+
+  async function publishChanges() {
+    if (!tripId) return;
+    setDraftStatus("Publishing…");
+    try {
+      const response = await fetch("/api/account/traveler-share", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "publish", tripId }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not publish changes.");
+      setDraftStatus("Changes published. Travelers can keep using their original invites.");
+    } catch (error) {
+      setDraftStatus(error instanceof Error ? error.message : "Could not publish changes.");
+    }
+  }
+
   const set = (patch: Partial<Itinerary>) => persist({ ...itin, ...patch });
   const addFlight = (f: ItinFlight) => persist({ ...itin, flights: [...itin.flights.filter(x => x.id !== f.id), f] });
   // Adds a stay, or replaces the one with the same id. Editing keeps the id, so
@@ -303,14 +375,10 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
       ...itin,
       lodging: isNew ? [...itin.lodging, l] : itin.lodging.map((x) => (x.id === l.id ? l : x)),
     });
-    // Only a new one. Editing a hotel that is already here is not the moment
-    // to ask about it — they came to change a date, not to answer a question.
-    if (isNew) void considerPlace(placeFromStay(l));
     return completion;
   };
   const addActivity = (a: ItinActivity) => {
     const completion = persist({ ...itin, activities: [...itin.activities.filter(x => x.id !== a.id), a] });
-    void considerPlace(placeFromStop(a));
     return completion;
   };
   const removeFlight = (id: string) => persist({ ...itin, flights: itin.flights.filter((x) => x.id !== id) });
@@ -320,21 +388,8 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
   const removeLodging = (id: string) => persist({ ...itin, lodging: itin.lodging.filter((x) => x.id !== id) });
   const removeActivity = (id: string) => persist({ ...itin, activities: itin.activities.filter((x) => x.id !== id) });
 
-  function importSavedRoute() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(ROUTE_KEY) || "[]") as SavedPlace[];
-      const existing = new Set(itin.activities.map((a) => a.name.toLowerCase()));
-      const additions: ItinActivity[] = saved
-        .filter((p) => !existing.has(p.name.toLowerCase()))
-        .map((p) => ({ id: uid(), name: p.name, yiddishName: p.yiddishName, address: p.address, coordinates: p.coordinates, href: p.href, date: p.plannedDate || itin.startDate || "", bookedOnSite: true }));
-      if (additions.length) persist({ ...itin, activities: [...itin.activities, ...additions] });
-    } catch {
-      /* ignore */
-    }
-  }
-
   // Smart Import's chosen rows, added in one save — same shape as
-  // importSavedRoute's batch above, but across all three arrays at once since
+  // one batch, across all three arrays at once since
   // a single confirmation can name a flight, a hotel and a car in one go.
   function importSmartImportItems(items: ImportedItem[]) {
     if (items.length) persist(addImportedItemsToItinerary(items, itin));
@@ -424,7 +479,6 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
   // send it in. Only when signed in — a suggestion needs a name to credit and
   // somebody to ask back, and collecting an address through a pop-up to get
   // them would be worse than not asking at all.
-  const { offering, consider: considerPlace, answer: answerOffer } = usePlaceOffer(Boolean(viewer?.signedIn));
 
   // The traveler's own date, so the day they are actually on opens first
   // instead of day one. Empty until the browser has said what day it is where
@@ -494,6 +548,18 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
   const moveStopBy = (id: string, direction: -1 | 1) => persist(moveStop(itin, id, direction));
   const scheduleStop = (id: string, date: string) => persist({ ...itin, activities: itin.activities.map((a) => (a.id === id ? { ...a, date, order: undefined } : a)) });
 
+  if (browserDraft) {
+    return (
+      <section className="space-y-3 rounded-xl border border-[var(--gold-light)] bg-white p-5">
+        <h2 className="text-xl font-semibold">Continue your browser draft</h2>
+        <p>Save {browserDraft.title?.trim() || "your draft"} to your account to import bookings or invite travelers.</p>
+        <button type="button" disabled={savingBrowserDraft} onClick={() => void saveBrowserDraft()} className={toolbarButton(true)}>{savingBrowserDraft ? "Saving…" : "Save to your account"}</button>
+        <button type="button" disabled={savingBrowserDraft} onClick={() => { setBrowserDraft(null); setDraftStatus(""); }} className={toolbarButton(false)}>View saved trips</button>
+        {draftStatus && <p role="status">{draftStatus}</p>}
+      </section>
+    );
+  }
+
   // Until the first trips read lands, show nothing rather than flashing the
   // editor at somebody who is about to see the list.
   if (mode === null) {
@@ -524,7 +590,14 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
 
   return (
     <GuestContext.Provider value={guest}>
-    <div className="space-y-5">
+    <div className={itineraries && hasDates ? "grid items-start gap-5 lg:grid-cols-[200px_minmax(0,1fr)]" : ""}>
+    {itineraries && hasDates && <nav aria-label="Trip workspace" className="flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 lg:sticky lg:top-24 lg:flex-col lg:overflow-visible lg:p-3">
+      <p className="hidden px-3 pb-2 pt-2 text-xs font-bold uppercase tracking-wide text-slate-500 lg:block">Trip workspace</p>
+      {([{ id: "trip-details", label: "Trip details", icon: "pencil" }, { id: "trip-bookings", label: "Add bookings", icon: "plane" }, { id: "trip-schedule", label: "Daily schedule", icon: "list" }, { id: "trip-budget", label: "Trip budget", icon: "wallet" }, { id: "trip-travelers", label: "Travelers & sharing", icon: "users" }] as { id:string; label:string; icon:IconName }[]).map(item => <button key={item.id} type="button" onClick={() => { const el = document.getElementById(item.id); if (el instanceof HTMLDetailsElement) el.open = true; el?.scrollIntoView({behavior:"smooth",block:"start"}); }} className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-left text-sm font-semibold text-[var(--navy)] hover:bg-slate-100"><Icon name={item.icon} className="size-5 shrink-0"/>{item.label}</button>)}
+      <Link href="/packing" className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold hover:bg-slate-100"><Icon name="list" className="size-5"/>Packing checklist</Link>
+      <Link href="/itinerary/print" target="_blank" className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold hover:bg-slate-100"><Icon name="paperclip" className="size-5"/>Print / PDF</Link>
+    </nav>}
+    <div className="min-w-0 space-y-5">
       {/* Back to the index — the planner is a CRM now, one itinerary at a time.
           Always here in edit mode: even with a single itinerary it is the way
           to the list, where a new one is started and the others are managed. */}
@@ -536,8 +609,10 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
       >
         ← Back to all itineraries
       </button>}
-      <div id="itinerary-save-status" role="status" aria-live="polite" className="sticky top-16 z-30 flex flex-wrap items-center gap-3 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--surface)] px-4 py-3 text-sm">
+      <div id="itinerary-save-status" role="status" aria-live="polite" className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--surface)] px-4 py-3 text-sm">
         <span className="mr-auto font-semibold text-[var(--navy)]">{itin.title?.trim() || "Your trip"}{itin.startDate ? " · " + tripBarDates({ startDate: itin.startDate, endDate: itin.endDate }) : ""} · Editing</span>
+        {guest && <Link href="/login?next=%2Fitinerary" className="font-semibold underline">Sign in to save this browser draft</Link>}
+        {draftStatus && <span>{draftStatus}</span>}
         {saveState === "saving" && <span>Saving…</span>}
         {saveState === "saved" && <span className="text-emerald-800">{guest ? "Saved in this browser" : "Saved to your account"}</span>}
         {saveState === "error" && <><span className="text-red-800">Could not save. Your changes are still here.</span><button type="button" onClick={() => saveQueue.retry()} className="min-h-11 rounded-md border border-red-800 px-3 font-semibold text-red-800">Try again</button></>}
@@ -545,6 +620,8 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
           <PrintableItinerary itin={itin} burials={burials} siteBrand={itineraries ? "itineraries" : "kosher"} embedded />
         </PreviewDialog>
       </div>
+      {itineraries && <TripBudget key={tripId ?? "guest"} rows={itin.budget ?? []} onChange={budget => set({budget})} />}
+      {openedSample && <p className="text-sm text-stone-700">{hasDates ? "Next, add a booking to make this trip your own." : "Next, set your trip dates or add a booking when you’re ready."}</p>}
       {/* How long until it, and once it starts, where in it you are. Above
           everything else, because on the third morning in Kraków it is the
           only part of this page anybody needs. */}
@@ -555,8 +632,6 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
         days={days}
         documentsToday={todayInTrip ? documentsForDay(tripDocuments(itin), todayInTrip).map((d) => d.attachment) : []}
         onGoToToday={goToToday}
-        tripId={itin.startDate && itin.endDate ? `trip-${itin.startDate}-${itin.endDate}` : undefined}
-        tripTitle={itin.title?.trim() || "Your trip"}
       />
       )}
 
@@ -567,6 +642,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
       <TripSetupPanel
         itineraries={itineraries}
         itin={itin}
+        detailsSummary={detailsSummary?.tripId===tripId?detailsSummary:undefined}
         onNext={(step) => {
           if (step === "dates" || step === "travelers") {
             const details = document.getElementById(step === "travelers" ? "trip-travelers" : "trip-details") as HTMLDetailsElement | null;
@@ -579,12 +655,30 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
           }
         }}
         templates={templates}
-        signedIn={viewer === null ? null : Boolean(viewer.signedIn)}
+        signedIn={guest ? false : viewer === null ? null : Boolean(viewer.signedIn)}
         onApply={(patch, template) => {
-          const base = { ...itin, ...patch };
+          const scheduled = patch.startDate && itin.pendingSampleDates ? applySampleDates(itin, patch.startDate) : itin;
+          const base = { ...scheduled, ...patch };
           persist(template ? applyTemplate(base, template, uid) : base);
         }}
       />
+
+      {!hasDates && itineraries && (
+        <section className="rounded-xl border border-[var(--gold-light)] bg-white p-4">
+          <h2 className="mb-2 font-semibold text-[var(--navy)]">Other ways to start</h2>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <Link href="/sample-itineraries" className="inline-flex min-h-11 items-center font-semibold underline">Browse itinerary templates</Link>
+          {guest ? (
+            <Link href="/login?next=%2Fitinerary%3Fimport%3D1" className="inline-flex min-h-11 items-center font-semibold underline">Sign in to import a booking</Link>
+          ) : tab === "import" ? (
+            <SmartImportPanel onImport={importSmartImportItems} onCancel={() => setTab(null)} />
+          ) : (
+            <button type="button" className={toolbarButton(false)} onClick={() => setTab("import")}>Import a booking</button>
+          )}
+          </div>
+          {guest && <p className="mt-1 text-sm text-stone-600">Build without an account. Your draft stays in this browser until you save it.</p>}
+        </section>
+      )}
 
       {/* Trip header */}
       {/* …and everything an advisor adds to a trip. Not before the dates
@@ -599,7 +693,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
             top of this page for months. Behind a disclosure they are one line
             until somebody wants them; the summary carries the trip's name and
             dates so the page still says which trip this is with it shut. */}
-        <details id="trip-details" open={!hasDates || undefined} className="group -mx-1 rounded-xl px-1">
+        <details id="trip-details" open={!hasDates || undefined} className="group -mx-1 scroll-mt-28 rounded-xl px-1">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-1 marker:content-none">
             <span className="text-sm font-semibold text-[var(--navy)]">
               {itin.title?.trim() || "This trip"}
@@ -620,6 +714,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
               <label className="block"><span className={caption} title="What time you set off each morning. Arrival times are worked out from this.">Day starts</span><input type="time" className={inputClass} value={itin.dayStartTime ?? "08:00"} onChange={(e) => set({ dayStartTime: e.target.value })} /></label>
             </div>
           </div>
+          {!guest && <div className="mt-4"><TripCoverEditor key={reloadKey} cover={itin.coverPhoto} signedIn={Boolean(viewer?.signedIn)} onSave={(coverPhoto) => set({ coverPhoto })} /></div>}
           {/* Somewhere to put the things a trip has that no field asks about:
               who has the key, which pharmacy was open late, the driver's brother's
               number, what to do differently next time.
@@ -647,16 +742,30 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
   
           </div>
         </details>
-        <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[var(--gold-light)] pt-4">
-          <span className={`${caption} mr-1`}>Add to trip</span>
-          <button type="button" onClick={() => { setEditingFlightId(null); setTab(tab === "flight" ? null : "flight"); }} className={toolbarButton(nextSetup === "flights")}>Flight</button>
-          <button type="button" onClick={() => { setEditingLodgingId(null); setTab(tab === "hotel" ? null : "hotel"); }} className={toolbarButton(nextSetup === "stay")}>Hotel</button>
-          <button type="button" onClick={() => setTab(tab === "activity" ? null : "activity")} className={toolbarButton(nextSetup === "stops")}>Stop</button>
-          <button type="button" onClick={importSavedRoute} className={toolbarButton(false)}>Saved route</button>
-          {!guest && <button type="button" onClick={() => setTab(tab === "import" ? null : "import")} className={toolbarButton(false)}>Smart Import</button>}
-          <button type="button" onClick={planMyRoute} disabled={planning} className={`ml-auto ${toolbarButton(unscheduled.length > 0)} disabled:opacity-60`}>{planning ? "Planning…" : "Plan my route"}</button>
+        <div id="trip-bookings" className="mt-5 flex scroll-mt-28 flex-wrap items-center gap-2 border-t border-[var(--gold-light)] pt-4">
+          <h2 className="w-full text-base font-bold text-[var(--navy)]">Add to your itinerary</h2>
+          <button type="button" onClick={() => { setEditingFlightId(null); setTab(tab === "flight" ? null : "flight"); }} className={toolbarButton(nextSetup === "flights")}><Icon name="plane" className="mr-2 size-4"/>Add flight</button>
+          <button type="button" onClick={() => { setEditingLodgingId(null); setTab(tab === "hotel" ? null : "hotel"); }} className={toolbarButton(nextSetup === "stay")}><Icon name="bed" className="mr-2 size-4"/>Add hotel</button>
+          <button type="button" onClick={() => setTab(tab === "activity" ? null : "activity")} className={toolbarButton(nextSetup === "stops")}><Icon name="map-pin" className="mr-2 size-4"/>Add activity</button>
+          {!guest && <button type="button" onClick={() => setTab(tab === "import" ? null : "import")} className={toolbarButton(false)}>Import booking</button>}
+          {/* Only once there are stops to arrange: on an empty trip it used to
+              answer "Route planned." with nothing to plan. */}
+          {itin.activities.length > 0 && <button type="button" onClick={planMyRoute} disabled={planning} className={`ml-auto ${toolbarButton(unscheduled.length > 0)} disabled:opacity-60`}>{planning ? "Planning…" : "Plan my route"}</button>}
           {planNote && <span className="text-xs font-semibold text-[var(--navy)]">{planNote}</span>}
         </div>
+        {/* Booked already? The quickest way to fill a trip is the confirmation
+            itself (Smart Import), so say so where the trip is being built. */}
+        {guest ? (
+          <p className="mt-3 text-xs leading-5 text-stone-600">
+            Booked?{" "}
+            <Link href={`/login?next=${encodeURIComponent("/itinerary?import=1")}`} className="font-semibold text-[var(--navy)] underline underline-offset-4">Log in to add it from the confirmation</Link>
+          </p>
+        ) : itin.flights.length + itin.lodging.length === 0 && tab !== "import" ? (
+          <p className="mt-3 text-xs leading-5 text-stone-600">
+            Booked?{" "}
+            <button type="button" onClick={() => setTab("import")} className="min-h-8 font-semibold text-[var(--navy)] underline underline-offset-4">Add it from the confirmation</button>
+          </p>
+        ) : null}
 
         <div ref={editFormRef}>
         {tab === "flight" && (() => {
@@ -698,7 +807,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
       {/* Analysis + day-by-day */}
       {loaded && days.length > 0 && (
         <>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-[var(--gold-light)] bg-[var(--cream-deep)] px-4 py-3">
+          <div id="trip-schedule" className="flex scroll-mt-28 flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
             <Stat label="Nights" value={summary.nights} />
             <Stat label="Missing lodging" value={summary.nightsWithoutLodging} warn={summary.nightsWithoutLodging > 0} />
             <Stat label="Open days" value={summary.emptyDays} />
@@ -753,9 +862,9 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
           </div>
 
           {unscheduled.length > 0 && (
-            <details open={unscheduledOpen} onToggle={(e) => setUnscheduledOpen(e.currentTarget.open)} className="group rounded-xl border border-dashed border-[var(--gold)] bg-[#FAF8F3]">
+            <details id="trip-unscheduled" open={unscheduledOpen} onToggle={(e) => setUnscheduledOpen(e.currentTarget.open)} className="group rounded-xl border border-dashed border-[var(--gold)] bg-[#FAF8F3]">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 marker:content-none">
-                <span className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--gold-ink)]">Not scheduled yet ({unscheduled.length})</span>
+                <span className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--gold-ink)]">Not scheduled yet · Ideas ({unscheduled.length})</span>
                 <span aria-hidden="true" className="text-lg text-[var(--gold-ink)] transition-transform group-open:rotate-180">⌄</span>
               </summary>
               <div className="border-t border-[var(--gold-light)] px-4 pb-4">
@@ -781,6 +890,36 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
             </details>
           )}
 
+          {itineraries && <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+            <label htmlFor="planner-trip-search" className="block text-sm font-bold text-[var(--navy)]">Search this itinerary</label>
+            <input id="planner-trip-search" type="search" value={tripQuery} onChange={e => setTripQuery(e.target.value)} placeholder="Find a flight, hotel, activity or address" className="min-h-12 w-full rounded-lg border border-slate-300 px-3 text-base" />
+            {tripQuery.trim() && <div className="space-y-2" aria-live="polite">{(() => {
+              const terms = tripQuery.trim().toLowerCase().split(/\s+/);
+              const match = (parts: (string | undefined)[]) => terms.every(t => parts.join(" ").toLowerCase().includes(t));
+              const matches = days.flatMap(day => [
+                ...day.activities.map(a => ({ title: a.name, parts: [a.name,a.address], day })),
+                ...(day.lodging ? [{ title: day.lodging.name, parts: [day.lodging.name,day.lodging.address], day }] : []),
+                ...day.flightsDeparting.map(f => ({ title: [f.airline,f.flightNo,f.from,"to",f.to].filter(Boolean).join(" "), parts: [f.airline,f.flightNo,f.from,f.to], day }))
+              ].filter(item => match([...item.parts,day.date,day.label])));
+              const ideas = unscheduled.filter(a => match([a.name,a.address]));
+              return matches.length || ideas.length ? <>{ideas.map(a => <button key={a.id} type="button" onClick={() => {setUnscheduledOpen(true);setTripQuery("");document.getElementById("trip-unscheduled")?.scrollIntoView({block:"start",behavior:"smooth"});}} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-left text-sm"><strong>{a.name}</strong><span className="block text-slate-600">Not scheduled yet · Assign a day</span></button>)}{matches.map((item,i) => <button type="button" key={i} onClick={() => {setView("days"); setTripQuery(""); requestAnimationFrame(() => requestAnimationFrame(() => {const element = document.getElementById("trip-day-" + item.day.date); if(element instanceof HTMLDetailsElement) element.open = true; element?.scrollIntoView({block:"start",behavior:"smooth"});}));}} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-left text-sm"><strong>{item.title}</strong><span className="block text-slate-600">Day {item.day.index + 1} · {item.day.label}</span></button>)}</> : <p className="text-sm text-slate-600">No matching events or ideas.</p>;
+            })()}</div>}
+            <button type="button" aria-pressed={mapVisible} onClick={() => setMapVisible(v=>!v)} className="min-h-11 rounded-lg border border-slate-300 px-4 text-sm font-semibold">{mapVisible ? "Schedule only" : "Schedule + map"}</button>
+          </section>}
+          <div className={itineraries && mapVisible ? "grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.85fr)]" : ""}>
+          <div className="min-w-0 space-y-4">
+          {itineraries && view === "days" && days.length > 1 && (
+            <nav aria-label="Jump to a trip day" className="flex gap-2 overflow-x-auto pb-2">
+              {days.map((day) => (
+                <a key={day.date} href={`#trip-day-${day.date}`} onClick={() => {
+                  const element = document.getElementById(`trip-day-${day.date}`);
+                  if (element instanceof HTMLDetailsElement) element.open = true;
+                }} className="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-[var(--gold-light)] bg-white px-3 text-sm font-semibold text-[var(--navy)]">
+                  Day {day.index + 1}
+                </a>
+              ))}
+            </nav>
+          )}
           {view === "calendar" ? (
             <CalendarView days={days} />
           ) : (
@@ -791,6 +930,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
                   day={day}
                   units={units}
                   signedIn={Boolean(viewer?.signedIn)}
+                  walletTravelers={itineraries ? travelersOf(itin) : undefined}
                   isToday={day.date === todayInTrip}
                   adjustments={itin.adjustments ?? []}
                   zmanim={zmanimForToday?.[day.date]}
@@ -816,28 +956,39 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
               ))}
             </div>
           )}
+          </div>
+          {itineraries && mapVisible && <div className="order-first min-w-0 xl:order-last xl:sticky xl:top-24 xl:max-h-[calc(100dvh-7rem)] xl:overflow-y-auto"><TripPlacesMap itinerary={itin} days={days} initiallyOpen /></div>}
+          </div>
         </>
       )}
 
 
       {hasDates && (
       <div className="grid gap-3 md:grid-cols-2">
-        <details id="trip-travelers" className="group rounded-xl border border-[var(--gold-light)] bg-[#FAF8F3]">
+        <details id="trip-travelers" className="group scroll-mt-28 rounded-xl border border-[var(--gold-light)] bg-[#FAF8F3]">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 marker:content-none">
             <span className="text-sm font-semibold text-[var(--navy)]">Travelers <span className="font-normal text-stone-400">({travelersOf(itin).length})</span></span>
             <span aria-hidden="true" className="text-lg text-[var(--gold-ink)] transition-transform group-open:rotate-180">⌄</span>
           </summary>
           <div className="border-t border-[var(--gold-light)] p-3">
+            {itineraries && tripId && !guest && <div className="mb-4 space-y-2 text-sm text-stone-600">
+              <p>Enter a different email for each traveler and send an individual invitation. New travelers choose their own password. They stay the same person in the chat on every device. The first invite publishes your itinerary. Use Publish changes after editing. Everyone invited can chat together. Each traveler can open their own assigned documents.</p>
+              <TripCompanionCode tripId={tripId} openDirectly openChat />
+              <button type="button" disabled={saveState === "saving" || saveState === "error" || draftStatus === "Publishing…"} onClick={() => void publishChanges()} className={toolbarButton(false)}>Publish changes to travelers</button>
+            </div>}
             <TravelersPanel
-              travelers={travelersOf(itin)}
-              onChange={(travelers) => set({ travelers, travelerName: travelers[0]?.name ?? "" })}
+              travelers={participantsOf(itin)}
+              onChange={(travelers) => {const ids=new Set(travelers.filter(t=>t.traveling!==false).map(t=>t.id));set({travelers,travelerName:travelers.find(t=>t.traveling!==false)?.name??"",rooms:itin.rooms?.map(room=>({...room,travelerIds:room.travelerIds.filter(id=>ids.has(id))}))})}}
               bookingFor={itin.bookingFor}
               onBookingFor={(bookingFor, traveler) => {
-                const travelers = traveler ? [...travelersOf(itin), traveler] : travelersOf(itin);
+                const travelers = traveler ? [...participantsOf(itin), traveler] : participantsOf(itin);
                 set({ bookingFor, travelers, travelerName: travelers[0]?.name ?? "" });
               }}
               tripId={tripId}
+              privateInvites={itineraries}
+              tripSaving={saveState === "saving" || saveState === "error"}
             />
+            {itineraries && tripId && !guest && <TravelerDetailsPanel key={tripId} tripId={tripId} people={participantsOf(itin)} onProgress={setDetailsSummary} disabled={saveState==="saving"||saveState==="error"}/>}
           </div>
         </details>
         {!guest && <details className="group rounded-xl border border-[var(--gold-light)] bg-[#FAF8F3]">
@@ -848,7 +999,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
           <div className="border-t border-[var(--gold-light)] space-y-3 p-3">
             <ShareItineraryPanel />
             {/* Renders nothing at all unless this is a Business account. */}
-            <SendToClientPanel />
+            {!itineraries && <SendToClientPanel />}
           </div>
         </details>}
         <details className="group rounded-xl border border-[var(--gold-light)] bg-[#FAF8F3]">
@@ -898,16 +1049,8 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
       )}
 
 
-      {/* "You have added somewhere we do not have — would you send it in?"
-          The trip is theirs; nothing leaves it without this being answered. */}
-      {offering && (
-        <SendPlaceIn
-          place={offering}
-          from={{ name: viewer?.name?.trim() || "", email: viewer?.id ?? "" }}
-          onAnswered={answerOffer}
-        />
-      )}
-    </div>
+      {!guest && tripId && <ShareTripWithSupport key={tripId} tripId={tripId} />}
+    </div></div>
     </GuestContext.Provider>
   );
 }
@@ -964,7 +1107,7 @@ function clockMins(t?: string): number | null {
 const OPENS_THE_DAY = -1;
 const CLOSES_THE_DAY = 100000;
 
-function DayCard({ day, isToday, defaultOpen, adjustments, zmanim, onRecordAdjustment, onClearAdjustments, burials, itineraries = false, signedIn, onMove, onUpdate, onSetAttachments, onRemove, onAddStop, onSaveLodging, onRemoveLodging, onAddFlight, onUpdateFlight, onRemoveFlight, allDates, units }: {
+function DayCard({ day, isToday, defaultOpen, adjustments, zmanim, onRecordAdjustment, onClearAdjustments, burials, itineraries = false, signedIn, walletTravelers, onMove, onUpdate, onSetAttachments, onRemove, onAddStop, onSaveLodging, onRemoveLodging, onAddFlight, onUpdateFlight, onRemoveFlight, allDates, units }: {
   day: ReturnType<typeof buildDays>[number];
   /** Today, on the traveler's own device. Marked, and opened. */
   isToday?: boolean;
@@ -977,6 +1120,7 @@ function DayCard({ day, isToday, defaultOpen, adjustments, zmanim, onRecordAdjus
   defaultOpen?: boolean;
   /** Boarding passes need an account; without one there is nowhere to put them. */
   signedIn: boolean;
+  walletTravelers?: ItinTraveler[];
   burials: Record<string, string[]>;
   /** True on the White Glove Itineraries brand — no kosher tools here. */
   itineraries?: boolean;
@@ -987,10 +1131,10 @@ function DayCard({ day, isToday, defaultOpen, adjustments, zmanim, onRecordAdjus
    *
    * Not `onUpdate` with the whole row: what the day card holds is a
    * DayActivity, which carries worked-out arrival times and distances, and
-   * writing one back would store the arithmetic as if the traveller had typed
+   * writing one back would store the arithmetic as if the traveler had typed
    * it.
    */
-  onSetAttachments: (id: string, attachments: ItinAttachment[]) => void;
+  onSetAttachments: (id: string, attachments: ItinAttachment[]) => void | Promise<boolean>;
   onRemove: (id: string) => void;
   /** Add straight onto this day, so a gap is filled where it is noticed. */
   onAddStop: (a: ItinActivity) => Promise<boolean | void> | void;
@@ -1118,6 +1262,7 @@ function DayCard({ day, isToday, defaultOpen, adjustments, zmanim, onRecordAdjus
             key={legFlight.id}
             attachments={legFlight.attachments}
             signedIn={signedIn}
+            travelers={walletTravelers}
             onChange={(attachments) => onUpdateFlight({ ...legFlight, attachments })}
           />
         ))}
@@ -1158,7 +1303,7 @@ function DayCard({ day, isToday, defaultOpen, adjustments, zmanim, onRecordAdjus
             <span>{a.travelIsMeasured ? "" : "≈"}{formatDuration(a.travelMinutesFromPrev)} from previous stop</span>
             <TimeSource source={a.travelSource} />
             {/* Which crossing, and whether the figure is something somebody
-                checked or an allowance nobody has. The traveller can act on
+                checked or an allowance nobody has. The traveler can act on
                 the difference; a lump sum hides it. */}
             {borderOnThisLeg?.borderSays ? (
               <span className="basis-full text-amber-800">including {borderOnThisLeg.borderSays}</span>
@@ -1209,11 +1354,13 @@ function DayCard({ day, isToday, defaultOpen, adjustments, zmanim, onRecordAdjus
           />
         )}
         {a.address && <p className="mt-2 break-words text-sm leading-6 text-stone-600">{a.address}</p>}
-        {/* The ticket for this stop, kept on the stop. Only the traveller can
+        {/* The ticket for this stop, kept on the stop. Only the traveler can
             open it; it is stripped from anything shared or printed. */}
         <StopAttachments
           attachments={a.attachments}
+          allowPhotos
           signedIn={signedIn}
+          travelers={walletTravelers}
           onChange={(attachments) => onSetAttachments(a.id, attachments)}
         />
         {/* No location means no driving time and an overstated free day.
@@ -1279,7 +1426,7 @@ function DayCard({ day, isToday, defaultOpen, adjustments, zmanim, onRecordAdjus
   return (
     <details
       id={`trip-day-${day.date}`}
-      className={`group overflow-hidden rounded-2xl border shadow-[0_8px_24px_rgba(23,45,82,.045)] ${
+      className={`group scroll-mt-24 overflow-hidden rounded-2xl border shadow-[0_8px_24px_rgba(23,45,82,.045)] ${
         isToday ? "border-[var(--gold)] bg-[#FAF8F3] ring-1 ring-[var(--gold-light)]" : "border-[var(--gold-light)] bg-[#FAF8F3]"
       }`}
       open={expanded}
@@ -1396,7 +1543,9 @@ function DayCard({ day, isToday, defaultOpen, adjustments, zmanim, onRecordAdjus
       {day.lodging && (
         <StopAttachments
           attachments={day.lodging.attachments}
+          allowPhotos
           signedIn={signedIn}
+          travelers={walletTravelers}
           onChange={(attachments) => onSaveLodging({ ...day.lodging!, attachments })}
         />
       )}
@@ -2079,7 +2228,7 @@ function LodgingForm({ startDate, initial, units, onAdd, onRemove, onCancel }: {
       }} /></Field>
       {!overnight && <Field label="Check-out *"><DateField ariaLabel="Check-out date" required className={inputClass} min={minCheckOut} value={l.checkOut ?? ""} onChange={(checkOut) => setL({ ...l, checkOut: correctedEnd(checkIn, checkOut, "exclusive") })} /></Field>}
       {!overnight && <Field label="Booking reference"><input className={inputClass} value={l.confirmation ?? ""} onChange={(e) => setL({ ...l, confirmation: e.target.value })} placeholder="What the hotel gave you" /></Field>}
-      <Field label="Notes"><input className={inputClass} value={l.notes ?? ""} onChange={(e) => setL({ ...l, notes: e.target.value })} placeholder="Late check-in, kitchen, minyan times…" /></Field>
+      <Field label="Notes"><input className={inputClass} value={l.notes ?? ""} onChange={(e) => setL({ ...l, notes: e.target.value })} placeholder="Late check-in, parking, breakfast…" /></Field>
       {units && units.length > 1 && (
         <Field label="Who is this for">
           <select className={inputClass} value={l.unitKey ?? ""} onChange={(e) => setL({ ...l, unitKey: e.target.value || undefined })}>
@@ -2255,7 +2404,7 @@ function ActivityForm({ startDate, units, onAdd, itineraries = false }: {
   return (
     <FormShell title="Add an activity / stop" onSubmit={() => { if (a.name) return onAdd({ id: draftId, name: a.name, yiddishName: a.yiddishName, address: a.address, coordinates: a.coordinates, date: a.date ?? "", startTime: a.startTime, durationMins: a.durationMins, href: a.href, phone: a.phone, keverSlug: a.keverSlug, country: a.country, notes: a.notes, bookedOnSite: false, unitKey: a.unitKey || undefined }); }}>
       {/* Searching our own listings is private to the owner now
-          (lib/public-access.ts). A traveller types the name and picks the
+          (lib/public-access.ts). A traveler types the name and picks the
           address from Google's suggestions below. */}
       {DIRECTORY_SEARCH_IS_PUBLIC && (
       <div className="sm:col-span-2 lg:col-span-3 rounded-md border border-[var(--gold-light)] bg-[#FAF8F3] p-3">
@@ -2440,7 +2589,7 @@ function FormShell({ title, children, onSubmit, error, submitLabel = "Add", onRe
 }
 
 /**
- * One labelled field. A label ending in "*" marks it required and colours the
+ * One labelled field. A label ending in "*" marks it required and colors the
  * star, so the promise on the label and the rule in the box are the same
  * thing rather than two things that can drift apart.
  */
@@ -2469,12 +2618,96 @@ const TRAVELER_KINDS: Array<{ value: NonNullable<ItinTraveler["kind"]>; label: s
   { value: "infant", label: "Infant" },
 ];
 
-function TravelerShareLink({ tripId, traveler }: { tripId: string | null; traveler: ItinTraveler }) {
-  const [link, setLink] = useState("");
+function LegacyTravelerShareLink({ tripId, traveler }: { tripId: string | null; traveler: ItinTraveler }) {
+  const [code, setCode] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [hasCode, setHasCode] = useState(Boolean(traveler.hasOwnAccess));
+  const [pendingAction, setPendingAction] = useState<"replace" | "revoke" | null>(null);
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function create() {
+  async function updateCode(action: "ensure" | "replace" | "revoke" = "ensure") {
+    if (!tripId) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    setCopied(false);
+    try {
+      const res = await fetch("/api/account/traveler-share", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tripId, travelerId: traveler.id, action }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || (action !== "revoke" && !data?.shareId)) {
+        setError(data?.error || "Could not update this code.");
+        return;
+      }
+      setCode(data.shareId ?? "");
+      setHasCode(Boolean(data.shareId));
+      setPendingAction(null);
+      if (action === "revoke") setNotice("Code revoked.");
+      if (action === "replace") setNotice("Old code revoked. Copy the new code to share it.");
+    } catch {
+      // A network-level failure rejects before res.ok is read, so without this
+      // the button just re-enabled with nothing said. Tell the advisor.
+      setError("Could not update this code. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-2 flex w-full min-w-0 flex-wrap items-center gap-3 text-sm">
+      {code ? (
+        <>
+          <input readOnly aria-label={`${traveler.name || "Traveler"}’s trip code`} value={code}
+            className="min-w-0 flex-1 truncate border border-[var(--gold-light)] bg-[#FAF8F3] px-2 py-1 text-[var(--navy)]"
+            onFocus={(event) => event.target.select()} />
+          <button type="button" onClick={async () => {
+            try { await navigator.clipboard.writeText(code); setCopied(true); }
+            catch { setError("Select the code to copy it."); }
+          }} className="font-semibold underline">{copied ? "Copied" : "Copy code"}</button>
+          <a href={`/t/${encodeURIComponent(code)}/app`} className="font-semibold underline">Open traveler app</a>
+          <TravelerLinkShare key={code} code={code} disabled={busy || Boolean(pendingAction)} />
+          <p className="w-full text-stone-600">Share this link or code only with {traveler.name || "this traveler"}.</p>
+        </>
+      ) : (
+        <button type="button" onClick={() => void updateCode()} disabled={busy || !tripId} className="font-semibold underline disabled:opacity-40">
+          {hasCode ? "Show personal trip code" : "Create personal trip code"}
+        </button>
+      )}
+      {hasCode && !pendingAction && (
+        <>
+          <button type="button" disabled={busy} onClick={() => setPendingAction("replace")} className="underline">Replace code</button>
+          <button type="button" disabled={busy} onClick={() => setPendingAction("revoke")} className="text-red-800 underline">Revoke code</button>
+        </>
+      )}
+      {pendingAction && (
+        <div className="w-full rounded border border-stone-300 p-3">
+          <p>{pendingAction === "replace" ? "The old code will stop working. Share the new code with this traveler." : "This traveler’s code will stop working."}</p>
+          <button type="button" disabled={busy} onClick={() => void updateCode(pendingAction)} className="mr-4 mt-2 font-semibold underline">
+            {pendingAction === "replace" ? "Confirm replacement" : "Confirm revocation"}
+          </button>
+          <button type="button" disabled={busy} onClick={() => setPendingAction(null)} className="underline">Cancel</button>
+        </div>
+      )}
+      {notice && <p role="status" className="w-full">{notice}</p>}
+      {error && <p role="alert" className="w-full text-red-700">{error}</p>}
+    </div>
+  );
+}
+
+function TravelerShareLink({ tripId, traveler, privateInvites, tripSaving }: { tripId: string | null; traveler: ItinTraveler; privateInvites: boolean; tripSaving: boolean }) {
+  const [link, setLink] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [revoked, setRevoked] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [emailed, setEmailed] = useState(false);
+
+  async function invite(action: "invite" | "revoke" | "link") {
     if (!tripId) return;
     setBusy(true);
     setError("");
@@ -2482,39 +2715,48 @@ function TravelerShareLink({ tripId, traveler }: { tripId: string | null; travel
       const res = await fetch("/api/account/traveler-share", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tripId, travelerId: traveler.id }),
+        body: JSON.stringify({ tripId, travelerId: traveler.id, action: privateInvites && action === "invite" ? "email" : action }),
       });
       const data = await res.json().catch(() => null);
+      if (action === "revoke" && res.ok) { setLink(""); setEmailed(false); setRevoked(true); return; }
       if (!res.ok || !data?.shareId) {
         setError(data?.error || "Could not create that link.");
         return;
       }
+      setRevoked(false);
+      setCopied(false);
       setLink(`${window.location.origin}/t/${data.shareId}/app`);
+      setEmailed(data.emailed === true);
     } catch {
-      // A network-level failure rejects before res.ok is read, so without this
-      // the button just re-enabled with nothing said. Tell the advisor.
-      setError("Could not create that link. Check your connection and try again.");
+      setError("Could not reach the server. Try again.");
     } finally {
       setBusy(false);
     }
   }
 
-  if (link) {
-    return (
-      <div className="mt-1.5 flex w-full min-w-0 items-center gap-2 text-xs">
-        <input readOnly value={link} className="min-w-0 flex-1 truncate border border-[var(--gold-light)] bg-[#FAF8F3] px-2 py-1 text-[var(--navy)]" onFocus={(e) => e.target.select()} />
-        <button type="button" onClick={() => navigator.clipboard?.writeText(link)} className="font-semibold text-[var(--navy)] underline decoration-[var(--gold)] underline-offset-2">
-          Copy
-        </button>
-      </div>
-    );
-  }
+  if (privateInvites && !tripId) return null;
+
   return (
-    <div className="mt-1.5 w-full">
-      <button type="button" onClick={create} disabled={busy || !tripId} className="text-xs font-semibold text-[var(--navy)] underline decoration-[var(--gold)] underline-offset-2 disabled:opacity-40">
-        {traveler.hasOwnAccess ? "Get access link" : "Create access link"}
-      </button>
-      {error && <p className="mt-1 text-xs font-semibold text-red-700">{error}</p>}
+    <div className="mt-1.5 w-full space-y-2 text-xs">
+      {privateInvites && emailed && <p role="status">Invitation email sent.</p>}
+      {privateInvites && link && <div className="space-y-1"><p className="text-slate-600">Personal invitation for {traveler.email}. Only that account can use it.</p><input aria-label="Personal invitation link" readOnly value={link} onFocus={e => e.target.select()} className={inputClass}/><button type="button" className="min-h-11 px-2 font-semibold underline" onClick={() => void navigator.clipboard.writeText(link).then(()=>setCopied(true)).catch(()=>setError("Select the link to copy it."))}>{copied ? "Copied" : "Copy personal invitation"}</button></div>}
+      {privateInvites && !link && !revoked && traveler.hasOwnAccess && <button type="button" disabled={busy || tripSaving} onClick={()=>void invite("link")} className="min-h-11 px-2 font-semibold underline">Show personal code</button>}
+      {link && !privateInvites ? (
+        <>
+          <input aria-label="Traveler invite link" readOnly value={link} className={inputClass} onFocus={(event) => event.target.select()} />
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="inline-flex min-h-11 items-center px-2 font-semibold underline underline-offset-4" onClick={() => void navigator.clipboard.writeText(link).then(() => setCopied(true)).catch(() => setError("Select the link to copy it."))}>{copied ? "Copied" : "Copy invite"}</button>
+
+          </div>
+        </>
+      ) : (
+        <button type="button" onClick={() => void invite("invite")} disabled={busy || !tripId || tripSaving || (privateInvites && !traveler.email?.includes("@"))} className="inline-flex min-h-11 items-center px-2 font-semibold underline underline-offset-4">
+          {privateInvites ? (emailed || traveler.hasOwnAccess && !revoked ? "Resend invitation email" : "Email invitation") : traveler.hasOwnAccess ? "Get invite link" : "Create access link"}
+        </button>
+      )}
+      {privateInvites && !revoked && (link || traveler.hasOwnAccess) && <button type="button" disabled={busy || tripSaving} onClick={() => void invite("revoke")} className="inline-flex min-h-11 items-center px-2 font-semibold underline underline-offset-4">Revoke invite</button>}
+      {revoked && <p role="status">Invite revoked.</p>}
+      {error && <p role="alert" className="text-red-700">{error}</p>}
     </div>
   );
 }
@@ -2525,12 +2767,16 @@ function TravelersPanel({
   bookingFor,
   onBookingFor,
   tripId,
+  privateInvites = false,
+  tripSaving = false,
 }: {
   travelers: ItinTraveler[];
   onChange: (t: ItinTraveler[]) => void;
   bookingFor?: "self" | "someone-else";
   onBookingFor: (answer: "self" | "someone-else", traveler?: ItinTraveler) => void;
   tripId?: string | null;
+  privateInvites?: boolean;
+  tripSaving?: boolean;
 }) {
   const [name, setName] = useState("");
   const [kind, setKind] = useState<NonNullable<ItinTraveler["kind"]>>("adult");
@@ -2548,23 +2794,24 @@ function TravelersPanel({
     onChange(travelers.map((t) => (t.id === id ? { ...t, ...patch } : t)));
   const remove = (id: string) => onChange(travelers.filter((t) => t.id !== id));
 
-  const adults = travelers.filter((t) => (t.kind ?? "adult") === "adult").length;
-  const children = travelers.filter((t) => t.kind === "child").length;
-  const infants = travelers.filter((t) => t.kind === "infant").length;
+  const traveling = travelers.filter(t => t.traveling !== false);
+  const adults = traveling.filter((t) => (t.kind ?? "adult") === "adult").length;
+  const children = traveling.filter((t) => t.kind === "child").length;
+  const infants = traveling.filter((t) => t.kind === "infant").length;
 
   return (
     <section className="border-0 bg-transparent p-1 sm:p-2">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--navy)]">Who&apos;s coming</h2>
+        <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--navy)]">Trip participants</h2>
         {travelers.length > 0 && (
           <p className="text-xs font-semibold text-stone-500">
-            {travelers.length} {travelers.length === 1 ? "traveler" : "travelers"}
+            {traveling.length} {traveling.length === 1 ? "traveler" : "travelers"}
             {children || infants ? ` · ${adults} adult${adults === 1 ? "" : "s"}${children ? `, ${children} child${children === 1 ? "" : "ren"}` : ""}${infants ? `, ${infants} infant${infants === 1 ? "" : "s"}` : ""}` : ""}
           </p>
         )}
       </div>
       <p className="mt-2 max-w-2xl text-sm leading-6 text-stone-600">
-        They appear on the printed itinerary and set the head count for rooms and seats.
+        Only people traveling count toward rooms, seats and your printed traveler list.
       </p>
 
       {/* Asked once, and only of somebody signed in — there is no name to add
@@ -2572,20 +2819,20 @@ function TravelersPanel({
           away rather than making them type a name we already know. */}
       {viewer?.signedIn && !bookingFor && (
         <div className="mt-4 border-l-4 border-[var(--gold)] bg-[var(--cream)] px-4 py-3">
-          <p className="font-semibold text-[var(--navy)]">Travelling on this trip, or arranging it for somebody else</p>
+          <p className="font-semibold text-[var(--navy)]">Traveling on this trip, or arranging it for somebody else</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() =>
-                onBookingFor("self", { id: uid(), name: viewer.name?.trim() || viewer.id || "Me", kind: "adult" })
+                onBookingFor("self", { id: uid(), name: viewer.name?.trim() || viewer.id || "Me", kind: "adult", email:viewer.id?.includes("@") ? viewer.id : undefined })
               }
               className="min-h-[40px] border border-[var(--navy)] bg-[var(--navy)] px-4 text-xs font-bold uppercase tracking-[0.1em] text-white transition hover:border-[var(--gold)] hover:bg-[var(--gold)]"
             >
-              I am travelling
+              I am traveling
             </button>
             <button
               type="button"
-              onClick={() => onBookingFor("someone-else")}
+              onClick={() => onBookingFor("someone-else", {id:uid(),name:viewer.name?.trim() || "Me",kind:"adult",traveling:false,email:viewer.id?.includes("@")?viewer.id:undefined})}
               className="min-h-[40px] border border-[var(--gold)] px-4 text-xs font-bold uppercase tracking-[0.1em] text-[var(--navy)] transition hover:bg-[var(--cream-deep)]"
             >
               I am arranging it for somebody else
@@ -2596,7 +2843,7 @@ function TravelersPanel({
 
       {bookingFor === "someone-else" && (
         <p className="mt-4 text-sm leading-6 text-stone-600">
-          You are not on the list. Add the people who are going below.
+          Add the people who are traveling below. You can organize without traveling.
         </p>
       )}
 
@@ -2610,7 +2857,11 @@ function TravelersPanel({
                 aria-label="Traveler name"
                 className="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm font-semibold text-[var(--navy)] outline-none"
               />
+              <label className="flex min-h-11 w-full items-center gap-2 text-sm"><input type="checkbox" checked={t.traveling !== false} onChange={e=>update(t.id,{traveling:e.target.checked})}/> Traveling on this trip</label>
+              <label className="w-full text-xs font-semibold">Trip access<select className="mt-1 w-full min-h-11 rounded-lg border px-2 text-sm" value={t.participantRole??""} onChange={e=>update(t.id,{participantRole:e.target.value==="co-organizer"?"co-organizer":e.target.value==="viewer"?"viewer":undefined})}><option value="">Traveler access</option><option value="co-organizer">Co-organizer · edit shared plans</option><option value="viewer">Viewer</option></select></label>
+              <span className="text-xs font-semibold">{viewer?.id && t.email===viewer.id ? "Trip owner · " : ""}{t.traveling !== false ? "Traveler" : "Not traveling"}{t.participantRole ? " · "+(t.participantRole==="co-organizer"?"Co-organizer":"Viewer") : ""}</span>
               <select
+                disabled={t.traveling === false}
                 value={t.kind ?? "adult"}
                 onChange={(e) => update(t.id, { kind: e.target.value as ItinTraveler["kind"] })}
                 aria-label={`${t.name || "Traveler"} type`}
@@ -2622,7 +2873,7 @@ function TravelersPanel({
                 type="button"
                 onClick={() => remove(t.id)}
                 aria-label={`Remove ${t.name || "traveler"}`}
-                className="min-h-[32px] px-2 text-xs text-stone-400 transition hover:text-red-700"
+                className="min-h-11 px-2 text-xs text-stone-400 transition hover:text-red-700"
               >
                 Remove
               </button>
@@ -2633,11 +2884,16 @@ function TravelersPanel({
                 placeholder="Family / group (optional)"
                 className="min-w-0 flex-1 border border-[var(--gold-light)] bg-[#FAF8F3] px-2 py-1 text-xs text-[var(--navy)] outline-none"
               />
-              <TravelerShareLink tripId={tripId ?? null} traveler={t} />
+              {privateInvites && <label className="w-full">
+                <span className={caption}>Traveler’s sign-in email</span>
+                <input type="email" value={t.email ?? ""} onChange={(event) => update(t.id, { email: event.target.value })} className={inputClass} />
+              </label>}
+              {privateInvites ? <TravelerShareLink tripId={tripId ?? null} traveler={t} privateInvites tripSaving={tripSaving} /> : <LegacyTravelerShareLink tripId={tripId ?? null} traveler={t} />}
             </li>
           ))}
         </ul>
       )}
+      {privateInvites && tripId ? <TripIdentityPanel tripId={tripId} /> : null}
 
       <div className="mt-4 flex flex-wrap items-end gap-2">
         <label className="min-w-0 flex-1">
@@ -2679,7 +2935,6 @@ function TravelersPanel({
  * them rather than asking for them a second time on the other side.
  */
 function BookFlightsPanel({ itin }: { itin: Itinerary }) {
-  const people = travelersOf(itin);
   const booking = useBookingLink();
 
   const params = new URLSearchParams();
@@ -2692,29 +2947,17 @@ function BookFlightsPanel({ itin }: { itin: Itinerary }) {
   // Never a bare `/book`: the owner can have that path behind an access code,
   // and a planner button that opens a password box is the same broken journey
   // as the one in the footer. See lib/booking-access.ts.
-  const href = bookingHref(booking, Object.fromEntries(params));
+  const href = booking.searchIsPublic ? searchHref("flights", Object.fromEntries(params)) : bookingHref(booking, Object.fromEntries(params));
 
   return (
-    <section className="mt-5 border border-[var(--gold-light)] bg-[#FAF8F3] p-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--navy)]">Book the flights</h2>
-        {people.length > 0 && (
-          <p className="text-xs font-semibold text-stone-500">
-            {people.length} {people.length === 1 ? "seat" : "seats"}
-            {itin.startDate ? ` · ${itin.startDate}` : ""}
-            {itin.endDate ? ` → ${itin.endDate}` : ""}
-          </p>
-        )}
-      </div>
-      <div className="mt-4 flex flex-wrap gap-3">
-        <Link
-          href={href}
-          className="min-h-[44px] border border-[var(--navy)] bg-[var(--navy)] px-5 py-3 text-xs font-bold uppercase tracking-[0.12em] text-white transition hover:border-[var(--gold)] hover:bg-[var(--gold)]"
-        >
-          Book flights &amp; hotels
-        </Link>
-      </div>
-    </section>
+    <div className="mt-5">
+      <Link
+        href={href}
+        className="inline-flex min-h-[44px] items-center border border-[var(--navy)] bg-[var(--navy)] px-5 py-3 text-xs font-bold uppercase tracking-[0.12em] text-white transition hover:border-[var(--gold)] hover:bg-[var(--gold)]"
+      >
+        Book flights
+      </Link>
+    </div>
   );
 }
 /**

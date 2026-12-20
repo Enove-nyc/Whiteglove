@@ -1,3 +1,4 @@
+import { bearerMatches } from "@/lib/cron-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { CHECKS, describeTransition, foldResults, tellAbout } from "@/lib/health-checks";
 import { runHealthChecks } from "@/lib/health-probes";
@@ -16,7 +17,7 @@ export const dynamic = "force-dynamic";
  * Nobody presses them — and the failure they catch is the quiet kind: a key
  * expires, an account runs out of credit, a service moves an endpoint, and one
  * feature stops while every screen goes on saying the variable is set. Nobody
- * notices until a traveller does.
+ * notices until a traveler does.
  *
  * FREE READS ONLY, and the ones this does not check are named on the screen —
  * see NOT_CHECKED in lib/health-checks.ts. A nightly job that spends money to
@@ -37,7 +38,7 @@ export async function GET(request: NextRequest) {
     console.error("[cron] health ran but CRON_SECRET is not set.");
     return NextResponse.json({ error: "Not configured." }, { status: 500 });
   }
-  if (request.headers.get("authorization") !== `Bearer ${secret}`) {
+  if (!bearerMatches(request.headers.get("authorization"), secret)) {
     return NextResponse.json({ error: "Not authorized." }, { status: 401 });
   }
   if (!healthStoreAvailable()) {

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 /**
- * "Keep these on this phone" — the traveller's own decision to make their
+ * "Keep these on this phone" — the traveler's own decision to make their
  * documents readable without signal.
  *
  * WHY THIS IS A BUTTON AND NOT THE DEFAULT. A boarding pass carries a full
@@ -22,7 +22,7 @@ import { useEffect, useState } from "react";
  *
  * SIGNING OUT EMPTIES IT — see the sign-out path, which sends the same forget
  * message. A pass left behind after somebody signs out is the whole risk this
- * feature carries, and it is not left to the traveller to remember.
+ * feature carries, and it is not left to the traveler to remember.
  */
 
 type State = "unsupported" | "off" | "working" | "on" | "error";
@@ -39,7 +39,7 @@ export default function OfflineDocuments({ ids }: { ids: string[] }) {
     const supported = typeof window !== "undefined" && "serviceWorker" in navigator && "caches" in window;
     const settle: Promise<State> = supported
       ? // Already kept? Ask the cache whether THIS page's own documents are
-        // present — not merely whether the cache exists. A traveller who kept
+        // present — not merely whether the cache exists. A traveler who kept
         // one trip's passes then opened another trip's document page must not
         // be told "saved on this device" about passes that were never cached.
         (async () => {

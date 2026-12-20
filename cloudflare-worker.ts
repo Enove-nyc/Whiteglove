@@ -1,0 +1,218 @@
+import { withTripVary } from "./lib/trip-app-cache";
+import { guardAccountCookie, responseSetsAccountCookie, upgradedAccountCookie } from "./lib/account-session-revocation";
+/**
+ * The site's Cloudflare Worker: OpenNext's built worker for every request, plus
+ * a timer (owner, 18 November 2026).
+ *
+ * THE TIMER. On Railway an in-process scheduler (lib/cron-scheduler.ts) checked
+ * followed flights every 30 minutes. A Worker has no process to keep a timer
+ * in, so Cloudflare's own cron trigger (wrangler.jsonc, "triggers") calls the
+ * existing /api/cron/flight-status route instead — through the Worker's own
+ * service binding, behind the same CRON_SECRET as ever. Trip reminders are not
+ * here: the daily GitHub workflow (.github/workflows/daily-notifications.yml)
+ * already sends them, with a failure alert.
+ */
+
+import { EDGE_CACHE_REFRESH_HEADER, edgeCacheDebugHeaders, edgeCacheDecision, edgeCacheFreshness, edgeCacheable, mustForcePrivate, parseEdgeCacheStoredAt, storedEdgeResponse, visitorEdgeHeaders, wantsEdgeDebugHeaders } from "./lib/edge-page-cache";
+import { keepNothingInSharedCaches } from "./lib/static-variants";
+import { servePrerendered, type PrerenderedEnv } from "./lib/prerendered-front";
+import { handleTripAppCache } from "./lib/trip-app-cache";
+import { isLightApiRequest, serveLightApi } from "./lib/light-api";
+import { QUICK_ADD_PATHS, serveQuickAdd } from "./lib/quick-add-routes";
+export { QuickAddLimits } from "./lib/quick-add-limits";
+export { AccountPasswordDerivation } from "./lib/account-password-derivation";
+
+type OpenNextWorker = { fetch(request: Request, env: unknown, ctx: ScheduledContext): Promise<Response> };
+
+/**
+ * NEXT IS LOADED ONLY WHEN A REQUEST NEEDS IT (free plan, 10 ms of CPU).
+ *
+ * The OpenNext worker (built by `opennextjs-cloudflare build` before Wrangler
+ * bundles this file) brings the middleware and, on its first request, the
+ * whole Next server: 200-300 ms of CPU on a fresh isolate. A static import
+ * evaluated the middleware for every request, including the ones this file
+ * answers itself. Imported here on first use instead, it is never started for
+ * a prerendered page (lib/prerendered-front.ts), a light API route
+ * (lib/light-api.ts) or an edge-cache hit, and is shared by every request after
+ * the first that needs it.
+ */
+let openNextModule: Promise<OpenNextWorker> | null = null;
+function loadOpenNext(): Promise<OpenNextWorker> {
+  // Built by `opennextjs-cloudflare build` before Wrangler bundles this file.
+  openNextModule ??= import("./.open-next/worker.js").then((module) => module.default as OpenNextWorker);
+  return openNextModule;
+}
+
+/**
+ * Vars and secrets as process.env, before anything reads them. OpenNext does
+ * the same when it starts (and the Worker's nodejs_compat already fills it in
+ * at this compatibility date); doing it here too means the light routes and the
+ * prerendered pages, which run before OpenNext, read the same settings
+ * (WGI_TRAVELER_CODES, the site lock's Upstash) whatever the runtime defaults.
+ */
+let envCopied = false;
+function copyEnvToProcess(env: Record<string, unknown>): void {
+  if (envCopied) return;
+  envCopied = true;
+  const target = (globalThis as unknown as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+  if (!target) return;
+  for (const [key, value] of Object.entries(env)) {
+    if (typeof value === "string" && target[key] === undefined) target[key] = value;
+  }
+}
+
+type Env = PrerenderedEnv & {
+  CRON_SECRET?: string;
+  /** Which deploy is running; keys the page cache so a release never serves an old page. */
+  CF_VERSION_METADATA?: { id?: string };
+  WORKER_SELF_REFERENCE: { fetch(input: string, init?: RequestInit): Promise<Response> };
+};
+
+type ScheduledContext = { waitUntil(promise: Promise<unknown>): void };
+type EdgeCache = { match(key: string): Promise<Response | undefined>; put(key: string, response: Response): Promise<void> };
+
+/** The app's answer; a prerendered public page goes out as private, as it did before (lib/static-variants.ts). */
+async function appFetch(request: Request, env: Env, ctx: ScheduledContext): Promise<Response> {
+  const openNextWorker = await loadOpenNext();
+  return withTripVary(keepNothingInSharedCaches(request, await openNextWorker.fetch(request, env, ctx)), new URL(request.url).pathname);
+}
+
+/**
+ * Ask the app for a new copy on a separate invocation, so the visitor who
+ * received the stale page does not share that render's 10 ms CPU budget.
+ * A failed refresh leaves the stale copy in place.
+ */
+async function refreshEdgeCache(
+  env: Env,
+  cache: EdgeCache,
+  key: string,
+  request: Request,
+): Promise<void> {
+  const headers = new Headers(request.headers);
+  headers.set(EDGE_CACHE_REFRESH_HEADER, "1");
+  try {
+    const response = await env.WORKER_SELF_REFERENCE.fetch(request.url, { method: "GET", headers });
+    if (edgeCacheable(response)) {
+      await cache.put(key, storedEdgeResponse(response, Date.now()));
+    }
+  } catch {
+    /* keep the stale copy */
+  }
+}
+
+/**
+ * Add the cache debug headers to a page answer, and make sure a signed-in or
+ * cookie-setting page is marked private. Copies the response only when a
+ * header actually has to change.
+ */
+function annotate(request: Request, response: Response, debug: Record<string, string>): Response {
+  const debugOn = wantsEdgeDebugHeaders(request, response);
+  const forcePrivate = mustForcePrivate(request, response);
+  if (!debugOn && !forcePrivate) return response;
+  const out = new Response(response.body, response);
+  if (debugOn) for (const [name, value] of Object.entries(debug)) out.headers.set(name, value);
+  if (forcePrivate) out.headers.set("cache-control", "private, no-store");
+  return out;
+}
+
+const worker = {
+  /**
+   * The pages that are the same for every signed-out visitor come from a
+   * copy at the edge (lib/edge-page-cache.ts): fresh for five minutes,
+   * then stale-while-revalidate for up to 24 hours. Everything else, and
+   * anybody signed in, goes to the app exactly as before.
+   */
+  async fetch(incoming: Request, env: Env, ctx: ScheduledContext): Promise<Response> {
+    copyEnvToProcess(env as unknown as Record<string, unknown>);
+    // Account session check (Tester #567 B1). The quick-add routes, the light
+    // API and the trip app cache answer before Next and its middleware, so a
+    // revoked account cookie is removed here, once, for every path.
+    const guard = await guardAccountCookie(incoming);
+    const response = await worker.route(guard.request, env, ctx);
+    if (guard.upgradeEmail && !responseSetsAccountCookie(response)) {
+      const cookie = await upgradedAccountCookie(guard.upgradeEmail);
+      if (cookie) {
+        const out = new Response(response.body, response);
+        out.headers.append("set-cookie", cookie);
+        return out;
+      }
+    }
+    return response;
+  },
+
+  async route(request: Request, env: Env, ctx: ScheduledContext): Promise<Response> {
+    // App 2.1.0 quick add: AI reading and place search, without Next (lib/quick-add-routes.ts).
+    if (QUICK_ADD_PATHS.has(new URL(request.url).pathname)) {
+      return serveQuickAdd(request, (p) => ctx.waitUntil(p));
+    }
+    // The busiest small API routes, without Next (lib/light-api.ts).
+    if (isLightApiRequest(request)) {
+      try {
+        const light = await serveLightApi(request.clone());
+        if (light) return light;
+      } catch {
+        /* the app answers instead */
+      }
+    }
+    // A prerendered public page, straight from the static assets (lib/prerendered-front.ts).
+    const prerendered = await servePrerendered(request, env);
+    if (prerendered) return prerendered;
+    // Authenticated per-traveler trip app cache (/t/<door>/app, /i/<share>/app), before Next (lib/trip-app-cache.ts).
+    const tripCached = await handleTripAppCache(request, env, ctx, () => appFetch(request, env, ctx));
+    if (tripCached) return tripCached;
+    const decision = edgeCacheDecision(request, env.CF_VERSION_METADATA?.id ?? "");
+    const key = decision.key;
+    const cache = key ? (globalThis as unknown as { caches?: { default?: EdgeCache } }).caches?.default : undefined;
+    if (!key || !cache) {
+      const response: Response = await appFetch(request, env, ctx);
+      const reason = key ? "no-cache-api" : decision.reason;
+      return annotate(request, response, edgeCacheDebugHeaders("bypass", reason, decision.eligible));
+    }
+    let missReason = "stored";
+    try {
+      const hit = await cache.match(key);
+      if (hit) {
+        const storedAt = parseEdgeCacheStoredAt(hit.headers);
+        const freshness = storedAt == null ? "expired" : edgeCacheFreshness(storedAt, Date.now());
+        if (freshness === "fresh" || freshness === "stale") {
+          if (freshness === "stale") {
+            ctx.waitUntil(refreshEdgeCache(env, cache, key, request));
+          }
+          const served = new Response(hit.body, hit);
+          const headers = visitorEdgeHeaders(freshness);
+          for (const [name, value] of Object.entries(edgeCacheDebugHeaders(headers.cacheStatus, freshness))) served.headers.set(name, value);
+          // The browser keeps nothing: somebody who signs in a minute later must
+          // get their own page from the app, not this copy from their own cache.
+          served.headers.set("cache-control", headers.cacheControl);
+          return served;
+        }
+        missReason = "expired";
+      }
+    } catch {
+      /* a cache that cannot be read is simply a miss */
+      missReason = "cache-error";
+    }
+    const response: Response = await appFetch(request, env, ctx);
+    if (edgeCacheable(response)) {
+      ctx.waitUntil(cache.put(key, storedEdgeResponse(response, Date.now())).catch(() => undefined));
+      return annotate(request, response, edgeCacheDebugHeaders("miss", missReason));
+    }
+    return annotate(request, response, edgeCacheDebugHeaders("bypass", "response-not-cacheable", true));
+  },
+
+  async scheduled(_controller: unknown, env: Env, ctx: ScheduledContext): Promise<void> {
+    if (!env.CRON_SECRET) {
+      console.error("[cron] flight-status timer fired but CRON_SECRET is not set.");
+      return;
+    }
+    ctx.waitUntil(
+      env.WORKER_SELF_REFERENCE.fetch("https://www.whitegloveitineraries.com/api/cron/flight-status", {
+        headers: { authorization: `Bearer ${env.CRON_SECRET}` },
+      }).then(async (response) => {
+        if (!response.ok) console.error(`[cron] flight-status answered ${response.status}: ${(await response.text()).slice(0, 300)}`);
+      }),
+    );
+  },
+};
+
+export default worker;

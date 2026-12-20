@@ -114,14 +114,14 @@ describe("sending a picture, video or voice note is fenced", () => {
 
   it("is rate limited before it stores anything, with its own counter per kind", () => {
     assert.match(mediaBranch, /rateLimit\(`companion-\$\{media\.kind\}:/);
-    assert.ok(mediaBranch.indexOf("rateLimit") < mediaBranch.indexOf("putMedia"), "the limit must be counted before the write");
+    assert.ok(mediaBranch.indexOf("rateLimit") < mediaBranch.indexOf("putChatMedia"), "the limit must be counted before the write");
   });
 
   it("checks the type and the size before it stores anything", () => {
     assert.match(mediaBranch, /mediaKindFor\(contentType\)/);
     assert.match(mediaBranch, /media\.available\(\)/);
-    assert.ok(mediaBranch.indexOf("mediaKindFor") < mediaBranch.indexOf("putMedia"));
-    assert.ok(mediaBranch.indexOf("media.limit") < mediaBranch.indexOf("putMedia"));
+    assert.ok(mediaBranch.indexOf("mediaKindFor") < mediaBranch.indexOf("putChatMedia"));
+    assert.ok(mediaBranch.indexOf("media.limit") < mediaBranch.indexOf("putChatMedia"));
   });
 
   it("only accepts photograph, clip and voice-note types, not every media type the store takes", () => {
@@ -134,7 +134,9 @@ describe("sending a picture, video or voice note is fenced", () => {
 
   it("gives video and audio their own ceiling — the disk-only limits, not the image one", () => {
     assert.match(ROUTE, /video.*limit: MAX_CHAT_VIDEO_BYTES.*available: videoUploadsAvailable/);
-    assert.match(ROUTE, /audio.*limit: MAX_CHAT_AUDIO_BYTES.*available: audioUploadsAvailable/);
+    // On the disk a voice note keeps the 8 MB ceiling; on R2 (no disk) it is the
+    // trip chat's 2 MB, because this route still decodes base64.
+    assert.match(ROUTE, /audio.*limit: diskMediaActive\(\) \? MAX_CHAT_AUDIO_BYTES : TRIP_CHAT_AUDIO_BYTES.*available: audioUploadsAvailable/);
   });
 
   it("validates a shared location's coordinates", () => {
@@ -189,11 +191,12 @@ describe("the thread is Business-only, like the app it belongs to", () => {
   // the chat and report routes are the write path behind them and must carry
   // the SAME gate, or a share link from any plan becomes a way to push chat
   // and hosted images the product otherwise withholds.
-  it("gates the chat route on the owner's plan, before a side is read", () => {
+  it("checks the signed-in identity for private invites and the plan for legacy links", () => {
     const ROUTE = readFileSync("app/api/companion/chat/route.ts", "utf8");
     const sideFor = ROUTE.slice(ROUTE.indexOf("async function sideFor"), ROUTE.indexOf("export async function GET"));
     assert.match(sideFor, /mayServeCompanionClients\(await getPlan\(owner\)\)/);
-    assert.ok(sideFor.indexOf("mayServeCompanionClients") < sideFor.indexOf("accountCookieName"), "the plan is checked before the side is worked out");
+    assert.match(sideFor, /resolveCompanionShare\(shareId, account\?\.email\)/);
+    assert.match(sideFor, /!resolved\.privateInvite && !mayServeCompanionClients/);
   });
 
   it("gates the report route on the owner's plan too", () => {

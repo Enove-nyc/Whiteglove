@@ -17,9 +17,10 @@ import { PLAN_LABELS } from "@/lib/account-plans";
 
 const ROUTE = readFileSync("app/api/account/plan/route.ts", "utf8");
 /** The CALL, not the import line at the top of the file — they read the same. */
-const CALL_AT = ROUTE.indexOf("void sendPlanRequestNotification");
+const CALL_AT = ROUTE.indexOf("keepAlive(sendPlanRequestNotification");
 const EMAIL = readFileSync("lib/email.ts", "utf8");
-const DASHBOARD = readFileSync("app/admin/page.tsx", "utf8");
+const ACCOUNTS = readFileSync("app/admin/accounts/page.tsx", "utf8");
+const PLAN_REQUESTS = readFileSync("components/PlanRequests.tsx", "utf8");
 
 describe("the request reaches a person", () => {
   it("sends the owner an email when somebody asks", () => {
@@ -28,18 +29,23 @@ describe("the request reaches a person", () => {
     assert.match(ROUTE, /sendPlanRequestNotification\(/);
   });
 
-  it("DOES NOT AWAIT IT", () => {
+  it("DOES NOT AWAIT IT INTO THE RESPONSE", () => {
     // The request IS saved by this point. An email service that is slow or away
     // must not turn a saved request into an error the person sees — they would
     // ask again, and again, and the queue would fill with the same person.
-    const call = ROUTE.slice(Math.max(0, CALL_AT - 6), CALL_AT + 30);
-    assert.doesNotMatch(call, /await/, "a slow email service would fail a request that was already saved");
-    assert.match(ROUTE, /void sendPlanRequestNotification/);
+    //
+    // keepAlive does that on the Worker: it registers the send with
+    // ctx.waitUntil and returns at once. A bare `void` looked the same but the
+    // Worker cancelled it after the response, so the email never went.
+    assert.ok(CALL_AT !== -1, "nothing sends the notification through keepAlive");
+    assert.doesNotMatch(ROUTE, /await sendPlanRequestNotification/);
+    assert.doesNotMatch(ROUTE, /void sendPlanRequestNotification/);
   });
 
   it("swallows a failure rather than throwing into the response", () => {
     assert.ok(CALL_AT !== -1, "nothing sends the notification");
-    assert.match(ROUTE.slice(CALL_AT, CALL_AT + 500), /\.catch\(/);
+    const helper = readFileSync("lib/keep-alive.ts", "utf8");
+    assert.match(helper, /\.catch\(/, "keepAlive must swallow a rejected send");
   });
 
   it("sends it AFTER the request is saved, not before", () => {
@@ -85,28 +91,15 @@ describe("what the email says", () => {
   });
 });
 
-describe("the dashboard cannot lose one", () => {
-  it("counts requests still waiting", () => {
-    // The email is the primary. This is the backstop for the day an email is
-    // missed, filtered, or the service is not connected at all.
-    assert.match(DASHBOARD, /listPlanRequests\(\)/);
-    assert.match(DASHBOARD, /plansWaiting/);
+describe("the client list cannot lose one", () => {
+  it("loads plan requests with the clients", () => {
+    // The email is the primary. The client list is the backstop for the day
+    // an email is missed. Home no longer repeats it.
+    assert.match(ACCOUNTS, /listPlanRequests\(\)/);
+    assert.match(ACCOUNTS, /PlanRequests/);
   });
 
   it("counts only the ones still open", () => {
-    // A granted request answered last month is not somebody waiting.
-    assert.match(DASHBOARD, /state === "asked"/);
-  });
-
-  it("says nothing is charged there too, and links to the answer", () => {
-    const block = DASHBOARD.slice(DASHBOARD.indexOf("plansWaiting > 0"), DASHBOARD.indexOf("plansWaiting > 0") + 700);
-    assert.match(block, /Nothing is charged/);
-    assert.match(block, /\/admin\/accounts/);
-  });
-
-  it("counts one person as one person", () => {
-    const block = DASHBOARD.slice(DASHBOARD.indexOf("plansWaiting > 0"), DASHBOARD.indexOf("plansWaiting > 0") + 700);
-    assert.match(block, /person has/);
-    assert.match(block, /people have/);
+    assert.match(PLAN_REQUESTS, /state === "asked"/);
   });
 });

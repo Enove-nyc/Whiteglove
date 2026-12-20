@@ -321,7 +321,7 @@ export default function TravelEssentialsForm({
                           />
                         </label>
                         <label className="block">
-                          <span className={label}>Tracked affiliate URL / programme link</span>
+                          <span className={label}>Tracked affiliate URL / program link</span>
                           <input type="url" value={cfg.url} onChange={(e) => patchService(def.id, { url: e.target.value })} placeholder="https://tp.media/r?marker=…&u=…" className={`${input} font-mono text-xs`} />
                         </label>
                       </div>
@@ -356,7 +356,7 @@ export default function TravelEssentialsForm({
                           </label>
                           {!offer.label.trim() && offer.url.trim() && (
                             <p className="mt-2 text-xs leading-5 text-amber-800">
-                              Not shown — give it a name, or travellers cannot tell it from the first one.
+                              Not shown — give it a name, or travelers cannot tell it from the first one.
                             </p>
                           )}
                         </div>

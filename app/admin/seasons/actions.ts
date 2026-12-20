@@ -23,7 +23,7 @@ export async function saveSeasonAction(_prev: ActionResult | null, form: FormDat
   if (refused) return refused;
 
   const key = String(form.get("key") ?? "");
-  if (!isSpotlightKey(key)) return { ok: false, message: "That season was not recognised." };
+  if (!isSpotlightKey(key)) return { ok: false, message: "That season was not recognized." };
 
   const next: SeasonalWindow = {
     key,
@@ -41,7 +41,7 @@ export async function resetSeasonAction(_prev: ActionResult | null, form: FormDa
   const refused = await allowed();
   if (refused) return refused;
   const key = String(form.get("key") ?? "");
-  if (!isSpotlightKey(key)) return { ok: false, message: "That season was not recognised." };
+  if (!isSpotlightKey(key)) return { ok: false, message: "That season was not recognized." };
   return resetSeasonalWindow(key);
 }
 
@@ -82,6 +82,6 @@ export async function deletePlanningChipAction(_prev: ActionResult | null, form:
   const refused = await allowedForChips();
   if (refused) return refused;
   const id = String(form.get("id") ?? "").trim();
-  if (!id) return { ok: false, message: "That one was not recognised." };
+  if (!id) return { ok: false, message: "That one was not recognized." };
   return deletePlanningChip(id);
 }

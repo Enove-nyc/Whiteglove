@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { CAPS } from "@/components/CappedGrid";
+import { pageSource } from "./page-source";
 
 /**
  * THE COMPONENT AND THE STYLESHEET HAVE TO AGREE, AND NOTHING ELSE MAKES THEM.
@@ -152,7 +153,7 @@ describe("nothing on the root element stops a sticky thing sticking", () => {
     const body = CSS.slice(CSS.indexOf("html { scroll-behavior"));
     assert.match(body.slice(0, body.indexOf("}", body.indexOf("body {"))), /overflow-x: clip/);
     assert.doesNotMatch(
-      readFileSync("app/about/page.tsx", "utf8"),
+      pageSource("app/about/page.tsx"),
       /uppercase tracking-\[0\.12em\] text-white/,
       "the contact address is set as a label again, and is wider than a phone",
     );

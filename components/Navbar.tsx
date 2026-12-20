@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { usePublicPathname as usePathname } from "@/lib/use-public-pathname";
 import { useEffect, useRef, useState } from "react";
 import DestinationSearch from "@/components/DestinationSearch";
 import SitePromotions from "@/components/SitePromotions";
+import { useOpenTravelAssistant } from "@/components/TravelAssistantPopup";
 import MobileBottomBar from "@/components/MobileBottomBar";
 import { Icon } from "@/components/icons/Icon";
 import { IconLink } from "@/components/icons/IconAction";
@@ -52,7 +54,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
    * It used to be (3) alone, corrected after mount: a visitor here was served
    * White Glove Kosher Travel and shown it change, and anything reading the
    * HTML never saw it change at all. Setting the variable removes the
-   * correction; leaving it unset leaves the old behaviour exactly as it was.
+   * correction; leaving it unset leaves the old behavior exactly as it was.
    *
    * All of it lives in components/useSiteBrand.ts now, shared with the
    * footer, together with the owner's Kosher Travel view (/site).
@@ -78,6 +80,10 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
     return () => document.removeEventListener("keydown", onKey);
   }, [searchOpen]);
   const pathname = usePathname();
+  const openTravelAssistant = useOpenTravelAssistant();
+  const assistantNavigation = (event: { preventDefault: () => void }) => {
+    if (openTravelAssistant()) event.preventDefault();
+  };
   const router = useRouter();
   /**
    * WHICH MENU IS OPEN, AND WHICH ONE A PRESS OPENED.
@@ -283,7 +289,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
               kosher repository has carried the minimum since its own tap-target
               sweep and this copy never received it. */}
           <Link href={logoHref} className="relative z-10 mr-2 flex min-h-11 shrink-0 items-center gap-2.5 sm:mr-4" aria-label={isItineraries ? "White Glove Itineraries home" : "White Glove Kosher Travel home"}>
-            {/* The hand, drawn from the logo's alpha so its colour is CSS: navy
+            {/* The hand, drawn from the logo's alpha so its color is CSS: navy
                 for everyone, gold for a paid member (see .header-glove). */}
             <span
               aria-hidden="true"
@@ -300,7 +306,8 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
           {/* The four dropdowns. Hidden below lg (~1024px), where the hamburger
               carries the same categories as an accordion. */}
           <div className="hidden min-w-0 flex-1 items-center gap-0.5 lg:flex">
-            {categories.map((category) => {
+            {isItineraries && !minimal && <><Link href="/itinerary" className="whitespace-nowrap rounded-full px-3 py-3 text-sm font-semibold text-[var(--navy)] hover:bg-[var(--cream-deep)]">My itineraries</Link><Link href="/sample-itineraries" className="whitespace-nowrap rounded-full px-3 py-3 text-sm font-semibold text-[var(--navy)] hover:bg-[var(--cream-deep)]">Templates</Link></>}
+            {categories.filter(category => !isItineraries || category.label !== "My itineraries").map((category) => {
               const key = category.label;
               const current = categoryIsCurrent(category, pathname);
               const open = openKey === key;
@@ -357,6 +364,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
                                     key={link.href + link.label}
                                     role="menuitem"
                                     href={link.href}
+                                    onNavigate={link.href === "/assistant" ? assistantNavigation : undefined}
                                     aria-current={linkCurrent ? "page" : undefined}
                                     onClick={closeAll}
                                     className={`flex min-h-11 items-center rounded-md px-2 py-2 text-sm transition ${
@@ -376,6 +384,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
                             key={link.href + link.label}
                             role="menuitem"
                             href={link.href}
+                            onNavigate={link.href === "/assistant" ? assistantNavigation : undefined}
                             aria-current={linkCurrent ? "page" : undefined}
                             aria-description={link.description}
                             title={link.description}
@@ -414,8 +423,22 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
                   onClick={() => setSearchOpen((v) => !v)}
                 />
               )}
-              <IconLink icon="route" label="Route" href="/my-route" />
-              <IconLink icon="suitcase" label="Itinerary" href="/itinerary" />
+              {/* No Route on Itineraries: it came off at the owner's word (18 November 2026). */}
+              {!isItineraries && <IconLink icon="route" label="Route" href="/my-route" />}
+              {/* THE AI, WHERE IT CAN BE SEEN (owner, 20 November 2026: "why can
+                  I still not see the AI anywhere?"). It sat only inside the My
+                  itineraries menu; a labeled button says it is there. */}
+              {isItineraries && (
+                <Link
+                  href="/assistant"
+                  onNavigate={assistantNavigation}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--gold)] px-3.5 text-sm font-semibold text-[var(--navy)] transition hover:bg-[var(--navy)] hover:text-white"
+                >
+                  <Icon name="sparkle" className="h-4 w-4" />
+                  Ask AI
+                </Link>
+              )}
+              {isItineraries && !minimal ? <Link href="/app?enter=1" className="inline-flex min-h-10 items-center whitespace-nowrap rounded-full px-3 text-sm font-semibold text-[var(--navy)] hover:bg-[var(--cream-deep)]">Traveler app</Link> : <IconLink icon="suitcase" label="Itinerary" href="/itinerary" />}
               {/* Signed in, the icon opens the four places an account has —
                   /account is a page holding all four, and somebody who wanted
                   their trips used to land on their own name and scroll. Signed
@@ -491,7 +514,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
                       <ul id={`mobile-${key}`} className="pb-2">
                         {category.links.map((link) => (
                           <li key={link.href + link.label}>
-                            <Link href={link.href} onClick={() => setMobileOpen(false)} className="flex min-h-11 items-center rounded-md px-3 py-2 text-sm text-stone-600 hover:bg-[var(--cream-deep)] hover:text-[var(--navy)]">
+                            <Link href={link.href} onNavigate={link.href === "/assistant" ? assistantNavigation : undefined} onClick={() => setMobileOpen(false)} className="flex min-h-11 items-center rounded-md px-3 py-2 text-sm text-stone-600 hover:bg-[var(--cream-deep)] hover:text-[var(--navy)]">
                               {link.label}
                             </Link>
                           </li>

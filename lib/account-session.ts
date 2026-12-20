@@ -38,16 +38,40 @@ export function parseAccountSession(value?: string) {
   // Split on the LAST "." — the signature is base64url (no dots), but the
   // encoded email keeps its dots (e.g. "gmail.com"), so splitting on the first
   // "." would slice the email apart and never validate.
-  const separator = value.lastIndexOf(".");
-  if (separator <= 0) return null;
-  const encodedEmail = value.slice(0, separator);
-  const signature = value.slice(separator + 1);
+  //
+  // A newer cookie carries a session id before the signature:
+  // encodedEmail.sid_<32 hex>.signature, signed over email + session id. Whether
+  // that session was revoked is checked once per request at the entry points
+  // (lib/account-session-revocation.ts), which drop a revoked cookie before it
+  // reaches here.
+  let encodedEmail: string;
+  let signature: string;
+  let sid: string | null = null;
+  const parts = value.split(".");
+  const marker = parts.length >= 3 ? parts[parts.length - 2] : "";
+  if (marker.startsWith("sid_")) {
+    sid = marker.slice(4);
+    if (!/^[0-9a-f]{32}$/.test(sid)) return null;
+    encodedEmail = parts.slice(0, -2).join(".");
+    signature = parts[parts.length - 1];
+  } else {
+    const separator = value.lastIndexOf(".");
+    if (separator <= 0) return null;
+    encodedEmail = value.slice(0, separator);
+    signature = value.slice(separator + 1);
+  }
   if (!encodedEmail || !signature) return null;
-  const email = decodeURIComponent(encodedEmail);
+  let email: string;
+  try {
+    email = decodeURIComponent(encodedEmail);
+  } catch {
+    return null;
+  }
   const key = secret();
   // No secret, no valid session — nobody is authenticated rather than everybody.
   if (!key) return null;
-  const expected = createHmac("sha256", key).update(normalizeEmail(email)).digest("base64url");
+  const signed = sid ? normalizeEmail(email) + "\nsession:" + sid : normalizeEmail(email);
+  const expected = createHmac("sha256", key).update(signed).digest("base64url");
   if (signature.length !== expected.length) return null;
   if (!timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return null;
   return normalizeEmail(email);

@@ -163,7 +163,7 @@ export default function DetailActionRow({
         </MoreActions>
       </div>
       {shared && <p className="mt-2 text-sm font-semibold text-[var(--navy)]" role="status">{shared}</p>}
-      {/* An icon that changes colour does not say which of several trips the
+      {/* An icon that changes color does not say which of several trips the
           stop landed on. This does. */}
       {trip.phase.kind === "added" && (
         <p className="mt-2" role="status">
