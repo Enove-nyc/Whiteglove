@@ -64,6 +64,8 @@ export async function reindexAccountDepartures(owner: string, data: DataLike | n
     const remove = before.filter((m) => !keep.has(m));
     const commands: (string | number)[][] = [];
     if (remove.length) {
+      const { deletePrepared } = await import("@/lib/time-to-leave-prepared");
+      await deletePrepared(remove);
       commands.push(["ZREM", LEAVE_INDEX_KEY, ...remove]);
       commands.push(["SREM", ownerKey(normalized), ...remove]);
     }
@@ -72,6 +74,11 @@ export async function reindexAccountDepartures(owner: string, data: DataLike | n
       commands.push(["SADD", ownerKey(normalized), ...entries.map((e) => e.member)]);
     }
     if (commands.length) await redisPipeline(commands);
+    // Prepare the emails now, so a due cron run does no itinerary or time-zone work.
+    if (entries.length) {
+      const { prepareAccountLeaveEmails } = await import("@/lib/time-to-leave-prepared");
+      await prepareAccountLeaveEmails(normalized, data, entries.map((e) => e.member), nowMs);
+    }
   } catch {
     /* the index is rebuilt on the next save or by the backfill */
   }
@@ -82,7 +89,11 @@ export async function removeAccountDepartures(owner: string): Promise<void> {
   try {
     const normalized = owner.toLowerCase();
     const members = (await redis<string[]>(["SMEMBERS", ownerKey(normalized)]))?.result ?? [];
-    if (members.length) await redis(["ZREM", LEAVE_INDEX_KEY, ...members]);
+    if (members.length) {
+      await redis(["ZREM", LEAVE_INDEX_KEY, ...members]);
+      const { deletePrepared } = await import("@/lib/time-to-leave-prepared");
+      await deletePrepared(members);
+    }
     await redis(["DEL", ownerKey(normalized)]);
   } catch {
     /* stale entries are dropped when read */

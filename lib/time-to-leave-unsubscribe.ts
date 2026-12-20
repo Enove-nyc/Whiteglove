@@ -41,10 +41,22 @@ export function readLeaveUnsubscribeToken(token: string | null | undefined): str
   return email;
 }
 
-export function leaveUnsubscribeUrl(email: string, lang: string): string | null {
+/** Production links use www. A preview deployment links to its own origin, so preview emails stay on the preview. */
+export const PRODUCTION_ORIGIN = "https://www.whitegloveitineraries.com";
+
+export function leaveLinkOrigin(requestUrl?: string | null): string {
+  if (!requestUrl) return PRODUCTION_ORIGIN;
+  try {
+    const u = new URL(requestUrl);
+    if (u.hostname.endsWith(".workers.dev") || u.hostname === "localhost" || u.hostname === "127.0.0.1") return u.origin;
+  } catch { /* production */ }
+  return PRODUCTION_ORIGIN;
+}
+
+export function leaveUnsubscribeUrl(email: string, lang: string, origin = PRODUCTION_ORIGIN): string | null {
   const token = leaveUnsubscribeToken(email);
   if (!token) return null;
-  return "https://www.whitegloveitineraries.com" + LEAVE_UNSUBSCRIBE_PATH + "?token=" + encodeURIComponent(token) + (lang !== "en" ? "&lang=" + lang : "");
+  return origin + LEAVE_UNSUBSCRIBE_PATH + "?token=" + encodeURIComponent(token) + (lang !== "en" ? "&lang=" + lang : "");
 }
 
 const offKey = (email: string) => "white-glove:time-to-leave:off:" + email.trim().toLowerCase();
@@ -57,4 +69,10 @@ export async function optOutOfLeaveEmails(email: string): Promise<boolean> {
 export async function optedOutOfLeaveEmails(email: string): Promise<boolean> {
   const res = await redis<string | null>(["GET", offKey(email)]);
   return Boolean(res?.result);
+}
+
+/** Turns time-to-leave emails back on for this address (preview testing only). */
+export async function resubscribeLeaveEmails(email: string): Promise<boolean> {
+  const res = await redis(["DEL", offKey(email)]);
+  return Boolean(res);
 }

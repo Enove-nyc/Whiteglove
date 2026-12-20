@@ -71,14 +71,23 @@ export type LightCronResult = {
 };
 
 /** Runs the cron. Never throws. */
-export async function runLightCron(now = new Date()): Promise<LightCronResult> {
+export async function runLightCron(now = new Date(), requestUrl?: string | null): Promise<LightCronResult> {
   const due = await whatIsDue(now.getTime());
   const out: LightCronResult = { ok: true, checked: 0, alerted: 0, travelerReminders: 0, bookingReminders: 0, timeToLeave: { due: 0, sent: 0, skipped: 0, failed: 0, deferred: 0 }, light: true };
   // Storage unreadable: fall back to running the jobs, which handle that themselves.
   const all = due ?? { leave: true, backfill: true, booking: true, travelers: true };
   const jobs: Promise<void>[] = [];
-  if (all.leave || all.backfill) {
-    jobs.push(import("@/lib/time-to-leave").then(async (m) => { out.timeToLeave = await m.runTimeToLeaveEmails(now).catch(() => null); }));
+  if (all.leave && !all.backfill) {
+    // Due flights: send from the copies prepared when the index was written.
+    // Only when a due flight has no prepared copy does the full job run.
+    jobs.push(import("@/lib/time-to-leave-send").then(async (m) => {
+      const prepared = await m.sendPreparedLeaveEmails(now.getTime(), requestUrl).catch(() => null);
+      if (prepared) { out.timeToLeave = prepared; return; }
+      const full = await import("@/lib/time-to-leave");
+      out.timeToLeave = await full.runTimeToLeaveEmails(now, undefined, requestUrl).catch(() => null);
+    }));
+  } else if (all.leave || all.backfill) {
+    jobs.push(import("@/lib/time-to-leave").then(async (m) => { out.timeToLeave = await m.runTimeToLeaveEmails(now, undefined, requestUrl).catch(() => null); }));
   }
   if (all.booking) {
     jobs.push(import("@/lib/booking-reminder-store").then(async (m) => {
@@ -103,5 +112,5 @@ export async function serveLightCron(request: Request): Promise<Response> {
   if (!bearerMatches(request.headers.get("authorization"), secret)) {
     return new Response(JSON.stringify({ error: "Not authorized." }), { status: 401, headers });
   }
-  return new Response(JSON.stringify(await runLightCron()), { status: 200, headers });
+  return new Response(JSON.stringify(await runLightCron(new Date(), request.url)), { status: 200, headers });
 }

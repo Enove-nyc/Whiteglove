@@ -50,6 +50,17 @@ function loadOpenNext(): Promise<OpenNextWorker> {
  * prerendered pages, which run before OpenNext, read the same settings
  * (WGI_TRAVELER_CODES, the site lock's Upstash) whatever the runtime defaults.
  */
+import { AsyncLocalStorage } from "node:async_hooks";
+/**
+ * Next caches a fake AsyncLocalStorage if one of its modules loads before
+ * OpenNext puts the real one on globalThis. The light cron can load Next
+ * modules (next/cache, next/headers through the account store) on a due run
+ * before any request started Next, and later requests in that isolate then
+ * failed with the intermittent 500 "AsyncLocalStorage accessed in runtime
+ * where it is not available". Set the real one before anything loads.
+ */
+(globalThis as unknown as { AsyncLocalStorage?: unknown }).AsyncLocalStorage ??= AsyncLocalStorage;
+
 let envCopied = false;
 function copyEnvToProcess(env: Record<string, unknown>): void {
   if (envCopied) return;

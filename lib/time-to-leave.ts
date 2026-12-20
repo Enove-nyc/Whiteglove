@@ -233,14 +233,21 @@ export function flightLabel(f: Pick<ItinFlight, "airline" | "flightNo">): string
   return [airline, no].filter(Boolean).join(" ");
 }
 
-export function renderTimeToLeaveEmail(c: LeaveCandidate, leadHours = LEAD_HOURS, unsubscribeUrl?: string): { subject: string; html: string; text: string } {
+/** Booking references are masked in the email, like codes in push previews: only the last 2 characters stay. */
+export function maskBookingReference(reference: string): string {
+  const chars = Array.from(reference.trim());
+  if (chars.length <= 2) return "\u2022".repeat(chars.length);
+  return "\u2022".repeat(Math.min(6, chars.length - 2)) + chars.slice(-2).join("");
+}
+
+export function renderTimeToLeaveEmail(c: LeaveCandidate, leadHours = LEAD_HOURS, unsubscribeUrl?: string, origin = "https://www.whitegloveitineraries.com"): { subject: string; html: string; text: string } {
   const lang = c.recipient.lang;
   const t = COPY[lang];
   const rtl = lang === "he";
   const label = flightLabel(c.flight);
   const route = `${c.flight.from.toUpperCase()} → ${c.flight.to.toUpperCase()}`;
   const when = `${formatDay(c.flight.date, lang)}, ${formatClockLocal(c.flight.departTime ?? "", lang)}`;
-  const url = c.sharePath ? `https://www.whitegloveitineraries.com${c.sharePath}${lang !== "en" ? `?lang=${lang}` : ""}` : "https://www.whitegloveitineraries.com/app";
+  const url = c.sharePath ? `${origin}${c.sharePath}${lang !== "en" ? `?lang=${lang}` : ""}` : `${origin}/app`;
   // The gap between label and value sits on the side that faces the value: right in ltr, left in rtl.
   const labelPad = rtl ? "padding:4px 0 4px 12px;" : "padding:4px 12px 4px 0;";
   const row = (name: string, value: string) =>
@@ -257,7 +264,7 @@ export function renderTimeToLeaveEmail(c: LeaveCandidate, leadHours = LEAD_HOURS
     (label ? row(t.flight, ltr(label)) : "") +
     row(t.route, ltr(route)) +
     row(t.departs, rtl ? `<span dir="rtl" style="unicode-bidi:isolate;">${esc(when)}</span>` : esc(when)) +
-    (c.flight.confirmation ? row(t.reference, ltr(c.flight.confirmation)) : "") +
+    (c.flight.confirmation ? row(t.reference, ltr(maskBookingReference(c.flight.confirmation))) : "") +
     `</table>` +
     `<p style="margin:0 0 16px;"><a href="${esc(url)}" style="display:inline-block;background:#1F2E5C;color:#fff;text-decoration:none;padding:12px 20px;font-weight:bold;">${esc(t.open)}</a></p>` +
     `<p style="font-size:12px;color:#777;margin:0;">${rtl ? isolateBrand(t.why) : esc(t.why)}</p>` +
@@ -269,7 +276,7 @@ export function renderTimeToLeaveEmail(c: LeaveCandidate, leadHours = LEAD_HOURS
     `${t.intro(leadHours)}\n\n` +
     (label ? `${t.flight}: ${label}\n` : "") +
     `${t.route}: ${route}\n${t.departs}: ${when}\n` +
-    (c.flight.confirmation ? `${t.reference}: ${c.flight.confirmation}\n` : "") +
+    (c.flight.confirmation ? `${t.reference}: ${maskBookingReference(c.flight.confirmation)}\n` : "") +
     `\n${t.open}: ${url}\n\n${t.why}${unsubscribeUrl ? `\n\n${UNSUBSCRIBE_LABEL[lang]}: ${unsubscribeUrl}` : ""}`;
   return { subject: t.subject(label), html, text };
 }
@@ -324,6 +331,7 @@ export async function sendDueLeaveReminders(
   send: LeaveSender,
   nowMs: number,
   maxSends = MAX_SENDS_PER_RUN,
+  requestUrl?: string | null,
 ): Promise<LeaveRunResult> {
   const result: LeaveRunResult = { due: candidates.length, sent: 0, skipped: 0, failed: 0, deferred: 0 };
   for (const c of candidates) {
@@ -341,8 +349,9 @@ export async function sendDueLeaveReminders(
         result.skipped += 1;
         continue;
       }
-      const { leaveUnsubscribeUrl } = await import("@/lib/time-to-leave-unsubscribe");
-      const ok = await send(c.recipient.email, renderTimeToLeaveEmail(c, LEAD_HOURS, leaveUnsubscribeUrl(c.recipient.email, c.recipient.lang) ?? undefined), key, leaveUnsubscribeUrl(c.recipient.email, c.recipient.lang) ?? undefined).catch(() => false);
+      const { leaveUnsubscribeUrl, leaveLinkOrigin } = await import("@/lib/time-to-leave-unsubscribe");
+      const origin = leaveLinkOrigin(requestUrl);
+      const ok = await send(c.recipient.email, renderTimeToLeaveEmail(c, LEAD_HOURS, leaveUnsubscribeUrl(c.recipient.email, c.recipient.lang, origin) ?? undefined, origin), key, leaveUnsubscribeUrl(c.recipient.email, c.recipient.lang, origin) ?? undefined).catch(() => false);
       if (ok) {
         await store.markSent(key);
         result.sent += 1;
@@ -372,7 +381,7 @@ type TripRow = {
  * costs one Upstash read (plus one bounded backfill step until the one-time
  * backfill is done). Never throws.
  */
-export async function runTimeToLeaveEmails(now = new Date(), deps?: { store?: LeaveStore; send?: LeaveSender }): Promise<LeaveRunResult | null> {
+export async function runTimeToLeaveEmails(now = new Date(), deps?: { store?: LeaveStore; send?: LeaveSender }, requestUrl?: string | null): Promise<LeaveRunResult | null> {
   try {
     const { backfillLeaveIndexStep, dueIndexEntries } = await import("@/lib/time-to-leave-index");
     const { getAccountData, withTrips } = await import("@/lib/account-store");
@@ -418,7 +427,7 @@ export async function runTimeToLeaveEmails(now = new Date(), deps?: { store?: Le
       candidates.push(...list.filter((c) => flightIds.has(c.flight.id)));
     }
     await applyRecipientLanguages(candidates);
-    return await sendDueLeaveReminders(candidates, store, send, nowMs);
+    return await sendDueLeaveReminders(candidates, store, send, nowMs, MAX_SENDS_PER_RUN, requestUrl);
   } catch (error) {
     console.error("[cron] time-to-leave failed", error instanceof Error ? error.message : "unknown");
     return null;
