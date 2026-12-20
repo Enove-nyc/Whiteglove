@@ -113,7 +113,7 @@ type State = {
   messages: { from: "them" | "me"; text: string }[];
 };
 
-const GOLD = "#C6A15B";
+const GOLD = "#9FD4B0";
 const CREAM = "var(--color-canvas)";
 // Your own messages sit in a navy bubble (the messenger look), the other side's
 // in white — gold stays for accents and the read tick.
@@ -2836,7 +2836,7 @@ export default function CompanionApp({
         <div className="wg-chrome">
           <div className="wg-chrome-head">
             <div className="wg-chrome-intro">
-              <div style={{ font: "600 11px/1 Inter,sans-serif", letterSpacing: ".14em", textTransform: "uppercase", color: "#C6A15B" }}>White Glove · app</div>
+              <div style={{ font: "600 11px/1 Inter,sans-serif", letterSpacing: ".14em", textTransform: "uppercase", color: "#1F5C3C" }}>White Glove · app</div>
             </div>
             {showcaseSwitches && (
               <div className="wg-toolbar-group">
@@ -4743,7 +4743,7 @@ function LiveChat({
                   own carry no label; an unnamed whole-trip client has none to
                   show. */}
               {!mine && m.senderName && (
-                <span style={{ alignSelf: "flex-start", margin: "0 3px 1px", font: "700 11px/1 Inter,sans-serif", color: "#C6A15B" }}>{m.senderName}</span>
+                <span style={{ alignSelf: "flex-start", margin: "0 3px 1px", font: "700 11px/1 Inter,sans-serif", color: "#1F5C3C" }}>{m.senderName}</span>
               )}
               <div className="wg-msgrow" style={{ display: "flex", alignItems: "center", gap: 1, flexDirection: mine ? "row-reverse" : "row", maxWidth: "100%" }}>
                 <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
@@ -5629,7 +5629,7 @@ export const COMPANION_CSS = `
 .wg-press:hover { filter: brightness(.95); }
 .wg-fade:hover { opacity: .72; }
 .wg-warm:hover { background: #FAF8F3; }
-.wg-link:hover { color: #C6A15B; }
+.wg-link:hover { color: #1F5C3C; }
 .wg-navy:hover { background: rgba(31,46,92,.12); }
 
 /* Phone: full screen on a phone, a device in a frame on a desktop. */

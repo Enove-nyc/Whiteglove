@@ -5,7 +5,7 @@ import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-
 import { loadStripe, type Stripe } from "@stripe/stripe-js";
 import type { CompanionPayment } from "@/data/companion-demo";
 
-const GOLD = "#C6A15B";
+const GOLD = "#9FD4B0";
 const serif = "Georgia,'Times New Roman',serif";
 
 function formatCents(cents: number, currency: string): string {

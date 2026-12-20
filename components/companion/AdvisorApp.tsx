@@ -47,8 +47,8 @@ type Tab = "trips" | "messages" | "wallet" | "account";
 // The same palette the client app uses, so the two match exactly.
 const NAVY = "#15204A";
 const CREAM = "var(--color-canvas)";
-const GOLD = "#C6A15B";
-const GOLD_ON_DARK = "#C6A15B";
+const GOLD = "#9FD4B0";
+const GOLD_ON_DARK = "#9FD4B0";
 const ON_GOLD = NAVY;
 const MUTED = "#5a544e";
 const serif = "Georgia,'Times New Roman',serif";

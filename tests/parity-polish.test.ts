@@ -78,7 +78,7 @@ describe("5. the selected tab is a rounded pill inset in the bar", () => {
     const t = src("components/companion/FamilyTripShell.tsx");
     assert.match(t, /rounded-\[28px\][^"]*p-\[7px\]/);
     assert.match(t, /overflow-hidden rounded-\[22px\] px-1 py-2 text-xs max-\[359px\]:px-2 \[-webkit-tap-highlight-color:transparent\]/);
-    assert.match(t, /selected \? "bg-\[#C6A15B\] font-bold text-\[#292524\]"/);
+    assert.match(t, /selected \? "bg-\[#9FD4B0\] font-bold text-\[#292524\]"/);
     assert.doesNotMatch(t, /selected \? "[^"]*shadow/);
   });
   it("the companion's own bar: a 22px pill 7px inside, no shadow", () => {

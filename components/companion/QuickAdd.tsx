@@ -100,7 +100,7 @@ export function useQuickAddItems(tripKey: string) {
 export function QuickAddButton({ onOpen, label }: { onOpen: () => void; label: string }) {
   return (
     <button type="button" onClick={onOpen} data-testid="quickadd-open" aria-label={label} title={label}
-      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#C6A15B] bg-white px-3 text-sm font-semibold text-[#6B4A1C] hover:bg-[#f6eddb]">
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#9FD4B0] bg-white px-3 text-sm font-semibold text-[#1F5C3C] hover:bg-[#E3F2E8]">
       <Icon name="sparkle" className="size-4" />
       <span>{label}</span>
     </button>
@@ -163,18 +163,18 @@ export function QuickAddDayItems({ items, date, tripKey, walletScope, walletShar
   return (
     <div className="mt-3 space-y-2" data-testid="quickadd-mine">
       {mine.map((item) => (
-        <article key={item.id} data-quickadd-item={item.id} className="scroll-mb-[calc(6.5rem+env(safe-area-inset-bottom))] rounded-xl border border-dashed border-[#C6A15B] bg-white p-3.5">
+        <article key={item.id} data-quickadd-item={item.id} className="scroll-mb-[calc(6.5rem+env(safe-area-inset-bottom))] rounded-xl border border-dashed border-[#9FD4B0] bg-white p-3.5">
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-600">
                 <span dir="ltr">{item.start ? item.start + (item.end ? "–" + item.end : "") : t.anyTime}</span>
-                <span className="rounded-full bg-[#f6eddb] px-2 py-0.5 text-xs text-[#6B4A1C]">{t.mine}</span>
+                <span className="rounded-full bg-[#f6eddb] px-2 py-0.5 text-xs text-[#1F5C3C]">{t.mine}</span>
               </p>
               <p dir="auto" className="mt-1 text-[15px] font-bold leading-snug">{item.title}</p>
               {(item.place || item.address) && <p dir="auto" className="mt-1 text-sm text-slate-600">{item.place || item.address}</p>}
               {item.notes && <p dir="auto" className="mt-1 text-sm text-slate-600">{item.notes}</p>}
             </div>
-            <button type="button" onClick={() => setConfirm(item.id)} className="min-h-11 shrink-0 rounded-lg px-2 text-sm font-semibold text-[#6B4A1C] underline" data-testid="quickadd-remove">{t.remove}</button>
+            <button type="button" onClick={() => setConfirm(item.id)} className="min-h-11 shrink-0 rounded-lg px-2 text-sm font-semibold text-[#1F5C3C] underline" data-testid="quickadd-remove">{t.remove}</button>
           </div>
           {confirm === item.id && (
             <div className="mt-2 rounded-lg bg-slate-50 p-3 text-sm" role="alertdialog" aria-label={t.removeTitle}>
@@ -371,15 +371,15 @@ function QuickAddSheetInner({ onClose, tripKey, shareId, sample, days, defaultDa
   const set = (p: Partial<Form>) => setForm((f) => (f ? { ...f, ...p } : f));
   const noticeText = notice ? t[notice] : null;
   const input = "min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-[#292524]";
-  const label = "mb-1 block text-xs font-bold uppercase tracking-wide text-[#6B4A1C]";
-  const link = "font-semibold text-[#6B4A1C] underline";
+  const label = "mb-1 block text-xs font-bold uppercase tracking-wide text-[#1F5C3C]";
+  const link = "font-semibold text-[#1F5C3C] underline";
 
   return (
     <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/40 sm:items-center" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="quickadd-title" dir={rtl ? "rtl" : "ltr"} lang={lang} data-testid="quickadd-sheet"
         className="max-h-[92dvh] w-full overflow-y-auto overflow-x-hidden rounded-t-3xl bg-[#F7F4EE] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-[#292524] shadow-xl sm:max-w-lg sm:rounded-3xl">
         <div className="mb-3 flex items-center gap-2">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#f6eddb]"><Icon name="sparkle" className="size-5 text-[#6B4A1C]" /></span>
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#f6eddb]"><Icon name="sparkle" className="size-5 text-[#1F5C3C]" /></span>
           <h2 id="quickadd-title" className="text-lg font-bold">{t.title}</h2>
           {(phase === "review" || phase === "saved") && <span className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-600" data-testid="quickadd-source">{source === "server" ? t.sourceServer : t.sourceForm}</span>}
           <button type="button" onClick={onClose} aria-label={t.close} data-testid="quickadd-close" className="ms-auto grid size-11 place-items-center rounded-xl text-xl hover:bg-[#EFE8DA]">×</button>
@@ -419,8 +419,8 @@ function QuickAddSheetInner({ onClose, tripKey, shareId, sample, days, defaultDa
 
         {(phase === "review" || phase === "saved") && form && (
           <div className="space-y-3">
-            {noticeText && <p className="rounded-xl bg-[#f6eddb] p-3 text-sm text-[#6B4A1C]" data-testid="quickadd-notice">{noticeText}</p>}
-            {outside && !form.date && <p className="rounded-xl bg-[#f6eddb] p-3 text-sm text-[#6B4A1C]" data-testid="quickadd-outside">{t.outside}</p>}
+            {noticeText && <p className="rounded-xl bg-[#f6eddb] p-3 text-sm text-[#1F5C3C]" data-testid="quickadd-notice">{noticeText}</p>}
+            {outside && !form.date && <p className="rounded-xl bg-[#f6eddb] p-3 text-sm text-[#1F5C3C]" data-testid="quickadd-outside">{t.outside}</p>}
             <fieldset disabled={phase === "saved"} className="min-w-0 space-y-3">
               <div>
                 <label className={label} htmlFor="quickadd-title-input">{t.fieldTitle}</label>
@@ -429,7 +429,7 @@ function QuickAddSheetInner({ onClose, tripKey, shareId, sample, days, defaultDa
               <div className="flex flex-wrap gap-2" role="radiogroup">
                 {QUICK_KINDS.map((k) => (
                   <button key={k} type="button" role="radio" aria-checked={form.kind === k} onClick={() => set({ kind: k })} data-testid={"quickadd-kind-" + k}
-                    className={"min-h-9 rounded-full border px-3.5 text-sm font-bold " + (form.kind === k ? "border-[#C6A15B] bg-[#C6A15B] text-[#15204A]" : "border-slate-300 bg-white text-slate-700")}>{t[k]}</button>
+                    className={"min-h-9 rounded-full border px-3.5 text-sm font-bold " + (form.kind === k ? "border-[#9FD4B0] bg-[#9FD4B0] text-[#15204A]" : "border-slate-300 bg-white text-slate-700")}>{t[k]}</button>
                 ))}
               </div>
               <div>

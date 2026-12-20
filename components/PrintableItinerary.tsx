@@ -34,7 +34,7 @@ const MAROON = "#6f2b3e";
  * car, at dusk, by somebody who is already lost. --gold-ink is the site's own
  * answer to exactly this and measures 4.79:1 at worst.
  */
-const GOLD = "#C6A15B";
+const GOLD = "#9FD4B0";
 const GOLD_INK = "#6B4A1C";
 const GOLD_RULE = "#C7BFB1";
 const BODY = "#545454";
@@ -352,7 +352,7 @@ const css = `
     font-weight: 700;
     letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: #C6A15B;
+    color: #1F5C3C;
   }
   /* A business with a name and no logo. The same weight the crest carries, so
      the cover still opens on something rather than starting at the eyebrow. */
