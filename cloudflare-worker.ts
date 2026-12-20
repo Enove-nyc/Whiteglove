@@ -115,6 +115,15 @@ function annotate(request: Request, response: Response, debug: Record<string, st
   return out;
 }
 
+function request_is_light_cron(request: Request): boolean {
+  if (request.method !== "GET") return false;
+  try {
+    return new URL(request.url).pathname === "/api/cron/flight-status";
+  } catch {
+    return false;
+  }
+}
+
 const worker = {
   /**
    * The pages that are the same for every signed-out visitor come from a
@@ -124,6 +133,12 @@ const worker = {
    */
   async fetch(incoming: Request, env: Env, ctx: ScheduledContext): Promise<Response> {
     copyEnvToProcess(env as unknown as Record<string, unknown>);
+    // The flight-status cron endpoint, without Next and before the account
+    // cookie guard (lib/light-cron.ts).
+    if (request_is_light_cron(incoming)) {
+      const { serveLightCron } = await import("./lib/light-cron");
+      return serveLightCron(incoming);
+    }
     // Account session check (Tester #567 B1). The quick-add routes, the light
     // API and the trip app cache answer before Next and its middleware, so a
     // revoked account cookie is removed here, once, for every path.
@@ -201,15 +216,12 @@ const worker = {
   },
 
   async scheduled(_controller: unknown, env: Env, ctx: ScheduledContext): Promise<void> {
-    if (!env.CRON_SECRET) {
-      console.error("[cron] flight-status timer fired but CRON_SECRET is not set.");
-      return;
-    }
+    // Runs in this invocation, without starting Next (lib/light-cron.ts).
+    copyEnvToProcess(env as unknown as Record<string, unknown>);
     ctx.waitUntil(
-      env.WORKER_SELF_REFERENCE.fetch("https://www.whitegloveitineraries.com/api/cron/flight-status", {
-        headers: { authorization: `Bearer ${env.CRON_SECRET}` },
-      }).then(async (response) => {
-        if (!response.ok) console.error(`[cron] flight-status answered ${response.status}: ${(await response.text()).slice(0, 300)}`);
+      import("./lib/light-cron").then(async ({ runLightCron }) => {
+        const result = await runLightCron();
+        console.log("[cron] flight-status", JSON.stringify(result));
       }),
     );
   },
