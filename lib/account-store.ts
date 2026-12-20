@@ -1372,7 +1372,8 @@ export async function saveAccountItinerary(email: string, itinerary: Itinerary, 
  * reach here; a traveler's own action never does. Never fails the save.
  */
 async function queueTripUpdatePush(owner: string, tripId: string, shareId: string, tripName: string | undefined, change: ItineraryChange): Promise<void> {
-  if (!process.env.FCM_SERVICE_ACCOUNT_JSON) return;
+  const { fcmConfigured } = await import("@/lib/fcm");
+  if (!fcmConfigured()) return;
   const run = async () => {
     const [{ tripGroup }, { notifyTripUpdatePush }] = await Promise.all([import("@/lib/traveler-identity"), import("@/lib/fcm-notify")]);
     await notifyTripUpdatePush({ group: await tripGroup(owner, tripId), shareId, title: tripName || "Your trip", summary: change.note || change.title });

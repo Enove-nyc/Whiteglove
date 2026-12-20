@@ -128,7 +128,7 @@ export const CONNECTIONS: Connection[] = [
     weight: "feature",
   },
   {
-    vars: ["FCM_SERVICE_ACCOUNT_JSON"],
+    vars: ["FIREBASE_SERVICE_ACCOUNT_JSON", "FCM_SERVICE_ACCOUNT_JSON"],
     what: "Push notifications to the Android app (new trip chat messages, trip updates) through Firebase Cloud Messaging.",
     without: "Nothing is pushed to phones. The app still shows new messages and updates when it is opened.",
     weight: "nicety",
@@ -546,6 +546,8 @@ const ANY_ONE_OF: Record<string, string[][]> = {
   TWILIO_ACCOUNT_SID: [["TWILIO_MESSAGING_SERVICE_SID", "TWILIO_FROM_NUMBER"]],
   ANTHROPIC_API_KEY: [["ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY"]],
   OPENAI_API_KEY: [["ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY"]],
+  // Either name of the Firebase service account works (FIREBASE_SERVICE_ACCOUNT_JSON is read first).
+  FIREBASE_SERVICE_ACCOUNT_JSON: [["FIREBASE_SERVICE_ACCOUNT_JSON", "FCM_SERVICE_ACCOUNT_JSON"]],
   OWNER_NOTIFICATION_EMAIL: [["OWNER_NOTIFICATION_EMAIL", "CONTACT_NOTIFICATION_EMAIL", "CONTACT_NOTIFICATION_EMAIL_ITINERARIES", "OWNER_EMAIL"]],
 };
 

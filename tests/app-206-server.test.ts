@@ -479,13 +479,13 @@ describe("2.0.6 server fixes: routes, pushes and sign-in (real redis, stubbed FC
         assert.equal("notification" in m, false, "data-only");
         assert.equal(m.android.priority, "HIGH");
         assert.equal(m.android.ttl, "60s");
-        assert.deepEqual(m.data, { type: "call", trip: m.data.trip, route: "chat", callerName: "Ana", callId: "call-xyz", expiresAt, channelId: "wgi-calls", tag: "call-call-xyz" });
+        assert.deepEqual(m.data, { type: "call", trip: m.data.trip, route: "chat", callerName: "Ana", sender: "Ana", preview: m.data.preview, callId: "call-xyz", expiresAt, channelId: "wgi-calls", tag: "call-call-xyz" });
         for (const k of ["title", "text", "message"]) assert.equal(k in m.data, false, k);
         for (const v of Object.values(m.data)) assert.equal(typeof v, "string");
       }
       const old = by(toks.old112);
       assert.equal(old.android.ttl, "86400s");
-      assert.deepEqual(old.data, { type: "call", trip: old.data.trip, route: "chat", title: "Ana", text: "Trip voice call", rowId: "", callId: "call-xyz", expiresAt, message: "Trip voice call", channelId: "wgi-calls", tag: "call-call-xyz" });
+      assert.deepEqual(old.data, { type: "call", trip: old.data.trip, route: "chat", title: "Ana", text: "Trip voice call", rowId: "", callId: "call-xyz", expiresAt, message: "Trip voice call", channelId: "wgi-calls", sender: "Ana", preview: "Trip voice call", tag: "call-call-xyz" });
     } finally {
       delete process.env.FCM_SERVICE_ACCOUNT_JSON;
       resetFcmCache();

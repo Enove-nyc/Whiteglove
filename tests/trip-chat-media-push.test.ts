@@ -380,7 +380,7 @@ describe("trip chat media, push and deletion", { skip: !available && "redis-serv
       assert.equal(sends.length, 1);
       assert.deepEqual(out, { sent: 0, dropped: 1, failed: 0 });
       const data = JSON.parse(sends[0].body).message.data;
-      assert.deepEqual(Object.keys(data).sort(), ["channel", "channelId", "message", "route", "rowId", "tag", "text", "title", "trip", "type"]);
+      assert.deepEqual(Object.keys(data).sort(), ["channel", "channelId", "message", "preview", "route", "rowId", "sender", "tag", "text", "title", "trip", "type"]);
       assert.equal(data.message, data.text);
       assert.equal(data.channelId, "wgi-chat");
       assert.equal(data.tag, "chat-" + data.trip + "-hotels"); // no message id in this call: stable per trip and chat channel
@@ -545,7 +545,7 @@ describe("trip chat media, push and deletion", { skip: !available && "redis-serv
       resetFcmCache();
       let res = await reg();
       assert.equal(res.status, 200);
-      assert.deepEqual(await res.json(), { ok: true, sendingEnabled: false });
+      assert.deepEqual(await res.json(), { ok: true, sendingEnabled: false, sends: ["chat", "update", "call"] });
       res = await un();
       assert.equal(res.status, 200);
       assert.deepEqual(await res.json(), { ok: true, sendingEnabled: false });
@@ -553,14 +553,14 @@ describe("trip chat media, push and deletion", { skip: !available && "redis-serv
       for (const bad of ["not json", JSON.stringify({ client_email: "x@y", project_id: "p" })]) {
         process.env.FCM_SERVICE_ACCOUNT_JSON = bad;
         resetFcmCache();
-        assert.deepEqual(await (await reg()).json(), { ok: true, sendingEnabled: false });
+        assert.deepEqual(await (await reg()).json(), { ok: true, sendingEnabled: false, sends: ["chat", "update", "call"] });
       }
       // Configured (as production is now): on.
       process.env.FCM_SERVICE_ACCOUNT_JSON = SERVICE_ACCOUNT;
       resetFcmCache();
       res = await reg();
       assert.equal(res.status, 200);
-      assert.deepEqual(await res.json(), { ok: true, sendingEnabled: true });
+      assert.deepEqual(await res.json(), { ok: true, sendingEnabled: true, sends: ["chat", "update", "call"] });
       res = await un();
       assert.equal(res.status, 200);
       assert.deepEqual(await res.json(), { ok: true, sendingEnabled: true });
