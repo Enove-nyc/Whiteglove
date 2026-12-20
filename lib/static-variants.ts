@@ -25,7 +25,30 @@
 export const STATIC_VARIANT_PREFIX = "/static-variant";
 
 /** Public paths that have a twin. "/" maps to the twin's own index. */
-const PLAIN_PATHS = new Set(["/", "/about", "/contact", "/privacy", "/terms", "/assistant"]);
+const PLAIN_PATHS = new Set(["/", "/about", "/contact", "/privacy", "/terms", "/assistant", "/offline", "/sample-itineraries"]);
+/**
+ * The sample itineraries (data/sample-itineraries.ts, kept in step by
+ * tests/static-variants.test.ts). Their pages are built from that file alone,
+ * nothing an admin edits, so a copy changes only with a new build.
+ *
+ * /sample-itinerary (the Lake Como week) has NO twin: it reads the planner
+ * assumptions and border crossings the admin edits in Redis, which the build
+ * cannot read and no cache tag marks when they change, so a copy could show
+ * old times. It stays with the app.
+ */
+export const SAMPLE_SLUGS = new Set([
+  "three-days-in-rome",
+  "four-days-in-paris",
+  "four-days-in-london",
+  "three-days-in-barcelona",
+  "three-day-london-family-itinerary",
+  "three-days-in-paris",
+  "seven-days-in-italy",
+  "five-days-in-switzerland",
+]);
+/** The pages Next itself built once for good and sends with a year's shared caching. */
+const SHARED_CACHE_PATHS = new Set(["/offline", "/sample-itineraries"]);
+const SHARED_CACHE_CONTROL = "s-maxage=31536000, stale-while-revalidate=2592000";
 /** The four Find pages (app/find/[slug]/page.tsx). */
 const FIND_SLUGS = new Set(["flights", "hotels", "car-rentals", "things-to-do"]);
 
@@ -94,7 +117,48 @@ export function staticVariantFor(request: RequestLike): string | null {
   if (PLAIN_PATHS.has(path)) return `${STATIC_VARIANT_PREFIX}${path}`;
   const find = /^\/find\/([a-z-]+)$/.exec(path);
   if (find && FIND_SLUGS.has(find[1])) return `${STATIC_VARIANT_PREFIX}${path}`;
+  const sample = /^\/sample-itineraries\/([a-z0-9-]+)$/.exec(path);
+  if (sample && SAMPLE_SLUGS.has(sample[1])) return `${STATIC_VARIANT_PREFIX}${path}`;
+  // /join: the invitation or the personal code is in the address's #fragment,
+  // which the server never sees; whether a code is accepted there is this
+  // deployment's setting (WGI_TRAVELER_CODES), so there is one twin for each.
+  if (path === "/join") return process.env.WGI_TRAVELER_CODES === "1" ? `${STATIC_VARIANT_PREFIX}/join-codes` : `${STATIC_VARIANT_PREFIX}/join`;
   return null;
+}
+
+/**
+ * The door the prerendered "Who are you?" copies are built with
+ * (app/static-variant/who/[lang]); the Worker replaces it with the real one.
+ * Letters only, so it reads the same in the HTML and in the router data.
+ */
+export const WHO_DOOR_PLACEHOLDER = "wgWhoDoorPlaceholderQx";
+
+const WHO_PATH = /^\/(?:t|i)\/([A-Za-z0-9_-]{6,128})\/who$/;
+
+/**
+ * /t/<door>/who and /i/<share>/who for a visitor the page would show exactly
+ * the same thing to: no cookie of ours, personal codes on (the page is a 404
+ * otherwise), and nothing in the address but one ?lang=en|es|he, which picks
+ * the copy's language as the page does (lib/who-copy.ts, whoLang). The door is
+ * only written into the page: who it belongs to, and every code check, are
+ * still the APIs' work on the server. Not used by the middleware: Next renders
+ * the page itself for everybody else.
+ */
+export function whoTemplateFor(request: RequestLike): { route: string; door: string } | null {
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  let url: URL;
+  try { url = new URL(request.url); } catch { return null; }
+  const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : url.pathname;
+  const door = WHO_PATH.exec(path)?.[1];
+  if (!door || door === WHO_DOOR_PLACEHOLDER) return null;
+  if (process.env.WGI_TRAVELER_CODES !== "1") return null;
+  for (const [key, value] of url.searchParams) {
+    if (key !== "lang" || !SITE_LANGS.has(value)) return null;
+  }
+  if (url.searchParams.getAll("lang").length > 1) return null;
+  if (/(^|;\s*)white_glove_/.test(request.headers.get("cookie") ?? "")) return null;
+  const lang = url.searchParams.get("lang");
+  return { route: `${STATIC_VARIANT_PREFIX}/who/${lang === "es" || lang === "he" ? lang : "en"}`, door };
 }
 
 /**
@@ -109,7 +173,10 @@ export function twinCacheControl(request: RequestLike): string {
   let url: URL;
   try { url = new URL(request.url); } catch { return "private, no-cache, no-store, max-age=0, must-revalidate"; }
   const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : url.pathname;
-  const newer = url.searchParams.has("lang") || path === "/login" || (path === "/app" && process.env.WGI_TRAVELER_CODES === "1");
+  // /offline and /sample-itineraries were built once for good by Next, which
+  // sent them with a year's shared caching, ?lang= or not; they keep that.
+  if (SHARED_CACHE_PATHS.has(path)) return SHARED_CACHE_CONTROL;
+  const newer = url.searchParams.has("lang") || path === "/login" || path === "/join" || path.startsWith("/sample-itineraries/") || (path === "/app" && process.env.WGI_TRAVELER_CODES === "1");
   return newer ? "private, no-cache, no-store, max-age=0, must-revalidate" : "private, no-cache, max-age=0, must-revalidate";
 }
 

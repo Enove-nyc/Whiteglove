@@ -231,7 +231,9 @@ describe("the itineraries domain's own pages never title themselves 'Kosher Trav
       if (route === "/[city]") return false;
       if (GUIDE_ONLY.some((prefix) => route === prefix || route.startsWith(`${prefix}/`))) return false;
       // Only the ones that actually declare a title.
-      return /pageMetadata\(|generateMetadata/.test(readFileSync(file, "utf8"));
+      // The page and its view: a page whose title moved into a shared view
+      // (lib/static-variants.ts) is still checked.
+      return /pageMetadata\(|generateMetadata/.test(pageSource(file));
     })
     .sort();
 
