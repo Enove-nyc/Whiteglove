@@ -65,10 +65,10 @@ describe("privacy and deletion pages in English, Spanish and Hebrew", () => {
     assert.equal(privacyDir("es"), "ltr");
   });
 
-  it("serves Spanish and Hebrew privacy from the page, not the English prerendered copy", () => {
+  it("serves Spanish and Hebrew privacy from their own prerendered copies, not the English one", () => {
     const req = (url: string) => new Request(url);
-    assert.equal(staticVariantFor(req("https://www.whitegloveitineraries.com/privacy?lang=he")), null);
-    assert.equal(staticVariantFor(req("https://www.whitegloveitineraries.com/privacy?lang=es")), null);
+    assert.equal(staticVariantFor(req("https://www.whitegloveitineraries.com/privacy?lang=he")), "/static-variant/privacy/he");
+    assert.equal(staticVariantFor(req("https://www.whitegloveitineraries.com/privacy?lang=es")), "/static-variant/privacy/es");
   });
 
   it("Hebrew pages are marked Hebrew and right to left", () => {

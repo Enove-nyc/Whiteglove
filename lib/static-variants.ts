@@ -114,8 +114,11 @@ export function staticVariantFor(request: RequestLike): string | null {
   // depends on this deployment's settings, so there is one twin for each.
   if (path === "/login") return `${STATIC_VARIANT_PREFIX}/login/${loginVariant()}`;
   if (path === "/") return STATIC_VARIANT_PREFIX;
-  // /privacy in Spanish or Hebrew is rendered per request (components/page-views/LocalizedPrivacy.tsx).
-  if (path === "/privacy" && (url.searchParams.get("lang") === "es" || url.searchParams.get("lang") === "he")) return null;
+  // /privacy in Spanish or Hebrew: signed out, each has its own prerendered copy
+  // (app/static-variant/privacy/[lang]), like /delete-account.
+  if (path === "/privacy" && (url.searchParams.get("lang") === "es" || url.searchParams.get("lang") === "he")) {
+    return STATIC_VARIANT_PREFIX + "/privacy/" + url.searchParams.get("lang");
+  }
   // /delete-account is rendered per request (it checks who is signed in). Signed
   // out, English, Spanish and Hebrew each have a prerendered copy.
   if (path === "/delete-account") {

@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { accountCookieName, accountChatTrips, deleteAccount, readSessionEmail } from "@/lib/account-store";
+import { accountCookieName, accountChatTrips, accountRecordGone, deleteAccount, readSessionEmail } from "@/lib/account-store";
 import { deleteWalletOwner, memberWalletOwner } from "@/lib/account-wallet-store";
 import { deletePacking } from "@/lib/packing-checklist-store";
 import { familyChatMember } from "@/lib/trip-group-identity";
@@ -10,6 +10,13 @@ export async function POST() {
   const cookie = cookieStore.get(accountCookieName())?.value;
   const email = readSessionEmail(cookie);
   if (!email) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
+
+  // The account was already deleted: there is nothing to delete (PR #574 N3).
+  if (await accountRecordGone(email)) {
+    const gone = NextResponse.json({ ok: false, error: "There is nothing to delete. This account has already been deleted.", code: "nothing_to_delete" }, { status: 404 });
+    gone.cookies.set(accountCookieName(), "", { maxAge: 0, path: "/" });
+    return gone;
+  }
 
   // The account's Wallet files, and this account's packing ticks on each trip
   // it planned or was invited to, go before the account record itself.
