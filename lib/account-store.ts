@@ -39,8 +39,8 @@ import { templateFromTrip, tripFromTemplate } from "@/lib/trip-templates";
 import { readTemplatesStore, writeTemplatesStore, type SavedTemplate } from "@/lib/trip-templates-store";
 import type { PushSubscriptionRecord } from "@/data/push-subscriptions";
 import { sendPushToSubscriptions, type PushPayload } from "@/lib/push-notify";
-
-type RedisResult<T> = { result?: T };
+import { accountKey, accountWithTrips, createSessionCookie, dataKey, deleteKey, ensurePersonalTravelerShare, getAccountData, getAccountRecord, getCurrentAccountData, getCurrentAccountSummary, getShareOwnerEmail, getTripForIdentity, hasAccountStorage, normalizeId, passwordMatches, readJson, readSessionEmail, redis, redisConfig, renameTripTraveler, resolveTripShare, shareKey, shareToken, summarizeAccount, travelerShareKey, tripId, verifyAccountStatus, withTrips, writeJson } from "@/lib/account-core";
+export { createSessionCookie, ensurePersonalTravelerShare, getAccountData, getAccountRecord, getCurrentAccountData, getCurrentAccountSummary, getShareOwnerEmail, getTripForIdentity, hasAccountStorage, readSessionEmail, renameTripTraveler, resolveTripShare, summarizeAccount, verifyAccountStatus, withTrips } from "@/lib/account-core";
 
 export type AccountRecord = {
   /**
@@ -412,58 +412,6 @@ export type AccountSummary = {
   avatarMediaId?: string;
 };
 
-function redisConfig() {
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-  return url && token ? { url: url.replace(/\/$/, ""), token } : null;
-}
-
-async function redis<T>(command: string | (string | number)[]) {
-  const config = redisConfig();
-  if (!config) return undefined;
-  try {
-    const restCommand = typeof command === "string";
-    const response = await fetch(restCommand ? `${config.url}/${command}` : config.url, {
-      ...(restCommand ? {} : { method: "POST", body: JSON.stringify(command) }),
-      headers: { Authorization: `Bearer ${config.token}`, ...(restCommand ? {} : { "Content-Type": "application/json" }) },
-      cache: "no-store",
-    });
-    if (!response.ok) return undefined;
-    return (await response.json()) as RedisResult<T>;
-  } catch {
-    return undefined;
-  }
-}
-
-function accountKey(email: string) {
-  return `white-glove:account:${email}`;
-}
-
-function dataKey(email: string) {
-  return `white-glove:account-data:${email}`;
-}
-
-/**
- * The one spelling an account is stored under.
- *
- * An account is named by an email address or by a phone number, and both are
- * just strings — so both work as the key, provided each has exactly one
- * spelling. "(555) 123-4567" and "+1 555 123 4567" have to land on the same
- * account, or somebody signs up twice without meaning to.
- *
- * Anything unreadable falls back to trimmed lower case rather than being
- * rejected here, so an account made before this existed still looks itself up.
- */
-function normalizeId(identifier: string) {
-  return identityKey(identifier);
-}
-
-async function passwordMatches(password: string, record: AccountRecord) {
-  if (!/^[a-f0-9]{128}$/.test(record.passwordHash)) return false;
-  const actual = await deriveAccountPassword(password, record.salt);
-  return timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(record.passwordHash, "hex"));
-}
-
 function verificationSecret() {
   const configured = process.env.WHITE_GLOVE_SESSION_SECRET?.trim() || process.env.ADMIN_PASSWORD?.trim();
   if (configured) return configured;
@@ -482,38 +430,6 @@ function verificationCode() {
 
 function hashVerificationCode(email: string, code: string) {
   return createHmac("sha256", verificationSecret()).update(`${normalizeId(email)}:${code}`).digest("base64url");
-}
-
-export function hasAccountStorage() {
-  return Boolean(redisConfig());
-}
-
-export function createSessionCookie(email: string) {
-  return createAccountSession(email);
-}
-
-export function readSessionEmail(cookieValue?: string) {
-  return parseAccountSession(cookieValue);
-}
-
-async function readJson<T>(key: string) {
-  const response = await redis<string>(`get/${encodeURIComponent(key)}`);
-  if (!response?.result) return undefined;
-  try {
-    return JSON.parse(response.result) as T;
-  } catch {
-    return undefined;
-  }
-}
-
-async function writeJson(key: string, value: unknown) {
-  const response = await redis<string>(["SET", key, JSON.stringify(value)]);
-  return response?.result === "OK";
-}
-
-export async function getAccountRecord(email: string) {
-  const normalized = normalizeId(email);
-  return readJson<AccountRecord>(accountKey(normalized));
 }
 
 export type AdminAccountSummary = {
@@ -719,15 +635,6 @@ export async function verifyAccount(email: string, password: string) {
   return passwordMatches(password, record);
 }
 
-export async function verifyAccountStatus(email: string, password: string) {
-  const normalized = normalizeId(email);
-  const record = await getAccountRecord(normalized);
-  if (!record) return { ok: false as const, reason: "missing" as const };
-  if (!(await passwordMatches(password, record))) return { ok: false as const, reason: "credentials" as const };
-  if (!record.verifiedAt) return { ok: false as const, reason: "unverified" as const, record };
-  return { ok: true as const, record };
-}
-
 export async function requestPasswordReset(email: string) {
   if (!hasAccountStorage()) return { ok: false as const, error: "Connect the private database first." };
   const normalized = normalizeId(email);
@@ -805,12 +712,6 @@ export async function resendVerificationCode(email: string) {
 export async function isAccountVerified(email: string) {
   const record = await getAccountRecord(email);
   return Boolean(record?.verifiedAt);
-}
-
-export async function getAccountData(email: string) {
-  const normalized = normalizeId(email);
-  const data = await readJson<AccountData>(dataKey(normalized));
-  return data ?? { route: [], favorites: [] };
 }
 
 export async function saveAccountCollection(email: string, collection: "route" | "favorites", items: SavedPlace[]) {
@@ -946,39 +847,6 @@ export async function saveClientProfile(email: string, key: string, patch: { not
 }
 
 // ---- Trips -------------------------------------------------------------
-
-function tripId() {
-  return randomBytes(6).toString("base64url");
-}
-
-/**
- * The account's trips, migrating an older single-itinerary account on read.
- *
- * Nothing is written by this — an account that has never opened the switcher
- * keeps its record exactly as it was, and only starts carrying a `trips` array
- * the first time something is saved.
- */
-export function withTrips(data: AccountData): { trips: SavedTrip[]; activeId: string } {
-  const existing = data.trips?.filter((t) => t && t.id) ?? [];
-  if (existing.length) {
-    const activeId = existing.some((t) => t.id === data.activeTripId) ? data.activeTripId! : existing[0].id;
-    return { trips: existing, activeId };
-  }
-  const now = data.updatedAt || new Date().toISOString();
-  const itinerary = data.itinerary ?? emptyItinerary();
-  const first: SavedTrip = {
-    id: tripId(),
-    name: itinerary.title?.trim() || "My trip",
-    itinerary,
-    route: data.route ?? [],
-    // The old single share link belongs to this first trip.
-    shareId: data.itineraryShareId,
-    collaborators: data.itineraryCollaborators ?? [],
-    createdAt: now,
-    updatedAt: now,
-  };
-  return { trips: [first], activeId: first.id };
-}
 
 export type TripSummary = {
   id: string;
@@ -1171,27 +1039,6 @@ export async function setTripCommission(email: string, id: string, cents: number
   const saved = await writeTrips(email, next, activeId);
   if (!saved) return { ok: false as const, error: "Could not save that." };
   return { ok: true as const, trips: saved, activeId };
-}
-
-/**
- * Write the trips back, keeping the legacy fields in step with the open one.
- *
- * Everything outside this file still reads `data.itinerary` and `data.route`,
- * so the open trip is mirrored there on every write. Get that wrong and the
- * print view or a share link quietly shows a different trip than the builder.
- */
-function accountWithTrips(current: AccountData, trips: SavedTrip[], activeId: string): AccountData {
-  const open = trips.find((t) => t.id === activeId) ?? trips[0];
-  return {
-    ...current,
-    trips,
-    activeTripId: open?.id,
-    route: open?.route ?? [],
-    itinerary: open?.itinerary,
-    itineraryShareId: open?.shareId,
-    itineraryCollaborators: open?.collaborators ?? [],
-    updatedAt: new Date().toISOString(),
-  };
 }
 
 async function writeTrips(email: string, trips: SavedTrip[], activeId: string) {
@@ -2501,10 +2348,6 @@ export async function convertProposalToItinerary(email: string, tripId: string):
 // trip where each person is handed their own link rather than everyone
 // sharing the one trip-wide link. Most trips never use this.
 
-function travelerShareKey(shareId: string) {
-  return `white-glove:traveler-share:${shareId}`;
-}
-
 type TravelerShareAction = "ensure" | "replace" | "revoke";
 
 /** Update the traveler code and its reverse lookup in one Redis transaction. */
@@ -2629,91 +2472,6 @@ export async function getSharedTraveler(shareId: string, viewerEmail?: string | 
     ownerName: record?.name,
     advisor: trip.advisor?.trim() ?? "",
   };
-}
-
-/**
- * What any trip token points at — a trip-wide share (client or "self") or one
- * traveler's own door. Used by the traveler-identity layer to tie a personal
- * code or a bearer token to the trip a request names. Never returns the
- * whole-trip token for a traveler door.
- */
-export async function resolveTripShare(shareId: string): Promise<{ ownerEmail: string; tripId: string; travelerId?: string } | null> {
-  if (!/^[A-Za-z0-9_-]{6,128}$/.test(shareId)) return null;
-  const owner = await getShareOwnerEmail(shareId);
-  if (owner) {
-    const trip = withTrips(await getAccountData(owner)).trips.find((t) => t.shareId === shareId);
-    return trip ? { ownerEmail: normalizeId(owner), tripId: trip.id } : null;
-  }
-  const rec = await readJson<{ ownerEmail: string; tripId: string; travelerId: string }>(travelerShareKey(shareId));
-  if (!rec) return null;
-  const trip = withTrips(await getAccountData(rec.ownerEmail)).trips.find((t) => t.id === rec.tripId);
-  if (!trip || trip.travelerShares?.[rec.travelerId] !== shareId) return null;
-  return { ownerEmail: normalizeId(rec.ownerEmail), tripId: rec.tripId, travelerId: rec.travelerId };
-}
-
-/** One trip of one owner, read for the identity layer (roster, names). */
-export async function getTripForIdentity(ownerEmail: string, tripId: string): Promise<SavedTrip | null> {
-  return withTrips(await getAccountData(ownerEmail)).trips.find((t) => t.id === tripId) ?? null;
-}
-
-/**
- * The traveler's own door for a personal-code holder: their existing
- * traveler token when they have one (private invite or legacy link), or a new
- * personal-code record. Written in one compare-and-set with the trip.
- */
-export async function ensurePersonalTravelerShare(ownerEmail: string, tripId: string, travelerId: string): Promise<string | null> {
-  if (!hasAccountStorage()) return null;
-  const owner = normalizeId(ownerEmail);
-  const key = dataKey(owner);
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const raw = (await redis<string>(`get/${encodeURIComponent(key)}`))?.result;
-    if (!raw) return null;
-    const data = JSON.parse(raw) as AccountData;
-    const { trips, activeId } = withTrips(data);
-    const trip = trips.find((t) => t.id === tripId);
-    if (!trip?.itinerary.travelers?.some((p) => p.id === travelerId)) return null;
-    const existing = trip.travelerShares?.[travelerId];
-    if (existing && await readJson(travelerShareKey(existing))) return existing;
-    const token = shareToken();
-    const now = new Date().toISOString();
-    const updated: SavedTrip = {
-      ...trip,
-      travelerShares: { ...trip.travelerShares, [travelerId]: token },
-      itinerary: { ...trip.itinerary, travelers: (trip.itinerary.travelers ?? []).map((p) => p.id === travelerId ? { ...p, hasOwnAccess: true } : p) },
-      updatedAt: now,
-    };
-    const next = accountWithTrips(data, trips.map((t) => t.id === tripId ? updated : t), activeId);
-    const result = await redis<number>([
-      "EVAL", "if redis.call('GET',KEYS[1]) ~= ARGV[1] then return 0 end redis.call('SET',KEYS[1],ARGV[2]); redis.call('SET',KEYS[2],ARGV[3]); return 1",
-      2, key, travelerShareKey(token), raw, JSON.stringify(next), JSON.stringify({ ownerEmail: owner, tripId, travelerId, personal: true, createdAt: now }),
-    ]);
-    if (!result) return null;
-    if (result.result === 1) return token;
-  }
-  return null;
-}
-
-/** Rename one traveler on the trip itself — the one place a name lives. */
-export async function renameTripTraveler(ownerEmail: string, tripId: string, travelerId: string, name: string): Promise<boolean> {
-  if (!hasAccountStorage()) return false;
-  const clean = name.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
-  if (!clean) return false;
-  const owner = normalizeId(ownerEmail);
-  const key = dataKey(owner);
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const raw = (await redis<string>(`get/${encodeURIComponent(key)}`))?.result;
-    if (!raw) return false;
-    const data = JSON.parse(raw) as AccountData;
-    const { trips, activeId } = withTrips(data);
-    const trip = trips.find((t) => t.id === tripId);
-    if (!trip?.itinerary.travelers?.some((p) => p.id === travelerId)) return false;
-    const updated: SavedTrip = { ...trip, itinerary: { ...trip.itinerary, travelers: trip.itinerary.travelers.map((p) => p.id === travelerId ? { ...p, name: clean } : p) }, updatedAt: new Date().toISOString() };
-    const next = accountWithTrips(data, trips.map((t) => t.id === tripId ? updated : t), activeId);
-    const result = await redis<number>(["EVAL", "if redis.call('GET',KEYS[1]) ~= ARGV[1] then return 0 end redis.call('SET',KEYS[1],ARGV[2]); return 1", 1, key, raw, JSON.stringify(next)]);
-    if (!result) return false;
-    if (result.result === 1) return true;
-  }
-  return false;
 }
 
 /**
@@ -3385,16 +3143,9 @@ export async function getFormResponses(email: string, tripId: string): Promise<C
 
 // ---- Itinerary sharing ------------------------------------------------
 
-function shareKey(shareId: string) {
-  return `white-glove:itinerary-share:${shareId}`;
-}
 function sharedWithKey(email: string) {
   return `white-glove:shared-with:${normalizeId(email)}`;
 }
-function shareToken() {
-  return randomBytes(9).toString("base64url"); // ~12 url-safe chars
-}
-
 /**
  * Patch the account record, mirroring share changes onto the open trip.
  *
@@ -3515,11 +3266,6 @@ export type ShareKind = "client" | "self";
 
 function isShareKind(value: unknown): value is ShareKind {
   return value === "client" || value === "self";
-}
-
-export async function getShareOwnerEmail(shareId: string): Promise<string | null> {
-  const rec = await readJson<{ ownerEmail: string }>(shareKey(shareId));
-  return rec?.ownerEmail ?? null;
 }
 
 /** Owner's personal chat entry. The share token must still belong to this exact trip. */
@@ -3756,33 +3502,6 @@ export async function toggleAccountPlace(email: string, collection: "route" | "f
   const exists = items.some((item) => item.id === place.id);
   const next = exists ? items.filter((item) => item.id !== place.id) : [...items, place];
   return saveAccountCollection(email, collection, next);
-}
-
-/** The header's summary of an account, from a record and data already read. */
-export function summarizeAccount(email: string, record: AccountRecord, data: { route: unknown[]; favorites: unknown[] }): AccountSummary {
-  return {
-    email,
-    name: record.name,
-    phone: record.phone,
-    routeCount: data.route.length,
-    favoriteCount: data.favorites.length,
-    createdAt: record.createdAt,
-    verifiedAt: record.verifiedAt,
-    avatarMediaId: record.avatarMediaId,
-  };
-}
-
-export async function getCurrentAccountSummary(cookieValue?: string): Promise<AccountSummary | null> {
-  const email = readSessionEmail(cookieValue);
-  if (!email) return null;
-  const [record, data] = await Promise.all([getAccountRecord(email), getAccountData(email)]);
-  if (!record) return null;
-  return summarizeAccount(email, record, data);
-}
-
-async function deleteKey(key: string) {
-  const response = await redis(`del/${encodeURIComponent(key)}`);
-  return Boolean(response);
 }
 
 export async function updateAccountProfile(email: string, updates: { name?: string; phone?: string }) {
@@ -4064,14 +3783,6 @@ export async function resolveBusinessOwner(email: string): Promise<string> {
  */
 export async function isOwnBusiness(email: string): Promise<boolean> {
   return (await resolveBusinessOwner(email)) === normalizeId(email);
-}
-
-export async function getCurrentAccountData(cookieValue?: string) {
-  const email = readSessionEmail(cookieValue);
-  if (!email) return null;
-  const [record, data] = await Promise.all([getAccountRecord(email), getAccountData(email)]);
-  if (!record) return null;
-  return { email, record, data };
 }
 
 /* ---- the assistant's conversation --------------------------------------- */

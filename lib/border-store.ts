@@ -10,10 +10,13 @@
 // about the border. That is correct rather than degraded: unchecked is the
 // truth until somebody checks.
 
+import { bustTag, cachedRead, DB_CACHE_SECONDS } from "@/lib/cache-tags";
 import { BUILT_IN_CROSSINGS } from "@/data/border-crossings";
 import { type Crossing, type StoredCrossing, mergeCrossings } from "@/lib/border-crossings";
 
 const KEY = "white-glove:border-crossings";
+/** Busted by saveCrossing and clearCrossing — the only two writers. */
+export const BORDER_CROSSINGS_TAG = "border-crossings";
 
 export function borderStoreAvailable() {
   return Boolean(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
@@ -59,9 +62,13 @@ async function writeStored(all: Record<string, StoredCrossing>): Promise<boolean
  * Never throws and never returns nothing: the built-in list is the floor, so a
  * store that is away costs the traveller the checks and not the crossings.
  */
-export async function allCrossings(): Promise<Crossing[]> {
+async function allCrossingsUncached(): Promise<Crossing[]> {
   const stored = borderStoreAvailable() ? await readStored() : {};
   return mergeCrossings(BUILT_IN_CROSSINGS, Object.values(stored));
+}
+
+export async function allCrossings(): Promise<Crossing[]> {
+  return cachedRead(allCrossingsUncached, ["border-crossings"], [BORDER_CROSSINGS_TAG], DB_CACHE_SECONDS);
 }
 
 export async function saveCrossing(row: StoredCrossing): Promise<{ ok: boolean; message: string }> {
@@ -74,6 +81,7 @@ export async function saveCrossing(row: StoredCrossing): Promise<{ ok: boolean; 
   // note somebody wrote about the road last month.
   all[row.id] = { ...all[row.id], ...row, id: row.id };
   const ok = await writeStored(all);
+  if (ok) await bustTag(BORDER_CROSSINGS_TAG);
   return ok
     ? { ok: true, message: `Saved ${row.name ?? "that crossing"}.` }
     : { ok: false, message: "Could not save it. Try again." };
@@ -91,5 +99,7 @@ export async function clearCrossing(id: string): Promise<boolean> {
   const all = await readStored();
   if (!(id in all)) return true;
   delete all[id];
-  return writeStored(all);
+  const ok = await writeStored(all);
+  if (ok) await bustTag(BORDER_CROSSINGS_TAG);
+  return ok;
 }

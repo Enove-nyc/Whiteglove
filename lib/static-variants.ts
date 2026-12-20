@@ -25,16 +25,16 @@
 export const STATIC_VARIANT_PREFIX = "/static-variant";
 
 /** Public paths that have a twin. "/" maps to the twin's own index. */
-const PLAIN_PATHS = new Set(["/", "/about", "/contact", "/privacy", "/terms", "/assistant", "/offline", "/sample-itineraries"]);
+const PLAIN_PATHS = new Set(["/", "/about", "/contact", "/privacy", "/terms", "/assistant", "/offline", "/sample-itineraries", "/sample-itinerary"]);
 /**
  * The sample itineraries (data/sample-itineraries.ts, kept in step by
  * tests/static-variants.test.ts). Their pages are built from that file alone,
  * nothing an admin edits, so a copy changes only with a new build.
  *
- * /sample-itinerary (the Lake Como week) has NO twin: it reads the planner
- * assumptions and border crossings the admin edits in Redis, which the build
- * cannot read and no cache tag marks when they change, so a copy could show
- * old times. It stays with the app.
+ * /sample-itinerary (the Lake Como week) is in PLAIN_PATHS above: its reads of
+ * planner assumptions, border crossings and published pages go through
+ * cachedRead (DB_CACHE_SECONDS) and admin saves call bustTag, so an edit marks
+ * the tag in D1 and the Worker falls back to Next.
  */
 export const SAMPLE_SLUGS = new Set([
   "three-days-in-rome",
@@ -176,7 +176,7 @@ export function twinCacheControl(request: RequestLike): string {
   // /offline and /sample-itineraries were built once for good by Next, which
   // sent them with a year's shared caching, ?lang= or not; they keep that.
   if (SHARED_CACHE_PATHS.has(path)) return SHARED_CACHE_CONTROL;
-  const newer = url.searchParams.has("lang") || path === "/login" || path === "/join" || path.startsWith("/sample-itineraries/") || (path === "/app" && process.env.WGI_TRAVELER_CODES === "1");
+  const newer = url.searchParams.has("lang") || path === "/login" || path === "/join" || path === "/sample-itinerary" || path.startsWith("/sample-itineraries/") || (path === "/app" && process.env.WGI_TRAVELER_CODES === "1");
   return newer ? "private, no-cache, no-store, max-age=0, must-revalidate" : "private, no-cache, max-age=0, must-revalidate";
 }
 

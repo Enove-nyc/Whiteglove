@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { accountCookieName, getCurrentAccountData, readSessionEmail, summarizeAccount } from "@/lib/account-store";
+import { accountCookieName, getCurrentAccountData, readSessionEmail, summarizeAccount } from "@/lib/account-core";
 import { planOf } from "@/lib/account-plans";
 
 export const dynamic = "force-dynamic";

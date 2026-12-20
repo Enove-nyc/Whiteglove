@@ -17,7 +17,7 @@
  * line should be checking the town's own times, and the wording says that.
  */
 
-import { parseCoordinates } from "@/lib/zmanim";
+import { parseCoordinates } from "@/lib/zmanim-core";
 
 const DEGREES = Math.PI / 180;
 

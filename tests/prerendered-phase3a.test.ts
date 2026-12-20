@@ -49,9 +49,10 @@ describe("which requests get a prebuilt copy (lib/static-variants.ts)", () => {
     assert.equal(staticVariantFor(req(`${WWW}/offline`, { cookie: "white_glove_account=x" })), null);
     assert.equal(staticVariantFor(req(`${WWW}/join`, {}, "POST")), null);
   });
-  it("/sample-itinerary has no copy: it shows admin-edited planner times the build cannot see", () => {
-    assert.equal(staticVariantFor(req(`${WWW}/sample-itinerary`)), null);
-    assert.equal(existsSync("app/static-variant/sample-itinerary"), false);
+  it("/sample-itinerary now has a timed copy, retired via D1 tags on planner/border/page edits", () => {
+    assert.equal(staticVariantFor(req(`${WWW}/sample-itinerary`)), "/static-variant/sample-itinerary");
+    assert.equal(staticVariantFor(req(`${WWW}/sample-itinerary?lang=he`)), "/static-variant/sample-itinerary");
+    assert.equal(existsSync("app/static-variant/sample-itinerary/page.tsx"), true);
   });
   it("/join: one copy for personal codes on, one for off; anything in the query is the page's", () => {
     assert.equal(staticVariantFor(req(`${WWW}/join`)), "/static-variant/join-codes");

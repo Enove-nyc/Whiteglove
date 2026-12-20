@@ -17,6 +17,7 @@ const VIEWS: Record<string, string> = {
   "app/find/[slug]/page.tsx": "components/page-views/FindView.tsx",
   "app/offline/page.tsx": "components/page-views/OfflineView.tsx",
   "app/sample-itineraries/page.tsx": "components/page-views/SampleItinerariesView.tsx",
+  "app/sample-itinerary/page.tsx": "components/page-views/SampleItineraryView.tsx",
   "app/sample-itineraries/[slug]/page.tsx": "components/page-views/SampleItineraryDetailView.tsx",
   "app/join/page.tsx": "components/page-views/JoinView.tsx",
   "app/t/[shareId]/who/page.tsx": "components/page-views/WhoView.tsx",

@@ -11,10 +11,13 @@
  * instead of being shadowed by a copy nobody remembers making.
  */
 
+import { bustTag, cachedRead, DB_CACHE_SECONDS } from "@/lib/cache-tags";
 import { type PlannerAssumptions } from "@/data/planner-assumptions";
 import { mergeAssumptions, onlyChanges, type StoredAssumptions } from "@/lib/planner-settings";
 
 const KEY = "white-glove:planner-assumptions";
+/** Busted by saveAssumptions and resetAssumptions — the only two writers. */
+export const PLANNER_ASSUMPTIONS_TAG = "planner-assumptions";
 
 export function plannerStoreAvailable() {
   return Boolean(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
@@ -57,9 +60,13 @@ async function readStored(): Promise<StoredAssumptions> {
  * floor, so a store that is away costs the owner his adjustments and not the
  * planner.
  */
-export async function readAssumptions(): Promise<PlannerAssumptions> {
+async function readAssumptionsUncached(): Promise<PlannerAssumptions> {
   if (!plannerStoreAvailable()) return mergeAssumptions(null);
   return mergeAssumptions(await readStored());
+}
+
+export async function readAssumptions(): Promise<PlannerAssumptions> {
+  return cachedRead(readAssumptionsUncached, ["planner-assumptions"], [PLANNER_ASSUMPTIONS_TAG], DB_CACHE_SECONDS);
 }
 
 export async function saveAssumptions(next: PlannerAssumptions): Promise<{ ok: boolean; message: string }> {
@@ -69,6 +76,7 @@ export async function saveAssumptions(next: PlannerAssumptions): Promise<{ ok: b
   const changes = onlyChanges(next);
   const written = await redis(`set/${KEY}`, JSON.stringify(changes));
   if (written === null) return { ok: false, message: "Could not save. Try again." };
+  await bustTag(PLANNER_ASSUMPTIONS_TAG);
   const count = Object.keys(changes).length;
   return {
     ok: true,
@@ -79,5 +87,7 @@ export async function saveAssumptions(next: PlannerAssumptions): Promise<{ ok: b
 /** Put every figure back to what the site ships with. */
 export async function resetAssumptions(): Promise<boolean> {
   if (!plannerStoreAvailable()) return false;
-  return (await redis(`del/${KEY}`)) !== null;
+  const ok = (await redis(`del/${KEY}`)) !== null;
+  if (ok) await bustTag(PLANNER_ASSUMPTIONS_TAG);
+  return ok;
 }

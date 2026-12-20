@@ -325,9 +325,7 @@ export function travelLegKey(from?: string, to?: string): string {
   return `${(from ?? "").trim()}>${(to ?? "").trim()}`;
 }
 
-export function emptyItinerary(): Itinerary {
-  return { title: "My trip", travelerName: "", travelers: [], startDate: "", endDate: "", flights: [], lodging: [], activities: [], notes: "" };
-}
+export { emptyItinerary } from "@/data/itinerary-empty";
 
 // ---- Travelers -------------------------------------------------------
 

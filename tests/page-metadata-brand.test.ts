@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { readdirSync } from "node:fs";
+import { pageSource } from "./page-source";
 import path from "node:path";
 import { GUIDE_ONLY_PREFIXES } from "@/lib/guide-paths";
 import { describe, it } from "node:test";
@@ -60,7 +61,7 @@ describe("a page's metadata never inherits the other brand's built-in title", ()
 
   const shared = pages()
     .filter(({ route }) => !isGuideOnly(route) && !route.startsWith("/admin"))
-    .map((entry) => ({ ...entry, source: readFileSync(entry.file, "utf8") }))
+    .map((entry) => ({ ...entry, source: pageSource(entry.file) }))
     .filter(({ source }) => source.includes("resolvePage(") && source.includes("generateMetadata"));
 
   it("finds the pages this rule is about", () => {
@@ -71,7 +72,7 @@ describe("a page's metadata never inherits the other brand's built-in title", ()
 
   for (const { file, route } of shared) {
     it(`${route} (${file}) settles the brand before it reads a built-in title`, () => {
-      const source = readFileSync(file, "utf8");
+      const source = pageSource(file);
       assert.ok(
         !/page\?\.seoTitle/.test(source),
         `${file} reads the built-in seoTitle as though the owner had chosen it`,
