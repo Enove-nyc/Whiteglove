@@ -57,8 +57,19 @@ function toBase64Url(bytes: ArrayBuffer): string {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+// Imported HMAC keys, kept per isolate so each request does not import again (CPU).
+const hmacKeys = new Map<string, Promise<CryptoKey>>();
+function hmacKey(secret: string): Promise<CryptoKey> {
+  let key = hmacKeys.get(secret);
+  if (!key) {
+    key = crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    hmacKeys.set(secret, key);
+  }
+  return key;
+}
+
 async function sign(message: string, secret: string): Promise<string> {
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const key = await hmacKey(secret);
   return toBase64Url(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message)));
 }
 
@@ -172,7 +183,18 @@ export function accountCookieFromHeader(header: string | null): string | null {
   if (!header) return null;
   for (const part of header.split(";")) {
     const trimmed = part.trim();
-    if (trimmed.startsWith(ACCOUNT_COOKIE + "=")) return trimmed.slice(ACCOUNT_COOKIE.length + 1);
+    if (trimmed.startsWith(ACCOUNT_COOKIE + "=")) {
+      let value = trimmed.slice(ACCOUNT_COOKIE.length + 1);
+      if (value.charCodeAt(0) === 0x22) value = value.slice(1, -1);
+      // Decode once, as Next does (lib/cookie-header.ts). The browser sends the
+      // encoded email's "%40" as "%2540"; without this decode the signature
+      // check fails, logout never revokes, and the guard never sees a session.
+      try {
+        return decodeURIComponent(value);
+      } catch {
+        return value;
+      }
+    }
   }
   return null;
 }

@@ -39,10 +39,21 @@ function edgeSecret(): string | null {
 }
 
 /** The token for a scope, or null when nothing can be signed at all. */
+// Imported HMAC keys, kept per isolate so each check does not import again (CPU).
+const edgeHmacKeys = new Map<string, Promise<CryptoKey>>();
+function edgeHmacKey(secret: string): Promise<CryptoKey> {
+  let key = edgeHmacKeys.get(secret);
+  if (!key) {
+    key = crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    edgeHmacKeys.set(secret, key);
+  }
+  return key;
+}
+
 export async function edgeAccessToken(scope: "admin" | "site"): Promise<string | null> {
   const secret = edgeSecret();
   if (!secret) return null;
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const key = await edgeHmacKey(secret);
   const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`white-glove:${scope}`));
   return toBase64Url(signature);
 }
@@ -84,7 +95,7 @@ export async function edgeMintSiteAccess(generation: number, minutes?: number): 
   // Return one that will never verify (edgeSiteAccessValid fails closed on the
   // same null secret) rather than signing with the public development key.
   if (!secret) return `${expires}.${generation}.`;
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const key = await edgeHmacKey(secret);
   const bytes = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`white-glove:site:${expires}:${generation}`));
   return `${expires}.${generation}.${toBase64Url(bytes)}`;
 }
@@ -117,7 +128,7 @@ export async function edgeSiteAccessValid(value: string | undefined, generation:
   if (!Number.isFinite(expires) || !Number.isFinite(cookieGeneration)) return false;
   if (cookieGeneration !== generation) return false;
 
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const key = await edgeHmacKey(secret);
   const signatureBytes = await crypto.subtle.sign(
     "HMAC",
     key,
@@ -275,7 +286,7 @@ export async function edgeAccountEmail(cookieValue?: string): Promise<string | n
   // admin and site-access checks, never falling back to the public dev key.
   const secret = edgeSecret();
   if (!secret) return null;
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const key = await edgeHmacKey(secret);
   const expectedBytes = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(sid ? email + "\nsession:" + sid : email));
   const expected = toBase64Url(expectedBytes);
 

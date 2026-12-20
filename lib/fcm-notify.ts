@@ -264,19 +264,27 @@ const MEDIA_WORDS: Record<PushLocale, { image: string; audio: string }> = {
  * wrote and what they said.
  *
  * Masked:
- * - a run of 4 or more digits, which covers the 6-digit sign-up, login and
- *   reset codes (also when written with spaces or dashes, like 123 456);
  * - a personal traveler code in its written form XXXX-XXXX-XX;
  * - a bare 10-character personal code (Crockford base32) that has at least
- *   one digit and one letter, so plain words and plain numbers are left alone.
+ *   one digit and one letter, so plain words and plain numbers are left alone;
+ * - a trip or traveler door share id: 20 characters of letters, digits, "-"
+ *   or "_" with at least one digit and one letter (also inside /i/ and /t/ links);
+ * - a 6-digit one-time or login code when the text marks it as a code, for
+ *   example "your code is 482913", "verification code: 482 913" or "קוד 482913".
+ *
+ * Other numbers stay readable: dates, room numbers, flight numbers, order
+ * numbers and phone numbers are not codes.
  * Each code becomes six bullets.
  */
 export function maskCodes(text: string): string {
   const MASK = "\u2022\u2022\u2022\u2022\u2022\u2022";
+  const CODE_WORD = "(?:codes?|passcode|pass code|one[- ]time(?: code| password)?|otp|verification|verify|login|log[- ]in|sign[- ]in|security code|\u05e7\u05d5\u05d3|c\u00f3digo|codigo)";
+  const sixDigits = new RegExp("(?<![0-9A-Za-z])" + CODE_WORD + "(?:\\s+(?:is|was|:|=|-)\\s*|\\s*[:：=]\\s*|\\s+)([0-9]{3}[ -]?[0-9]{3})(?![0-9])", "giu");
   return text
     .replace(/(?<![0-9A-Za-z])[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{2}(?![0-9A-Za-z])/gi, MASK)
     .replace(/(?<![0-9A-Za-z])(?=[0-9A-HJKMNP-TV-Z]*[0-9])(?=[0-9A-HJKMNP-TV-Z]*[A-HJKMNP-TV-Z])[0-9A-HJKMNP-TV-Z]{10}(?![0-9A-Za-z])/gi, MASK)
-    .replace(/(?<![0-9])[0-9](?:[ -]?[0-9]){3,}(?![0-9])/g, MASK);
+    .replace(/(?<![A-Za-z0-9_-])(?=[A-Za-z0-9_-]*[0-9])(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{20}(?![A-Za-z0-9_-])/g, MASK)
+    .replace(sixDigits, (match, digits: string) => match.slice(0, match.length - digits.length) + MASK);
 }
 
 /** A message text as a notification shows it: codes masked, then clipped. */

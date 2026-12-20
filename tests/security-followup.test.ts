@@ -48,6 +48,24 @@ describe("security follow-up", { skip: !available && "redis-server is not instal
     assert.equal(guard.request.headers.get("cookie"), "lang=he");
   });
 
+  test("B1 on Workers: the browser sends the cookie percent-encoded once more (%40 as %2540); logout still revokes it and the guard drops it", async () => {
+    const r = await import("../lib/account-session-revocation");
+    const phone = await r.mintAccountCookie("dana.b@example.com");
+    const browserSent = encodeURIComponent(phone);
+    assert.ok(browserSent.includes("%2540"), "the browser form differs from the minted form");
+    assert.equal((await r.checkAccountCookie(phone)).revoked, false);
+    const { POST } = await import("../app/api/account/logout/route");
+    const res = await POST(new Request("https://whitegloveitineraries.com/api/account/logout", { method: "POST", headers: { cookie: "white_glove_account=" + browserSent } }));
+    assert.equal(res.status, 200);
+    assert.equal((await r.checkAccountCookie(phone)).revoked, true, "revoked through the encoded header");
+    const guard = await r.guardAccountCookie(new Request("https://whitegloveitineraries.com/api/account/me", { headers: { cookie: "white_glove_account=" + browserSent } }));
+    assert.equal(guard.revoked, true, "the guard sees the encoded replay as revoked");
+    assert.equal(guard.request.headers.get("cookie"), null);
+    const old = legacy("eli.b@example.com");
+    const oldGuard = await r.guardAccountCookie(new Request("https://whitegloveitineraries.com/app", { headers: { cookie: "white_glove_account=" + encodeURIComponent(old) } }));
+    assert.equal(oldGuard.upgradeEmail, "eli.b@example.com", "an encoded old-format cookie is recognized for upgrade");
+  });
+
   test("B1 migration: an old cookie keeps working and is upgraded, until that account logs out", async () => {
     const r = await import("../lib/account-session-revocation");
     const old = legacy("eli@example.com");
@@ -124,6 +142,19 @@ describe("security follow-up", { skip: !available && "redis-server is not instal
     assert.equal(maskCodes("Meet at gate 12, room 305"), "Meet at gate 12, room 305");
     assert.equal(maskCodes("Flight LY001 at 10:30 tomorrow"), "Flight LY001 at 10:30 tomorrow");
     assert.equal(maskCodes("Happy birthday Moshe"), "Happy birthday Moshe");
+  });
+
+  test("share ids are masked in previews; dates, rooms, flights, orders and phones stay readable", async () => {
+    const { maskCodes } = await import("../lib/fcm-notify");
+    const M = "\u2022\u2022\u2022\u2022\u2022\u2022";
+    assert.equal(maskCodes("open https://www.whitegloveitineraries.com/t/JPCbW8YF-Nm-wdx0BQFi/app now"), "open https://www.whitegloveitineraries.com/t/" + M + "/app now");
+    assert.equal(maskCodes("trip 8ikd-MD9mRAKO6F7aWYt link"), "trip " + M + " link");
+    assert.equal(maskCodes("door Abcdefghij1234567890"), "door " + M);
+    for (const plain of ["See you 2027-06-13", "June 13 2027", "Room 1204", "flight 1234", "order #45678", "call +1 718 555 0142", "Meet at gate 12, room 305", "PIN 12 34", "123456"]) {
+      assert.equal(maskCodes(plain), plain);
+    }
+    assert.equal(maskCodes("Your login code is 482913"), "Your login code is " + M);
+    assert.equal(maskCodes("verification code: 482 913"), "verification code: " + M);
     const { clipPushText } = await import("../lib/fcm-notify");
     const emoji = String.fromCodePoint(0x1f600);
     const cut = clipPushText("a".repeat(8) + emoji + "bbb", 10);
