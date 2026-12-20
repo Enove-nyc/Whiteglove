@@ -71,8 +71,8 @@ export function compact<T extends Record<string, unknown>>(value: T): T {
  * NAT-073: a traveler is the organizer when their email is the trip owner's email.
  * Without the owner email nobody is marked.
  */
-export function travelerIsOrganizer(t: { id: string; email?: string }, ownerEmail?: string | null): boolean {
-  if (t.id === "organizer") return true;
+export function travelerIsOrganizer(t: { id: string; email?: string; isOrganizer?: boolean }, ownerEmail?: string | null): boolean {
+  if (t.id === "organizer" || (t as { isOrganizer?: boolean }).isOrganizer === true) return true;
   const owner = ownerEmail?.trim().toLowerCase();
   const email = t.email?.trim().toLowerCase();
   return Boolean(owner && email && owner === email);
