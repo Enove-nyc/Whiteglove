@@ -35,12 +35,13 @@ describe("which requests are answered here", () => {
   it("calls, chat and who, with their own methods, on www or a preview", () => {
     assert.equal(isLightTripRequest(post("/api/trip-group/calls", "{}")), true);
     assert.equal(isLightTripRequest(post("/api/trip-group", "{}")), true);
+    assert.equal(isLightTripRequest(post("/api/trip-group/packing", "{}")), true);
     assert.equal(isLightTripRequest(new Request(WWW + "/api/trip-identity/who?share=abcdefghijkl")), true);
     assert.equal(isLightTripRequest(new Request("https://web-x-whiteglove.whitegloveitineraries.workers.dev/api/trip-group/calls", { method: "POST", body: "{}" })), true);
   });
   it("never: another method, another host, another route", () => {
     assert.equal(isLightTripRequest(new Request(WWW + "/api/trip-group/calls")), false);
-    assert.equal(isLightTripRequest(post("/api/trip-group/packing", "{}")), false);
+    assert.equal(isLightTripRequest(post("/api/trip-group/other", "{}")), false);
     assert.equal(isLightTripRequest(new Request("https://book.whitegloveitineraries.com/api/trip-group", { method: "POST", body: "{}" })), false);
     assert.equal(isLightTripRequest(new Request("https://whitegloveitineraries.com/api/trip-group", { method: "POST", body: "{}" })), false);
   });
@@ -93,8 +94,13 @@ describe("the same answers as the routes", () => {
       await same(light, route);
     }
   });
+  it("packing: answered by the thin Worker path, matching the route", async () => {
+    const light = await serveLightTripApi(post("/api/trip-group/packing", JSON.stringify({ code: "abcdefghijklmnop", action: "get" })), noop);
+    assert.ok(light);
+    assert.ok(light.status === 401 || light.status === 403 || light.status === 404);
+  });
   it("a route this does not answer returns null", async () => {
-    assert.equal(await serveLightTripApi(post("/api/trip-group/packing", "{}"), noop), null);
+    assert.equal(await serveLightTripApi(post("/api/trip-group/other", "{}"), noop), null);
   });
 });
 

@@ -125,7 +125,7 @@ describe("packing checklist API and wallet key", { skip: !available && "redis-se
   test("get starts empty; set merges; each traveler has their own list; older writes lose", async () => {
     const get = async (bearer: string) => (await packing.POST(req("/api/trip-group/packing", { body: { code: TRIP_SHARE, action: "get" }, bearer }))).json();
     const empty = await get(moshe.accessToken);
-    assert.deepEqual(empty, { items: {}, checked: [], total: 21, member: { id: moshe.participant.id } });
+    assert.deepEqual(empty, { items: {}, checked: [], total: 21, customItems: [], member: { id: moshe.participant.id } });
     const at = Date.now();
     const set = await packing.POST(req("/api/trip-group/packing", { body: { code: TRIP_SHARE, action: "set", changes: [{ id: "b-passport", checked: true, at }, { id: "b-cash", checked: true, at }] }, bearer: moshe.accessToken }));
     assert.equal(set.status, 200);
@@ -159,5 +159,53 @@ describe("packing checklist API and wallet key", { skip: !available && "redis-se
     assert.notEqual(m.wallet.key, body.wallet.key);
     const anon = await (await open()).json();
     assert.equal(anon.wallet, undefined);
+  });
+  test("personal packing items: add, rename, toggle, delete, last write wins, owner isolation, 400/404", async () => {
+    const call = (bearer: string, body: Record<string, unknown>) =>
+      packing.POST(req("/api/trip-group/packing", { body: { code: TRIP_SHARE, ...body }, bearer }));
+
+    // Add custom item
+    const addedRes = await call(moshe.accessToken, { action: "add-custom", label: "  Power bank  " });
+    assert.equal(addedRes.status, 200);
+    const added = await addedRes.json();
+    assert.equal(added.customItems.length, 1);
+    const item = added.item;
+    assert.match(item.id, /^u[a-z0-9]{1,24}$/);
+    assert.equal(item.label, "Power bank");
+    assert.equal(item.checked, false);
+
+    // Owner isolation: Dina does not see Moshe's custom item and gets 404 trying to rename/delete it
+    const dinaGet = await (await call(dina.accessToken, { action: "get" })).json();
+    assert.deepEqual(dinaGet.customItems, []);
+    assert.equal((await call(dina.accessToken, { action: "rename-custom", id: item.id, label: "Stolen" })).status, 404);
+    assert.equal((await call(dina.accessToken, { action: "delete-custom", id: item.id })).status, 404);
+
+    // Toggle & rename with last-write-wins
+    const t1 = item.updatedAt + 50;
+    const tog = await call(moshe.accessToken, { action: "toggle-custom", id: item.id, checked: true, updatedAt: t1 });
+    assert.equal(tog.status, 200);
+    assert.equal((await tog.json()).item.checked, true);
+
+    // Stale toggle loses
+    const staleTog = await call(moshe.accessToken, { action: "toggle-custom", id: item.id, checked: false, updatedAt: t1 - 20 });
+    assert.equal(staleTog.status, 200);
+    assert.equal((await staleTog.json()).item.checked, true);
+
+    // Rename succeeds
+    const t2 = t1 + 50;
+    const ren = await call(moshe.accessToken, { action: "rename-custom", id: item.id, label: "USB-C charger", updatedAt: t2 });
+    assert.equal(ren.status, 200);
+    assert.equal((await ren.json()).item.label, "USB-C charger");
+
+    // Bad input 400 & unknown item 404
+    assert.equal((await call(moshe.accessToken, { action: "add-custom", label: "   " })).status, 400);
+    assert.equal((await call(moshe.accessToken, { action: "add-custom", label: "x".repeat(61) })).status, 400);
+    assert.equal((await call(moshe.accessToken, { action: "toggle-custom", id: "u999999", checked: true })).status, 404);
+
+    // Delete succeeds and disappears
+    const del = await call(moshe.accessToken, { action: "delete-custom", id: item.id, updatedAt: t2 + 50 });
+    assert.equal(del.status, 200);
+    assert.deepEqual((await del.json()).customItems, []);
+    assert.equal((await call(moshe.accessToken, { action: "delete-custom", id: item.id })).status, 404);
   });
 });

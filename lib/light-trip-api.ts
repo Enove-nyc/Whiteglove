@@ -28,6 +28,7 @@ import { runWithBackground } from "./background-work";
 const ROUTES: Record<string, string> = {
   "/api/trip-group/calls": "POST",
   "/api/trip-group": "POST",
+  "/api/trip-group/packing": "POST",
   "/api/trip-identity/who": "GET",
 };
 
@@ -87,6 +88,10 @@ export async function serveLightTripApi(request: Request, waitUntil: (promise: P
     }
     if (path === "/api/trip-group") {
       const { POST } = await import("../app/api/trip-group/route");
+      return POST(nextRequest as never);
+    }
+    if (path === "/api/trip-group/packing") {
+      const { POST } = await import("../app/api/trip-group/packing/route");
       return POST(nextRequest as never);
     }
     const { GET } = await import("../app/api/trip-identity/who/route");
