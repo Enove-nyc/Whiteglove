@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { rateLimit, requesterKey, tooManyMessage } from "@/lib/rate-limit";
-import { accountCookieName, createSessionCookie, verifyEmailCode } from "@/lib/account-store";
+import { accountCookieName, createRevocableSessionCookie, verifyEmailCode } from "@/lib/account-store";
 
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null) as { email?: string; code?: string } | null;
@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
   const result = await verifyEmailCode(body.email, body.code);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
   const response = NextResponse.json({ ok: true, email: result.email });
-  response.cookies.set(accountCookieName(), createSessionCookie(result.email), {
+  response.cookies.set(accountCookieName(), await createRevocableSessionCookie(result.email), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",

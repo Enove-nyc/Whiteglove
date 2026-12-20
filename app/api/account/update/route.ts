@@ -4,6 +4,7 @@ import { sameOrigin } from "@/lib/secure-access";
 import {
   accountCookieName,
   changeAccountEmail,
+  createRevocableSessionCookie,
   createSessionCookie,
   getCurrentAccountSummary,
   readSessionEmail,
@@ -38,7 +39,7 @@ export async function POST(request: NextRequest) {
   const summary = await getCurrentAccountSummary(createSessionCookie(currentEmail));
   const response = NextResponse.json({ ok: true, account: summary });
   if (emailChanged) {
-    response.cookies.set(accountCookieName(), createSessionCookie(currentEmail), {
+    response.cookies.set(accountCookieName(), await createRevocableSessionCookie(currentEmail), {
       httpOnly: true,
       sameSite: "lax",
       secure: process.env.NODE_ENV === "production",

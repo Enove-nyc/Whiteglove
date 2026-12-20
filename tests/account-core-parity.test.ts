@@ -170,7 +170,7 @@ describe("account core: old and new import paths", { skip: !available && "redis-
     const cookie = good.cookies.get(store.accountCookieName());
     assert.ok(cookie?.value);
     assert.equal(store.readSessionEmail(cookie.value), OWNER);
-    assert.equal(cookie.value, store.createSessionCookie(OWNER));
+    assert.match(cookie.value ?? "", /^org%40example\.com\.sid_[0-9a-f]{32}\.[A-Za-z0-9_-]+$/, "login sets a cookie with a server-side session id");
     assert.equal(cookie.httpOnly, true); assert.equal(cookie.path, "/"); assert.equal(cookie.sameSite, "lax"); assert.equal(cookie.maxAge, 60 * 60 * 24 * 30);
     const wrong = await POST(req("/api/account/login", { body: { email: DINA, password: "wrong-password-1" } }));
     const missing = await POST(req("/api/account/login", { body: { email: "nobody@example.com", password: PASSWORD } }));
@@ -208,7 +208,7 @@ describe("account core: old and new import paths", { skip: !available && "redis-
 
   test("logout clears the very cookie the session uses", async () => {
     const { POST } = await import("../app/api/account/logout/route");
-    const res = await POST();
+    const res = await POST(new Request("https://whitegloveitineraries.com/api/account/logout", { method: "POST" }));
     assert.equal(res.status, 200);
     assert.deepEqual(await res.json(), { ok: true });
     const cleared = res.cookies.get(store.accountCookieName());

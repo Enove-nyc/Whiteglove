@@ -1,3 +1,4 @@
+import { mintAccountCookie } from "@/lib/account-session-revocation";
 /**
  * The thin half of the account store: the Upstash reads and writes, the
  * session cookie, the password check and the few trip reads that sign-in,
@@ -101,8 +102,18 @@ export function hasAccountStorage() {
   return Boolean(redisConfig());
 }
 
+/** The original stateless cookie: the signed email only. Still read, and still valid until that account logs out. */
 export function createSessionCookie(email: string) {
   return createAccountSession(email);
+}
+
+/**
+ * The cookie a sign-in sets: a new-format cookie with a server-side session id
+ * that logout revokes (lib/account-session-revocation.ts). Falls back to the
+ * original format when the session store is missing or cannot be written.
+ */
+export async function createRevocableSessionCookie(email: string) {
+  return mintAccountCookie(email);
 }
 
 export function readSessionEmail(cookieValue?: string) {
