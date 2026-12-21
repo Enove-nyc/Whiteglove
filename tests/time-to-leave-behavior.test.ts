@@ -69,7 +69,7 @@ const CLAIM = 5 * 60_000;
 
 function runDue(db: ReturnType<typeof memoryRedis>) {
   const out = runLua(DUE_SCRIPT, { redis: db.redis, ARGV: [NOW, LEAD, CLAIM], KEYS: ["white-glove:time-to-leave:index"] }) as string[];
-  return JSON.parse(out[0]) as { backfill?: boolean; missing?: boolean; due?: number; skipped?: number; send?: unknown[] };
+  return JSON.parse(out[0]) as { backfill?: boolean; missing?: boolean; due?: number; skipped?: number; send?: unknown[]; reasons?: string[] };
 }
 
 function seedLive(db: ReturnType<typeof memoryRedis>, owner: string, tripId: string, flightId: string, recordKey: string) {
