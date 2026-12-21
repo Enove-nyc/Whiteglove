@@ -17,6 +17,7 @@ import { guardAccountCookie, responseSetsAccountCookie, upgradedAccountCookie } 
 import { EDGE_CACHE_REFRESH_HEADER, edgeCacheDebugHeaders, edgeCacheDecision, edgeCacheFreshness, edgeCacheable, mustForcePrivate, parseEdgeCacheStoredAt, storedEdgeResponse, visitorEdgeHeaders, wantsEdgeDebugHeaders } from "./lib/edge-page-cache";
 import { keepNothingInSharedCaches } from "./lib/static-variants";
 import { servePrerendered, type PrerenderedEnv } from "./lib/prerendered-front";
+import { handleSignedOutPageCache } from "./lib/signed-out-page-cache";
 import { withDocumentLangResponse } from "./lib/document-lang";
 import { handleTripAppCache } from "./lib/trip-app-cache";
 import { isLightApiRequest, serveLightApi } from "./lib/light-api";
@@ -195,6 +196,13 @@ export const worker = {
     // A prerendered public page, straight from the static assets (lib/prerendered-front.ts).
     const prerendered = await servePrerendered(request, env);
     if (prerendered) return prerendered;
+    // Signed-out /itinerary, share and print HTML, cached by trip version and locale.
+    try {
+      const signedOut = await handleSignedOutPageCache(request, ctx, () => appFetch(request, env, ctx));
+      if (signedOut) return signedOut;
+    } catch {
+      /* the app answers instead */
+    }
     // Authenticated per-traveler trip app cache (/t/<door>/app, /i/<share>/app), before Next (lib/trip-app-cache.ts).
     const tripCached = await handleTripAppCache(request, env, ctx, () => appFetch(request, env, ctx));
     if (tripCached) return tripCached;

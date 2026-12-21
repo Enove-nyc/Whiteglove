@@ -52,7 +52,12 @@ export default async function SharedItineraryPrintPage({ params }: { params: Pro
   // trip OWNER's — the person who planned it — never the reader's, who may well
   // be on no plan at all.
   const owner = shared.ownerEmail || "";
-  const brand = owner ? printBrandFor(await readBrand(owner), mayBrandOwnItinerary(await getPlan(owner))) : null;
+  const [rawBrand, ownerPlan, assume] = await Promise.all([
+    owner ? readBrand(owner) : Promise.resolve(null),
+    owner ? getPlan(owner) : Promise.resolve(null),
+    readAssumptions(),
+  ]);
+  const brand = owner && ownerPlan ? printBrandFor(rawBrand, mayBrandOwnItinerary(ownerPlan)) : null;
 
   return (
     <PrintableItinerary
@@ -62,7 +67,7 @@ export default async function SharedItineraryPrintPage({ params }: { params: Pro
       // cover, and a "Shared by" row saying the same name again reads as the
       // document not knowing who made it.
       sharedBy={brand ? undefined : sharedDisplayName(shared.ownerName)}
-      assume={await readAssumptions()}
+      assume={assume}
       brand={brand}
       preparedFor={shared.client}
       siteBrand={await currentBrand()}

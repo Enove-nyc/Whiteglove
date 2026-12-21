@@ -62,12 +62,15 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
   const isOwner = viewerIsOwner(viewerEmail, shared.ownerEmail);
   // Signed-out visitors and anyone but the owner never receive traveler emails or phones.
   const itin = isOwner ? { ...emptyItinerary(), ...shared.itinerary } : withoutTravelerContact({ ...emptyItinerary(), ...shared.itinerary });
-  // Record the open in parallel with the two planner reads so the share page
-  // pays one round trip instead of two.
-  const [, crossings, assume] = await Promise.all([
+  const userAgent = (await headers()).get("user-agent") || "";
+  const device = /Mobi|Android/i.test(userAgent) ? "mobile" : "desktop";
+  // Record the open in parallel with the planner reads and footer promotions
+  // so the share page pays one round trip instead of several.
+  const [, crossings, assume, footerPromotions] = await Promise.all([
     noteShareOpened(shareId, shared.ownerEmail),
     allCrossings(),
     readAssumptions(),
+    getActivePromotions("itinerary-footer", `/i/${shareId}`, device),
   ]);
   const borderCost = borderCostForLegs(crossings, new Date().toISOString().slice(0, 10), assume.borderAllowanceMins);
   const days = itin.startDate && itin.endDate ? buildDays(itin, borderCost, assume) : [];
@@ -96,9 +99,6 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
     ...itin.lodging.filter((l) => l.name?.trim()).map((l) => ({ id: l.id, label: l.name })),
     ...itin.activities.filter((a) => a.name?.trim()).map((a) => ({ id: a.id, label: a.name })),
   ];
-  const userAgent = (await headers()).get("user-agent") || "";
-  const device = /Mobi|Android/i.test(userAgent) ? "mobile" : "desktop";
-  const footerPromotions = await getActivePromotions("itinerary-footer", `/i/${shareId}`, device);
 
   return (
     <main className="min-h-screen bg-[var(--cream)]">

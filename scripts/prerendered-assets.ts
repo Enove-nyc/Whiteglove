@@ -68,7 +68,7 @@ export function writePrerenderedAssets(root = process.cwd(), now = Date.now()): 
     const meta = JSON.parse(readFileSync(`${base}.meta`, "utf8")) as Meta;
     const tags = (meta.headers?.["x-next-cache-tags"] ?? "").split(",").map((t) => t.trim()).filter(Boolean);
     const to = join(assets, PRERENDERED_ASSET_PREFIX, `${route}.html`);
-    if (/^\/static-variant\/(privacy|delete-account)\/(es|he)$/.test(route)) {
+    if (/^\/static-variant\/(privacy|delete-account)\/(es|he)$/.test(route) || /^\/static-variant\/(privacy\/app)\/(es|he)$/.test(route)) {
       // Spanish and Hebrew copies carry their own <html lang> (lib/document-lang.ts).
       mkdirSync(dirname(to), { recursive: true });
       writeFileSync(to, withDocumentLang(readFileSync(`${base}.html`, "utf8")));

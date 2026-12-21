@@ -79,7 +79,9 @@ export async function serveLightWho(
       const hit = await cache.match(key);
       if (hit) {
         const headers = new Headers(hit.headers);
-        headers.set("cache-control", "no-store");
+        // Same headers as the first answer (P582-01): private, no-store and Vary.
+        headers.set("cache-control", "private, no-store");
+        headers.set("vary", "Authorization, Cookie");
         return new Response(hit.body, { status: hit.status, headers });
       }
     } catch {
