@@ -78,10 +78,10 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
             <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
             <path d="M13.7 21a2 2 0 0 1-3.4 0" />
           </svg>
-          {updates && <span aria-hidden="true" className="absolute end-1.5 top-1.5 size-2.5 rounded-full border-2 border-[#FFFDFC] bg-[#A3782F]" />}
+          {updates && <span aria-hidden="true" className="absolute end-1.5 top-1.5 size-2.5 rounded-full border-2 border-[#FFFDFC] bg-[var(--accent-fill)]" />}
         </button>
       </div>
-      {preview && <p className="border-t border-slate-100 bg-[#f9f4e8] px-4 py-1.5 text-center text-xs font-medium text-[#6B4A1C]">{t.sample}</p>}
+      {preview && <p className="border-t border-slate-100 bg-[var(--accent-tint)] px-4 py-1.5 text-center text-xs font-medium text-[var(--accent-tint-text)]">{t.sample}</p>}
       {!preview && notice}
       {offline && <p role="status" className="bg-amber-50 px-4 py-2 text-center text-xs font-medium text-amber-900">{t.offline}</p>}
       {screen === "messages" && callCode && <TripCallButton code={callCode} lang={callLang} />}
@@ -96,7 +96,7 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
         const name = t.tabs[destination];
         const selected = active === destination;
         const badge = destination === "messages" && unread;
-        return <button key={destination} type="button" onClick={() => go(destination)} aria-current={selected ? "page" : undefined} aria-label={badge ? t.unreadMessages : undefined} data-selected={selected ? "true" : undefined} className={`relative isolate flex min-h-14 flex-col items-center justify-center gap-1 overflow-hidden rounded-[22px] px-1 py-2 text-xs max-[359px]:px-2 [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#15204A] ${selected ? "bg-[#C6A15B] font-bold text-[#292524]" : "font-medium text-stone-700 hover:bg-[#F7F4EE]"}`}>
+        return <button key={destination} type="button" onClick={() => go(destination)} aria-current={selected ? "page" : undefined} aria-label={badge ? t.unreadMessages : undefined} data-selected={selected ? "true" : undefined} className={`relative isolate flex min-h-14 flex-col items-center justify-center gap-1 overflow-hidden rounded-[22px] px-1 py-2 text-xs max-[359px]:px-2 [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#15204A] ${selected ? "bg-[#9FD4B0] font-bold text-[#292524]" : "font-medium text-stone-700 hover:bg-[#F7F4EE]"}`}>
           <span className="relative grid h-6 w-10 place-items-center"><Icon name={icon} className="size-[22px]" strokeWidth={selected ? 2.2 : 1.8} />{badge && <span className="absolute right-2 top-0 size-2.5 rounded-full border-2 border-white bg-[#b13f38]" />}</span><span className="max-[379px]:text-[13px] max-[339px]:text-xs">{name}</span>
         </button>;
       })}
@@ -177,10 +177,10 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
   return <div className="space-y-4 px-4 pb-6 pt-4">
     <section className="rounded-2xl bg-[#15204A] p-4 text-white">
       <div className="flex items-start gap-3">
-        <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10"><Icon name="suitcase" className="size-6 text-[#e8c985]" /></div>
+        <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10"><Icon name="suitcase" className="size-6 text-[var(--accent-fill)]" /></div>
         <div className="min-w-0"><p dir="auto" className="text-base font-semibold text-white">{formatTripRange(days[0]?.date, days[days.length - 1]?.date, lang) || dates}{finished ? " · " + t.tripFinished : ""}</p></div></div>
     </section>
-    {!terms.length && upcoming && <section className="rounded-xl border border-[#C6A15B] bg-white p-4"><p className="text-sm font-bold text-[#6B4A1C]">{current !== null ? t.happeningNow : t.nextUp}</p><button type="button" onClick={() => open(selected,current ?? next!)} className="mt-2 block min-h-11 w-full text-start"><strong dir="auto" className="block text-lg">{isolateLatin(localizeTitle(upcoming.title, lang), lang)}</strong><span dir="auto" className="text-sm text-slate-600">{formatClock(upcoming.time, lang)}{upcoming.timeZone ? " · " + zoneName(upcoming.timeZone, lang) : ""} · {isolateLatin(place(upcoming.place), lang)}</span></button>{actions(upcoming)}</section>}
+    {!terms.length && upcoming && <section className="rounded-xl border border-[#9FD4B0] bg-white p-4"><p className="text-sm font-bold text-[#1F5C3C]">{current !== null ? t.happeningNow : t.nextUp}</p><button type="button" onClick={() => open(selected,current ?? next!)} className="mt-2 block min-h-11 w-full text-start"><strong dir="auto" className="block text-lg">{isolateLatin(localizeTitle(upcoming.title, lang), lang)}</strong><span dir="auto" className="text-sm text-slate-600">{formatClock(upcoming.time, lang)}{upcoming.timeZone ? " · " + zoneName(upcoming.timeZone, lang) : ""} · {isolateLatin(place(upcoming.place), lang)}</span></button>{actions(upcoming)}</section>}
     <section className="rounded-xl border border-slate-200 bg-white p-3">
       <label className="block text-sm font-bold" htmlFor="family-trip-search">{t.find}</label>
       <div className="mt-2 flex gap-2"><input id="family-trip-search" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={t.findPh} className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-base" /></div>
@@ -195,7 +195,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
     <section aria-label={t.chooseDay}>
       <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-base font-bold">{t.schedule}</h2><label className="ms-auto"><span className="sr-only">{t.allDays}</span><select aria-label={t.allDays} value={selected} onChange={e => select(Number(e.target.value))} className="min-h-11 max-w-[110px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold"><option value={selected}>{t.allDays}</option>{days.map((d,i) => i !== selected ? <option key={i} value={i}>{dayOf(d).name}</option> : null)}</select></label><button type="button" onClick={() => select(today)} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-[#15204A] hover:bg-slate-200">{preview || finished || !days[today]?.today ? t.firstDay : t.today}</button></div>
       <div ref={dayStrip} className="relative flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
-        {days.map((d, i) => <button key={d.date ?? i} type="button" aria-label={dayOf(d).name} aria-pressed={i === selected} onClick={() => select(i)} className={`flex min-h-[68px] min-w-[60px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl border px-2 ${i === selected ? "border-[#15204A] bg-[#15204A] text-white" : "border-slate-200 bg-white text-[#15204A]"}`}><span className="text-xs font-medium">{dayOf(d).dow}</span><span className="text-xl font-bold leading-none">{d.dom}</span>{i === today && !preview && !finished && <span className="size-1.5 rounded-full bg-[#C6A15B]" />}</button>)}
+        {days.map((d, i) => <button key={d.date ?? i} type="button" aria-label={dayOf(d).name} aria-pressed={i === selected} onClick={() => select(i)} className={`flex min-h-[68px] min-w-[60px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl border px-2 ${i === selected ? "border-[#15204A] bg-[#15204A] text-white" : "border-slate-200 bg-white text-[#15204A]"}`}><span className="text-xs font-medium">{dayOf(d).dow}</span><span className="text-xl font-bold leading-none">{d.dom}</span>{i === today && !preview && !finished && <span className="size-1.5 rounded-full bg-[#9FD4B0]" />}</button>)}
       </div>
     </section>
     <section aria-label={t.dailyItin}>
@@ -210,12 +210,12 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
           if (!showEarlier && i < visibleFrom) return null;
           const status = isToday && i === current ? t.happeningNow : isToday && i === next ? t.nextUp : "";
           const links = actions(item);
-          return <article key={item.event?.id ?? i} className={`overflow-hidden rounded-xl border bg-white ${status ? "border-[#C6A15B]" : "border-slate-200"}`}>
+          return <article key={item.event?.id ?? i} className={`overflow-hidden rounded-xl border bg-white ${status ? "border-[#9FD4B0]" : "border-slate-200"}`}>
             <button type="button" onClick={() => open(selected, i)} className="flex min-h-[86px] w-full items-start gap-3 p-3.5 text-start hover:bg-slate-50">
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#edf0f7]"><Icon name={eventIcon(item)} className="size-5" /></span>
               <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-slate-600">{formatClock(item.time, lang) || t.anytime}{item.time && item.timeZone && <span className="text-xs font-normal">{zoneName(item.timeZone, lang)}</span>}{status && <span className="rounded-full bg-[#f6eddb] px-2 py-0.5 text-[#6B4A1C]">{status}</span>}</span>
-                <span dir="auto" className="mt-1 block text-[15px] font-bold leading-snug">{isolateLatin(localizeTitle(item.title, lang), lang)}</span>{item.place && <span dir="auto" className="mt-1 block text-sm leading-snug text-slate-600">{isolateLatin(place(item.place), lang)}</span>}
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-slate-600">{formatClock(item.time, lang) || t.anytime}{item.time && item.timeZone && <span className="text-xs font-normal">{zoneName(item.timeZone, lang)}</span>}{status && <span className="rounded-full bg-[var(--accent-tint)] px-2 py-0.5 text-[var(--accent-tint-text)]">{status}</span>}</span>
+                <span dir="auto" className="mt-1 block text-[15px] font-bold leading-snug">{isolateLatin(localizeTitle(item.title, lang), lang)}</span>{item.cancelled && <span data-flight-cancelled="true" lang={lang} dir="auto" className="mt-1 inline-block rounded-full border border-red-800 bg-red-50 px-2 py-0.5 text-xs font-bold text-red-800">{lang === "he" ? "בוטלה" : lang === "es" ? "Cancelado" : "Canceled"}</span>}{item.place && <span dir="auto" className="mt-1 block text-sm leading-snug text-slate-600">{isolateLatin(place(item.place), lang)}</span>}
               </span><span aria-hidden="true" className="self-center text-xl text-slate-500 rtl:-scale-x-100">›</span>
             </button>
             {links && <div className="border-t border-slate-100 px-4 py-1.5">{links}</div>}
@@ -276,7 +276,7 @@ export function FamilyAccount({ name, profileHref, preview, signedIn, onWallet, 
     <div><h2 className="mb-2 text-sm font-bold text-slate-600">{t.help}</h2><div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
       <Link href="/contact?app=1" className={row}>{t.contact} {chev}</Link>
       <Link href="/contact?app=1&amp;reason=app-feedback" className={row}>{t.suggest} {chev}</Link>
-      <Link href="/privacy?app=1" className={row}>{t.privacy} {chev}</Link>
+      <Link href="/privacy?app=1" prefetch={false} className={row}>{t.privacy} {chev}</Link>
       <Link href="/terms?app=1" className={row}>{t.terms} {chev}</Link>
       {signedIn && <Link href="/app/settings" className={row}>{t.manage} {chev}</Link>}
     </div></div>

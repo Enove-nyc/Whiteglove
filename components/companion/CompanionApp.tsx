@@ -113,7 +113,7 @@ type State = {
   messages: { from: "them" | "me"; text: string }[];
 };
 
-const GOLD = "#C6A15B";
+const GOLD = "#9FD4B0";
 const CREAM = "var(--color-canvas)";
 // Your own messages sit in a navy bubble (the messenger look), the other side's
 // in white — gold stays for accents and the read tick.
@@ -141,7 +141,7 @@ const INK = "#15204A";
  * carried up to 6.99:1, so the band keeps the brand color on it and the
  * eyebrow above every screen title stays readable.
  */
-const GOLD_ON_DARK = "#D8BC7A";
+const GOLD_ON_DARK = "#9FD4B0";
 
 /**
  * The small gray the app writes its labels and times in.
@@ -1660,11 +1660,11 @@ export default function CompanionApp({
       type="button"
       onClick={() => openActivity(curDay, featuredIndex)}
       className="wg-press"
-      style={{ display: "block", width: "calc(100% - 28px)", textAlign: "left", margin: "14px 14px 0", padding: "18px 20px", borderRadius: 20, background: `linear-gradient(155deg, ${GOLD} 0%, #8f6c3a 100%)`, color: CREAM, border: 0, cursor: "pointer" }}
+      style={{ display: "block", width: "calc(100% - 28px)", textAlign: "left", margin: "14px 14px 0", padding: "18px 20px", borderRadius: 20, background: GOLD, color: NAVY, border: 0, cursor: "pointer" }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <span style={{ width: 9, height: 9, borderRadius: 14, background: CREAM, animation: nowOrNextIsNow ? "wgPulse 1.8s ease-in-out infinite" : "none" }} />
-        <span style={{ ...kicker(CREAM), opacity: 0.92 }}>{travelerPreview ? "First event" : nowOrNextIsNow ? "Happening now" : "Next"}</span>
+        <span style={{ width: 9, height: 9, borderRadius: 14, background: NAVY, animation: nowOrNextIsNow ? "wgPulse 1.8s ease-in-out infinite" : "none" }} />
+        <span style={{ ...kicker(NAVY), opacity: 0.92 }}>{travelerPreview ? "First event" : nowOrNextIsNow ? "Happening now" : "Next"}</span>
       </div>
       <div style={{ marginTop: 10, display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
         {nowOrNext.time && <span style={{ font: `400 30px/1 ${serif}`, letterSpacing: "-.02em" }}>{nowOrNext.time}</span>}
@@ -1730,13 +1730,13 @@ export default function CompanionApp({
       </div>
 
       {open && (
-        <div style={{ margin: "18px 14px 0", padding: "17px 18px", borderRadius: 20, background: "#FAF8F3", border: "1px solid rgba(198, 161, 91,.28)", display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ margin: "18px 14px 0", padding: "17px 18px", borderRadius: 20, background: "#FAF8F3", border: "1px solid rgba(159, 212, 176,.28)", display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{ width: 9, height: 9, borderRadius: 14, background: GOLD, animation: "wgPulse 1.8s ease-in-out infinite" }} />
-            <span style={kicker("#6B4A1C")}>Your afternoon</span>
+            <span style={kicker("var(--accent-text)")}>Your afternoon</span>
           </div>
-          <div style={{ font: `400 19px/1.2 ${serif}`, color: "#6B4A1C" }}>Rain from three o&apos;clock</div>
-          <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: "#6B4A1C", textWrap: "pretty" }}>The Pantheon and the Trevi Fountain are both open squares. {firstName} has put two ways round it — either is already held.</p>
+          <div style={{ font: `400 19px/1.2 ${serif}`, color: "var(--accent-text)" }}>Rain from three o&apos;clock</div>
+          <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: "var(--accent-text)", textWrap: "pretty" }}>The Pantheon and the Trevi Fountain are both open squares. {firstName} has put two ways round it — either is already held.</p>
           <button onClick={() => go("alerts")} className="wg-press" style={{ alignSelf: "flex-start", border: 0, cursor: "pointer", background: GOLD, color: ON_GOLD, font: `400 14px/1 ${serif}`, padding: "12px 20px", borderRadius: 14 }}>See the two options</button>
         </div>
       )}
@@ -1769,7 +1769,7 @@ export default function CompanionApp({
       <div style={{ margin: "22px 14px 0", padding: "20px 18px", borderRadius: 20, background: "#ffffff", border: "1px solid rgba(21,32,74,.08)", display: "flex", flexDirection: "column", gap: 14 }}>
         <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
           <h3 style={{ margin: 0, font: `400 21px/1.1 ${serif}` }}>{sel.name}</h3>
-          <button onClick={() => go("day")} className="wg-link" style={{ border: 0, background: "none", cursor: "pointer", font: "600 12px/1 Inter,sans-serif", color: "#6B4A1C", ...TAP_INLINE }}>Full day →</button>
+          <button onClick={() => go("day")} className="wg-link" style={{ border: 0, background: "none", cursor: "pointer", font: "600 12px/1 Inter,sans-serif", color: "var(--accent-text)", ...TAP_INLINE }}>Full day →</button>
         </div>
         {/* The one thing today that most needs finding fast: where the plan
             says the traveler should actually be right now, or what's next —
@@ -1800,11 +1800,11 @@ export default function CompanionApp({
                 alignItems: "flex-start",
               }}
             >
-              <span style={{ flex: "none", width: 52, font: `600 ${highlight ? 13.5 : 12.5}px/1.5 ui-monospace,Menlo,monospace`, color: highlight ? "#6B4A1C" : MUTED, paddingTop: 2 }}>{it.time}</span>
+              <span style={{ flex: "none", width: 52, font: `600 ${highlight ? 13.5 : 12.5}px/1.5 ui-monospace,Menlo,monospace`, color: highlight ? "var(--accent-text)" : MUTED, paddingTop: 2 }}>{it.time}</span>
               <span style={{ flex: "none", width: 9, height: 9, borderRadius: 14, background: it.dot, marginTop: 6 }} />
               <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-                {highlight && <span style={{ ...kicker("#6B4A1C"), marginBottom: 1 }}>{isNow ? "Happening now" : "Next up"}</span>}
-                <span style={{ fontSize: highlight ? 17 : 15, fontWeight: 600, lineHeight: 1.3 }}>{it.title}</span>
+                {highlight && <span style={{ ...kicker("var(--accent-text)"), marginBottom: 1 }}>{isNow ? "Happening now" : "Next up"}</span>}
+                <span style={{ fontSize: highlight ? 17 : 15, fontWeight: 600, lineHeight: 1.3 }}>{it.title}</span>{it.cancelled && <CanceledBadge show lang={callLang ?? "en"} />}
                 <span style={{ fontSize: 12.5, color: MUTED }}>{it.place}</span>
               </span>
             </button>
@@ -1819,13 +1819,13 @@ export default function CompanionApp({
           nothing is owed, so a paid-up traveler never sees it dominate the
           app again. */}
       {trip.payment && trip.payment.remainingCents > 0 && (
-        <div style={{ margin: "14px 14px 0", padding: "17px 18px", borderRadius: 20, background: "#FAF8F3", border: "1px solid rgba(198, 161, 91,.28)", display: "flex", flexDirection: "column", gap: 8 }}>
-          <span style={kicker("#6B4A1C")}>Balance due</span>
-          <div style={{ font: `400 22px/1.15 ${serif}`, color: "#6B4A1C" }}>
+        <div style={{ margin: "14px 14px 0", padding: "17px 18px", borderRadius: 20, background: "#FAF8F3", border: "1px solid rgba(159, 212, 176,.28)", display: "flex", flexDirection: "column", gap: 8 }}>
+          <span style={kicker("var(--accent-text)")}>Balance due</span>
+          <div style={{ font: `400 22px/1.15 ${serif}`, color: "var(--accent-text)" }}>
             {currencyFmt(trip.payment.currency).format(
               (trip.payment.nextDue ? Math.min(trip.payment.nextDue.amountCents, trip.payment.remainingCents) : trip.payment.remainingCents) / 100,
             )}
-            {trip.payment.nextDue?.dueDate && <span style={{ font: "600 13px/1 Inter,sans-serif", color: "#6B4A1C" }}> · Due {trip.payment.nextDue.dueDate}</span>}
+            {trip.payment.nextDue?.dueDate && <span style={{ font: "600 13px/1 Inter,sans-serif", color: "var(--accent-text)" }}> · Due {trip.payment.nextDue.dueDate}</span>}
           </div>
           <button onClick={() => go("pay")} className="wg-press" style={{ alignSelf: "flex-start", border: 0, cursor: "pointer", background: GOLD, color: ON_GOLD, font: `400 14px/1 ${serif}`, padding: "12px 20px", borderRadius: 14 }}>
             Pay now
@@ -1868,7 +1868,7 @@ export default function CompanionApp({
       )}
       {advisorInbox && (
         <div style={{ margin: "14px 14px 0", padding: "16px 18px", borderRadius: 20, background: "#FAF8F3", display: "flex", alignItems: "center", gap: 13 }}>
-          <div style={{ flex: "none", width: 46, height: 46, borderRadius: 14, background: "#ffffff", display: "flex", alignItems: "center", justifyContent: "center", font: `400 20px/1 ${serif}`, color: "#6B4A1C" }}>❝</div>
+          <div style={{ flex: "none", width: 46, height: 46, borderRadius: 14, background: "#ffffff", display: "flex", alignItems: "center", justifyContent: "center", font: `400 20px/1 ${serif}`, color: "var(--accent-text)" }}>❝</div>
           <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
             <span style={{ fontSize: 14.5, fontWeight: 600 }}>Your clients</span>
             <span style={{ fontSize: 12, color: "#57534e" }}>Every trip you have shared, in one place</span>
@@ -1879,7 +1879,7 @@ export default function CompanionApp({
 
       {!travelerInvite && liveChat && !advisorInbox && (
         <div style={{ margin: "14px 14px 0", padding: "16px 18px", borderRadius: 20, background: "#FAF8F3", display: "flex", alignItems: "center", gap: 13 }}>
-          <div style={{ flex: "none", width: 46, height: 46, borderRadius: 14, background: "#ffffff", display: "flex", alignItems: "center", justifyContent: "center", font: `400 20px/1 ${serif}`, color: "#6B4A1C" }}>
+          <div style={{ flex: "none", width: 46, height: 46, borderRadius: 14, background: "#ffffff", display: "flex", alignItems: "center", justifyContent: "center", font: `400 20px/1 ${serif}`, color: "var(--accent-text)" }}>
             {(liveChat.side === "advisor" ? trip.family : liveChat.advisorName).charAt(0).toUpperCase()}
           </div>
           <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
@@ -1890,8 +1890,8 @@ export default function CompanionApp({
         </div>
       )}
       {!liveChat && !advisorInbox && !hasConcierge && trip.contactName && (
-        <div style={{ margin: "14px 14px 0", padding: "16px 18px", borderRadius: 20, background: "#FAF8F3", border: "1px solid rgba(198, 161, 91,.25)", display: "flex", alignItems: "center", gap: 13 }}>
-          <div style={{ flex: "none", width: 46, height: 46, borderRadius: 14, background: "#ffffff", display: "flex", alignItems: "center", justifyContent: "center", font: `400 20px/1 ${serif}`, color: "#6B4A1C" }}>{trip.contactName.charAt(0).toUpperCase()}</div>
+        <div style={{ margin: "14px 14px 0", padding: "16px 18px", borderRadius: 20, background: "#FAF8F3", border: "1px solid rgba(159, 212, 176,.25)", display: "flex", alignItems: "center", gap: 13 }}>
+          <div style={{ flex: "none", width: 46, height: 46, borderRadius: 14, background: "#ffffff", display: "flex", alignItems: "center", justifyContent: "center", font: `400 20px/1 ${serif}`, color: "var(--accent-text)" }}>{trip.contactName.charAt(0).toUpperCase()}</div>
           <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
             <span style={{ fontSize: 14.5, fontWeight: 600 }}>{trip.contactName}</span>
             <span style={{ fontSize: 12, color: "#57534e" }}>Your advisor for this trip</span>
@@ -1935,7 +1935,7 @@ export default function CompanionApp({
         const isDone = selIsToday && nowMinutes !== null && follow?.done.some((d) => d.id === String(i));
         return (
           <div key={i} style={{ display: "flex", gap: 12, opacity: isDone ? 0.55 : 1 }}>
-            <div style={{ flex: "none", width: 54, paddingTop: 3, textAlign: "right", font: `600 12.5px/1.4 ui-monospace,Menlo,monospace`, color: isNow ? "#6B4A1C" : MUTED }}>{it.time}</div>
+            <div style={{ flex: "none", width: 54, paddingTop: 3, textAlign: "right", font: `600 12.5px/1.4 ui-monospace,Menlo,monospace`, color: isNow ? "var(--accent-text)" : MUTED }}>{it.time}</div>
             <div style={{ flex: "none", width: 11, display: "flex", flexDirection: "column", alignItems: "center" }}>
               <span style={{ width: 11, height: 11, borderRadius: 14, background: isNow ? GOLD : it.dot, marginTop: 5 }} />
               <span style={{ flex: 1, width: 1.5, background: "rgba(21,32,74,.14)" }} />
@@ -1956,8 +1956,8 @@ export default function CompanionApp({
                   gap: 5,
                 }}
               >
-                {(isNow || isNext) && <span style={{ ...kicker("#6B4A1C"), marginBottom: 1 }}>{isNow ? "Happening now" : "Next up"}</span>}
-                <span style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.25 }}>{it.title}</span>
+                {(isNow || isNext) && <span style={{ ...kicker("var(--accent-text)"), marginBottom: 1 }}>{isNow ? "Happening now" : "Next up"}</span>}
+                <span style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.25 }}>{it.title}</span>{it.cancelled && <CanceledBadge show lang={callLang ?? "en"} />}
                 <span style={{ fontSize: 12.5, color: MUTED }}>{it.place}</span>
                 <span style={{ fontSize: 12.5, lineHeight: 1.5, color: "#57534e", textWrap: "pretty" }}>{it.note}</span>
               </button>
@@ -2012,8 +2012,8 @@ export default function CompanionApp({
       )}
       <div style={{ padding: "18px 20px 28px", display: "flex", flexDirection: "column", gap: 16 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <span style={kicker("#6B4A1C")}>{(() => { const kindLabel = familyNavigation ? detailKindLabel(act, callLang ?? "en") : actKind.label; return !kindLabel ? (familyNavigation && act.time ? formatClock(act.time, callLang ?? "en") : "") : act.time ? `${familyNavigation ? formatClock(act.time, callLang ?? "en") : act.time} · ${kindLabel}` : kindLabel; })()}</span>
-          <h2 dir="auto" style={{ margin: 0, font: `400 27px/1.08 ${serif}`, letterSpacing: "-.02em" }}>{isolateLatin(familyNavigation ? localizeTitle(act.title, callLang ?? "en") : act.title, callLang ?? "en")}</h2>
+          <span style={kicker("var(--accent-text)")}>{(() => { const kindLabel = familyNavigation ? detailKindLabel(act, callLang ?? "en") : actKind.label; return !kindLabel ? (familyNavigation && act.time ? formatClock(act.time, callLang ?? "en") : "") : act.time ? `${familyNavigation ? formatClock(act.time, callLang ?? "en") : act.time} · ${kindLabel}` : kindLabel; })()}</span>
+          <h2 dir="auto" style={{ margin: 0, font: `400 27px/1.08 ${serif}`, letterSpacing: "-.02em" }}>{isolateLatin(familyNavigation ? localizeTitle(act.title, callLang ?? "en") : act.title, callLang ?? "en")}</h2>{act.cancelled && <CanceledBadge show lang={callLang ?? "en"} />}
           {!subtitleRepeatsRow(act.place, actRows) && <span dir="auto" style={{ fontSize: 13.5, color: "#57534e" }}>{familyNavigation && act.place === "By air" ? TRIP_COPY[callLang ?? "en"].byAir : act.place}</span>}
         </div>
         {act.note && <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.55, color: INK, textWrap: "pretty" }}>{isolateLatin(familyNavigation ? localizeNote(act.note, callLang ?? "en") : act.note, callLang ?? "en")}</p>}
@@ -2135,13 +2135,13 @@ export default function CompanionApp({
           return [{ day, index, title: days[day].items[index].title }];
         });
         return (
-          <div key={a.id} style={{ padding: "18px 18px", borderRadius: 20, background: unread ? "#FAF8F3" : "#ffffff", border: `1px solid ${unread ? "rgba(198, 161, 91,.28)" : "rgba(21,32,74,.08)"}`, display: "flex", flexDirection: "column", gap: 8 }}>
+          <div key={a.id} style={{ padding: "18px 18px", borderRadius: 20, background: unread ? "#FAF8F3" : "#ffffff", border: `1px solid ${unread ? "rgba(159, 212, 176,.28)" : "rgba(21,32,74,.08)"}`, display: "flex", flexDirection: "column", gap: 8 }}>
             <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={kicker(unread ? "#6B4A1C" : MUTED)}>{formatStamp(a.createdAt, tripLang)}</span>
+              <span style={kicker(unread ? "var(--accent-text)" : MUTED)}>{formatStamp(a.createdAt, tripLang)}</span>
               {unread && <span aria-label={wc.newLabel} style={{ width: 7, height: 7, borderRadius: 14, background: GOLD }} />}
             </span>
-            <div style={{ font: `400 20px/1.15 ${serif}`, color: unread ? "#6B4A1C" : INK }}>{a.title}</div>
-            <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: unread ? "#6B4A1C" : "#57534e", textWrap: "pretty" }}>{a.note}</p>
+            <div style={{ font: `400 20px/1.15 ${serif}`, color: unread ? "var(--accent-text)" : INK }}>{a.title}</div>
+            <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: unread ? "var(--accent-text)" : "#57534e", textWrap: "pretty" }}>{a.note}</p>
             {destinations.map(({ day, index, title }) => (
               <button key={`${day}-${index}`} type="button" onClick={() => openActivity(day, index)} className="min-h-11 self-start text-start text-sm font-semibold underline">{fill(wc.viewTitle, { title })}</button>
             ))}
@@ -2150,13 +2150,13 @@ export default function CompanionApp({
         );
       })}
       {open && (
-        <div style={{ padding: "20px 18px", borderRadius: 20, background: "#FAF8F3", border: "1px solid rgba(198, 161, 91,.28)", display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ padding: "20px 18px", borderRadius: 20, background: "#FAF8F3", border: "1px solid rgba(159, 212, 176,.28)", display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{ width: 9, height: 9, borderRadius: 14, background: GOLD, animation: "wgPulse 1.8s ease-in-out infinite" }} />
-            <span style={kicker("#6B4A1C")}>Needs you · today 14:10</span>
+            <span style={kicker("var(--accent-text)")}>Needs you · today 14:10</span>
           </div>
-          <div style={{ font: `400 22px/1.1 ${serif}`, color: "#6B4A1C" }}>Rain from three o&apos;clock</div>
-          <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: "#6B4A1C", textWrap: "pretty" }}>Both options are held until five. Pick one and I will move the rest of the day round it.</p>
+          <div style={{ font: `400 22px/1.1 ${serif}`, color: "var(--accent-text)" }}>Rain from three o&apos;clock</div>
+          <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: "var(--accent-text)", textWrap: "pretty" }}>Both options are held until five. Pick one and I will move the rest of the day round it.</p>
           {(["a", "b"] as SwapId[]).map((id) => {
             const o = trip.swaps![id];
             const on = st.pick === id;
@@ -2309,7 +2309,7 @@ export default function CompanionApp({
     <div style={{ padding: "16px 16px 28px", display: "flex", flexDirection: "column", gap: 16, animation: familyNavigation ? "none" : "wgIn .28s ease both" }}>
       {/* My travel documents comes first (app 2.0.7), and every card on this screen has large rounded corners all the way round. */}
       {personalWalletKey ? <PersonalTravelWallet key={personalWalletKey} tripKey={personalWalletKey} share={identityShare} /> : null}
-      {familyNavigation && <section className="rounded-3xl bg-[#15204A] p-4 text-white"><div className="flex items-center gap-3"><Icon name="wallet" className="size-7 shrink-0 text-[#e8c985]" /><div><h2 className="text-lg font-bold">{wc.title}</h2><p className="mt-1 text-sm text-white/85">{wc.subtitle}</p></div></div></section>}
+      {familyNavigation && <section className="rounded-3xl bg-[#15204A] p-4 text-white"><div className="flex items-center gap-3"><Icon name="wallet" className="size-7 shrink-0 text-[var(--accent-fill)]" /><div><h2 className="text-lg font-bold">{wc.title}</h2><p className="mt-1 text-sm text-white/85">{wc.subtitle}</p></div></div></section>}
       {familyNavigation && !travelerPreview && <OfflineReadinessCard lang={tripLang} heading={wc.readiness} infoLabel={wc.readinessInfo} advice={wc.saveTickets} countsText={fill(wc.docsKept, { kept: offlineDocs.kept, total: offlineDocs.total })} syncedAt={syncedAt} syncedTemplate={wc.syncedAt} noSyncText={wc.noSync} />}
       {!familyNavigation && offlineDocs.total > 0 && (() => {
         // Only promise "works with no signal" when every document is actually
@@ -2318,7 +2318,7 @@ export default function CompanionApp({
         // never saved.
         const allKept = offlineDocs.total === 0 || offlineDocs.kept >= offlineDocs.total;
         return (
-          <div style={{ display: "flex", alignItems: "center", gap: 8, font: "400 11.5px/1 ui-monospace,Menlo,monospace", color: allKept ? "#1F2E5C" : "#6B4A1C", background: allKept ? "#FAF8F3" : "#FAF8F3", padding: "10px 14px", borderRadius: 14, alignSelf: "flex-start" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, font: "400 11.5px/1 ui-monospace,Menlo,monospace", color: allKept ? "#1F2E5C" : "var(--accent-text)", background: allKept ? "#FAF8F3" : "#FAF8F3", padding: "10px 14px", borderRadius: 14, alignSelf: "flex-start" }}>
             <span style={{ width: 7, height: 7, borderRadius: 14, background: allKept ? "#1F2E5C" : GOLD }} />
             {allKept
               ? "Kept on the phone — works with no signal"
@@ -2520,12 +2520,12 @@ export default function CompanionApp({
           </div>
         </div>
       )}
-      <div style={{ padding: 20, borderRadius: 20, background: "#FAF8F3", border: "1px solid rgba(198, 161, 91,.25)", display: "flex", flexDirection: "column", gap: 11 }}>
+      <div style={{ padding: 20, borderRadius: 20, background: "#FAF8F3", border: "1px solid rgba(159, 212, 176,.25)", display: "flex", flexDirection: "column", gap: 11 }}>
         {/* A client on a code from their advisor has no account — "signed in"
             would simply be false for them, so this reads differently for the
             two people who can land on this screen. */}
-        <span style={kicker("#6B4A1C")}>{groupMode || liveChat?.side === "client" ? "Your trip" : "Signed in as"}</span>
-        <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: "#6B4A1C", textWrap: "pretty" }}>
+        <span style={kicker("var(--accent-text)")}>{groupMode || liveChat?.side === "client" ? "Your trip" : "Signed in as"}</span>
+        <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: "var(--accent-text)", textWrap: "pretty" }}>
           {travelerPreview
             ? "This is a sample trip. Your own trip code opens your itinerary and group conversation."
             : groupCode
@@ -2722,7 +2722,7 @@ export default function CompanionApp({
           The itinerary and wallet are all here; anything that needs the network
           waits for it. */}
       {offline && (
-        <div style={{ flexShrink: 0, padding: "7px 18px", background: "#FAF8F3", borderBottom: "1px solid rgba(21,32,74,.08)", display: "flex", alignItems: "center", gap: 7, font: "600 11.5px/1.3 Inter,sans-serif", color: "#6B4A1C" }}>
+        <div style={{ flexShrink: 0, padding: "7px 18px", background: "#FAF8F3", borderBottom: "1px solid rgba(21,32,74,.08)", display: "flex", alignItems: "center", gap: 7, font: "600 11.5px/1.3 Inter,sans-serif", color: "var(--accent-text)" }}>
           <span aria-hidden="true">✈️</span>
           <span dir="auto">No connection — showing what was last loaded{syncedAt ? <> · <LocalTime iso={syncedAt} lang={tripLang} /></> : ""}</span>
         </div>
@@ -2778,7 +2778,7 @@ export default function CompanionApp({
         <div style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 12, padding: "17px 30px", borderBottom: "1px solid rgba(21,32,74,.09)", background: "#FAF8F3" }}>
           {canBack && <button onClick={back} aria-label="Back" className="wg-fade" style={{ border: "1px solid rgba(21,32,74,.16)", background: "#fff", width: 34, height: 34, borderRadius: 12, cursor: "pointer", fontSize: 15, color: INK, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>←</button>}
           <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-            <div style={{ font: "600 9.5px/1 Inter,sans-serif", letterSpacing: ".14em", textTransform: "uppercase", color: "#6B4A1C" }}>{kickers[st.screen]}</div>
+            <div style={{ font: "600 9.5px/1 Inter,sans-serif", letterSpacing: ".14em", textTransform: "uppercase", color: "var(--accent-text)" }}>{kickers[st.screen]}</div>
             <div style={{ font: `400 20px/1.1 ${serif}`, letterSpacing: "-.01em" }}>{titles[st.screen]}</div>
           </div>
           {travelerNav && familyNavigation && <div className="ml-auto">{accountButton}</div>}
@@ -2789,7 +2789,7 @@ export default function CompanionApp({
           )}
         </div>
         {offline && (
-          <div style={{ flexShrink: 0, padding: "7px 30px", background: "#FAF8F3", borderBottom: "1px solid rgba(21,32,74,.08)", display: "flex", alignItems: "center", gap: 7, font: "600 11.5px/1.3 Inter,sans-serif", color: "#6B4A1C" }}>
+          <div style={{ flexShrink: 0, padding: "7px 30px", background: "#FAF8F3", borderBottom: "1px solid rgba(21,32,74,.08)", display: "flex", alignItems: "center", gap: 7, font: "600 11.5px/1.3 Inter,sans-serif", color: "var(--accent-text)" }}>
             <span aria-hidden="true">✈️</span><span dir="auto">Offline — showing your saved trip.{syncedAt ? <> Last loaded <LocalTime iso={syncedAt} lang={tripLang} />.</> : ""}</span>
           </div>
         )}
@@ -2836,7 +2836,7 @@ export default function CompanionApp({
         <div className="wg-chrome">
           <div className="wg-chrome-head">
             <div className="wg-chrome-intro">
-              <div style={{ font: "600 11px/1 Inter,sans-serif", letterSpacing: ".14em", textTransform: "uppercase", color: "#C6A15B" }}>White Glove · app</div>
+              <div style={{ font: "600 11px/1 Inter,sans-serif", letterSpacing: ".14em", textTransform: "uppercase", color: "#1F5C3C" }}>White Glove · app</div>
             </div>
             {showcaseSwitches && (
               <div className="wg-toolbar-group">
@@ -2857,7 +2857,7 @@ export default function CompanionApp({
       </div>
 
       {hasConcierge && (
-        <p className="wg-hint">Try it: open the rain notice, pick one of the two afternoons, then look at Tuesday again. The day, the chat and the notice all move together. Switch to the advisor side under <strong style={{ fontWeight: 600, color: "#D8BC7A" }}>You</strong>.</p>
+        <p className="wg-hint">Try it: open the rain notice, pick one of the two afternoons, then look at Tuesday again. The day, the chat and the notice all move together. Switch to the advisor side under <strong style={{ fontWeight: 600, color: "var(--accent-fill)" }}>You</strong>.</p>
       )}
     </div>
   );
@@ -3456,7 +3456,7 @@ function PollComposer({ onSend, onClose }: { onSend: (question: string, options:
   const filled = options.filter((o) => o.trim()).length;
   const canSend = question.trim().length > 0 && filled >= MIN_POLL_OPTIONS;
   const field: CSSProperties = { width: "100%", border: "1px solid rgba(21,32,74,.16)", borderRadius: 10, padding: "11px 12px", fontFamily: "Inter,sans-serif", fontSize: 16, color: INK, outline: "none", background: "#fff" };
-  const choice = (on: boolean): CSSProperties => ({ flex: 1, border: `1px solid ${on ? GOLD : "rgba(21,32,74,.16)"}`, background: on ? "rgba(198, 161, 91,.12)" : "#fff", color: INK, borderRadius: 10, cursor: "pointer", padding: "9px 8px", display: "flex", flexDirection: "column", gap: 2, alignItems: "flex-start", textAlign: "left" });
+  const choice = (on: boolean): CSSProperties => ({ flex: 1, border: `1px solid ${on ? GOLD : "rgba(21,32,74,.16)"}`, background: on ? "rgba(159, 212, 176,.12)" : "#fff", color: INK, borderRadius: 10, cursor: "pointer", padding: "9px 8px", display: "flex", flexDirection: "column", gap: 2, alignItems: "flex-start", textAlign: "left" });
 
   async function submit() {
     if (!canSend || busy) return;
@@ -4496,7 +4496,7 @@ function LiveChat({
       )}
       <div ref={scrollerRef} onScroll={noteScrollPosition} className="wg-scroll" style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", padding: "14px 14px 12px", display: "flex", flexDirection: "column", gap: 3 }}>
         {!available && (
-          <div style={{ alignSelf: "center", textAlign: "center", font: "400 12px/1.5 Inter,sans-serif", color: "#6B4A1C", background: "#FAF8F3", padding: "10px 14px", borderRadius: 14 }}>
+          <div style={{ alignSelf: "center", textAlign: "center", font: "400 12px/1.5 Inter,sans-serif", color: "var(--accent-text)", background: "#FAF8F3", padding: "10px 14px", borderRadius: 14 }}>
             Messaging isn&apos;t connected yet.
           </div>
         )}
@@ -4634,7 +4634,7 @@ function LiveChat({
                         aria-label={chosen ? `Remove your vote for ${opt}` : `Vote for ${opt}`}
                         style={{ position: "relative", border: `1px solid ${chosen ? GOLD : "rgba(21,32,74,.14)"}`, background: "#fff", borderRadius: 10, cursor: "pointer", padding: "9px 11px", textAlign: "left", overflow: "hidden", display: "flex", flexDirection: "column", gap: 3 }}
                       >
-                        <span aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${pct}%`, background: chosen ? "rgba(198, 161, 91,.20)" : "rgba(21,32,74,.06)", transition: "width .3s ease" }} />
+                        <span aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${pct}%`, background: chosen ? "rgba(159, 212, 176,.20)" : "rgba(21,32,74,.06)", transition: "width .3s ease" }} />
                         <span style={{ position: "relative", display: "flex", alignItems: "center", gap: 8, width: "100%" }}>
                           <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: chosen ? 700 : 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{opt}</span>
                           {chosen && <span style={{ color: GOLD, display: "flex" }}><Icon name="check" className="h-4 w-4" strokeWidth={2.4} /></span>}
@@ -4728,7 +4728,7 @@ function LiveChat({
                   alignSelf: mine ? "flex-end" : "flex-start",
                   alignItems: mine ? "flex-end" : "flex-start",
                   gap: 2,
-                  background: jumpFlashAt === m.at ? "rgba(198, 161, 91,.18)" : "transparent",
+                  background: jumpFlashAt === m.at ? "rgba(159, 212, 176,.18)" : "transparent",
                   borderRadius: 10,
                   transition: "background .5s ease",
                   // Hold to open actions, drag right to reply — let the browser
@@ -4743,7 +4743,7 @@ function LiveChat({
                   own carry no label; an unnamed whole-trip client has none to
                   show. */}
               {!mine && m.senderName && (
-                <span style={{ alignSelf: "flex-start", margin: "0 3px 1px", font: "700 11px/1 Inter,sans-serif", color: "#C6A15B" }}>{m.senderName}</span>
+                <span style={{ alignSelf: "flex-start", margin: "0 3px 1px", font: "700 11px/1 Inter,sans-serif", color: "#1F5C3C" }}>{m.senderName}</span>
               )}
               <div className="wg-msgrow" style={{ display: "flex", alignItems: "center", gap: 1, flexDirection: mine ? "row-reverse" : "row", maxWidth: "100%" }}>
                 <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
@@ -4793,7 +4793,7 @@ function LiveChat({
                           key={e}
                           onClick={() => void react(m.at, e)}
                           aria-label={`${e} reaction${c > 1 ? `, ${c}` : ""}${isMine ? " — yours, tap to remove" : ""}`}
-                          style={{ display: "inline-flex", alignItems: "center", gap: 3, cursor: "pointer", border: `1px solid ${isMine ? GOLD : "rgba(21,32,74,.12)"}`, background: isMine ? "rgba(198, 161, 91,.14)" : "#ffffff", borderRadius: 999, padding: "1px 6px 1px 5px", boxShadow: "0 1px 2px rgba(21,32,74,.08)" }}
+                          style={{ display: "inline-flex", alignItems: "center", gap: 3, cursor: "pointer", border: `1px solid ${isMine ? GOLD : "rgba(21,32,74,.12)"}`, background: isMine ? "rgba(159, 212, 176,.14)" : "#ffffff", borderRadius: 999, padding: "1px 6px 1px 5px", boxShadow: "0 1px 2px rgba(21,32,74,.08)" }}
                         >
                           <span style={{ fontSize: 13, lineHeight: 1.4 }}>{e}</span>
                           {c > 1 && <span style={{ fontSize: 11, fontWeight: 600, color: MUTED }}>{c}</span>}
@@ -4832,7 +4832,7 @@ function LiveChat({
         )}
       </div>
       {note && (
-        <div style={{ flexShrink: 0, textAlign: "center", font: "400 12px/1.5 Inter,sans-serif", color: "#6B4A1C", background: "#FAF8F3", padding: "8px 14px" }}>{note}</div>
+        <div style={{ flexShrink: 0, textAlign: "center", font: "400 12px/1.5 Inter,sans-serif", color: "var(--accent-text)", background: "#FAF8F3", padding: "8px 14px" }}>{note}</div>
       )}
 
       {/* A picked photo, video or voice note sits here for review — nothing has
@@ -5085,7 +5085,7 @@ function LiveChat({
                   onClick={() => { void react(m.at, e); setMenuOpenAt(null); }}
                   aria-label={m.reactions?.[side] === e ? `Remove ${e} reaction` : `React ${e}`}
                   className="wg-fade"
-                  style={{ border: 0, cursor: "pointer", background: m.reactions?.[side] === e ? "rgba(198, 161, 91,.18)" : "none", borderRadius: 999, fontSize: 25, lineHeight: 1, padding: "6px 7px" }}
+                  style={{ border: 0, cursor: "pointer", background: m.reactions?.[side] === e ? "rgba(159, 212, 176,.18)" : "none", borderRadius: 999, fontSize: 25, lineHeight: 1, padding: "6px 7px" }}
                 >
                   {e}
                 </button>
@@ -5629,7 +5629,7 @@ export const COMPANION_CSS = `
 .wg-press:hover { filter: brightness(.95); }
 .wg-fade:hover { opacity: .72; }
 .wg-warm:hover { background: #FAF8F3; }
-.wg-link:hover { color: #C6A15B; }
+.wg-link:hover { color: #1F5C3C; }
 .wg-navy:hover { background: rgba(31,46,92,.12); }
 
 /* Phone: full screen on a phone, a device in a frame on a desktop. */
@@ -5671,3 +5671,11 @@ export const COMPANION_CSS = `
 `;
 
 
+
+/** "Canceled" on a flight the organizer marked canceled, in the page language. Text, never color alone. */
+function CanceledBadge({ show, lang }: { show?: boolean; lang: CallLang }) {
+  if (!show) return null;
+  return (
+    <span data-flight-cancelled="true" lang={lang === "he" ? "he" : lang} dir="auto" style={{ display: "inline-block", alignSelf: "flex-start", marginTop: 2, padding: "2px 8px", borderRadius: 999, border: "1px solid #9B2C2C", color: "#9B2C2C", background: "#FFF5F5", fontSize: 12, fontWeight: 700, lineHeight: 1.4 }}>{lang === "he" ? "בוטלה" : lang === "es" ? "Cancelado" : "Canceled"}</span>
+  );
+}
