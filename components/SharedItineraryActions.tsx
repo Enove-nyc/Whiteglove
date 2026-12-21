@@ -62,6 +62,7 @@ export default function SharedItineraryActions({ itinerary, shareId }: { itinera
             printing whatever this page happens to look like. */}
         <Link
           href={`/i/${shareId}/print`}
+          prefetch={false}
           target="_blank"
           className={`${buttonBase} border border-[var(--gold)] text-[var(--navy)] hover:bg-[var(--navy)] hover:text-white`}
         >
