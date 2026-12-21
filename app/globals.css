@@ -636,6 +636,7 @@ nav :where(svg, .glove-mark),
   --accent-text-dark: #9FD4B0;
   --accent-tint: #E3F2E8;
   --accent-tint-dark: #1B3328;
+  --accent-tint-text: var(--accent-text);
   --gold: var(--accent-fill);
   /**
    * THE ACCENT SPLITS IN TWO, and this is the half that may be used for words.
@@ -1017,7 +1018,16 @@ main.min-h-screen:has(> footer:last-child) > footer:last-child {
   margin-top: auto;
 }
 
+/* Dark mode never repaints the page surfaces (they stay light), so --accent-text
+ * stays #1F5C3C in every mode: #9FD4B0 as text is about 1.6:1 on light grounds.
+ * #9FD4B0 is the accent text only on dark surfaces, through --accent-text-dark. */
 .dark, [data-theme="dark"] {
-  --accent-text: #9FD4B0;
   --accent-tint: #1B3328;
+  --accent-tint-text: var(--accent-text-dark);
+}
+
+/* A dark surface (navy bands, dark panels) marks itself data-surface="dark":
+ * inside it, accent text is the light green meant for dark grounds. */
+[data-surface="dark"] {
+  --accent-text: var(--accent-text-dark);
 }

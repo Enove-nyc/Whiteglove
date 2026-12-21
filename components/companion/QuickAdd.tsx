@@ -168,7 +168,7 @@ export function QuickAddDayItems({ items, date, tripKey, walletScope, walletShar
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-600">
                 <span dir="ltr">{item.start ? item.start + (item.end ? "–" + item.end : "") : t.anyTime}</span>
-                <span className="rounded-full bg-[var(--accent-tint)] px-2 py-0.5 text-xs text-[#1F5C3C]">{t.mine}</span>
+                <span className="rounded-full bg-[var(--accent-tint)] px-2 py-0.5 text-xs text-[var(--accent-tint-text)]">{t.mine}</span>
               </p>
               <p dir="auto" className="mt-1 text-[15px] font-bold leading-snug">{item.title}</p>
               {(item.place || item.address) && <p dir="auto" className="mt-1 text-sm text-slate-600">{item.place || item.address}</p>}
@@ -379,7 +379,7 @@ function QuickAddSheetInner({ onClose, tripKey, shareId, sample, days, defaultDa
       <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="quickadd-title" dir={rtl ? "rtl" : "ltr"} lang={lang} data-testid="quickadd-sheet"
         className="max-h-[92dvh] w-full overflow-y-auto overflow-x-hidden rounded-t-3xl bg-[#F7F4EE] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-[#292524] shadow-xl sm:max-w-lg sm:rounded-3xl">
         <div className="mb-3 flex items-center gap-2">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--accent-tint)]"><Icon name="sparkle" className="size-5 text-[#1F5C3C]" /></span>
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--accent-tint)]"><Icon name="sparkle" className="size-5 text-[var(--accent-tint-text)]" /></span>
           <h2 id="quickadd-title" className="text-lg font-bold">{t.title}</h2>
           {(phase === "review" || phase === "saved") && <span className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-600" data-testid="quickadd-source">{source === "server" ? t.sourceServer : t.sourceForm}</span>}
           <button type="button" onClick={onClose} aria-label={t.close} data-testid="quickadd-close" className="ms-auto grid size-11 place-items-center rounded-xl text-xl hover:bg-[#EFE8DA]">×</button>
@@ -419,8 +419,8 @@ function QuickAddSheetInner({ onClose, tripKey, shareId, sample, days, defaultDa
 
         {(phase === "review" || phase === "saved") && form && (
           <div className="space-y-3">
-            {noticeText && <p className="rounded-xl bg-[var(--accent-tint)] p-3 text-sm text-[#1F5C3C]" data-testid="quickadd-notice">{noticeText}</p>}
-            {outside && !form.date && <p className="rounded-xl bg-[var(--accent-tint)] p-3 text-sm text-[#1F5C3C]" data-testid="quickadd-outside">{t.outside}</p>}
+            {noticeText && <p className="rounded-xl bg-[var(--accent-tint)] p-3 text-sm text-[var(--accent-tint-text)]" data-testid="quickadd-notice">{noticeText}</p>}
+            {outside && !form.date && <p className="rounded-xl bg-[var(--accent-tint)] p-3 text-sm text-[var(--accent-tint-text)]" data-testid="quickadd-outside">{t.outside}</p>}
             <fieldset disabled={phase === "saved"} className="min-w-0 space-y-3">
               <div>
                 <label className={label} htmlFor="quickadd-title-input">{t.fieldTitle}</label>
