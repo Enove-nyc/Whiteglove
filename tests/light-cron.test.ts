@@ -29,7 +29,7 @@ test("idle run loads no job module and reports nothing due", async () => {
   const restore = mockPipeline([0, "1", 0, 0, "{\"due\":0,\"skipped\":0}"]);
   try {
     const r = await runLightCron(new Date(1_000_000));
-    assert.deepEqual(r.timeToLeave, { due: 0, sent: 0, skipped: 0, failed: 0, deferred: 0 });
+    assert.deepEqual(r.timeToLeave, { due: 0, sent: 0, skipped: 0, failed: 0, deferred: 0, prepared: true });
     assert.equal(r.travelerReminders, 0);
     assert.equal(r.bookingReminders, 0);
   } finally { restore(); }
@@ -68,4 +68,35 @@ test("scheduled() runs the light cron itself instead of calling the Next route",
   const scheduled = src.slice(src.indexOf("async scheduled("));
   assert.match(scheduled, /runLightCron/);
   assert.doesNotMatch(scheduled, /WORKER_SELF_REFERENCE/);
+});
+
+test("cron response reports prepared and the backfill marker, cursor and pending count", async () => {
+  process.env.UPSTASH_REDIS_REST_URL = "https://example.upstash.io";
+  process.env.UPSTASH_REDIS_REST_TOKEN = "t";
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body)) as string[][];
+    const first = body[0]?.[0];
+    if (first === "MGET") return new Response(JSON.stringify([{ result: [null, null, "12"] }]), { status: 200 });
+    if (body.length === 3 && body[0]?.[1] === "white-glove:time-to-leave:backfill-done") {
+      return new Response(JSON.stringify([{ result: null }, { result: "12" }, { result: JSON.stringify(["a", "b", "c"]) }]), { status: 200 });
+    }
+    const results = [1, null, 0, 0, JSON.stringify({ due: 1, skipped: 1 }), "12", JSON.stringify(["a", "b", "c"])];
+    return new Response(JSON.stringify(results.map((result) => ({ result }))), { status: 200 });
+  }) as typeof fetch;
+  try {
+    const r = await runLightCron(new Date(1_000_000));
+    assert.equal((r.timeToLeave as { prepared?: boolean }).prepared, true);
+    assert.equal((r.timeToLeave as { due?: number }).due, 1);
+    assert.equal(r.backfill.marker, false);
+    assert.equal(r.backfill.cursor, "12");
+    assert.equal(r.backfill.pending, 3);
+  } finally { globalThis.fetch = real; }
+});
+
+test("preview scheduled cron stays off when the preview flag is 0", () => {
+  const src = readFileSync("cloudflare-entry.ts", "utf8");
+  assert.match(src, /WGI_PREVIEW_SCHEDULED_CRON === "0"/);
+  const cfg = readFileSync("wrangler.jsonc", "utf8");
+  assert.match(cfg, /WGI_PREVIEW_SCHEDULED_CRON/);
 });

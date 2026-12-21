@@ -87,16 +87,17 @@ function seedLive(db: ReturnType<typeof memoryRedis>, owner: string, tripId: str
   return member;
 }
 
-test("unfinished backfill does not claim a due recipient", () => {
+test("unfinished backfill still claims a due recipient from its prepared copy", () => {
   const db = memoryRedis();
   const recordKey = "white-glove:time-to-leave:claim1";
   seedLive(db, "owner@example.com", "trip1", "flight1", recordKey);
   const result = runDue(db);
-  assert.equal(result.backfill, true);
-  assert.equal(db.store.has(recordKey), false, "no sending claim is written before the full job");
+  assert.equal(result.due, 1);
+  assert.match(String(db.store.get(recordKey)), /^sending:/);
+  assert.equal(Array.isArray(result.send) ? result.send.length : 0, 1);
 });
 
-test("a deleted owner is dropped and not counted as due", () => {
+test("a deleted owner is dropped and counted as skipped", () => {
   const db = memoryRedis();
   db.store.set("white-glove:time-to-leave:backfill-done", "1");
   const owner = "gone@example.com";
@@ -106,12 +107,14 @@ test("a deleted owner is dropped and not counted as due", () => {
     v: 1, departureMs: DEP, recipients: [{ email: "traveler@example.com", recordKey: "white-glove:time-to-leave:gone", lang: "en" }],
   }));
   const result = runDue(db);
-  assert.equal(result.due ?? 0, 0);
+  assert.equal(result.due ?? 0, 1);
+  assert.equal(result.skipped ?? 0, 1);
+  assert.deepEqual(result.reasons, ["dropped"]);
   assert.equal(db.z.some((x) => x.m === member), false);
   assert.equal(db.store.has("white-glove:time-to-leave:prepared:" + member), false);
 });
 
-test("a deleted trip is dropped and not counted as due", () => {
+test("a deleted trip is dropped and counted as skipped", () => {
   const db = memoryRedis();
   db.store.set("white-glove:time-to-leave:backfill-done", "1");
   const owner = "owner@example.com";
@@ -121,11 +124,13 @@ test("a deleted trip is dropped and not counted as due", () => {
   db.store.set("white-glove:account-data:" + owner, JSON.stringify({ trips: [{ id: "other", travelerPublication: { itinerary: { flights: [{ id: "flight1" }] } } }] }));
   db.store.set("white-glove:time-to-leave:prepared:" + member, JSON.stringify({ v: 1, departureMs: DEP, recipients: [] }));
   const result = runDue(db);
-  assert.equal(result.due ?? 0, 0);
+  assert.equal(result.due ?? 0, 1);
+  assert.equal(result.skipped ?? 0, 1);
+  assert.deepEqual(result.reasons, ["dropped"]);
   assert.equal(db.z.some((x) => x.m === member), false);
 });
 
-test("a removed flight is dropped and not counted as due", () => {
+test("a removed flight is dropped and counted as skipped", () => {
   const db = memoryRedis();
   db.store.set("white-glove:time-to-leave:backfill-done", "1");
   const owner = "owner@example.com";
@@ -135,7 +140,9 @@ test("a removed flight is dropped and not counted as due", () => {
   db.store.set("white-glove:account-data:" + owner, JSON.stringify({ trips: [{ id: "trip1", travelerPublication: { itinerary: { flights: [{ id: "other-flight" }] } } }] }));
   db.store.set("white-glove:time-to-leave:prepared:" + member, JSON.stringify({ v: 1, departureMs: DEP, recipients: [] }));
   const result = runDue(db);
-  assert.equal(result.due ?? 0, 0);
+  assert.equal(result.due ?? 0, 1);
+  assert.equal(result.skipped ?? 0, 1);
+  assert.deepEqual(result.reasons, ["dropped"]);
   assert.equal(db.z.some((x) => x.m === member), false);
 });
 

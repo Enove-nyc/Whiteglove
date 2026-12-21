@@ -88,13 +88,15 @@ export const DUE_SCRIPT = [
   "  return false",
   "end",
   "local live = {}",
+  "local dropped = 0",
   "for _, m in ipairs(members) do",
-  "  if still_live(m) then table.insert(live, m) else drop_member(m) end",
+  "  if still_live(m) then table.insert(live, m) else drop_member(m) dropped = dropped + 1 end",
   "end",
   "members = live",
-  "if backfill then return '{\"backfill\":true}' end",
+  // Backfill may still be running. Prepared copies can still be claimed and sent here.
   "local claim = tonumber(ARGV[3])",
-  "local out = { due = 0, skipped = 0, send = {} }",
+  "local out = { due = dropped, skipped = dropped, send = {} }",
+  "if dropped > 0 then out.reasons = { 'dropped' } end",
   // Check every due flight has a prepared copy before claiming anyone. A
   // missing copy sends the run to the full job, which must not find claims
   // this script already wrote for an earlier flight in the same window.
@@ -144,15 +146,18 @@ export type PreparedRecipient = {
   text: string;
 };
 
-export type LeaveRunResult = { due: number; sent: number; skipped: number; failed: number; deferred: number; prepared?: boolean };
+export type LeaveRunResult = { due: number; sent: number; skipped: number; failed: number; deferred: number; prepared?: boolean; reasons?: string[] };
 
 export type CronCheck = {
   leave: boolean;
   backfill: boolean;
   booking: boolean;
   travelers: boolean;
+  marker: boolean;
+  cursor: string | null;
+  pending: number;
   /** Parsed Lua result, or null when the step failed. */
-  dueResult: { missing?: boolean; backfill?: boolean; due?: number; skipped?: number; send?: PreparedRecipient[] } | null;
+  dueResult: { missing?: boolean; backfill?: boolean; due?: number; skipped?: number; send?: PreparedRecipient[]; reasons?: string[] } | null;
 };
 
 function cfg(): { url: string; token: string } | null {
@@ -186,11 +191,20 @@ export async function checkCron(nowMs: number): Promise<CronCheck | null> {
     ["ZCOUNT", BOOKING_QUEUE_KEY, "-inf", nowMs],
     ["ZCOUNT", TRAVELER_REMINDERS_KEY, "-inf", nowMs],
     ["EVAL", DUE_SCRIPT, 1, LEAVE_INDEX_KEY, nowMs, LEAD_MS, CLAIM_MS],
+    ["GET", "white-glove:time-to-leave:backfill-cursor"],
+    ["GET", "white-glove:time-to-leave:backfill-pending"],
   ]);
   if (!rows || rows.length < 5) return null;
   let dueResult: CronCheck["dueResult"] = null;
   if (typeof rows[4] === "string") {
     try { dueResult = JSON.parse(rows[4]); } catch { dueResult = null; }
+  }
+  let pending = 0;
+  if (typeof rows[6] === "string" && rows[6]) {
+    try {
+      const parsed = JSON.parse(rows[6]);
+      pending = Array.isArray(parsed) ? parsed.length : 0;
+    } catch { pending = 0; }
   }
   return {
     leave: Number(rows[0] ?? 0) > 0,
@@ -198,6 +212,9 @@ export async function checkCron(nowMs: number): Promise<CronCheck | null> {
     booking: Number(rows[2] ?? 0) > 0,
     travelers: Number(rows[3] ?? 0) > 0,
     dueResult,
+    marker: Boolean(rows[1]),
+    cursor: rows[5] == null || rows[5] === "" ? null : String(rows[5]),
+    pending,
   };
 }
 
@@ -216,6 +233,7 @@ export async function sendClaimedLeaveEmails(dueResult: CronCheck["dueResult"], 
   if (!dueResult || dueResult.missing || dueResult.backfill) return null;
   const send = Array.isArray(dueResult.send) ? dueResult.send : [];
   const result: LeaveRunResult = { due: Number(dueResult.due ?? 0), sent: 0, skipped: Number(dueResult.skipped ?? 0), failed: 0, deferred: 0, prepared: true };
+  if (Array.isArray(dueResult.reasons) && dueResult.reasons.length) result.reasons = dueResult.reasons.map(String);
   if (!send.length) return result;
   const origin = linkOrigin(requestUrl);
   const after: (string | number)[][] = [];
@@ -240,7 +258,10 @@ export async function sendClaimedLeaveEmails(dueResult: CronCheck["dueResult"], 
 
 async function sendOne(r: PreparedRecipient, origin: string): Promise<boolean> {
   const apiKey = process.env.ITINERARIES_RESEND_API_KEY || process.env.RESEND_API_KEY;
-  if (!apiKey) return false;
+  if (!apiKey) {
+    console.error("[email] send failed: sending key is not set", "time to leave");
+    return false;
+  }
   const unsubscribeUrl = r.token ? origin + UNSUBSCRIBE_PATH + "?token=" + encodeURIComponent(r.token) + (r.lang !== "en" ? "&lang=" + r.lang : "") : null;
   const swap = (v: string) => v.split(ORIGIN_PLACEHOLDER).join(origin);
   try {
@@ -260,7 +281,29 @@ async function sendOne(r: PreparedRecipient, origin: string): Promise<boolean> {
     if (response.status === 409) return true;
     if (!response.ok) console.error("[email] send failed:", response.status, "time to leave");
     return response.ok;
-  } catch {
+  } catch (error) {
+    console.error("[email] send failed:", error instanceof Error ? error.message : "unknown", "time to leave");
     return false;
   }
+}
+
+/** Marker, cursor and pending count, without claiming anyone. */
+export async function readBackfillState(): Promise<{ marker: boolean; cursor: string | null; pending: number }> {
+  const rows = await pipeline([
+    ["GET", BACKFILL_DONE_KEY],
+    ["GET", "white-glove:time-to-leave:backfill-cursor"],
+    ["GET", "white-glove:time-to-leave:backfill-pending"],
+  ]);
+  let pending = 0;
+  if (typeof rows?.[2] === "string" && rows[2]) {
+    try {
+      const parsed = JSON.parse(rows[2]);
+      pending = Array.isArray(parsed) ? parsed.length : 0;
+    } catch { pending = 0; }
+  }
+  return {
+    marker: Boolean(rows?.[0]),
+    cursor: rows?.[1] == null || rows?.[1] === "" ? null : String(rows[1]),
+    pending,
+  };
 }

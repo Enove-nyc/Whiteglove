@@ -26,7 +26,7 @@ export const LEAVE_INDEX_KEY = "white-glove:time-to-leave:index";
 const ownerKey = (owner: string) => "white-glove:time-to-leave:index-owner:" + owner.toLowerCase();
 const BACKFILL_CURSOR_KEY = "white-glove:time-to-leave:backfill-cursor";
 const BACKFILL_DONE_KEY = "white-glove:time-to-leave:backfill-done";
-export const BACKFILL_ACCOUNTS_PER_RUN = 3;
+export const BACKFILL_ACCOUNTS_PER_RUN = 1;
 const DATA_PREFIX = "white-glove:account-data:";
 /** Entries whose departure passed more than a day ago are dropped. */
 const KEEP_PAST_MS = 24 * 3600_000;
@@ -170,10 +170,14 @@ export async function backfillLeaveIndexStep(nowMs = Date.now(), limit = BACKFIL
     const batch = pending.slice(0, limit);
     const rest = pending.slice(limit);
     for (const key of batch) {
+      const owner = key.slice(DATA_PREFIX.length).toLowerCase();
+      // Already indexed by a save or an earlier chunk: do not read or parse the account.
+      const indexed = (await redis<number>(["EXISTS", ownerKey(owner)]))?.result;
+      if (indexed) continue;
       const raw = (await redis<string | null>(["GET", key]))?.result;
       if (!raw) continue;
       try {
-        await reindexAccountDepartures(key.slice(DATA_PREFIX.length), JSON.parse(raw) as DataLike, nowMs, false);
+        await reindexAccountDepartures(owner, JSON.parse(raw) as DataLike, nowMs, false);
       } catch {
         /* skip damaged data */
       }

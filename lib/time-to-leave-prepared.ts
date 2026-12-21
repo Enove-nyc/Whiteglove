@@ -121,3 +121,40 @@ export async function deletePrepared(members: string[]): Promise<void> {
     await redis(["DEL", ...members.map(preparedKey)]);
   } catch { /* expires on its own */ }
 }
+
+const LEAD_MS = 3 * 3600_000;
+
+/** Build prepared copies for due flights that do not have one. Never throws. */
+export async function prepareDueLeaveEmails(nowMs = Date.now()): Promise<void> {
+  try {
+    const rows = await redisPipeline<unknown>([
+      ["ZRANGEBYSCORE", "white-glove:time-to-leave:index", "(" + nowMs, nowMs + LEAD_MS, "LIMIT", 0, 20],
+    ]);
+    const members = Array.isArray(rows?.[0]) ? (rows![0] as string[]).map(String) : [];
+    const missingByOwner = new Map<string, string[]>();
+    for (const member of members) {
+      const existing = (await redis<string | null>(["GET", preparedKey(member)]))?.result;
+      if (existing) continue;
+      try {
+        const owner = String((JSON.parse(member) as [string])[0] ?? "").toLowerCase();
+        if (!owner) continue;
+        const list = missingByOwner.get(owner) ?? [];
+        list.push(member);
+        missingByOwner.set(owner, list);
+      } catch {
+        /* damaged member */
+      }
+    }
+    for (const [owner, missing] of missingByOwner) {
+      const raw = (await redis<string | null>(["GET", "white-glove:account-data:" + owner]))?.result;
+      if (!raw) continue;
+      try {
+        await prepareAccountLeaveEmails(owner, JSON.parse(raw) as DataLike, missing, nowMs);
+      } catch {
+        /* skip damaged data */
+      }
+    }
+  } catch {
+    /* the send path reports nothing sent if the copy is still missing */
+  }
+}

@@ -68,11 +68,12 @@ export type LightCronResult = {
   bookingReminders: number | null;
   timeToLeave: unknown;
   light: true;
+  backfill: { marker: boolean; cursor: string | null; pending: number };
 };
 
 /** Runs the cron. Never throws. */
 export async function runLightCron(now = new Date(), requestUrl?: string | null): Promise<LightCronResult> {
-  const out: LightCronResult = { ok: true, checked: 0, alerted: 0, travelerReminders: 0, bookingReminders: 0, timeToLeave: { due: 0, sent: 0, skipped: 0, failed: 0, deferred: 0 }, light: true };
+  const out: LightCronResult = { ok: true, checked: 0, alerted: 0, travelerReminders: 0, bookingReminders: 0, timeToLeave: { due: 0, sent: 0, skipped: 0, failed: 0, deferred: 0, prepared: true }, light: true, backfill: { marker: false, cursor: null, pending: 0 } };
   // One Upstash round trip. It loads only this small module, which imports nothing.
   const cron = await import("@/lib/time-to-leave-send");
   const due = await cron.checkCron(now.getTime());
@@ -81,22 +82,29 @@ export async function runLightCron(now = new Date(), requestUrl?: string | null)
   // Advance the one-time index backfill in a small chunk here, without loading
   // the full job, so an idle run stays cheap while the marker is still missing.
   if (all.backfill) {
-    const index = await import("@/lib/time-to-leave-index");
+    const index = await import("@/lib/leave-backfill-step");
     const finished = await index.backfillLeaveIndexStep(now.getTime()).catch(() => false);
     if (finished) all.backfill = false;
   }
   const jobs: Promise<void>[] = [];
-  if (all.leave && !all.backfill && due) {
-    // Due flights: the same round trip already claimed them from the prepared copies.
-    // Only when a due flight has no prepared copy does the full job run.
+  if (all.leave && due) {
+    // Send from prepared copies, including while the backfill is unfinished.
+    // If a prepared copy is missing, build only that copy, then claim and send.
+    // Do not load the full job.
     jobs.push((async () => {
-      const prepared = await cron.sendClaimedLeaveEmails(due.dueResult, requestUrl).catch(() => null);
-      if (prepared) { out.timeToLeave = prepared; return; }
-      const full = await import("@/lib/time-to-leave");
-      out.timeToLeave = await full.runTimeToLeaveEmails(now, undefined, requestUrl).catch(() => null);
+      let prepared = await cron.sendClaimedLeaveEmails(due.dueResult, requestUrl).catch(() => null);
+      if (!prepared) {
+        const prep = await import("@/lib/time-to-leave-prepared");
+        await prep.prepareDueLeaveEmails(now.getTime()).catch(() => undefined);
+        const again = await cron.checkCron(now.getTime());
+        prepared = await cron.sendClaimedLeaveEmails(again?.dueResult ?? null, requestUrl).catch(() => null);
+      }
+      if (prepared) out.timeToLeave = prepared;
+      else {
+        // A due flight whose prepared copy is still missing is not a send failure.
+        out.timeToLeave = { due: 0, sent: 0, skipped: 1, failed: 0, deferred: 0, prepared: false, reasons: ["missing-prepared"] };
+      }
     })());
-  } else if (all.leave) {
-    jobs.push(import("@/lib/time-to-leave").then(async (m) => { out.timeToLeave = await m.runTimeToLeaveEmails(now, undefined, requestUrl).catch(() => null); }));
   }
   if (all.booking) {
     jobs.push(import("@/lib/booking-reminder-store").then(async (m) => {
@@ -109,6 +117,9 @@ export async function runLightCron(now = new Date(), requestUrl?: string | null)
     }));
   }
   await Promise.all(jobs);
+  const state = await cron.readBackfillState().catch(() => null);
+  if (state) out.backfill = { marker: state.marker, cursor: state.cursor, pending: state.pending };
+  else if (due) out.backfill = { marker: due.marker, cursor: due.cursor, pending: due.pending };
   return out;
 }
 
