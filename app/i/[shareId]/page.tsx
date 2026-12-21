@@ -13,7 +13,7 @@ import { Icon } from "@/components/icons/Icon";
 import { buildDays, emptyItinerary, formatKm, travelerSummary } from "@/data/itinerary";
 import { accountCookieName, readSessionEmail, getSharedItineraryByShareId } from "@/lib/account-store";
 import { noteShareOpened } from "@/lib/share-open-recorder";
-import { commentOwnerForViewer, sharedDisplayName } from "@/lib/public-share-identity";
+import { sharedDisplayName, viewerIsOwner, withoutTravelerContact } from "@/lib/public-share-identity";
 import { allCrossings } from "@/lib/border-store";
 import { borderCostForLegs } from "@/lib/border-legs";
 import { readAssumptions } from "@/lib/planner-settings-store";
@@ -59,7 +59,9 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
     );
   }
 
-  const itin = { ...emptyItinerary(), ...shared.itinerary };
+  const isOwner = viewerIsOwner(viewerEmail, shared.ownerEmail);
+  // Signed-out visitors and anyone but the owner never receive traveler emails or phones.
+  const itin = isOwner ? { ...emptyItinerary(), ...shared.itinerary } : withoutTravelerContact({ ...emptyItinerary(), ...shared.itinerary });
   // Record the open in parallel with the two planner reads so the share page
   // pays one round trip instead of two.
   const [, crossings, assume] = await Promise.all([
@@ -225,7 +227,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
             decides what to draw. Signed-out visitors see nothing at all. */}
         <TripComments
           shareId={shareId}
-          owner={commentOwnerForViewer(viewerEmail, shared.ownerEmail)}
+          viewerIsOwner={isOwner}
           now={new Date().toISOString()}
           liveIds={commentTargets.map((t) => t.id)}
           labels={Object.fromEntries(commentTargets.map((t) => [t.id, t.label]))}

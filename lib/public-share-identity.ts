@@ -1,9 +1,10 @@
 /**
- * What a shared trip page may say about its owner.
+ * What a shared trip page may say about the people on it.
  *
- * The owner's account email is private. It must never reach a signed-out
- * visitor, in visible text or in the page's script data, and so it must never
- * be stored in the signed-out page cache either.
+ * No email of any person (owner, organizer, traveler or commenter) may appear
+ * in signed-out or non-owner page data on share or print: not in the comments
+ * panel, comment authors, votes, travelers lists or any serialized props.
+ * Display names or opaque ids are used instead, with no email fallbacks.
  */
 
 /** The name shown as "Shared by". The display name only, never the email. */
@@ -14,14 +15,24 @@ export function sharedDisplayName(ownerName: string | null | undefined): string 
   return name;
 }
 
-/**
- * The owner value handed to the client comments panel, which uses it only to
- * decide whether the signed-in viewer may mark a comment dealt with.
- * Only the owner viewing their own trip gets it; everybody else, signed out
- * included, gets an empty string.
- */
-export function commentOwnerForViewer(viewerEmail: string | null | undefined, ownerEmail: string | null | undefined): string {
+/** True only when the signed-in viewer is the trip owner. */
+export function viewerIsOwner(viewerEmail: string | null | undefined, ownerEmail: string | null | undefined): boolean {
   const viewer = (viewerEmail ?? "").trim().toLowerCase();
   const owner = (ownerEmail ?? "").trim().toLowerCase();
-  return viewer && owner && viewer === owner ? (ownerEmail ?? "") : "";
+  return Boolean(viewer && owner && viewer === owner);
+}
+
+type WithTravelers = { travelers?: Array<Record<string, unknown>> };
+
+/**
+ * Drop every traveler's email and phone. Used for signed-out visitors and for
+ * any signed-in viewer who is not the owner.
+ */
+export function withoutTravelerContact<T extends WithTravelers>(itin: T): T {
+  if (!Array.isArray(itin.travelers)) return itin;
+  const travelers = itin.travelers.map((t) => {
+    const { email: _email, phone: _phone, ...rest } = t;
+    return rest;
+  });
+  return { ...itin, travelers };
 }
