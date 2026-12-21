@@ -15,6 +15,7 @@ import {
 import { isStale } from "@/data/packing-list";
 import { rateLimit, tooManyMessage } from "@/lib/rate-limit";
 import { sameOrigin } from "@/lib/secure-access";
+import { EMPTY_TRIP_ID_ERROR, tripParamIsEmpty } from "@/lib/trip-id-param";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +52,8 @@ export async function GET(request: NextRequest) {
   }
   const email = await ownerEmail();
   if (!email) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
+  // ?trip= sent but empty is a caller mistake, not "the open trip".
+  if (tripParamIsEmpty(request.nextUrl.searchParams)) return NextResponse.json({ error: EMPTY_TRIP_ID_ERROR }, { status: 400 });
   const wanted = request.nextUrl.searchParams.get("trip");
   const trip = await getTripItinerary(email, !wanted || wanted === "current" ? undefined : wanted);
   if (!trip) return NextResponse.json({ error: "No trip to pack for yet." }, { status: 404 });

@@ -3,6 +3,7 @@ import { normalizeTripBudget } from "@/data/trip-budget";
 import type { Itinerary } from "@/data/itinerary";
 import { getCurrentAccountData, getTripItinerary, resolveBusinessOwner, saveAccountItinerary } from "@/lib/account-itinerary-core";
 import { cookieReader } from "@/lib/light-trip-api";
+import { EMPTY_TRIP_ID_ERROR, tripIdFieldIsEmpty, tripParamIsEmpty } from "@/lib/trip-id-param";
 
 /**
  * GET and POST /api/account/itinerary, answered by the Worker before Next
@@ -19,6 +20,8 @@ export async function serveAccountItinerary(request: Request): Promise<Response>
     const account = await getCurrentAccountData(cookies.get(accountCookieName())?.value);
     if (!account) return json({ error: "Please log in first." }, 401);
     const owner = await resolveBusinessOwner(account.email);
+    // ?trip= sent but empty is a caller mistake, not "the open trip".
+    if (tripParamIsEmpty(new URL(request.url).searchParams)) return json({ error: EMPTY_TRIP_ID_ERROR }, 400);
     const wanted = new URL(request.url).searchParams.get("trip") ?? undefined;
     const trip = await getTripItinerary(owner, wanted);
     return json({
@@ -30,6 +33,7 @@ export async function serveAccountItinerary(request: Request): Promise<Response>
   }
   const body = (await request.json().catch(() => null)) as { itinerary?: Itinerary; tripId?: string } | null;
   if (!body?.itinerary) return json({ error: "Provide an itinerary." }, 400);
+  if (tripIdFieldIsEmpty(body)) return json({ error: EMPTY_TRIP_ID_ERROR }, 400);
   const account = await getCurrentAccountData(cookies.get(accountCookieName())?.value);
   if (!account) return json({ error: "Please log in first." }, 401);
   const owner = await resolveBusinessOwner(account.email);

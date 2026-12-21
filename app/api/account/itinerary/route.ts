@@ -8,6 +8,7 @@ async function accountHasTrip(owner: string, tripId: string): Promise<boolean> {
 }
 import { normalizeTripBudget } from "@/data/trip-budget";
 import type { Itinerary } from "@/data/itinerary";
+import { EMPTY_TRIP_ID_ERROR, tripIdFieldIsEmpty, tripParamIsEmpty } from "@/lib/trip-id-param";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,8 @@ export async function GET(request: NextRequest) {
   const account = await getCurrentAccountData(cookieStore.get(accountCookieName())?.value);
   if (!account) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
   const owner = await resolveBusinessOwner(account.email);
+  // ?trip= sent but empty is a caller mistake, not "the open trip".
+  if (tripParamIsEmpty(request.nextUrl.searchParams)) return NextResponse.json({ error: EMPTY_TRIP_ID_ERROR }, { status: 400 });
   const wanted = request.nextUrl.searchParams.get("trip") ?? undefined;
   const trip = await getTripItinerary(owner, wanted);
   return NextResponse.json({
@@ -37,6 +40,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => null)) as { itinerary?: Itinerary; tripId?: string } | null;
   if (!body?.itinerary) return NextResponse.json({ error: "Provide an itinerary." }, { status: 400 });
+  // tripId sent but empty used to match no trip and save nothing while answering ok.
+  if (tripIdFieldIsEmpty(body)) return NextResponse.json({ error: EMPTY_TRIP_ID_ERROR }, { status: 400 });
   const cookieStore = await cookies();
   const account = await getCurrentAccountData(cookieStore.get(accountCookieName())?.value);
   if (!account) return NextResponse.json({ error: "Please log in first." }, { status: 401 });

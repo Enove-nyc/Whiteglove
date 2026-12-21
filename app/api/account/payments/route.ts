@@ -9,6 +9,7 @@ import { getConnectAccount, saveConnectAccount } from "@/lib/stripe-connect-stor
 import { canAcceptPayments, canConnectAccounts, createConnectAccount, onboardingLinkFor, refreshAccountStatus } from "@/lib/stripe-connect";
 import { assignOpen, emptyTripBalance, splitEqually, type TripBalance } from "@/data/trip-payments";
 import { emptyItinerary, unitsOf } from "@/data/itinerary";
+import { EMPTY_TRIP_ID_ERROR, tripParamIsEmpty } from "@/lib/trip-id-param";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,10 @@ async function isBusinessOwner() {
 export async function GET(request: NextRequest) {
   const email = await signedInEmail();
   if (!email) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
+
+  // ?trip= sent but empty is a caller mistake, not "the open trip".
+
+  if (tripParamIsEmpty(request.nextUrl.searchParams)) return NextResponse.json({ error: EMPTY_TRIP_ID_ERROR }, { status: 400 });
 
   const wanted = request.nextUrl.searchParams.get("trip") ?? undefined;
   const trip = await getTripItinerary(email, wanted);

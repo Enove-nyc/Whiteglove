@@ -14,6 +14,7 @@ import { isStale } from "@/data/itinerary-translation";
 import { itinerarySignature } from "@/data/itinerary-optimization";
 import { rateLimit, tooManyMessage } from "@/lib/rate-limit";
 import { sameOrigin } from "@/lib/secure-access";
+import { EMPTY_TRIP_ID_ERROR, tripParamIsEmpty } from "@/lib/trip-id-param";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +49,8 @@ export async function GET(request: NextRequest) {
   }
   const email = await ownerEmail();
   if (!email) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
+  // ?trip= sent but empty is a caller mistake, not "the open trip".
+  if (tripParamIsEmpty(request.nextUrl.searchParams)) return NextResponse.json({ error: EMPTY_TRIP_ID_ERROR }, { status: 400 });
   const wantedTrip = request.nextUrl.searchParams.get("trip");
   const language = request.nextUrl.searchParams.get("language")?.trim();
   const trip = await getTripItinerary(email, !wantedTrip || wantedTrip === "current" ? undefined : wantedTrip);
