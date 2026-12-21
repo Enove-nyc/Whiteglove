@@ -31,7 +31,8 @@ describe("PR #574 fix round: prerendered Spanish and Hebrew /privacy (B1)", () =
   });
   test("a signed-in visitor, the in-app page and other queries still go to the page itself", () => {
     assert.equal(staticVariantFor(req(WWW + "/privacy?lang=es", "white_glove_account=x")), null);
-    assert.equal(staticVariantFor(req(WWW + "/privacy?lang=he&app=1")), null);
+    assert.equal(staticVariantFor(req(WWW + "/privacy?lang=he&app=1")), "/static-variant/privacy/app/he");
+    assert.equal(staticVariantFor(req(WWW + "/privacy?lang=he&app=2")), null);
     assert.equal(staticVariantFor(req(WWW + "/privacy?lang=fr")), null);
     assert.equal(staticVariantFor(req(WWW + "/privacy?lang=es&lang=he")), null);
   });
