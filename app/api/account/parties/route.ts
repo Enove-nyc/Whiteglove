@@ -14,6 +14,7 @@ import { getPlan } from "@/lib/account-plan-store";
 import { emptyItinerary } from "@/data/itinerary";
 import { formatCents } from "@/data/trip-payments";
 import { partiesOf, sortForAdviser } from "@/data/trip-parties";
+import { EMPTY_TRIP_ID_ERROR, resolveTripParam, tripParamIsEmpty } from "@/lib/trip-id-param";
 
 export const dynamic = "force-dynamic";
 
@@ -39,8 +40,13 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Group trips are part of Advisor Starter and up." }, { status: 403 });
   }
 
-  const wanted = request.nextUrl.searchParams.get("trip") ?? undefined;
+  // ?trip= sent but empty is a caller mistake, not "the open trip".
+
+  if (tripParamIsEmpty(request.nextUrl.searchParams)) return NextResponse.json({ error: EMPTY_TRIP_ID_ERROR }, { status: 400 });
+
+  const wanted = resolveTripParam(request.nextUrl.searchParams.get("trip"));
   const trip = await getTripItinerary(email, wanted);
+  if (wanted && !trip) return NextResponse.json({ error: "Trip not found." }, { status: 404 });
   if (!trip) return NextResponse.json({ tripId: null, tripName: "", parties: [], totals: null, currency: "USD" });
 
   const [balance, template, responses] = await Promise.all([

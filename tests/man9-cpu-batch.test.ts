@@ -7,6 +7,7 @@ import { edgeCacheDecision } from "@/lib/edge-page-cache";
 import { isLightTripRequest } from "@/lib/light-trip-api";
 import { serveAccountCommentsGet, serveAccountFavoritesGet, serveAccountSharedGet, serveAccountVotesGet } from "@/lib/light-itinerary-social";
 import { serveAccountMe } from "@/lib/light-account-me";
+import { serveAccountTripsGet } from "@/lib/light-trips-api";
 import { serveLightWho } from "@/lib/light-who-api";
 
 const WWW = "https://www.whitegloveitineraries.com";
@@ -160,5 +161,18 @@ describe("6. Admin scanner guard rejects probes before Next loads", () => {
       assert.equal(isScannerPath(ok), false, ok + " must not be blocked");
       assert.equal(rejectAdminScanner(new Request(ADMIN + ok)), null);
     }
+  });
+});
+
+describe("7. Added scope: GET /api/account/trips light path & MobileBottomBar prefetch={false} (N580-2)", () => {
+  it("routes GET /api/account/trips on the light path and leaves POST in Next", async () => {
+    assert.equal(isLightTripRequest(new Request(WWW + "/api/account/trips")), true);
+    assert.equal(isLightTripRequest(new Request(WWW + "/api/account/trips", { method: "POST" })), false);
+    const res = await serveAccountTripsGet(new Request(WWW + "/api/account/trips"));
+    assert.equal(res.status, 401);
+  });
+
+  it("disables RSC prefetch on MobileBottomBar links (prevents N580-2 background 503s on /delete-account)", () => {
+    assert.match(readFileSync("components/MobileBottomBar.tsx", "utf8"), /<Link key=\{item\.key\} href=\{item\.href\} prefetch=\{false\}/);
   });
 });

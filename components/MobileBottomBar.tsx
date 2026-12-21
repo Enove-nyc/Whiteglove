@@ -84,7 +84,7 @@ export default function MobileBottomBar({ signedIn, brand }: { signedIn: boolean
           );
         }
         return (
-          <Link key={item.key} href={item.href} onNavigate={item.key === "assistant" ? (event) => {
+          <Link key={item.key} href={item.href} prefetch={false} onNavigate={item.key === "assistant" ? (event) => {
             if (openTravelAssistant()) event.preventDefault();
           } : undefined} aria-current={active ? "page" : undefined} className={shared}>
             {inner}

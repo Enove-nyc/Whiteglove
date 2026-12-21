@@ -4,6 +4,7 @@ import { accountCookieName, getCurrentAccountData, getTripActivity } from "@/lib
 import { mayServeCompanionClients } from "@/lib/account-limits";
 import { PLAN_LABELS } from "@/lib/account-plans";
 import { getPlan } from "@/lib/account-plan-store";
+import { EMPTY_TRIP_ID_ERROR, resolveTripParam, tripParamIsEmpty } from "@/lib/trip-id-param";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,9 @@ export async function GET(request: NextRequest) {
   if (!mayServeCompanionClients(await getPlan(account.email))) {
     return NextResponse.json({ error: `A trip's history is part of ${PLAN_LABELS.starter} and up.` }, { status: 403 });
   }
-  const wanted = request.nextUrl.searchParams.get("trip") ?? undefined;
+  // ?trip= sent but empty is a caller mistake, not "the open trip".
+  if (tripParamIsEmpty(request.nextUrl.searchParams)) return NextResponse.json({ error: EMPTY_TRIP_ID_ERROR }, { status: 400 });
+  const wanted = resolveTripParam(request.nextUrl.searchParams.get("trip"));
   const result = await getTripActivity(account.email, wanted);
   if (!result) return NextResponse.json({ error: "No trip to show a history for yet." }, { status: 404 });
   return NextResponse.json(result);

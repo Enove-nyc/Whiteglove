@@ -364,6 +364,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
                                     key={link.href + link.label}
                                     role="menuitem"
                                     href={link.href}
+                                    prefetch={false}
                                     onNavigate={link.href === "/assistant" ? assistantNavigation : undefined}
                                     aria-current={linkCurrent ? "page" : undefined}
                                     onClick={closeAll}
@@ -384,6 +385,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
                             key={link.href + link.label}
                             role="menuitem"
                             href={link.href}
+                            prefetch={false}
                             onNavigate={link.href === "/assistant" ? assistantNavigation : undefined}
                             aria-current={linkCurrent ? "page" : undefined}
                             aria-description={link.description}
@@ -515,7 +517,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
                       <ul id={`mobile-${key}`} className="pb-2">
                         {category.links.map((link) => (
                           <li key={link.href + link.label}>
-                            <Link href={link.href} onNavigate={link.href === "/assistant" ? assistantNavigation : undefined} onClick={() => setMobileOpen(false)} className="flex min-h-11 items-center rounded-md px-3 py-2 text-sm text-stone-600 hover:bg-[var(--cream-deep)] hover:text-[var(--navy)]">
+                            <Link href={link.href} prefetch={false} onNavigate={link.href === "/assistant" ? assistantNavigation : undefined} onClick={() => setMobileOpen(false)} className="flex min-h-11 items-center rounded-md px-3 py-2 text-sm text-stone-600 hover:bg-[var(--cream-deep)] hover:text-[var(--navy)]">
                               {link.label}
                             </Link>
                           </li>

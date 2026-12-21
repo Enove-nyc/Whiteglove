@@ -18,6 +18,7 @@ import { participantsOf } from "@/data/itinerary";
 import { sendTravelerDetailsRequest } from "@/lib/email";
 import { rateLimit } from "@/lib/rate-limit";
 import type { ClientFormTemplate } from "@/data/client-form";
+import { EMPTY_TRIP_ID_ERROR, resolveTripParam, tripParamIsEmpty } from "@/lib/trip-id-param";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +38,9 @@ async function signedInEmail() {
 export async function GET(request: NextRequest) {
   const actor = await signedInEmail();
   if (!actor) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
-  const wanted = request.nextUrl.searchParams.get("trip") ?? undefined;
+  // ?trip= sent but empty is a caller mistake, not "the open trip".
+  if (tripParamIsEmpty(request.nextUrl.searchParams)) return NextResponse.json({ error: EMPTY_TRIP_ID_ERROR }, { status: 400 });
+  const wanted = resolveTripParam(request.nextUrl.searchParams.get("trip"));
   const share=request.nextUrl.searchParams.get("share");
   const permission=share?await tripAccessByCode(share,actor):null;
   if(share&&(!permission?.personal||!permission.access.canEdit||permission.tripId!==wanted||request.nextUrl.searchParams.get("details")!=="1"))return NextResponse.json({error:"Trip unavailable"},{status:404});

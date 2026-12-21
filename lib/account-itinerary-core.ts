@@ -29,7 +29,7 @@ export async function resolveBusinessOwner(email: string): Promise<string> {
 export async function getTripItinerary(email: string, id?: string) {
   const data = await getAccountData(email);
   const { trips, activeId } = withTrips(data);
-  const trip = trips.find((t) => t.id === (id || activeId)) ?? trips[0];
+  const trip = id ? trips.find((t) => t.id === id) : (trips.find((t) => t.id === activeId) ?? trips[0]);
   return trip
     ? {
         itinerary: trip.itinerary,

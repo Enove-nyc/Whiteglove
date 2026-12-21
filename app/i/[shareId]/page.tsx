@@ -57,15 +57,14 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
     );
   }
 
-  // Somebody has opened the link. Recorded only when it is NOT the advisor
-  // (or their colleague) checking their own work — see noteShareOpened.
-  await noteShareOpened(shareId, shared.ownerEmail);
-
   const itin = { ...emptyItinerary(), ...shared.itinerary };
-  // The same two things the planner reads. This page was reading neither, so
-  // one trip gave one set of driving times on the screen it was built on and
-  // another on the link that was sent to the person actually driving it.
-  const [crossings, assume] = await Promise.all([allCrossings(), readAssumptions()]);
+  // Record the open in parallel with the two planner reads so the share page
+  // pays one round trip instead of two.
+  const [, crossings, assume] = await Promise.all([
+    noteShareOpened(shareId, shared.ownerEmail),
+    allCrossings(),
+    readAssumptions(),
+  ]);
   const borderCost = borderCostForLegs(crossings, new Date().toISOString().slice(0, 10), assume.borderAllowanceMins);
   const days = itin.startDate && itin.endDate ? buildDays(itin, borderCost, assume) : [];
   const sharedByName = shared.ownerName || shared.ownerEmail;
