@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { sameOrigin } from "@/lib/secure-access";
 import { emptyItinerary, type Itinerary } from "@/data/itinerary";
 import {
+  accountRecordGone,
   accountCookieName,
   getAccountData,
   getAccountRecord,
@@ -50,6 +51,14 @@ async function whoAndWhat(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
+  // A cookie whose account was deleted is a dead session: the route's own
+  // signed-out answer, and the cookie cleared as /api/account/me does (#574 N2).
+  const sessionEmail = readSessionEmail((await cookies()).get(accountCookieName())?.value);
+  if (sessionEmail && (await accountRecordGone(sessionEmail))) {
+    const gone = NextResponse.json({ error: "Please sign in first." }, { status: 401 });
+    gone.cookies.set(accountCookieName(), "", { maxAge: 0, path: "/" });
+    return gone;
+  }
   const found = await whoAndWhat(request);
   if ("error" in found) return found.error;
   const itinerary=found.personal?{...emptyItinerary(),title:found.itinerary.title,startDate:found.itinerary.startDate,endDate:found.itinerary.endDate,updatedAt:found.itinerary.updatedAt,activities:found.itinerary.activities.filter(a=>!a.unitKey).map(({id,name,date,startTime,durationMins,order,address})=>({id,name,date,startTime,durationMins,order,address}))}:found.itinerary;

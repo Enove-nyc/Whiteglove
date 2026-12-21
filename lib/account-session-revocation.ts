@@ -271,9 +271,14 @@ export async function upgradedAccountCookie(email: string): Promise<string | nul
   return ACCOUNT_COOKIE + "=" + value + "; Path=/; Max-Age=" + 60 * 60 * 24 * 30 + "; HttpOnly; SameSite=Lax" + secure;
 }
 
-/** Does a response already set the account cookie (login, logout)? Then no upgrade is added. */
+/** Does a response already set or clear the account cookie (login, logout, a deleted account)? Then no upgrade is added. */
 export function responseSetsAccountCookie(response: Response): boolean {
   const headers = response.headers as Headers & { getSetCookie?: () => string[] };
-  const list = typeof headers.getSetCookie === "function" ? headers.getSetCookie() : [response.headers.get("set-cookie") ?? ""];
+  let list: string[];
+  if (typeof headers.getSetCookie === "function") list = headers.getSetCookie();
+  else {
+    // No getSetCookie: one joined header. Split only before a new "name=".
+    list = (response.headers.get("set-cookie") ?? "").split(/,\s*(?=[^;,=\s]+=)/);
+  }
   return list.some((line) => line.trim().startsWith(ACCOUNT_COOKIE + "="));
 }
