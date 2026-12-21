@@ -1,4 +1,5 @@
 import { after, NextRequest, NextResponse } from "next/server";
+import { backgroundWaitUntil } from "@/lib/background-work";
 import { liveKitConfig, mintLiveKitToken } from "@/lib/livekit-token";
 import { notifyTripCallOverPush, notifyTripCallPush, type CallOverState } from "@/lib/fcm-notify";
 import { rateLimit } from "@/lib/rate-limit";
@@ -7,7 +8,7 @@ import { resolveTripGroupAccess } from "@/lib/trip-group-access";
 import { identityKey } from "@/lib/identity";
 import { groupKey } from "@/lib/trip-group-identity";
 import { rcmd } from "@/lib/traveler-identity";
-import { declineCallWithChange, endCallWithChange, endDeclinedCall, everyoneDeclined, extendRing, joinCallWithChange, readLastCall, roomName, startCall, viewFor, type Cmd, type StoredCall } from "@/lib/trip-call-store";
+import { declineCallWithChange, endCallWithChange, endDeclinedCall, everyoneDeclined, joinCallWithChange, readLastCall, roomName, startCall, statusWithPresence, viewFor, type Cmd, type StoredCall } from "@/lib/trip-call-store";
 
 
 /**
@@ -38,12 +39,44 @@ async function rosterMemberIds(group: string): Promise<string[]> {
   return ids;
 }
 
+
+/**
+ * NAT-073: the organizer can never be the target of a per-person or targeted call.
+ * `to` holds member ids or traveler ids. True when any of them is the organizer.
+ */
+async function targetsOrganizer(group: string, to: unknown): Promise<boolean> {
+  if (!Array.isArray(to) || !to.length) return false;
+  const wanted = to.filter((x): x is string => typeof x === "string" && x.length > 0 && x.length <= 128);
+  if (wanted.some((x) => x === "organizer")) return true;
+  const [membersRaw, byTravelerRaw] = await Promise.all([
+    rcmd<string[] | null>(["HGETALL", "white-glove:ti:members:" + group]).catch(() => null),
+    rcmd<string[] | null>(["HGETALL", "white-glove:ti:by-traveler:" + group]).catch(() => null),
+  ]);
+  const organizers = new Set<string>();
+  const members = new Map<string, { role?: string; travelerId?: string | null }>();
+  if (Array.isArray(membersRaw)) {
+    for (let i = 0; i + 1 < membersRaw.length; i += 2) {
+      try {
+        const m = JSON.parse(membersRaw[i + 1]) as { role?: string; travelerId?: string | null };
+        members.set(membersRaw[i], m);
+        if (m.role === "organizer") organizers.add(membersRaw[i]);
+      } catch { /* skip */ }
+    }
+  }
+  if (Array.isArray(byTravelerRaw)) {
+    for (let i = 0; i + 1 < byTravelerRaw.length; i += 2) {
+      if (organizers.has(byTravelerRaw[i + 1])) organizers.add(byTravelerRaw[i]);
+    }
+  }
+  return wanted.some((x) => organizers.has(x));
+}
+
 const ACTIONS = ["status", "start", "join", "decline", "end"] as const;
 type Action = (typeof ACTIONS)[number];
 
 export async function handleTripCall(request: NextRequest, deps: { cmd?: Cmd; env?: Record<string, string | undefined> } = {}) {
   if (!sameOrigin(request)) return reply({ error: "Please open your trip again." }, 403);
-  let body: { code?: unknown; action?: unknown; callId?: unknown };
+  let body: { code?: unknown; action?: unknown; callId?: unknown; to?: unknown };
   try { body = JSON.parse((await request.text()).slice(0, 2000)); } catch { return reply({ error: "That request could not be read." }, 400); }
   const code = typeof body?.code === "string" ? body.code.trim() : "";
   if (!/^[A-Za-z0-9_-]{12,128}$/.test(code)) return reply({ error: "That trip code is not active." }, 404);
@@ -62,22 +95,33 @@ export async function handleTripCall(request: NextRequest, deps: { cmd?: Cmd; en
   try {
     // The caller checking the status keeps a ringing call open (about 90 seconds from this check).
     if (action === "status") {
-      const view = viewFor(await extendRing(cmd, member.group, member.id), member.id);
+      const checked = await statusWithPresence(cmd, member.group, member.id);
+      // Presence timeout ended the call: tell the other phones, as a leave does.
+      if (checked.over && checked.call) callOver(member.group, member.id, code, checked.call, checked.over);
+      const view = viewFor(checked.over ? null : checked.call, member.id);
       // App 2.0.9: with no open call, tell the caller how their last call ended (for about a minute). `call` stays null, so older apps read it as "no call".
       const lastCall = view ? null : await readLastCall(cmd, member.group, member.id);
       return reply({ ok: true, call: view, ...(lastCall ? { lastCall } : {}) });
     }
     if (action === "start") {
+      if (await targetsOrganizer(member.group, body.to)) {
+        return reply({ error: "The trip organizer can't be called with a per-person call.", code: "organizer_not_callable" }, 400);
+      }
       const { call, created } = await startCall(cmd, member.group, member.id, Date.now(), member.name);
       if (created) {
         // Keep the Worker alive until the ring push is sent (after() hands it to the request's waitUntil), like the chat push in lib/trip-group-post.ts.
         const ring = () => notifyTripCallPush({ group: member.group, callerId: member.id, callerName: member.name, shareId: code, callId: call.id, expiresAt: new Date(call.expiresAt).toISOString() }).catch(() => undefined);
-        try { after(ring); } catch { void ring(); }
+        keepAlive(ring);
       }
       return reply({ ok: true, call: viewFor(call, member.id) });
     }
     if (action === "join") {
-      const { call, answered } = await joinCallWithChange(cmd, member.group, member.id, callId!);
+      const { call, answered, endedByEarlyLeave } = await joinCallWithChange(cmd, member.group, member.id, callId!);
+      if (endedByEarlyLeave) {
+        callOver(member.group, member.id, code, endedByEarlyLeave, endedByEarlyLeave.answeredAt ? "ended" : "cancelled");
+        // The join came after this member's own hang-up: nothing to connect, and not an error.
+        return reply({ ok: true, call: null });
+      }
       if (!call) return reply({ error: "This call is no longer available.", code: "call_gone" }, 409);
       if (answered) callOver(member.group, member.id, code, call, "answered");
       const minted = await mintLiveKitToken(config, { room: roomName(member.group, call.id), identity: member.id, name: member.name || "Traveler" });
@@ -101,8 +145,15 @@ export async function handleTripCall(request: NextRequest, deps: { cmd?: Cmd; en
   }
 }
 
+/** Runs push work after the answer: the Worker's waitUntil outside Next, otherwise Next's after(). */
+function keepAlive(task: () => Promise<unknown>) {
+  const waitUntil = backgroundWaitUntil();
+  if (waitUntil) { waitUntil(task()); return; }
+  try { after(task); } catch { void task(); }
+}
+
 /** vc112: tell the other members' phones the call is over, kept alive with after() like the ring push. */
 function callOver(group: string, actorId: string, shareId: string, call: StoredCall, callState: CallOverState) {
   const send = () => notifyTripCallOverPush({ group, actorId, shareId, callId: call.id, callState, expiresAt: new Date(call.expiresAt).toISOString() }).catch(() => undefined);
-  try { after(send); } catch { void send(); }
+  keepAlive(send);
 }
