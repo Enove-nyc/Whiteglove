@@ -40,14 +40,73 @@ const SENDER = "White Glove Itineraries <no-reply@whitegloveitineraries.com>";
  */
 export const DUE_SCRIPT = [
   "local now = tonumber(ARGV[1])",
+  // While the one-time index backfill is unfinished, the cron runs the full
+  // job (lib/time-to-leave.ts). That job claims each record itself, so this
+  // script must not claim first: a fresh claim would make the full job skip
+  // the recipient, and no email would be sent.
+  "local backfill = not redis.call('GET', '" + BACKFILL_DONE_KEY + "')",
   "local members = redis.call('ZRANGEBYSCORE', KEYS[1], '(' .. ARGV[1], now + tonumber(ARGV[2]), 'LIMIT', 0, 20)",
+  // Drop a due index entry when the owner account, the trip, or the flight is
+  // gone, deleted, unpublished, or cancelled. Do not count it as due and do
+  // not send it. This clears leftovers left by an earlier deletion.
+  "local function drop_member(m)",
+  "  redis.call('ZREM', KEYS[1], m)",
+  "  redis.call('DEL', '" + PREPARED_PREFIX + "' .. m)",
+  "  local ok, parts = pcall(cjson.decode, m)",
+  "  if ok and type(parts) == 'table' and parts[1] then",
+  "    redis.call('SREM', 'white-glove:time-to-leave:index-owner:' .. string.lower(tostring(parts[1])), m)",
+  "  end",
+  "end",
+  "local function still_live(m)",
+  "  local ok, parts = pcall(cjson.decode, m)",
+  "  if not ok or type(parts) ~= 'table' then return false end",
+  "  local owner = string.lower(tostring(parts[1] or ''))",
+  "  local trip_id = tostring(parts[2] or '')",
+  "  local flight_id = tostring(parts[3] or '')",
+  "  if owner == '' or trip_id == '' or flight_id == '' then return false end",
+  "  if redis.call('EXISTS', 'white-glove:account:' .. owner) == 0 then return false end",
+  "  local raw = redis.call('GET', 'white-glove:account-data:' .. owner)",
+  "  if not raw then return false end",
+  "  local okd, data = pcall(cjson.decode, raw)",
+  "  if not okd or type(data) ~= 'table' then return false end",
+  "  local trip = nil",
+  "  if type(data.trips) == 'table' then",
+  "    for _, t in ipairs(data.trips) do",
+  "      if type(t) == 'table' and tostring(t.id or '') == trip_id then trip = t break end",
+  "    end",
+  "  elseif trip_id == 'legacy' and type(data.itinerary) == 'table' then",
+  "    trip = data",
+  "  end",
+  "  if not trip then return false end",
+  "  local pub = trip.travelerPublication",
+  "  if type(pub) ~= 'table' or type(pub.itinerary) ~= 'table' then return false end",
+  "  local flights = pub.itinerary.flights",
+  "  if type(flights) ~= 'table' then return false end",
+  "  for _, f in ipairs(flights) do",
+  "    if type(f) == 'table' and tostring(f.id or '') == flight_id and f.cancelled ~= true then return true end",
+  "  end",
+  "  return false",
+  "end",
+  "local live = {}",
+  "for _, m in ipairs(members) do",
+  "  if still_live(m) then table.insert(live, m) else drop_member(m) end",
+  "end",
+  "members = live",
+  "if backfill then return '{\"backfill\":true}' end",
   "local claim = tonumber(ARGV[3])",
   "local out = { due = 0, skipped = 0, send = {} }",
+  // Check every due flight has a prepared copy before claiming anyone. A
+  // missing copy sends the run to the full job, which must not find claims
+  // this script already wrote for an earlier flight in the same window.
   "for _, m in ipairs(members) do",
   "  local raw = redis.call('GET', '" + PREPARED_PREFIX + "' .. m)",
   "  if not raw then return '{\"missing\":true}' end",
   "  local ok, flight = pcall(cjson.decode, raw)",
   "  if not ok or type(flight) ~= 'table' or flight.v ~= 1 or type(flight.recipients) ~= 'table' then return '{\"missing\":true}' end",
+  "end",
+  "for _, m in ipairs(members) do",
+  "  local raw = redis.call('GET', '" + PREPARED_PREFIX + "' .. m)",
+  "  local ok, flight = pcall(cjson.decode, raw)",
   "  if now < (tonumber(flight.departureMs) or 0) then",
   "    for _, r in ipairs(flight.recipients) do",
   "      out.due = out.due + 1",
@@ -93,7 +152,7 @@ export type CronCheck = {
   booking: boolean;
   travelers: boolean;
   /** Parsed Lua result, or null when the step failed. */
-  dueResult: { missing?: boolean; due?: number; skipped?: number; send?: PreparedRecipient[] } | null;
+  dueResult: { missing?: boolean; backfill?: boolean; due?: number; skipped?: number; send?: PreparedRecipient[] } | null;
 };
 
 function cfg(): { url: string; token: string } | null {
@@ -154,7 +213,7 @@ export function linkOrigin(requestUrl?: string | null): string {
 
 /** Send the recipients claimed by checkCron. Null means fall back to the full job. */
 export async function sendClaimedLeaveEmails(dueResult: CronCheck["dueResult"], requestUrl?: string | null): Promise<LeaveRunResult | null> {
-  if (!dueResult || dueResult.missing) return null;
+  if (!dueResult || dueResult.missing || dueResult.backfill) return null;
   const send = Array.isArray(dueResult.send) ? dueResult.send : [];
   const result: LeaveRunResult = { due: Number(dueResult.due ?? 0), sent: 0, skipped: Number(dueResult.skipped ?? 0), failed: 0, deferred: 0, prepared: true };
   if (!send.length) return result;

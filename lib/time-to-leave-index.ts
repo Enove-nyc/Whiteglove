@@ -55,11 +55,11 @@ export function indexEntriesForAccount(owner: string, data: DataLike | null | un
 }
 
 /** Rewrite one account's index entries from its stored data. Never throws. */
-export async function reindexAccountDepartures(owner: string, data: DataLike | null | undefined, nowMs = Date.now()): Promise<void> {
+export async function reindexAccountDepartures(owner: string, data: DataLike | null | undefined, nowMs = Date.now(), prepare = true): Promise<void> {
   try {
     const normalized = owner.toLowerCase();
     const entries = indexEntriesForAccount(normalized, data, nowMs);
-    const before = (await redis<string[]>(["SMEMBERS", ownerKey(normalized)]))?.result ?? [];
+    const before = await membersOwnedBy(normalized);
     const keep = new Set(entries.map((e) => e.member));
     const remove = before.filter((m) => !keep.has(m));
     const commands: (string | number)[][] = [];
@@ -75,7 +75,7 @@ export async function reindexAccountDepartures(owner: string, data: DataLike | n
     }
     if (commands.length) await redisPipeline(commands);
     // Prepare the emails now, so a due cron run does no itinerary or time-zone work.
-    if (entries.length) {
+    if (prepare && entries.length) {
       const { prepareAccountLeaveEmails } = await import("@/lib/time-to-leave-prepared");
       await prepareAccountLeaveEmails(normalized, data, entries.map((e) => e.member), nowMs);
     }
@@ -84,11 +84,28 @@ export async function reindexAccountDepartures(owner: string, data: DataLike | n
   }
 }
 
+/** Index members for one owner, including any that are missing from the owner set. */
+async function membersOwnedBy(owner: string): Promise<string[]> {
+  const normalized = owner.toLowerCase();
+  const listed = (await redis<string[]>(["SMEMBERS", ownerKey(normalized)]))?.result ?? [];
+  const all = (await redis<string[]>(["ZRANGE", LEAVE_INDEX_KEY, "0", "-1"]))?.result ?? [];
+  const found = new Set(listed);
+  for (const member of all) {
+    try {
+      const parts = JSON.parse(member) as unknown;
+      if (Array.isArray(parts) && String(parts[0] ?? "").toLowerCase() === normalized) found.add(member);
+    } catch {
+      /* ignore a damaged member */
+    }
+  }
+  return [...found];
+}
+
 /** Remove every index entry of a deleted account. Never throws. */
 export async function removeAccountDepartures(owner: string): Promise<void> {
   try {
     const normalized = owner.toLowerCase();
-    const members = (await redis<string[]>(["SMEMBERS", ownerKey(normalized)]))?.result ?? [];
+    const members = await membersOwnedBy(normalized);
     if (members.length) {
       await redis(["ZREM", LEAVE_INDEX_KEY, ...members]);
       const { deletePrepared } = await import("@/lib/time-to-leave-prepared");
@@ -156,7 +173,7 @@ export async function backfillLeaveIndexStep(nowMs = Date.now(), limit = BACKFIL
       const raw = (await redis<string | null>(["GET", key]))?.result;
       if (!raw) continue;
       try {
-        await reindexAccountDepartures(key.slice(DATA_PREFIX.length), JSON.parse(raw) as DataLike, nowMs);
+        await reindexAccountDepartures(key.slice(DATA_PREFIX.length), JSON.parse(raw) as DataLike, nowMs, false);
       } catch {
         /* skip damaged data */
       }
@@ -174,6 +191,26 @@ export async function backfillLeaveIndexStep(nowMs = Date.now(), limit = BACKFIL
     return false;
   } catch {
     return false;
+  }
+}
+
+/** Drop index members and their prepared copies. Never throws. */
+export async function dropLeaveIndexMembers(members: string[]): Promise<void> {
+  if (!members.length) return;
+  try {
+    const commands: (string | number)[][] = [["ZREM", LEAVE_INDEX_KEY, ...members]];
+    for (const member of members) {
+      commands.push(["DEL", "white-glove:time-to-leave:prepared:" + member]);
+      try {
+        const parts = JSON.parse(member) as unknown;
+        if (Array.isArray(parts) && parts[0]) commands.push(["SREM", ownerKey(String(parts[0])), member]);
+      } catch {
+        /* damaged member */
+      }
+    }
+    await redisPipeline(commands);
+  } catch {
+    /* next run tries again */
   }
 }
 

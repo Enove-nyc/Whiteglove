@@ -383,7 +383,7 @@ type TripRow = {
  */
 export async function runTimeToLeaveEmails(now = new Date(), deps?: { store?: LeaveStore; send?: LeaveSender }, requestUrl?: string | null): Promise<LeaveRunResult | null> {
   try {
-    const { backfillLeaveIndexStep, dueIndexEntries } = await import("@/lib/time-to-leave-index");
+    const { backfillLeaveIndexStep, dueIndexEntries, dropLeaveIndexMembers } = await import("@/lib/time-to-leave-index");
     const { getAccountData, withTrips } = await import("@/lib/account-store");
     const { readJson, travelerShareKey } = await import("@/lib/account-core");
     const store = deps?.store ?? redisLeaveStore;
@@ -406,9 +406,14 @@ export async function runTimeToLeaveEmails(now = new Date(), deps?: { store?: Le
       const [ownerEmail, tripId] = k.split("\n");
       if (!dataOf.has(ownerEmail)) dataOf.set(ownerEmail, await getAccountData(ownerEmail).catch(() => null));
       const data = dataOf.get(ownerEmail);
-      if (!data) continue;
-      const trip = (withTrips(data).trips as TripRow[]).find((t) => t.id === tripId);
-      if (!trip) continue;
+      const trip = data ? (withTrips(data).trips as TripRow[]).find((t) => t.id === tripId) : undefined;
+      if (!data || !trip) {
+        // Deleted account or trip: drop its due index entries and do not count them.
+        const stale = due.filter((d) => d.ownerEmail === ownerEmail && d.tripId === tripId)
+          .map((d) => JSON.stringify([d.ownerEmail, d.tripId, d.flightId]));
+        await dropLeaveIndexMembers(stale);
+        continue;
+      }
       const invitedEmails: Record<string, string | undefined> = {};
       for (const [travelerId, share] of Object.entries(trip.travelerShares ?? {})) {
         const rec = await readJson<{ invitedEmail?: string }>(travelerShareKey(share)).catch(() => null);
@@ -425,6 +430,11 @@ export async function runTimeToLeaveEmails(now = new Date(), deps?: { store?: Le
         invitedEmails,
       }, nowMs);
       candidates.push(...list.filter((c) => flightIds.has(c.flight.id)));
+      const publishedFlights = trip.travelerPublication?.itinerary?.flights ?? [];
+      const liveFlights = new Set(publishedFlights.filter((f) => f.cancelled !== true).map((f) => f.id));
+      const gone = [...flightIds].filter((id) => !liveFlights.has(id))
+        .map((flightId) => JSON.stringify([ownerEmail, tripId, flightId]));
+      if (gone.length) await dropLeaveIndexMembers(gone);
     }
     await applyRecipientLanguages(candidates);
     return await sendDueLeaveReminders(candidates, store, send, nowMs, MAX_SENDS_PER_RUN, requestUrl);
