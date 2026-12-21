@@ -1,3 +1,5 @@
+// #570 re-exports redisPipeline from the core (the test reads every re-export list).
+export { redisPipeline } from "@/lib/account-core";
 import { deriveAccountPassword } from "@/lib/account-password";
 import { DateTime } from "luxon";
 import { createInvitedAccount } from "@/lib/account-invitations";
@@ -40,7 +42,7 @@ import { readTemplatesStore, writeTemplatesStore, type SavedTemplate } from "@/l
 import type { PushSubscriptionRecord } from "@/data/push-subscriptions";
 import { sendPushToSubscriptions, type PushPayload } from "@/lib/push-notify";
 import { accountKey, accountWithTrips, createSessionCookie, dataKey, deleteKey, ensurePersonalTravelerShare, getAccountData, getAccountRecord, getCurrentAccountData, getCurrentAccountSummary, getShareOwnerEmail, getTripForIdentity, hasAccountStorage, normalizeId, passwordMatches, readJson, readSessionEmail, redis, redisConfig, renameTripTraveler, resolveTripShare, shareKey, shareToken, summarizeAccount, travelerShareKey, tripId, verifyAccountStatus, withTrips, writeJson } from "@/lib/account-core";
-export { accountRecordGone, createRevocableSessionCookie, createSessionCookie, ensurePersonalTravelerShare, getAccountData, getAccountRecord, getCurrentAccountData, getCurrentAccountSummary, getShareOwnerEmail, getTripForIdentity, redisPipeline, hasAccountStorage, readSessionEmail, renameTripTraveler, resolveTripShare, summarizeAccount, verifyAccountStatus, withTrips } from "@/lib/account-core";
+export { accountRecordGone, createRevocableSessionCookie, createSessionCookie, ensurePersonalTravelerShare, getAccountData, getAccountRecord, getCurrentAccountData, getCurrentAccountSummary, getShareOwnerEmail, getTripForIdentity, hasAccountStorage, readSessionEmail, renameTripTraveler, resolveTripShare, summarizeAccount, verifyAccountStatus, withTrips } from "@/lib/account-core";
 
 export type AccountRecord = {
   /**

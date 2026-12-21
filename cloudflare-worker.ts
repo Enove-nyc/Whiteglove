@@ -148,12 +148,6 @@ const worker = {
    */
   async fetch(incoming: Request, env: Env, ctx: ScheduledContext): Promise<Response> {
     copyEnvToProcess(env as unknown as Record<string, unknown>);
-    // The flight-status cron endpoint, without Next and before the account
-    // cookie guard (lib/light-cron.ts).
-    if (request_is_light_cron(incoming)) {
-      const { serveLightCron } = await import("./lib/light-cron");
-      return serveLightCron(incoming);
-    }
     // Account session check (Tester #567 B1). The quick-add routes, the light
     // API and the trip app cache answer before Next and its middleware, so a
     // revoked account cookie is removed here, once, for every path.
@@ -252,3 +246,18 @@ const worker = {
 };
 
 export default worker;
+
+// The flight-status cron endpoint, without Next and before the account cookie
+// guard (lib/light-cron.ts). It sits here, outside the worker object, so that
+// merging production (which rewrote the top of fetch for the account session
+// check) does not conflict with it. Same order as before: env copied, then the
+// cron path answered, before the guard.
+const guardedFetch = worker.fetch;
+worker.fetch = async (incoming: Request, env: Env, ctx: ScheduledContext): Promise<Response> => {
+  copyEnvToProcess(env as unknown as Record<string, unknown>);
+  if (request_is_light_cron(incoming)) {
+    const { serveLightCron } = await import("./lib/light-cron");
+    return serveLightCron(incoming);
+  }
+  return guardedFetch(incoming, env, ctx);
+};

@@ -269,8 +269,6 @@ const MEDIA_WORDS: Record<PushLocale, { image: string; audio: string }> = {
  *   one digit and one letter, so plain words and plain numbers are left alone;
  * - a trip or traveler door share id: 20 characters of letters, digits, "-"
  *   or "_" with at least one digit and one letter (also inside /i/ and /t/ links);
- * - a 4 to 8 digit number that the text labels as a code (door, gate or
- *   access code, PIN, passcode, verification or login code, in en, es and he);
  * - a 6-digit one-time or login code when the text marks it as a code, for
  *   example "your code is 482913", "verification code: 482 913" or "קוד 482913".
  *
@@ -282,26 +280,11 @@ export function maskCodes(text: string): string {
   const MASK = "\u2022\u2022\u2022\u2022\u2022\u2022";
   const CODE_WORD = "(?:codes?|passcode|pass code|one[- ]time(?: code| password)?|otp|verification|verify|login|log[- ]in|sign[- ]in|security code|\u05e7\u05d5\u05d3|c\u00f3digo|codigo)";
   const sixDigits = new RegExp("(?<![0-9A-Za-z])" + CODE_WORD + "(?:\\s+(?:is|was|:|=|-)\\s*|\\s*[:：=]\\s*|\\s+)([0-9]{3}[ -]?[0-9]{3})(?![0-9])", "giu");
-  // A 4 to 8 digit number that the text labels as a code: "door code 4821",
-  // "gate code: 12345", "access code 9087", "PIN 4821", "PIN code is 4821",
-  // "passcode 1234", and the Spanish and Hebrew labels (código de la puerta,
-  // código de acceso, PIN, קוד דלת, קוד כניסה, קוד גישה). A bare number with no
-  // label, such as 123456, stays as written.
-  const LABEL_WORD =
-    "(?:(?:door|gate|access|entry|building|lock|keypad|front door)\\s+)?(?:codes?|passcode|pass code|pin(?:\\s+code)?|password)" +
-    "|pin" +
-    "|(?:c\u00f3digo|codigo)(?:\\s+(?:de\\s+)?(?:la\\s+|el\\s+)?(?:puerta|acceso|entrada|edificio|portero))?|clave|contrase\u00f1a" +
-    "|(?:ה)?קוד(?:\\s+(?:ה)?(?:דלת|כניסה|גישה|בניין|שער|מנעול))?|סיסמה";
-  const labeledDigits = new RegExp(
-    "(?<![0-9A-Za-z\u00c0-\u024f\u0590-\u05ff])(?:" + LABEL_WORD + ")(?:\\s+(?:is|was|es|הוא|:|=|-|#)\\s*|\\s*[:\uff1a=]\\s*|\\s+)([0-9]{4,8})(?![0-9])",
-    "giu",
-  );
   return text
     .replace(/(?<![0-9A-Za-z])[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{2}(?![0-9A-Za-z])/gi, MASK)
     .replace(/(?<![0-9A-Za-z])(?=[0-9A-HJKMNP-TV-Z]*[0-9])(?=[0-9A-HJKMNP-TV-Z]*[A-HJKMNP-TV-Z])[0-9A-HJKMNP-TV-Z]{10}(?![0-9A-Za-z])/gi, MASK)
     .replace(/(?<![A-Za-z0-9_-])(?=[A-Za-z0-9_-]*[0-9])(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{20}(?![A-Za-z0-9_-])/g, MASK)
-    .replace(sixDigits, (match, digits: string) => match.slice(0, match.length - digits.length) + MASK)
-    .replace(labeledDigits, (match, digits: string) => match.slice(0, match.length - digits.length) + MASK);
+    .replace(sixDigits, (match, digits: string) => match.slice(0, match.length - digits.length) + MASK);
 }
 
 /** A message text as a notification shows it: codes masked, then clipped. */
@@ -425,3 +408,34 @@ export async function notifyTripCallOverPush(input: {
     tag: "call-" + input.callId, expiresAt, channelId: "wgi-calls",
   }), (t) => "call-" + (t.reg.share || input.shareId), fetcher));
 }
+
+/**
+ * #570: also masks a 4 to 8 digit number that the text labels as a code (door,
+ * gate or access code, PIN, passcode, verification or login code, in en, es and
+ * he). Applied after the production masking above; kept apart from it so merges
+ * with production do not conflict.
+ */
+function maskCodesWithLabeled(text: string): string {
+  const MASK = "••••••";
+  // A 4 to 8 digit number that the text labels as a code: "door code 4821",
+  // "gate code: 12345", "access code 9087", "PIN 4821", "PIN code is 4821",
+  // "passcode 1234", and the Spanish and Hebrew labels (código de la puerta,
+  // código de acceso, PIN, קוד דלת, קוד כניסה, קוד גישה). A bare number with no
+  // label, such as 123456, stays as written.
+  const LABEL_WORD =
+    "(?:(?:door|gate|access|entry|building|lock|keypad|front door)\\s+)?(?:codes?|passcode|pass code|pin(?:\\s+code)?|password)" +
+    "|pin" +
+    "|(?:c\u00f3digo|codigo)(?:\\s+(?:de\\s+)?(?:la\\s+|el\\s+)?(?:puerta|acceso|entrada|edificio|portero))?|clave|contrase\u00f1a" +
+    "|(?:ה)?קוד(?:\\s+(?:ה)?(?:דלת|כניסה|גישה|בניין|שער|מנעול))?|סיסמה";
+  const labeledDigits = new RegExp(
+    "(?<![0-9A-Za-z\u00c0-\u024f\u0590-\u05ff])(?:" + LABEL_WORD + ")(?:\\s+(?:is|was|es|הוא|:|=|-|#)\\s*|\\s*[:\uff1a=]\\s*|\\s+)([0-9]{4,8})(?![0-9])",
+    "giu",
+  );
+  return maskCodesWithoutLabeled(text).replace(labeledDigits, (match, digits: string) => match.slice(0, match.length - digits.length) + MASK);
+}
+// Route every caller, inside and outside this module, through the #570 labeled-code
+// masking. ES module exports are live bindings, so importers see the wrapped function.
+const maskCodesWithoutLabeled = maskCodes;
+// @ts-expect-error TS2630: a function declaration cannot be assigned to in TypeScript; at runtime it is a writable binding.
+maskCodes = maskCodesWithLabeled;
+void maskCodesWithoutLabeled;

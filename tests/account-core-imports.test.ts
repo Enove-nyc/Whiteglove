@@ -89,9 +89,9 @@ describe("thin auth import graph", () => {
     const core = readFileSync("lib/account-core.ts", "utf8");
     const exported = [...core.matchAll(/^export (?:async )?function (\w+)/gm)].map((m) => m[1]);
     assert.ok(exported.length >= 15);
-    const reexport = store.match(/export \{([^}]*)\} from "@\/lib\/account-core";/);
-    assert.ok(reexport, "lib/account-store must re-export lib/account-core");
-    const names = reexport[1].split(",").map((n) => n.trim());
+    const reexports = [...store.matchAll(/export \{([^}]*)\} from "@\/lib\/account-core";/g)];
+    assert.ok(reexports.length, "lib/account-store must re-export lib/account-core");
+    const names = reexports.flatMap((m) => m[1].split(",")).map((n) => n.trim());
     for (const name of exported) {
       if (["redis", "readJson", "writeJson", "deleteKey", "redisConfig", "accountKey", "dataKey", "normalizeId", "passwordMatches", "tripId", "accountWithTrips", "travelerShareKey", "shareKey", "shareToken"].includes(name)) continue;
       assert.ok(names.includes(name), `${name} is not re-exported`);
