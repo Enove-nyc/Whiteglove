@@ -55,6 +55,7 @@ export const PUBLIC_PAGE_PREFIXES = [
   "/contact",
   // Where an old alert email's unsubscribe link lands — signups are closed, unsubscribing is not.
   "/alerts/unsubscribed",
+  "/unsubscribe",
   "/privacy",
   "/terms",
   // Google Play's data-deletion URL: how to delete an account and its data.

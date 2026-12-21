@@ -14,6 +14,8 @@ import { identityKey } from "@/lib/identity";
  */
 export type StoredCall = {
   id: string; startedBy: string; state: "ringing" | "active"; joined: string[]; declined: string[]; expiresAt: number;
+  /** When ringing began (NAT-076: hard 60 s cap on ringing regardless of status checks or callee leaves). */
+  ringStartedAt?: number;
   /** The caller's display name, kept for the call-history entry (absent on calls stored before 2.0.6). */
   startedByName?: string;
   /** When the first callee joined (the start of the connected time). Absent until someone answers. */
@@ -22,14 +24,24 @@ export type StoredCall = {
   answeredEnd?: number;
   /** The caller hung up while others stayed on the call. */
   callerLeft?: boolean;
+  /** Last time each joined member was seen (join, or that member's status check), for the presence timeout. */
+  seen?: Record<string, number>;
 };
 export type CallView = { id: string; state: "ringing" | "active" | "ended" | "declined"; incoming: boolean; expiresAt: string };
 export type Cmd = <T>(args: (string | number)[]) => Promise<T>;
 
-export const RING_SECONDS = 90;
+export const RING_SECONDS = 60;
 export const ACTIVE_SECONDS = 2 * 60 * 60;
 /** A callee who joined and left within this long never really connected (a failed Accept), so it is not "answered". */
 export const MIN_CONNECTED_MS = 5000;
+/**
+ * App 2.1.12 (NAT-069): a joined member not seen for this long counts as left. The app checks status every 15 s
+ * while connected, so this is about four missed checks. The spec says about 60 s.
+ */
+export const PRESENCE_TIMEOUT_MS = 60_000;
+/** How long a leave that arrived before its join is remembered (NAT-070). */
+const EARLY_LEAVE_SECONDS = 120;
+const earlyLeaveKey = (group: string, callId: string, memberId: string) => "white-glove:trip-call-left-early:" + group + ":" + callId + ":" + memberId;
 /** The call stays in Redis this long after its expiry, so the ring's end can still be written to the chat history. */
 const SETTLE_GRACE_SECONDS = 60 * 60;
 /** The history marker for one call lives this long (a retry or a late second end never writes twice). */
@@ -39,15 +51,28 @@ const loggedKey = (group: string, callId: string) => "white-glove:trip-call-logg
 /** The trip's General chat list (the same key lib/trip-group-store.ts uses for the General channel). */
 const generalChatKey = (group: string) => "white-glove:trip-group:" + group;
 
-export async function readCall(cmd: Cmd, group: string, now = Date.now()): Promise<StoredCall | null> {
+/** NAT-076: a ringing call ends once RING_SECONDS (60 s) have passed since ringStartedAt, even if expiresAt was extended. */
+function ringHardCapped(call: StoredCall, now: number): boolean {
+  return call.state === "ringing" && typeof call.ringStartedAt === "number" && now - call.ringStartedAt >= RING_SECONDS * 1000;
+}
+
+/**
+ * Reads the open call. If it expired (either expiresAt <= now or the NAT-076 60 s hard ring cap elapsed),
+ * finishes it via the existing expired/missed path and returns `expired` ONLY for the one caller that won the
+ * atomic history marker — so the route sends the call-over push once with no duplicates.
+ */
+export async function readCallWithExpiry(cmd: Cmd, group: string, now = Date.now()): Promise<{ call: StoredCall | null; expired: StoredCall | null }> {
   const raw = await cmd<string | null>(["GET", key(group)]);
-  if (!raw) return null;
+  if (!raw) return { call: null, expired: null };
   let call: StoredCall;
-  try { call = JSON.parse(raw) as StoredCall; } catch { return null; }
-  if (call.expiresAt > now) return call;
-  // The call ran out (nobody answered, or a connected call went quiet): write its history entry once, then forget it.
-  await finishCall(cmd, group, call, now, "expired");
-  return null;
+  try { call = JSON.parse(raw) as StoredCall; } catch { return { call: null, expired: null }; }
+  if (call.expiresAt > now && !ringHardCapped(call, now)) return { call, expired: null };
+  const first = await finishCall(cmd, group, call, now, "expired");
+  return { call: null, expired: first ? call : null };
+}
+
+export async function readCall(cmd: Cmd, group: string, now = Date.now()): Promise<StoredCall | null> {
+  return (await readCallWithExpiry(cmd, group, now)).call;
 }
 async function save(cmd: Cmd, group: string, call: StoredCall, now: number) {
   await cmd(["SET", key(group), JSON.stringify(call), "EX", Math.max(1, Math.ceil((call.expiresAt - now) / 1000)) + SETTLE_GRACE_SECONDS]);
@@ -61,12 +86,45 @@ export function viewFor(call: StoredCall | null, memberId: string): CallView | n
 }
 
 /** Start a call, or return the trip's call that is already open (so a second "start" joins it). */
-export async function startCall(cmd: Cmd, group: string, memberId: string, now = Date.now(), callerName = ""): Promise<{ call: StoredCall; created: boolean }> {
-  const open = await readCall(cmd, group, now);
+export async function startCall(cmd: Cmd, group: string, memberId: string, now = Date.now(), callerName = ""): Promise<{ call: StoredCall; created: boolean; expired?: StoredCall | null }> {
+  const { call: open, expired } = await readCallWithExpiry(cmd, group, now);
   if (open) return { call: open, created: false };
-  const call: StoredCall = { id: randomUUID(), startedBy: memberId, state: "ringing", joined: [], declined: [], expiresAt: now + RING_SECONDS * 1000, ...(callerName ? { startedByName: callerName.slice(0, 120) } : {}) };
+  const call: StoredCall = { id: randomUUID(), startedBy: memberId, state: "ringing", ringStartedAt: now, joined: [], declined: [], expiresAt: now + RING_SECONDS * 1000, ...(callerName ? { startedByName: callerName.slice(0, 120) } : {}) };
   await save(cmd, group, call, now);
-  return { call, created: true };
+  return { call, created: true, ...(expired ? { expired } : {}) };
+}
+
+/**
+ * Status check (app 2.1.12, NAT-069). A joined member's check refreshes their last-seen time. Joined members not
+ * seen for PRESENCE_TIMEOUT_MS count as left, and the leave rules then apply (an answered call with at most one
+ * member left ends). Also keeps a ringing call open for the caller, as extendRing does.
+ * `over` is set when this check ended the call, so the route can send the call-over push.
+ */
+export async function statusWithPresence(cmd: Cmd, group: string, memberId: string, now = Date.now()): Promise<{ call: StoredCall | null; over: "cancelled" | "ended" | null }> {
+  const { call, expired } = await readCallWithExpiry(cmd, group, now);
+  if (!call) return expired ? { call: expired, over: expired.answeredAt ? "ended" : "cancelled" } : { call: null, over: null };
+  let dirty = false;
+  if (call.joined.includes(memberId)) {
+    call.seen = { ...(call.seen ?? {}), [memberId]: now };
+    dirty = true;
+  }
+  const stale = call.joined.filter((m) => m !== memberId && now - (call.seen?.[m] ?? now) > PRESENCE_TIMEOUT_MS);
+  for (const m of stale) {
+    if (!call.joined.includes(m)) continue;
+    const left = leave(call, m, now);
+    dirty = true;
+    if (left === "finished") {
+      const cancelled = call.state === "ringing" && !call.answeredAt;
+      await finishCall(cmd, group, call, now, "over");
+      return { call, over: cancelled ? "cancelled" : "ended" };
+    }
+  }
+  if (call.state === "ringing" && call.startedBy === memberId) {
+    call.expiresAt = Math.max(call.expiresAt, now + RING_SECONDS * 1000);
+    dirty = true;
+  }
+  if (dirty) await save(cmd, group, call, now);
+  return { call, over: null };
 }
 
 /**
@@ -85,9 +143,32 @@ export async function extendRing(cmd: Cmd, group: string, memberId: string, now 
  * joinCall, also saying whether this join turned a ringing call into an active one (vc112 "call over": answered).
  * Idempotent: joining again with the same callId returns the same call (the route mints a fresh token each time).
  */
-export async function joinCallWithChange(cmd: Cmd, group: string, memberId: string, callId: string, now = Date.now()): Promise<{ call: StoredCall | null; answered: boolean }> {
-  const call = await readCall(cmd, group, now);
-  if (!call || call.id !== callId) return { call: null, answered: false };
+export async function joinCallWithChange(cmd: Cmd, group: string, memberId: string, callId: string, now = Date.now()): Promise<{ call: StoredCall | null; answered: boolean; endedByEarlyLeave?: StoredCall; expired?: StoredCall | null }> {
+  const { call, expired } = await readCallWithExpiry(cmd, group, now);
+  if (!call || call.id !== callId) return { call: null, answered: false, ...(expired ? { expired } : {}) };
+  // NAT-070: this member already hung up, and that leave arrived before this join. Do not put them back in.
+  if (await cmd<string | null>(["GET", earlyLeaveKey(group, callId, memberId)])) {
+    await cmd(["DEL", earlyLeaveKey(group, callId, memberId)]);
+    if (!call.joined.includes(memberId)) {
+      if (memberId === call.startedBy && !call.callerLeft) {
+        // The caller hung up before joining: nobody is waiting, so the call is over unless someone answered.
+        const others = call.joined.filter((m) => m !== memberId);
+        call.callerLeft = true;
+        if (others.length === 0 || (call.answeredAt && others.length <= 1)) {
+          await finishCall(cmd, group, call, now, "over");
+          return { call: null, answered: false, endedByEarlyLeave: call };
+        }
+      }
+      return { call, answered: false };
+    }
+    const left = leave(call, memberId, now);
+    if (left === "finished") {
+      await finishCall(cmd, group, call, now, "over");
+      return { call: null, answered: false, endedByEarlyLeave: call };
+    }
+    if (left === "changed") await save(cmd, group, call, now);
+    return { call, answered: false };
+  }
   const wasRinging = call.state === "ringing";
   if (!call.joined.includes(memberId)) {
     call.joined.push(memberId);
@@ -97,6 +178,7 @@ export async function joinCallWithChange(cmd: Cmd, group: string, memberId: stri
     }
   }
   if (memberId === call.startedBy) delete call.callerLeft;
+  call.seen = { ...(call.seen ?? {}), [memberId]: now };
   call.declined = call.declined.filter((m) => m !== memberId);
   const others = call.joined.filter((m) => m !== call.startedBy).length;
   if (others > 0 || call.joined.length >= 2) { call.state = "active"; call.expiresAt = now + ACTIVE_SECONDS * 1000; }
@@ -119,9 +201,9 @@ export async function declineCall(cmd: Cmd, group: string, memberId: string, cal
  * (a failed Accept) simply leaves, like "end". A decline never deletes the call: the route ends it, with the "declined"
  * history entry, only when everyone except the caller has declined (everyoneDeclined).
  */
-export async function declineCallWithChange(cmd: Cmd, group: string, memberId: string, callId: string, now = Date.now()): Promise<{ changed: boolean; call: StoredCall | null }> {
-  const call = await readCall(cmd, group, now);
-  if (!call || call.id !== callId || call.startedBy === memberId) return { changed: false, call };
+export async function declineCallWithChange(cmd: Cmd, group: string, memberId: string, callId: string, now = Date.now()): Promise<{ changed: boolean; call: StoredCall | null; expired?: StoredCall | null }> {
+  const { call, expired } = await readCallWithExpiry(cmd, group, now);
+  if (!call || call.id !== callId || call.startedBy === memberId) return { changed: false, call, ...(expired ? { expired } : {}) };
   let changed = false;
   if (call.joined.includes(memberId)) {
     const left = leave(call, memberId, now);
@@ -170,10 +252,15 @@ function leave(call: StoredCall, memberId: string, now: number): "unchanged" | "
     if (call.callerLeft && !wasIn) return "unchanged";
     call.callerLeft = true;
     call.joined = call.joined.filter((m) => m !== memberId);
-    return call.joined.length === 0 ? "finished" : "changed";
+    if (call.joined.length === 0) return "finished";
+    // App 2.1.12 (NAT-069): the caller hung up on an answered call and only one person is left: end it for them too.
+    if (answeredAndAlone(call, memberId, now)) return "finished";
+    return "changed";
   }
   if (!wasIn) return "unchanged";
   call.joined = call.joined.filter((m) => m !== memberId);
+  // App 2.1.12 (NAT-069): an answered call with at most one member left is over.
+  if (answeredAndAlone(call, memberId, now)) return "finished";
   if (call.joined.some((m) => m !== call.startedBy)) return "changed";
   if (call.callerLeft) return "finished";
   // Only the caller is left (or has yet to join): the call rings again so others can still answer.
@@ -187,13 +274,31 @@ function leave(call: StoredCall, memberId: string, now: number): "unchanged" | "
 }
 
 /**
+ * After `leaver` left: the call was answered and at most one member is still in it. A callee who joined and left
+ * within MIN_CONNECTED_MS never really connected (a failed Accept), so that case keeps the older rule.
+ */
+function answeredAndAlone(call: StoredCall, leaver: string, now: number): boolean {
+  if (!call.answeredAt || call.joined.length > 1) return false;
+  if (leaver !== call.startedBy && now - call.answeredAt < MIN_CONNECTED_MS) return false;
+  call.answeredEnd = call.answeredEnd ?? now;
+  return true;
+}
+
+/**
  * endCall, also saying whether this ended the call for everyone, and how (vc112 "call over"):
  * "cancelled" when the caller stopped a call nobody had answered yet, "ended" otherwise.
  * A repeat end, an end for a member who is not in the call, or an end for an old callId changes nothing (`over` null).
  */
-export async function endCallWithChange(cmd: Cmd, group: string, memberId: string, callId: string, now = Date.now()): Promise<{ over: "cancelled" | "ended" | null; call: StoredCall | null }> {
-  const call = await readCall(cmd, group, now);
-  if (!call || call.id !== callId) return { over: null, call: null };
+export async function endCallWithChange(cmd: Cmd, group: string, memberId: string, callId: string, now = Date.now()): Promise<{ over: "cancelled" | "ended" | null; call: StoredCall | null; expired?: StoredCall | null }> {
+  const { call, expired } = await readCallWithExpiry(cmd, group, now);
+  if (!call || call.id !== callId) return { over: null, call: null, ...(expired ? { expired } : {}) };
+  // The caller of a ringing call ends it even before their own join is stored.
+  const inCall = call.joined.includes(memberId) || (memberId === call.startedBy && !call.callerLeft);
+  if (!inCall) {
+    // NAT-070: the leave arrived before this member's join. Remember it so the late join does not put them back.
+    await cmd(["SET", earlyLeaveKey(group, callId, memberId), "1", "EX", EARLY_LEAVE_SECONDS]).catch(() => undefined);
+    return { over: null, call };
+  }
   const cancelled = call.state === "ringing" && call.startedBy === memberId && !call.answeredAt;
   const left = leave(call, memberId, now);
   if (left === "unchanged") return { over: null, call };
@@ -214,8 +319,17 @@ export type CallHistoryEntry = { id: string; memberId: string; name: string; at:
  * everyone rung declined, "missed" when nobody answered before the ring ended or the caller cancelled. Its id is the
  * call's id (a UUID, so the chat's id checks accept it), which is also what makes the write once-only.
  */
+/**
+ * When a ringing call that ran out really ended: its expiresAt, or the NAT-076 hard cap (ringStartedAt + 60 s)
+ * when a caller status check had moved expiresAt later. Never the moment a later read noticed the expiry.
+ */
+export function ringingEndAt(call: StoredCall): number {
+  if (typeof call.ringStartedAt !== "number") return call.expiresAt;
+  return Math.min(call.expiresAt, call.ringStartedAt + RING_SECONDS * 1000);
+}
+
 export function callHistoryEntry(call: StoredCall, how: "over" | "expired" | "declined", now: number): CallHistoryEntry {
-  const endAt = how === "expired" ? (call.state === "active" ? Math.max(call.answeredAt ?? 0, call.expiresAt - ACTIVE_SECONDS * 1000) : call.expiresAt) : now;
+  const endAt = how === "expired" ? (call.state === "active" ? Math.max(call.answeredAt ?? 0, call.expiresAt - ACTIVE_SECONDS * 1000) : ringingEndAt(call)) : now;
   const base = { id: call.id, memberId: call.startedBy, name: call.startedByName ?? "", at: new Date(endAt).toISOString(), channel: "general" as const, kind: "call" as const };
   if (how === "declined") return { ...base, text: "declined" };
   if (call.answeredAt) {
@@ -242,10 +356,11 @@ export async function writeCallHistory(cmd: Cmd, group: string, call: StoredCall
 }
 
 /** The call is over for everyone: write its history entry (once), keep a short "last call" note for the caller, then delete it. */
-async function finishCall(cmd: Cmd, group: string, call: StoredCall, now: number, how: "over" | "expired" | "declined") {
-  await writeCallHistory(cmd, group, call, how, now);
+async function finishCall(cmd: Cmd, group: string, call: StoredCall, now: number, how: "over" | "expired" | "declined"): Promise<boolean> {
+  const first = await writeCallHistory(cmd, group, call, how, now);
   await writeLastCall(cmd, group, call, how, now);
   await cmd(["DEL", key(group)]);
+  return first;
 }
 
 /* ---- why the call ended, for the caller's next status check (app 2.0.9) ------------------------------------------ */

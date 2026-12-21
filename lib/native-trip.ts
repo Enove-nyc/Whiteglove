@@ -67,10 +67,21 @@ export function compact<T extends Record<string, unknown>>(value: T): T {
   return value;
 }
 
-export function nativeTravelers(itin: Itinerary): NativeTraveler[] {
+/**
+ * NAT-073: a traveler is the organizer when their email is the trip owner's email.
+ * Without the owner email nobody is marked.
+ */
+export function travelerIsOrganizer(t: { id: string; email?: string; isOrganizer?: boolean }, ownerEmail?: string | null): boolean {
+  if (t.id === "organizer" || (t as { isOrganizer?: boolean }).isOrganizer === true) return true;
+  const owner = ownerEmail?.trim().toLowerCase();
+  const email = t.email?.trim().toLowerCase();
+  return Boolean(owner && email && owner === email);
+}
+
+export function nativeTravelers(itin: Itinerary, ownerEmail?: string | null): NativeTraveler[] {
   return travelersOf(itin).flatMap((t) => {
     const name = firstName(t.name);
-    return name ? [compact({ id: t.id, firstName: name, kind: t.kind })] : [];
+    return name ? [compact({ id: t.id, firstName: name, kind: t.kind, isOrganizer: travelerIsOrganizer(t, ownerEmail) })] : [];
   });
 }
 
@@ -98,6 +109,7 @@ export function nativeItems(itin: Itinerary): NativeItem[] {
       airline,
       flightNo,
       bookedOnSite: f.bookedOnSite ? true : undefined,
+      cancelled: typeof f.cancelled === "boolean" ? f.cancelled : undefined,
     }));
   }
   for (const l of itin.lodging ?? []) {
@@ -148,6 +160,8 @@ export type NativeTripOptions = {
   now?: Date;
   /** The organizer's home IANA zone, when the trip or profile holds one. Not held today, so the route passes none. */
   homeTimeZone?: string;
+  /** NAT-073: the trip owner, to mark the organizer among the travelers. */
+  ownerEmail?: string | null;
 };
 
 export type NativeTripContext = {
@@ -156,6 +170,7 @@ export type NativeTripContext = {
   shareId?: string;
   kind?: "i" | "t";
   homeTimeZone?: string;
+  ownerEmail?: string | null;
 };
 
 /** The trip basics. Optional blocks are added by their own builders below. */
@@ -168,7 +183,7 @@ export function buildNativeTrip(itin: Itinerary, ctx: NativeTripContext = {}): N
     startDate,
     endDate,
     timeZone: "UTC",
-    travelers: nativeTravelers(itin),
+    travelers: nativeTravelers(itin, ctx.ownerEmail),
     items: withItemZones(nativeItems(itin)),
   };
   const budget = normalizeTripBudget(itin.budget);
@@ -184,6 +199,8 @@ export function buildNativeTrip(itin: Itinerary, ctx: NativeTripContext = {}): N
   const support = buildSupport(itin);
   if (support) trip.support = support;
   if (isKnownZone(ctx.homeTimeZone)) trip.homeTimeZone = ctx.homeTimeZone;
+  const liveStatus = nativeFlightLiveStatus(trip.items, itin.updatedAt);
+  if (liveStatus) trip.liveStatus = liveStatus;
   const days = buildDays(itin, trip.items);
   if (days) trip.days = days;
   if (ctx.shareId) {
@@ -194,7 +211,7 @@ export function buildNativeTrip(itin: Itinerary, ctx: NativeTripContext = {}): N
 }
 
 export function buildNativeTripResponse(itin: Itinerary, opts: NativeTripOptions): NativeTripResponse | null {
-  const trip = buildNativeTrip(itin, { now: opts.now, shareId: opts.shareId, kind: opts.kind, homeTimeZone: opts.homeTimeZone });
+  const trip = buildNativeTrip(itin, { now: opts.now, shareId: opts.shareId, kind: opts.kind, homeTimeZone: opts.homeTimeZone, ownerEmail: opts.ownerEmail });
   if (!trip) return null;
   trip.timeZone = opts.timeZone || "UTC";
   return {
@@ -204,4 +221,22 @@ export function buildNativeTripResponse(itin: Itinerary, opts: NativeTripOptions
     syncedAt: opts.syncedAt ?? new Date().toISOString(),
     trip,
   };
+}
+
+/**
+ * trip.liveStatus for flights the organizer marked canceled or reinstated.
+ * Built from the items that survived redaction, so a flight another family
+ * may not see never appears here. No live provider status is used (option c).
+ */
+export function nativeFlightLiveStatus(items: NativeItem[], updatedAt?: string): NativeTrip["liveStatus"] | undefined {
+  const out: NonNullable<NativeTrip["liveStatus"]> = {};
+  for (const item of items) {
+    if (item.kind !== "flight" || typeof item.cancelled !== "boolean") continue;
+    out[item.id] = compact({
+      status: item.cancelled ? "Canceled" : "Scheduled",
+      statusCode: item.cancelled ? "cancelled" : "scheduled",
+      updatedAt: updatedAt && !Number.isNaN(Date.parse(updatedAt)) ? updatedAt : undefined,
+    });
+  }
+  return Object.keys(out).length ? out : undefined;
 }

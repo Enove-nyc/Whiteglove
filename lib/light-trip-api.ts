@@ -1,0 +1,144 @@
+/**
+ * The trip app's call, chat and "who" routes, answered by the Worker without
+ * starting Next (free plan CPU).
+ *
+ * WHY. On an isolate's first request that needs Next, loading the Next server
+ * costs 200-300 ms of CPU (cloudflare-worker.ts). The Tester saw that as
+ * $workers.cpuTimeMs spikes of 220-630 ms on call start, join and end, 297 ms
+ * on chat and 446 ms on who, while the same routes cost 15-45 ms once the
+ * isolate was warm. These routes are answered here with the route's own
+ * handler, so a cold isolate never starts Next for them.
+ *
+ * SAME ANSWERS. The handlers are the routes' own (lib/trip-call-route.ts,
+ * app/api/trip-group/route.ts, app/api/trip-identity/who/route.ts), so every
+ * auth check, status code and body is unchanged. The request gets what
+ * NextRequest adds: `cookies` read from the Cookie header (decoded once, as
+ * Next does) and `nextUrl`. The headers get X-Forwarded-For "::1" when there
+ * was none, as OpenNext does. The answer gets the site headers and the router
+ * Vary that Next adds. Work after the answer (pushes) goes to this request's
+ * ctx.waitUntil.
+ *
+ * Only the public www host and workers.dev previews, like lib/light-api.ts.
+ * Anything else, or an error before an answer, goes to the app.
+ */
+import { hostMayUsePrerendered } from "./prerendered-front";
+import { applySiteResponseHeaders, NEXT_ROUTER_VARY } from "./response-headers";
+import { runWithBackground } from "./background-work";
+
+const ROUTES: Record<string, string> = {
+  "/api/trip-group/calls": "POST",
+  "/api/trip-group": "POST",
+  "/api/trip-group/packing": "POST",
+  "/api/trip-identity/who": "GET",
+  "/api/account/me": "GET",
+  "/api/account/trips": "GET",
+  "/api/account/itinerary": "GET",
+  "/api/account/itinerary/comments": "GET",
+  "/api/account/itinerary/shared": "GET",
+  "/api/account/itinerary/votes": "GET",
+  "/api/account/itinerary/favorites": "GET",
+};
+
+export function isLightTripRequest(request: { method: string; url: string; headers: { get(name: string): string | null } }): boolean {
+  let url: URL;
+  try { url = new URL(request.url); } catch { return false; }
+  const method = ROUTES[url.pathname];
+  if (!method) return false;
+  if (url.pathname === "/api/account/itinerary") { if (request.method !== "GET" && request.method !== "POST") return false; }
+  else if (request.method !== method) return false;
+  return hostMayUsePrerendered(request.headers.get("host") ?? url.host);
+}
+
+/** Cookies as NextRequest.cookies reads them: split on ";", decoded once. */
+export function cookieReader(header: string | null) {
+  const jar = new Map<string, string>();
+  for (const part of (header ?? "").split(";")) {
+    const i = part.indexOf("=");
+    if (i < 0) continue;
+    const name = part.slice(0, i).trim();
+    if (!name || jar.has(name)) continue;
+    const raw = part.slice(i + 1).trim();
+    let value = raw;
+    try { value = decodeURIComponent(raw); } catch { /* kept as sent */ }
+    jar.set(name, value);
+  }
+  return {
+    get(name: string) { const value = jar.get(name); return value === undefined ? undefined : { name, value }; },
+    has(name: string) { return jar.has(name); },
+  };
+}
+
+function asNextRequest(request: Request): Request {
+  const url = new URL(request.url);
+  const headers = new Headers(request.headers);
+  if (!headers.has("x-forwarded-for")) headers.set("x-forwarded-for", "::1");
+  const copy = new Request(url, { method: request.method, headers, body: request.body, duplex: "half" } as RequestInit);
+  Object.defineProperty(copy, "cookies", { value: cookieReader(headers.get("cookie")) });
+  Object.defineProperty(copy, "nextUrl", { value: url });
+  return copy;
+}
+
+function withSiteHeaders(response: Response): Response {
+  const headers = new Headers(response.headers);
+  applySiteResponseHeaders(headers);
+  if (!headers.has("vary")) headers.set("vary", NEXT_ROUTER_VARY);
+  if (!headers.has("x-robots-tag")) headers.set("x-robots-tag", "noindex");
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
+export async function serveLightTripApi(request: Request, waitUntil: (promise: Promise<unknown>) => void): Promise<Response | null> {
+  if (!isLightTripRequest(request)) return null;
+  const path = new URL(request.url).pathname;
+  const nextRequest = asNextRequest(request);
+  const answer = await runWithBackground(waitUntil, async () => {
+    if (path === "/api/trip-group/calls") {
+      const { handleTripCall } = await import("./trip-call-route");
+      return handleTripCall(nextRequest as never);
+    }
+    if (path === "/api/trip-group") {
+      const { POST } = await import("../app/api/trip-group/route");
+      return POST(nextRequest as never);
+    }
+    if (path === "/api/trip-group/packing") {
+      const { POST } = await import("../app/api/trip-group/packing/route");
+      return POST(nextRequest as never);
+    }
+    if (path === "/api/account/me") {
+      const { serveAccountMe } = await import("./light-account-me");
+      return serveAccountMe(nextRequest);
+    }
+    if (path === "/api/account/trips") {
+      const { serveAccountTripsGet } = await import("./light-trips-api");
+      return serveAccountTripsGet(nextRequest);
+    }
+    if (path === "/api/account/itinerary") {
+      const { serveAccountItinerary } = await import("./light-itinerary-api");
+      return serveAccountItinerary(nextRequest);
+    }
+    if (path === "/api/account/itinerary/comments") {
+      const { serveAccountCommentsGet } = await import("./light-itinerary-social");
+      return serveAccountCommentsGet(nextRequest);
+    }
+    if (path === "/api/account/itinerary/shared") {
+      const { serveAccountSharedGet } = await import("./light-itinerary-social");
+      return serveAccountSharedGet(nextRequest);
+    }
+    if (path === "/api/account/itinerary/votes") {
+      const { serveAccountVotesGet } = await import("./light-itinerary-social");
+      return serveAccountVotesGet(nextRequest);
+    }
+    if (path === "/api/account/itinerary/favorites") {
+      const { serveAccountFavoritesGet } = await import("./light-itinerary-social");
+      return serveAccountFavoritesGet(nextRequest);
+    }
+    if (path === "/api/trip-identity/who" && process.env.WGI_TRAVELER_CODES === "1") {
+      // A share this isolate already answered 404 for: same 404, no heavy imports, no store reads.
+      const { isRememberedWhoMiss, whoNotFoundResponse } = await import("./who-miss-memory");
+      const share = new URL(request.url).searchParams.get("share") ?? "";
+      if (share && isRememberedWhoMiss(share)) return whoNotFoundResponse();
+    }
+    const { serveLightWho } = await import("./light-who-api");
+    return serveLightWho(nextRequest, waitUntil);
+  });
+  return withSiteHeaders(answer);
+}
