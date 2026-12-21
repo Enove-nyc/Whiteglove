@@ -13,6 +13,7 @@ import { Icon } from "@/components/icons/Icon";
 import { buildDays, emptyItinerary, formatKm, travelerSummary } from "@/data/itinerary";
 import { accountCookieName, readSessionEmail, getSharedItineraryByShareId } from "@/lib/account-store";
 import { noteShareOpened } from "@/lib/share-open-recorder";
+import { commentOwnerForViewer, sharedDisplayName } from "@/lib/public-share-identity";
 import { allCrossings } from "@/lib/border-store";
 import { borderCostForLegs } from "@/lib/border-legs";
 import { readAssumptions } from "@/lib/planner-settings-store";
@@ -39,7 +40,8 @@ export const dynamic = "force-dynamic";
 
 export default async function SharedItineraryPage({ params }: { params: Promise<{ shareId: string }> }) {
   const { shareId } = await params;
-  const shared = await getSharedItineraryByShareId(shareId, readSessionEmail((await cookies()).get(accountCookieName())?.value));
+  const viewerEmail = readSessionEmail((await cookies()).get(accountCookieName())?.value);
+  const shared = await getSharedItineraryByShareId(shareId, viewerEmail);
 
   if (!shared) {
     return (
@@ -67,7 +69,8 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
   ]);
   const borderCost = borderCostForLegs(crossings, new Date().toISOString().slice(0, 10), assume.borderAllowanceMins);
   const days = itin.startDate && itin.endDate ? buildDays(itin, borderCost, assume) : [];
-  const sharedByName = shared.ownerName || shared.ownerEmail;
+  // Never fall back to the owner's account email: signed-out visitors see this name.
+  const sharedByName = sharedDisplayName(shared.ownerName);
 
   // The same short list the printed cover carries.
   const summary = [
@@ -222,7 +225,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
             decides what to draw. Signed-out visitors see nothing at all. */}
         <TripComments
           shareId={shareId}
-          owner={shared.ownerEmail}
+          owner={commentOwnerForViewer(viewerEmail, shared.ownerEmail)}
           now={new Date().toISOString()}
           liveIds={commentTargets.map((t) => t.id)}
           labels={Object.fromEntries(commentTargets.map((t) => [t.id, t.label]))}

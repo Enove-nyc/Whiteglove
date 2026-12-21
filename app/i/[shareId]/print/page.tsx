@@ -7,6 +7,7 @@ import { mayBrandOwnItinerary } from "@/lib/account-limits";
 import { getPlan } from "@/lib/account-plan-store";
 import { accountCookieName, readSessionEmail, getSharedItineraryByShareId } from "@/lib/account-store";
 import { printBrandFor } from "@/lib/business-brand";
+import { sharedDisplayName } from "@/lib/public-share-identity";
 import { readBrand } from "@/lib/business-brand-store";
 import { burialsForSlugs } from "@/lib/kever-search";
 import { readAssumptions } from "@/lib/planner-settings-store";
@@ -56,7 +57,7 @@ export default async function SharedItineraryPrintPage({ params }: { params: Pro
       // On a branded document "Prepared by <the business>" is already on the
       // cover, and a "Shared by" row saying the same name again reads as the
       // document not knowing who made it.
-      sharedBy={brand ? undefined : shared.ownerName || shared.ownerEmail}
+      sharedBy={brand ? undefined : sharedDisplayName(shared.ownerName)}
       assume={await readAssumptions()}
       brand={brand}
       preparedFor={shared.client}
