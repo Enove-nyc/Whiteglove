@@ -78,6 +78,13 @@ export async function runLightCron(now = new Date(), requestUrl?: string | null)
   const due = await cron.checkCron(now.getTime());
   // Storage unreadable: fall back to running the jobs, which handle that themselves.
   const all = due ?? { leave: true, backfill: true, booking: true, travelers: true, dueResult: null };
+  // Advance the one-time index backfill in a small chunk here, without loading
+  // the full job, so an idle run stays cheap while the marker is still missing.
+  if (all.backfill) {
+    const index = await import("@/lib/time-to-leave-index");
+    const finished = await index.backfillLeaveIndexStep(now.getTime()).catch(() => false);
+    if (finished) all.backfill = false;
+  }
   const jobs: Promise<void>[] = [];
   if (all.leave && !all.backfill && due) {
     // Due flights: the same round trip already claimed them from the prepared copies.
@@ -88,7 +95,7 @@ export async function runLightCron(now = new Date(), requestUrl?: string | null)
       const full = await import("@/lib/time-to-leave");
       out.timeToLeave = await full.runTimeToLeaveEmails(now, undefined, requestUrl).catch(() => null);
     })());
-  } else if (all.leave || all.backfill) {
+  } else if (all.leave) {
     jobs.push(import("@/lib/time-to-leave").then(async (m) => { out.timeToLeave = await m.runTimeToLeaveEmails(now, undefined, requestUrl).catch(() => null); }));
   }
   if (all.booking) {
