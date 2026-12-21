@@ -15,7 +15,7 @@ import { mayServeCompanionClients } from "@/lib/account-limits";
 import { getPlan } from "@/lib/account-plan-store";
 import { sameOrigin } from "@/lib/secure-access";
 import type { AddonItem } from "@/data/trip-addons";
-import { EMPTY_TRIP_ID_ERROR, tripParamIsEmpty } from "@/lib/trip-id-param";
+import { EMPTY_TRIP_ID_ERROR, resolveTripParam, tripParamIsEmpty } from "@/lib/trip-id-param";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
   // per-trip route already falls back to.
   // ?trip= sent but empty is a caller mistake, not "the open trip".
   if (tripParamIsEmpty(request.nextUrl.searchParams)) return NextResponse.json({ error: EMPTY_TRIP_ID_ERROR }, { status: 400 });
-  const wanted = request.nextUrl.searchParams.get("trip") ?? undefined;
+  const wanted = resolveTripParam(request.nextUrl.searchParams.get("trip"));
   const trip = await getTripItinerary(email, wanted);
   if (!trip) return NextResponse.json({ error: "No trip to offer add-ons on yet." }, { status: 404 });
   const [items, balance] = await Promise.all([getAddons(email, trip.tripId), getBalance(email, trip.tripId)]);

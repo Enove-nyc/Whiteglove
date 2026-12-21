@@ -9,7 +9,7 @@ import { getConnectAccount, saveConnectAccount } from "@/lib/stripe-connect-stor
 import { canAcceptPayments, canConnectAccounts, createConnectAccount, onboardingLinkFor, refreshAccountStatus } from "@/lib/stripe-connect";
 import { assignOpen, emptyTripBalance, splitEqually, type TripBalance } from "@/data/trip-payments";
 import { emptyItinerary, unitsOf } from "@/data/itinerary";
-import { EMPTY_TRIP_ID_ERROR, tripParamIsEmpty } from "@/lib/trip-id-param";
+import { EMPTY_TRIP_ID_ERROR, resolveTripParam, tripParamIsEmpty } from "@/lib/trip-id-param";
 
 export const dynamic = "force-dynamic";
 
@@ -58,7 +58,7 @@ export async function GET(request: NextRequest) {
 
   if (tripParamIsEmpty(request.nextUrl.searchParams)) return NextResponse.json({ error: EMPTY_TRIP_ID_ERROR }, { status: 400 });
 
-  const wanted = request.nextUrl.searchParams.get("trip") ?? undefined;
+  const wanted = resolveTripParam(request.nextUrl.searchParams.get("trip"));
   const trip = await getTripItinerary(email, wanted);
   if (wanted && !trip) return NextResponse.json({ error: "Trip not found." }, { status: 404 });
   const [connect, balance] = await Promise.all([

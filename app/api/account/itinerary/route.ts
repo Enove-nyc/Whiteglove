@@ -8,7 +8,7 @@ async function accountHasTrip(owner: string, tripId: string): Promise<boolean> {
 }
 import { normalizeTripBudget } from "@/data/trip-budget";
 import type { Itinerary } from "@/data/itinerary";
-import { EMPTY_TRIP_ID_ERROR, tripIdFieldIsEmpty, tripParamIsEmpty } from "@/lib/trip-id-param";
+import { EMPTY_TRIP_ID_ERROR, resolveTripParam, tripIdFieldIsEmpty, tripParamIsEmpty } from "@/lib/trip-id-param";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
   const owner = await resolveBusinessOwner(account.email);
   // ?trip= sent but empty is a caller mistake, not "the open trip".
   if (tripParamIsEmpty(request.nextUrl.searchParams)) return NextResponse.json({ error: EMPTY_TRIP_ID_ERROR }, { status: 400 });
-  const wanted = request.nextUrl.searchParams.get("trip") ?? undefined;
+  const wanted = resolveTripParam(request.nextUrl.searchParams.get("trip"));
   const trip = await getTripItinerary(owner, wanted);
   if (wanted && !trip) return NextResponse.json({ error: "Trip not found." }, { status: 404 });
   return NextResponse.json({
@@ -50,6 +50,7 @@ export async function POST(request: NextRequest) {
   if (body.itinerary.budget !== undefined) body.itinerary.budget = normalizeTripBudget(body.itinerary.budget);
   // A trip id that does not exist or is not one of this account's trips
   // answers 404 so it never falls back or leaks whether another account owns it.
+  body.tripId = resolveTripParam(body.tripId);
   if (body.tripId && hasAccountStorage() && !(await accountHasTrip(owner, body.tripId))) {
     return NextResponse.json({ error: "Trip not found." }, { status: 404 });
   }

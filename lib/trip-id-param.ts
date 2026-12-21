@@ -20,3 +20,13 @@ export function tripIdFieldIsEmpty(body: unknown, name = "tripId"): boolean {
   const value = (body as Record<string, unknown>)[name];
   return typeof value === "string" && value.trim() === "";
 }
+
+/**
+ * Normalize a trip query/body parameter after the empty check:
+ * absent or "current" means the account's open trip (undefined);
+ * any other non-empty string must match an owned trip id.
+ */
+export function resolveTripParam(value: string | null | undefined): string | undefined {
+  if (!value || value === "current") return undefined;
+  return value;
+}

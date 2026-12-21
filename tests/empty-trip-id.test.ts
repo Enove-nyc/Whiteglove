@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { EMPTY_TRIP_ID_ERROR, tripIdFieldIsEmpty, tripParamIsEmpty } from "@/lib/trip-id-param";
+import { EMPTY_TRIP_ID_ERROR, resolveTripParam, tripIdFieldIsEmpty, tripParamIsEmpty } from "@/lib/trip-id-param";
 
 describe("trip id sent but left empty", () => {
   it("?trip= present but empty or blank is empty; absent is not", () => {
@@ -90,7 +90,16 @@ describe("non-empty trip id that does not exist or is not owned returns 404", ()
     assert.match(readFileSync("app/api/account/proposal/route.ts", "utf8"), /const trip = await getTripItinerary\(email, tripId\);\s*if \(!trip\) return NextResponse\.json\(\{ ok: false, error: "Trip not found\." \}, \{ status: 404 \}\);/);
   });
 
-  it("?trip=current still maps to the open trip on the routes that support it", () => {
+  it("resolveTripParam maps absent and 'current' to undefined (open trip) and preserves real ids", () => {
+    assert.equal(resolveTripParam(null), undefined);
+    assert.equal(resolveTripParam(undefined), undefined);
+    assert.equal(resolveTripParam(""), undefined);
+    assert.equal(resolveTripParam("current"), undefined);
+    assert.equal(resolveTripParam("qa-trip-1"), "qa-trip-1");
+    assert.equal(resolveTripParam("does-not-exist"), "does-not-exist");
+  });
+
+  it("?trip=current maps explicitly to the open trip on every #581 route", () => {
     for (const path of [
       "app/api/account/packing/route.ts",
       "app/api/account/optimize/route.ts",
@@ -98,9 +107,18 @@ describe("non-empty trip id that does not exist or is not owned returns 404", ()
       "app/api/account/activity/route.ts",
       "app/api/account/welcome-video/route.ts",
       "app/api/account/commissions/route.ts",
+      "app/api/account/itinerary/route.ts",
+      "lib/light-itinerary-api.ts",
+      "app/api/account/proposal/route.ts",
+      "app/api/account/addons/route.ts",
+      "app/api/account/client-form/route.ts",
+      "app/api/account/parties/route.ts",
+      "app/api/account/payments/route.ts",
+      "app/api/account/trip-activity/route.ts",
+      "app/api/account/itinerary/send/route.ts",
     ]) {
-      const src = readFileSync(path, "utf8");
-      assert.match(src, /=== "current"/, path + " lost ?trip=current support");
+      const fileSrc = readFileSync(path, "utf8");
+      assert.match(fileSrc, /=== "current"|resolveTripParam\(/, path + " must map 'current' explicitly to the open trip");
     }
   });
 });

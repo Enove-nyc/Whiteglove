@@ -4,7 +4,7 @@ import type { Itinerary } from "@/data/itinerary";
 import { hasAccountStorage } from "@/lib/account-core";
 import { getCurrentAccountData, getTripItinerary, resolveBusinessOwner, saveAccountItinerary } from "@/lib/account-itinerary-core";
 import { cookieReader } from "@/lib/light-trip-api";
-import { EMPTY_TRIP_ID_ERROR, tripIdFieldIsEmpty, tripParamIsEmpty } from "@/lib/trip-id-param";
+import { EMPTY_TRIP_ID_ERROR, resolveTripParam, tripIdFieldIsEmpty, tripParamIsEmpty } from "@/lib/trip-id-param";
 
 /**
  * GET and POST /api/account/itinerary, answered by the Worker before Next
@@ -23,7 +23,7 @@ export async function serveAccountItinerary(request: Request): Promise<Response>
     const owner = await resolveBusinessOwner(account.email);
     // ?trip= sent but empty is a caller mistake, not "the open trip".
     if (tripParamIsEmpty(new URL(request.url).searchParams)) return json({ error: EMPTY_TRIP_ID_ERROR }, 400);
-    const wanted = new URL(request.url).searchParams.get("trip") ?? undefined;
+    const wanted = resolveTripParam(new URL(request.url).searchParams.get("trip"));
     const trip = await getTripItinerary(owner, wanted);
     if (wanted && !trip) return json({ error: "Trip not found." }, 404);
     return json({
@@ -40,6 +40,7 @@ export async function serveAccountItinerary(request: Request): Promise<Response>
   if (!account) return json({ error: "Please log in first." }, 401);
   const owner = await resolveBusinessOwner(account.email);
   if (body.itinerary.budget !== undefined) body.itinerary.budget = normalizeTripBudget(body.itinerary.budget);
+  body.tripId = resolveTripParam(body.tripId);
   if (body.tripId && hasAccountStorage() && !(await getTripItinerary(owner, body.tripId))) {
     return json({ error: "Trip not found." }, 404);
   }
