@@ -63,8 +63,8 @@ test("the entry exports the Durable Objects, forwards fetch, and runs the light 
   const src = readFileSync("cloudflare-entry.ts", "utf8");
   assert.match(src, /export \{ QuickAddLimits \} from "\.\/lib\/quick-add-limits"/);
   assert.match(src, /export \{ AccountPasswordDerivation \} from "\.\/lib\/account-password-derivation"/);
-  assert.match(src, /const SITE_WORKER = "\.\/cloudflare-worker"/);
-  assert.match(src, /import\(SITE_WORKER\)/);
+  assert.match(src, /import\("\.\/cloudflare-worker"\)/);
+  assert.doesNotMatch(src, /import\(SITE_WORKER\)/);
   assert.match(src, /worker\.fetch\(request, env, ctx\)/);
   const scheduled = src.slice(src.indexOf("async scheduled("));
   assert.match(scheduled, /copyEnvToProcess/);

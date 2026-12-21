@@ -22,11 +22,9 @@ type SiteWorker = {
   fetch(request: Request, env: unknown, ctx: Ctx): Promise<Response>;
 };
 
-const SITE_WORKER = "./cloudflare-worker";
 let siteWorker: Promise<SiteWorker> | null = null;
 function loadSiteWorker(): Promise<SiteWorker> {
-  // A non-literal specifier: cloudflare-worker.ts is outside tsconfig (it imports the built .open-next worker).
-  siteWorker ??= import(SITE_WORKER).then((m) => m.default as SiteWorker);
+  siteWorker ??= import("./cloudflare-worker").then((m) => m.default as SiteWorker);
   return siteWorker;
 }
 

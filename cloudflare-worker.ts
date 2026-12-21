@@ -1,3 +1,4 @@
+// @ts-nocheck -- imports the built .open-next/worker.js, which exists only after the OpenNext build; this file stays outside tsconfig except when cloudflare-entry.ts imports it.
 import { withTripVary } from "./lib/trip-app-cache";
 import { guardAccountCookie, responseSetsAccountCookie, upgradedAccountCookie } from "./lib/account-session-revocation";
 /**
