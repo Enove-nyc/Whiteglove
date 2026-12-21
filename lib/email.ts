@@ -220,7 +220,7 @@ function table(rows: Array<[string, string | undefined]>) {
     visible
       .map(
         ([k, v]) =>
-          `<tr><td style="vertical-align:top;color:#C6A15B;font-weight:bold;white-space:nowrap;">${escapeHtml(k)}</td>` +
+          `<tr><td style="vertical-align:top;color:#1F5C3C;font-weight:bold;white-space:nowrap;">${escapeHtml(k)}</td>` +
           `<td style="vertical-align:top;color:#333;">${escapeHtml(String(v)).replace(/\n/g, "<br>")}</td></tr>`,
       )
       .join("") +
@@ -481,7 +481,7 @@ export async function sendTripNoteEmail(
       html:
         `<h2 style="font-family:Georgia,serif;color:#1F2E5C;">${who} left a note${on}</h2>` +
         `<p style="font-family:Arial,sans-serif;font-size:14px;color:#333;">On <strong>${title}</strong>:</p>` +
-        `<blockquote style="font-family:Arial,sans-serif;font-size:14px;color:#333;border-left:4px solid #C6A15B;margin:0;padding:8px 16px;">${note}</blockquote>` +
+        `<blockquote style="font-family:Arial,sans-serif;font-size:14px;color:#333;border-left:4px solid #9FD4B0;margin:0;padding:8px 16px;">${note}</blockquote>` +
         `<p style="font-family:Arial,sans-serif;font-size:14px;"><a href="${url}" style="display:inline-block;background:#1F2E5C;color:#fff;text-decoration:none;padding:12px 20px;font-weight:bold;">Open the trip →</a></p>`,
       text: `${opts.fromName || "Somebody"} left a note${opts.about ? ` on ${opts.about}` : ""} on "${opts.tripTitle}":\n\n${opts.note}\n\nOpen the trip: ${opts.url}`,
     },

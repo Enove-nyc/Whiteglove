@@ -35,6 +35,9 @@ export default function WhoAreYou({ shareId, lang = "en", dir: _dir }: { shareId
       <PersonalCodeClaim shareId={shareId} memberId={picked.memberId} firstName={picked.firstName} lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />
       <button type="button" onClick={() => setPicked(null)} className="mt-3 min-h-11 text-sm font-semibold underline">{t.notName(picked.firstName)}</button>
     </> : null}
-    <p className="mt-6 text-sm text-slate-600">{t.haveAccount} <Link href={`/login?next=${encodeURIComponent(next)}`} className="font-semibold underline">{t.signInEmail}</Link>{t.instead}</p>
+    <div className="mt-6 space-y-2 text-sm text-slate-600">
+      <p>{t.haveAccount} <Link href={`/login?next=${encodeURIComponent(next)}`} className="font-semibold text-[var(--accent-text)] underline underline-offset-4">{t.signInEmail}</Link>{t.instead}</p>
+      <p><Link href={withKeptLang("/app?enter=1", lang === "en" ? null : lang)} className="inline-flex min-h-11 items-center font-semibold text-[var(--accent-text)] underline underline-offset-4">{t.openAnotherLink}</Link></p>
+    </div>
   </section>;
 }

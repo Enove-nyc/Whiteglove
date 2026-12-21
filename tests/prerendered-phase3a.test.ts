@@ -80,8 +80,11 @@ describe("the Who are you? door (whoTemplateFor)", () => {
     assert.deepEqual(whoTemplateFor(req(`${WWW}/t/${DOOR}/who?lang=es`)), { route: "/static-variant/who/es", door: DOOR });
     assert.deepEqual(whoTemplateFor(req(`${WWW}/t/${DOOR}/who?lang=en`)), { route: "/static-variant/who/en", door: DOOR });
   });
-  it("not: codes off (the page is a 404), a cookie of ours, another query, two langs, a strange door, a POST", () => {
-    assert.equal(whoTemplateFor(req(`${WWW}/t/${DOOR}/who`, { cookie: "a=1; white_glove_traveler=x" })), null);
+  it("a cookie of ours still gets the copy (the door page reads no cookie)", () => {
+    assert.deepEqual(whoTemplateFor(req(`${WWW}/t/${DOOR}/who`, { cookie: "a=1; white_glove_traveler=x" })), { route: "/static-variant/who/en", door: DOOR });
+    assert.deepEqual(whoTemplateFor(req(`${WWW}/t/${DOOR}/who?lang=he`, { cookie: "white_glove_account=x" })), { route: "/static-variant/who/he", door: DOOR });
+  });
+  it("not: codes off (the page is a 404), another query, two langs, a strange door, a POST", () => {
     assert.equal(whoTemplateFor(req(`${WWW}/t/${DOOR}/who?lang=fr`)), null);
     assert.equal(whoTemplateFor(req(`${WWW}/t/${DOOR}/who?lang=he&lang=es`)), null);
     assert.equal(whoTemplateFor(req(`${WWW}/t/${DOOR}/who?_rsc=1`)), null);

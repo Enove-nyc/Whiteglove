@@ -11,7 +11,7 @@ import { CALL_ENTRIES_HEADER } from "@/lib/trip-chat-call-entries-client";
 import { useTripCopy, useTripLang } from "@/components/companion/trip-lang";
 import { CHAT_COPY } from "@/lib/trip-page-copy";
 import { formatStamp } from "@/lib/trip-wallet-copy";
-import { MAX_CHANNEL_LABEL, TRIP_CHAT_CHANNELS, type TripChatChannel, type TripChatChannelInfo } from "@/lib/trip-chat-channels";
+import { isDefaultChannel, MAX_CHANNEL_LABEL, MAX_CUSTOM_CHANNELS, MAX_TRAVELER_CUSTOM_CHANNELS, TRIP_CHAT_CHANNELS, type TripChatChannel, type TripChatChannelInfo } from "@/lib/trip-chat-channels";
 
 const DEFAULT_CHANNELS: TripChatChannelInfo[] = TRIP_CHAT_CHANNELS.map(({ id, label }) => ({ id, label }));
 type ChatReply = { names?: Record<string, string>; messages?: TripGroupMessage[]; member?: { id: string; name: string }; needsName?: boolean; error?: string; channels?: TripChatChannelInfo[]; channelGone?: boolean };
@@ -210,24 +210,109 @@ function LegacyChannelTripGroupChat({ code, channel, label, draft, onDraftChange
   </section>;
 }
 
-function ChannelButtons({ channel, onChange }: { channel: TripChatChannel; onChange: (value: TripChatChannel) => void }) {
+function ChannelButtons({ channels, channel, onChange, onAdd }: { channels: TripChatChannelInfo[]; channel: TripChatChannel; onChange: (value: TripChatChannel) => void; onAdd?: () => void }) {
   const t = useTripCopy();
+  const lang = useTripLang();
+  const ct = CHAT_COPY[lang];
   return <div role="group" aria-label="Chat channels" className="flex shrink-0 gap-2 overflow-x-auto border-b border-slate-200 bg-white px-3 py-2 [scrollbar-width:none]">
-    {TRIP_CHAT_CHANNELS.map(item => <button key={item.id} type="button" aria-pressed={channel === item.id}
+    {channels.map(item => <button key={item.id} type="button" aria-pressed={channel === item.id}
       onClick={() => onChange(item.id)}
       className={`min-h-11 shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${channel === item.id ? "border-[#15204A] bg-[#15204A] text-white" : "border-stone-300 bg-white text-[#15204A]"}`}>{t.channels[item.id] ?? item.label}</button>)}
+    {onAdd ? <button type="button" data-testid="chat-add-channel" onClick={onAdd} aria-label={ct.addChannel} title={ct.addChannel} className="min-h-11 shrink-0 rounded-full border border-dashed border-stone-400 bg-white px-3.5 py-2 text-sm font-semibold text-[#15204A]">+</button> : null}
   </div>;
 }
 function LiveTripGroupChat({ code, family, memberId, initialChannel = "general" }: { code: string; family?: boolean; memberId?: string; initialChannel?: "general" | "plans" }) {
+  const id = useId();
+  const lang = useTripLang();
+  const ct = CHAT_COPY[lang];
+  const [channels, setChannels] = useState<TripChatChannelInfo[]>(DEFAULT_CHANNELS);
   const [channel, setChannel] = useState<TripChatChannel>(initialChannel);
   const [drafts, setDrafts] = useState<Partial<Record<TripChatChannel, string>>>({});
+  const [selfId, setSelfId] = useState<string | undefined>(memberId);
+  const [adding, setAdding] = useState(false);
+  const [newLabel, setNewLabel] = useState("");
+  const [renaming, setRenaming] = useState(false);
+  const [renameLabel, setRenameLabel] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const loadChannels = useCallback(async () => {
+    try {
+      const data = await chatRequest(code, "channels");
+      if (data.channels) setChannels(data.channels);
+      if (data.member?.id) setSelfId(data.member.id);
+    } catch { /* the four standard channels still work */ }
+  }, [code]);
+  useEffect(() => { const first = window.setTimeout(() => void loadChannels(), 0); return () => clearTimeout(first); }, [loadChannels]);
+
+  const current = channels.find(item => item.id === channel) ?? channels[0];
+  const customCount = channels.filter(c => !isDefaultChannel(c.id)).length;
+  const myCustomCount = channels.filter(c => !isDefaultChannel(c.id) && c.createdBy && c.createdBy === (selfId ?? memberId)).length;
+  const canAdd = customCount < MAX_CUSTOM_CHANNELS && myCustomCount < MAX_TRAVELER_CUSTOM_CHANNELS;
+  const isOwnerOfCurrent = !isDefaultChannel(current.id) && Boolean(current.createdBy) && current.createdBy === (selfId ?? memberId);
+
+  async function addChannel() {
+    if (busy || !newLabel.trim()) return;
+    setBusy(true); setError("");
+    try {
+      const data = await chatRequest(code, "add-channel", { label: newLabel });
+      if (data.channels) {
+        setChannels(data.channels);
+        const norm = newLabel.trim().replace(/\s+/g, " ").toLowerCase();
+        const made = data.channels.find(item => item.label.toLowerCase() === norm);
+        if (made) setChannel(made.id);
+      }
+      setNewLabel(""); setAdding(false);
+    } catch (problem) { setError(problem instanceof Error ? problem.message : ct.e500); }
+    finally { setBusy(false); }
+  }
+
+  async function renameChannel() {
+    if (busy || !renameLabel.trim() || !current) return;
+    setBusy(true); setError("");
+    try {
+      const data = await chatRequest(code, "rename-channel", { channelId: current.id, label: renameLabel });
+      if (data.channels) setChannels(data.channels);
+      setRenaming(false); setRenameLabel("");
+    } catch (problem) { setError(problem instanceof Error ? problem.message : ct.e500); }
+    finally { setBusy(false); }
+  }
+
+  async function removeChannel() {
+    if (busy || !current || !window.confirm(ct.removeChannelConfirm.replace("{label}", current.label))) return;
+    setBusy(true); setError("");
+    try {
+      const data = await chatRequest(code, "remove-channel", { channel: current.id });
+      if (data.channels) setChannels(data.channels);
+      setChannel("general"); setRenaming(false);
+    } catch (problem) { setError(problem instanceof Error ? problem.message : ct.e500); }
+    finally { setBusy(false); }
+  }
+
   return <div className="flex min-h-0 flex-1 flex-col">
-    <ChannelButtons channel={channel} onChange={setChannel} />
-    <ChannelTripGroupChat key={channel + ":" + memberId} code={code} family={family} memberId={memberId} channel={channel} draft={drafts[channel] ?? ""}
-      onDraftChange={draft => setDrafts(previous => ({ ...previous, [channel]: draft }))} />
+    <ChannelButtons channels={channels} channel={current.id} onChange={(next) => { setChannel(next); setRenaming(false); setError(""); }} onAdd={canAdd ? () => { setAdding(v => !v); setRenaming(false); setError(""); } : undefined} />
+    {adding ? <form onSubmit={(event) => { event.preventDefault(); void addChannel(); }} className="mx-3 mt-2 flex flex-wrap items-end gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-[#15204A]">
+      <div className="min-w-0 flex-1"><label htmlFor={`${id}-add-ch`} className="block text-sm font-semibold">{ct.newChannelName}</label>
+        <input id={`${id}-add-ch`} value={newLabel} onChange={(e) => setNewLabel(e.target.value)} maxLength={MAX_CHANNEL_LABEL} placeholder={ct.channelPh} dir="auto" className="mt-1 min-h-11 w-full rounded-xl border border-stone-300 px-3 text-sm" /></div>
+      <button disabled={busy || !newLabel.trim()} className="min-h-11 rounded-xl bg-[#15204A] px-4 text-sm font-semibold text-white disabled:opacity-50">{ct.add}</button>
+      <button type="button" onClick={() => setAdding(false)} className="min-h-11 px-3 text-sm underline">{ct.cancel}</button>
+    </form> : null}
+    {isOwnerOfCurrent ? <div className="flex flex-wrap items-center gap-3 px-3 pt-2">
+      {renaming ? <form onSubmit={(event) => { event.preventDefault(); void renameChannel(); }} className="flex w-full flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2.5 text-[#15204A]">
+        <input value={renameLabel} onChange={(e) => setRenameLabel(e.target.value)} maxLength={MAX_CHANNEL_LABEL} aria-label={ct.renameChannel} dir="auto" className="min-h-10 min-w-0 flex-1 rounded-xl border border-stone-300 px-3 text-sm" />
+        <button disabled={busy || !renameLabel.trim()} className="min-h-10 rounded-xl bg-[#15204A] px-3 text-xs font-semibold text-white disabled:opacity-50">{ct.save}</button>
+        <button type="button" onClick={() => { setRenaming(false); setRenameLabel(""); }} className="min-h-10 px-2 text-xs underline">{ct.cancel}</button>
+      </form> : <>
+        <button type="button" data-testid="chat-rename-channel" onClick={() => { setRenaming(true); setRenameLabel(current.label); setError(""); }} disabled={busy} className="min-h-10 text-xs font-semibold text-[#15204A] underline">{ct.renameChannel}</button>
+        <button type="button" data-testid="chat-remove-channel" onClick={() => void removeChannel()} disabled={busy} className="min-h-10 text-xs text-stone-600 underline">{ct.removeChannel}</button>
+      </>}
+    </div> : null}
+    {error ? <p role="alert" className="mx-3 mt-2 rounded-xl bg-white p-3 text-sm text-red-800">{error}</p> : null}
+    <ChannelTripGroupChat key={channel + ":" + memberId} code={code} family={family} memberId={memberId} channel={current.id} channelLabel={current.label} draft={drafts[current.id] ?? ""}
+      onDraftChange={draft => setDrafts(previous => ({ ...previous, [current.id]: draft }))} />
   </div>;
 }
-function ChannelTripGroupChat({ code, family, memberId, channel, draft, onDraftChange }: { code: string; family?: boolean; memberId?: string; channel: TripChatChannel; draft: string; onDraftChange: (value: string) => void }) {
+function ChannelTripGroupChat({ code, family, memberId, channel, channelLabel, draft, onDraftChange }: { code: string; family?: boolean; memberId?: string; channel: TripChatChannel; channelLabel?: string; draft: string; onDraftChange: (value: string) => void }) {
   const id = useId();
   const lang = useTripLang();
   const ct = CHAT_COPY[lang];
@@ -237,7 +322,7 @@ function ChannelTripGroupChat({ code, family, memberId, channel, draft, onDraftC
   // Current names from the trip roster: a rename shows on old messages too.
   const [names, setNames] = useState<Record<string, string>>({});
   const [name, setName] = useState("");
-  const label = TRIP_CHAT_CHANNELS.find(item => item.id === channel)!.label;
+  const label = channelLabel ?? TRIP_CHAT_CHANNELS.find(item => item.id === channel)?.label ?? channel;
   const cursor = useRef<string | undefined>(undefined);
   // Opens on the newest message, follows new ones while the reader is at the bottom, and lets go when they scroll up.
   const stick = useStickToBottom(messages.length + ":" + (messages.at(-1)?.id ?? "") + ":" + (member?.id ?? ""), messages.length);
@@ -370,7 +455,7 @@ function SampleTripGroupChat({ initialChannel = "general" }: { initialChannel?: 
   const samples = t.samples;
   return <section className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 text-[#15204A]" aria-label="Sample trip group chat">
     <p dir="auto" className="text-xs leading-5 text-slate-600">{t.example}</p>
-    <ChannelButtons channel={channel} onChange={setChannel} />
+    <ChannelButtons channels={TRIP_CHAT_CHANNELS.map(c => ({ id: c.id, label: c.label }))} channel={channel} onChange={setChannel} />
     <h3 className="text-sm font-semibold">{t.channels[channel] ?? TRIP_CHAT_CHANNELS.find(item => item.id === channel)!.label}</h3>
     <div className="rounded-2xl bg-white p-4"><p dir="auto" className="text-xs font-semibold">Miriam · {t.sampleTag}</p><p dir="auto" className="mt-1 text-sm leading-6">{samples[channel][0]}</p></div>
     <div className="ms-6 rounded-2xl bg-[#15204A] p-4 text-white"><p dir="auto" className="text-xs font-semibold">David · {t.sampleTag}</p><p dir="auto" className="mt-1 text-sm leading-6">{samples[channel][1]}</p></div>

@@ -42,10 +42,10 @@ import { blocksOf, blockHasContent, splitLinks, type BlastBlock } from "@/lib/em
 const NAVY = "#15204A";
 const INK = "#2d2c2a";
 const BODY_INK = "#4a4a48";
-const GOLD = "#C6A15B";
+const GOLD = "#9FD4B0";
 /** The one that carries words. --gold is a rule; --gold-ink clears 4.5:1. */
-const GOLD_INK = "#6B4A1C";
-const GOLD_RULE = "#D8BC7A";
+const GOLD_INK = "#1F5C3C";
+const GOLD_RULE = "#9FD4B0";
 const CREAM = "#F7F4EE";
 const SURFACE = "#FAF8F3";
 

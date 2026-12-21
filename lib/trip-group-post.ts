@@ -4,9 +4,7 @@
  * (POST /api/trip-group/media), so both post, de-duplicate and notify the
  * same way.
  */
-import { after as afterResponse } from "next/server";
 import { backgroundWaitUntil } from "@/lib/background-work";
-import { notifyTripChatPush } from "@/lib/fcm-notify";
 import type { TripGroupAccess } from "@/lib/trip-group-access";
 import { sendTripGroupMessage, type TripGroupContent } from "@/lib/trip-group-store";
 import type { TripChatChannel } from "@/lib/trip-chat-channels";
@@ -21,10 +19,12 @@ export async function postTripGroupMessage(access: Granted, code: string, channe
     try {
       const push = async () => {
         await (await import("@/lib/account-store")).notifyFamilyChat(family.ownerEmail, family.tripId, senderEmail, channel).catch(() => undefined);
-        await notifyTripChatPush({ group: member.group, senderId: member.id, senderName: member.name, shareId: code, channel, message: { id: sent.message.id, text: sent.message.text, ...(sent.message.kind === "image" || sent.message.kind === "audio" ? { kind: sent.message.kind } : {}) } }).catch(() => undefined);
+        await (await import("@/lib/fcm-notify")).notifyTripChatPush({ group: member.group, senderId: member.id, senderName: member.name, shareId: code, channel, message: { id: sent.message.id, text: sent.message.text, ...(sent.message.kind === "image" || sent.message.kind === "audio" ? { kind: sent.message.kind } : {}) } }).catch(() => undefined);
       };
       const waitUntil = backgroundWaitUntil();
-      if (waitUntil) waitUntil(push()); else afterResponse(push);
+      if (waitUntil) waitUntil(push());
+      // next/server only inside Next (never on the Worker's light path): loaded on demand.
+      else void import("next/server").then(({ after }) => after(push), () => { void push(); });
     } catch { /* no push this time */ }
   }
   return {

@@ -487,7 +487,7 @@ describe("2.0.6 server fixes: routes, pushes and sign-in (real redis, stubbed FC
       }
       const old = by(toks.old112);
       assert.equal(old.android.ttl, "86400s");
-      assert.deepEqual(old.data, { type: "call", trip: old.data.trip, route: "chat", title: "Ana", text: "Trip voice call", rowId: "", callId: "call-xyz", expiresAt, message: "Trip voice call", channelId: "wgi-calls", sender: "Ana", preview: "Trip voice call", tag: "call-call-xyz" });
+      assert.deepEqual(old.data, { type: "call", trip: old.data.trip, route: "chat", title: "Ana", text: "Trip call", rowId: "", callId: "call-xyz", expiresAt, message: "Trip call", channelId: "wgi-calls", sender: "Ana", preview: "Trip call", tag: "call-call-xyz" });
     } finally {
       delete process.env.FCM_SERVICE_ACCOUNT_JSON;
       resetFcmCache();
@@ -506,7 +506,7 @@ describe("2.0.6 server fixes: routes, pushes and sign-in (real redis, stubbed FC
     assert.equal(callRingData(withCode(113), input).callerName, "Dina");
     const legacy = callRingData(withCode(112), input);
     assert.equal(legacy.title, "Dina");
-    assert.equal(legacy.text, "שיחה קולית מהטיול"); // the device's language, as before
+    assert.equal(legacy.text, "שיחה מהטיול"); // the device's language, as before
     assert.equal("callerName" in legacy, false);
     assert.equal(callRingData(withCode(113), { ...input, callerName: "" }).callerName, "Trip call");
   });

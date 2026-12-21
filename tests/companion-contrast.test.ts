@@ -163,11 +163,9 @@ describe("the dark the app is anchored on", () => {
     assert.ok(ratio(CREAM, NAVY) >= AA);
   });
 
-  it("uses a lifted gold there rather than the flat one", () => {
-    // The brand gold is 5.13:1 on the navy — legible, and muddy at 9.5px
-    // against a dark ground. Same hue, carried up.
-    assert.notEqual(GOLD_ON_DARK, GOLD);
-    assert.ok(ratio(GOLD_ON_DARK, NAVY) > ratio(GOLD, NAVY));
+  it("keeps the dark-ground accent well above AA on navy", () => {
+    // Light-green accent (#9FD4B0) clears AAA on navy at small caps sizes.
+    assert.ok(ratio(GOLD_ON_DARK, NAVY) >= 7);
   });
 
   it("rings the unread dot in the colour actually behind it", () => {
