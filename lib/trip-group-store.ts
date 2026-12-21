@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { TripGroupMember } from "./trip-group-identity";
-import { MAX_CUSTOM_CHANNELS, TRIP_CHAT_CHANNELS, isDefaultChannel, type TripChatChannel, type TripChatChannelInfo } from "./trip-chat-channels";
+import { MAX_CUSTOM_CHANNELS, MAX_TRAVELER_CUSTOM_CHANNELS, TRIP_CHAT_CHANNELS, isDefaultChannel, type TripChatChannel, type TripChatChannelInfo } from "./trip-chat-channels";
 
 export type TripGroupMessage = {
   id: string; memberId: string; name: string; text: string; at: string; channel?: TripChatChannel;
@@ -171,6 +171,9 @@ export async function tripHasChannel(group: string, channel: TripChatChannel): P
 export async function createTripChannel(member: TripGroupMember, label: string): Promise<{ channels: TripChatChannelInfo[] } | { error: string }> {
   const existing = await readTripChannels(member.group);
   if (existing.some(channel => channel.label.toLowerCase() === label.toLowerCase())) return { error: "This trip already has a channel with that name." };
+  if (existing.filter(channel => channel.createdBy === member.id).length >= MAX_TRAVELER_CUSTOM_CHANNELS) {
+    return { error: `You can add up to ${MAX_TRAVELER_CUSTOM_CHANNELS} channels of your own.` };
+  }
   const id = `c${randomBytes(5).toString("hex")}`;
   const row: StoredChannel = { label, createdBy: member.id, at: new Date().toISOString() };
   // The cap is checked inside Redis, so two people adding at once cannot pass it.
@@ -181,7 +184,36 @@ export async function createTripChannel(member: TripGroupMember, label: string):
   if (added !== 1) return { error: `A trip can have up to ${MAX_CUSTOM_CHANNELS} channels of its own.` };
   return { channels: await readTripChannels(member.group) };
 }
-/** Only the traveller who added a channel removes it, and its messages go with it. */
+/** Rename a custom channel (creator or trip organizer only). Default channels cannot be renamed. */
+export async function renameTripChannel(
+  member: TripGroupMember,
+  channel: string,
+  label: string,
+  isOrganizer = false,
+): Promise<{ channels: TripChatChannelInfo[] } | { error: string; status: number }> {
+  if (isDefaultChannel(channel)) return { error: "The four standard channels cannot be renamed.", status: 400 };
+  const existing = await readTripChannels(member.group);
+  const current = existing.find((item) => item.id === channel);
+  if (!current) return { error: "That channel was not found.", status: 404 };
+  if (existing.some((item) => item.id !== channel && item.label.toLowerCase() === label.toLowerCase())) {
+    return { error: "This trip already has a channel with that name.", status: 409 };
+  }
+  const updated = await command<number>([
+    "EVAL",
+    "local row=redis.call('HGET',KEYS[1],ARGV[1]); if not row then return 0 end; local d=cjson.decode(row); if d.createdBy~=ARGV[2] and ARGV[4]~='1' then return -1 end; d.label=ARGV[3]; redis.call('HSET',KEYS[1],ARGV[1],cjson.encode(d)); return 1",
+    1,
+    channelsKey(member.group),
+    channel,
+    member.id,
+    label,
+    isOrganizer ? "1" : "0",
+  ]);
+  if (updated === 0) return { error: "That channel was not found.", status: 404 };
+  if (updated === -1) return { error: "Only the person who added this channel or the trip organizer can rename it.", status: 403 };
+  return { channels: await readTripChannels(member.group) };
+}
+
+/** Only the traveler who added a channel removes it, and its messages go with it. */
 export async function removeTripChannel(member: TripGroupMember, channel: string): Promise<{ channels: TripChatChannelInfo[] } | { error: string }> {
   if (isDefaultChannel(channel)) return { error: "The four standard channels stay on every trip." };
   const removed = await command<number>(["EVAL",
