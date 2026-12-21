@@ -47,7 +47,7 @@ export default {
     // Runs in this invocation, without starting Next or loading the request path (lib/light-cron.ts).
     copyEnvToProcess(env as Record<string, unknown>);
     // Preview deployments share one store with the Tester. Their timer must not
-    // run scheduled work. Manual GET cron still works for measurement.
+    // send Time to leave mail. Manual GET cron still works for measurement.
     if (process.env.WGI_PREVIEW_SCHEDULED_CRON === "0") return;
     ctx.waitUntil(
       import("./lib/light-cron").then(async ({ runLightCron }) => {
