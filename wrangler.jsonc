@@ -11,7 +11,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "whiteglove",
-  "main": "cloudflare-worker.ts",
+  "main": "cloudflare-entry.ts",
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "keep_vars": true,

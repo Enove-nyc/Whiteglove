@@ -1,3 +1,4 @@
+// @ts-nocheck -- imports the built .open-next/worker.js, which exists only after the OpenNext build; this file stays outside tsconfig except when cloudflare-entry.ts imports it.
 import { withTripVary } from "./lib/trip-app-cache";
 import { guardAccountCookie, responseSetsAccountCookie, upgradedAccountCookie } from "./lib/account-session-revocation";
 /**
@@ -139,7 +140,7 @@ function request_is_light_cron(request: Request): boolean {
   }
 }
 
-const worker = {
+export const worker = {
   /**
    * The pages that are the same for every signed-out visitor come from a
    * copy at the edge (lib/edge-page-cache.ts): fresh for five minutes,
@@ -246,6 +247,7 @@ const worker = {
 };
 
 export default worker;
+export type { Env, ScheduledContext };
 
 // The flight-status cron endpoint, without Next and before the account cookie
 // guard (lib/light-cron.ts). It sits here, outside the worker object, so that

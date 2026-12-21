@@ -64,7 +64,7 @@ test("the light cron endpoint keeps the CRON_SECRET rule", async () => {
 });
 
 test("scheduled() runs the light cron itself instead of calling the Next route", () => {
-  const src = readFileSync("cloudflare-worker.ts", "utf8");
+  const src = readFileSync("cloudflare-entry.ts", "utf8");
   const scheduled = src.slice(src.indexOf("async scheduled("));
   assert.match(scheduled, /runLightCron/);
   assert.doesNotMatch(scheduled, /WORKER_SELF_REFERENCE/);
