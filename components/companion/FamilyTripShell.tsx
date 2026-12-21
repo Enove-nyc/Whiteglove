@@ -78,10 +78,10 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
             <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
             <path d="M13.7 21a2 2 0 0 1-3.4 0" />
           </svg>
-          {updates && <span aria-hidden="true" className="absolute end-1.5 top-1.5 size-2.5 rounded-full border-2 border-[#FFFDFC] bg-[#A3782F]" />}
+          {updates && <span aria-hidden="true" className="absolute end-1.5 top-1.5 size-2.5 rounded-full border-2 border-[#FFFDFC] bg-[var(--accent-fill)]" />}
         </button>
       </div>
-      {preview && <p className="border-t border-slate-100 bg-[#f9f4e8] px-4 py-1.5 text-center text-xs font-medium text-[#1F5C3C]">{t.sample}</p>}
+      {preview && <p className="border-t border-slate-100 bg-[var(--accent-tint)] px-4 py-1.5 text-center text-xs font-medium text-[#1F5C3C]">{t.sample}</p>}
       {!preview && notice}
       {offline && <p role="status" className="bg-amber-50 px-4 py-2 text-center text-xs font-medium text-amber-900">{t.offline}</p>}
       {screen === "messages" && callCode && <TripCallButton code={callCode} lang={callLang} />}
@@ -177,7 +177,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
   return <div className="space-y-4 px-4 pb-6 pt-4">
     <section className="rounded-2xl bg-[#15204A] p-4 text-white">
       <div className="flex items-start gap-3">
-        <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10"><Icon name="suitcase" className="size-6 text-[#e8c985]" /></div>
+        <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10"><Icon name="suitcase" className="size-6 text-[var(--accent-fill)]" /></div>
         <div className="min-w-0"><p dir="auto" className="text-base font-semibold text-white">{formatTripRange(days[0]?.date, days[days.length - 1]?.date, lang) || dates}{finished ? " · " + t.tripFinished : ""}</p></div></div>
     </section>
     {!terms.length && upcoming && <section className="rounded-xl border border-[#9FD4B0] bg-white p-4"><p className="text-sm font-bold text-[#1F5C3C]">{current !== null ? t.happeningNow : t.nextUp}</p><button type="button" onClick={() => open(selected,current ?? next!)} className="mt-2 block min-h-11 w-full text-start"><strong dir="auto" className="block text-lg">{isolateLatin(localizeTitle(upcoming.title, lang), lang)}</strong><span dir="auto" className="text-sm text-slate-600">{formatClock(upcoming.time, lang)}{upcoming.timeZone ? " · " + zoneName(upcoming.timeZone, lang) : ""} · {isolateLatin(place(upcoming.place), lang)}</span></button>{actions(upcoming)}</section>}
@@ -214,7 +214,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
             <button type="button" onClick={() => open(selected, i)} className="flex min-h-[86px] w-full items-start gap-3 p-3.5 text-start hover:bg-slate-50">
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#edf0f7]"><Icon name={eventIcon(item)} className="size-5" /></span>
               <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-slate-600">{formatClock(item.time, lang) || t.anytime}{item.time && item.timeZone && <span className="text-xs font-normal">{zoneName(item.timeZone, lang)}</span>}{status && <span className="rounded-full bg-[#f6eddb] px-2 py-0.5 text-[#1F5C3C]">{status}</span>}</span>
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-slate-600">{formatClock(item.time, lang) || t.anytime}{item.time && item.timeZone && <span className="text-xs font-normal">{zoneName(item.timeZone, lang)}</span>}{status && <span className="rounded-full bg-[var(--accent-tint)] px-2 py-0.5 text-[#1F5C3C]">{status}</span>}</span>
                 <span dir="auto" className="mt-1 block text-[15px] font-bold leading-snug">{isolateLatin(localizeTitle(item.title, lang), lang)}</span>{item.place && <span dir="auto" className="mt-1 block text-sm leading-snug text-slate-600">{isolateLatin(place(item.place), lang)}</span>}
               </span><span aria-hidden="true" className="self-center text-xl text-slate-500 rtl:-scale-x-100">›</span>
             </button>

@@ -26,7 +26,7 @@ export default function AppHomeView({ account = null, itineraries, remembered = 
       <header className="border-b border-slate-200 bg-white pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex min-h-16 max-w-lg items-center gap-3 px-5">
           {/* App icon, not the marketing navigation. */}
-          <div className="grid size-10 place-items-center rounded-xl bg-[#15204A] text-[#e8c985]"><Icon name="suitcase" className="size-6" /></div>
+          <div className="grid size-10 place-items-center rounded-xl bg-[#15204A] text-[var(--accent-fill)]"><Icon name="suitcase" className="size-6" /></div>
           <span className="min-w-0 flex-1 text-base font-bold">White Glove Itineraries</span>
           {account && <Link href="/app/settings" aria-label="Manage account" className="grid size-11 place-items-center rounded-full bg-slate-100"><Icon name="account" className="size-5" /></Link>}
         </div>
@@ -35,7 +35,7 @@ export default function AppHomeView({ account = null, itineraries, remembered = 
       <div className="mx-auto max-w-lg space-y-5 px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-6">
         <div className={account ? "" : "rounded-2xl bg-[#15204A] p-5 text-white"}>
           <h1 className="text-3xl font-bold tracking-tight">{account ? "Your trips" : "Welcome"}</h1>
-          <p className={account ? "mt-2 text-sm leading-relaxed text-slate-600" : "mt-2 text-sm leading-relaxed text-white/85"}>{account ? "Your invitations and trips follow your account. You can sign in on any device." : "Your itinerary, family chat and tickets, together in one place."}</p>{!account && <div className="mt-4 grid grid-cols-3 gap-2">{([{name:"Itinerary",icon:"list"},{name:"Family chat",icon:"chat"},{name:"Tickets",icon:"wallet"}] as const).map(item=><div key={item.name} className="flex flex-col items-center gap-2 rounded-xl bg-white/10 p-3 text-center text-xs font-semibold"><Icon name={item.icon} className="size-6 text-[#e8c985]"/>{item.name}</div>)}</div>}
+          <p className={account ? "mt-2 text-sm leading-relaxed text-slate-600" : "mt-2 text-sm leading-relaxed text-white/85"}>{account ? "Your invitations and trips follow your account. You can sign in on any device." : "Your itinerary, family chat and tickets, together in one place."}</p>{!account && <div className="mt-4 grid grid-cols-3 gap-2">{([{name:"Itinerary",icon:"list"},{name:"Family chat",icon:"chat"},{name:"Tickets",icon:"wallet"}] as const).map(item=><div key={item.name} className="flex flex-col items-center gap-2 rounded-xl bg-white/10 p-3 text-center text-xs font-semibold"><Icon name={item.icon} className="size-6 text-[var(--accent-fill)]"/>{item.name}</div>)}</div>}
         </div>
         {!account && <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
           <h2 className="text-lg font-bold">Find your trips</h2>

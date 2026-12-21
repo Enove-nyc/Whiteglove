@@ -319,8 +319,17 @@ export type CallHistoryEntry = { id: string; memberId: string; name: string; at:
  * everyone rung declined, "missed" when nobody answered before the ring ended or the caller cancelled. Its id is the
  * call's id (a UUID, so the chat's id checks accept it), which is also what makes the write once-only.
  */
+/**
+ * When a ringing call that ran out really ended: its expiresAt, or the NAT-076 hard cap (ringStartedAt + 60 s)
+ * when a caller status check had moved expiresAt later. Never the moment a later read noticed the expiry.
+ */
+export function ringingEndAt(call: StoredCall): number {
+  if (typeof call.ringStartedAt !== "number") return call.expiresAt;
+  return Math.min(call.expiresAt, call.ringStartedAt + RING_SECONDS * 1000);
+}
+
 export function callHistoryEntry(call: StoredCall, how: "over" | "expired" | "declined", now: number): CallHistoryEntry {
-  const endAt = how === "expired" ? (call.state === "active" ? Math.max(call.answeredAt ?? 0, call.expiresAt - ACTIVE_SECONDS * 1000) : call.expiresAt) : now;
+  const endAt = how === "expired" ? (call.state === "active" ? Math.max(call.answeredAt ?? 0, call.expiresAt - ACTIVE_SECONDS * 1000) : ringingEndAt(call)) : now;
   const base = { id: call.id, memberId: call.startedBy, name: call.startedByName ?? "", at: new Date(endAt).toISOString(), channel: "general" as const, kind: "call" as const };
   if (how === "declined") return { ...base, text: "declined" };
   if (call.answeredAt) {

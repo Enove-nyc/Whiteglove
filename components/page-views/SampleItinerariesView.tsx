@@ -24,7 +24,7 @@ export default function SampleItinerariesView() {
   templates.unshift({ href: "/sample-itinerary", title: "A week on Lake Como", city: "Lake Como", country: "Italy", summary: "A relaxed family week with lake visits and time to explore.", days: 8, photo: discoveryPhotos.attraction["lake-como"] });
   return <main className="min-h-screen bg-[#faf9f6] text-[#15204A]"><Navbar brand="itineraries" />
     <section className="mx-auto max-w-7xl px-5 py-9 sm:px-8 sm:py-14">
-      <p className="text-xs font-bold uppercase tracking-widest text-[#795a26]">Find your starting point</p>
+      <p className="text-xs font-bold uppercase tracking-widest text-[var(--accent-text)]">Find your starting point</p>
       <h1 className="mt-2 font-[family-name:var(--font-display)] text-4xl font-semibold sm:text-5xl">Itinerary templates</h1>
       <p className="mt-3 max-w-xl text-slate-600">Choose a destination and copy a ready-to-customize plan. Set your own dates or leave them undecided.</p>
       <ItineraryTemplateExplorer templates={templates} />

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import type { TripRouteRequest } from "@/lib/trip-route-request";
 import { resolveTripGroupAccess } from "@/lib/trip-group-access";
 import { sameOrigin } from "@/lib/secure-access";
 import { rateLimit } from "@/lib/rate-limit";
@@ -18,7 +18,7 @@ import {
 export const dynamic = "force-dynamic";
 
 function reply(data: unknown, status = 200) {
-  return NextResponse.json(data, { status, headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
+  return Response.json(data, { status, headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
 }
 
 const ACTIONS = new Set(["get", "set", "add-custom", "rename-custom", "toggle-custom", "delete-custom"]);
@@ -33,7 +33,7 @@ const ACTIONS = new Set(["get", "set", "add-custom", "rename-custom", "toggle-cu
  * - { code, action: "toggle-custom", id, checked, updatedAt? }
  * - { code, action: "delete-custom", id, updatedAt? }
  */
-export async function POST(request: NextRequest) {
+export async function POST(request: TripRouteRequest) {
   if (!sameOrigin(request)) return reply({ error: "Please open your trip again.", code: "bad_origin" }, 403);
   const raw = await request.text();
   if (raw.length > 8000) return reply({ error: "That request is too large.", code: "too_large" }, 413);

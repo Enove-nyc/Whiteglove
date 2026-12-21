@@ -132,12 +132,13 @@ describe("NAT-076: ringing has a 60-second hard cap from ringStartedAt", () => {
   });
   test("the call ring push is kept alive with after(), like the chat push", () => {
     const route = readFileSync("lib/trip-call-route.ts", "utf8");
-    assert.match(route, /import \{ after, NextRequest, NextResponse \} from "next\/server";/);
+    assert.match(route, /import\("next\/server"\)/);
+    assert.doesNotMatch(route, /^import .* from "next\/server";/m, "the light path must not load next/server up front");
     assert.match(route, /keepAlive\(ring\);/);
-    assert.match(route, /try \{ after\(task\); \} catch \{ void task\(\); \}/);
+    assert.match(route, /\{ after\(task\); \} catch \{ void task\(\); \}/);
     assert.doesNotMatch(route, /void notifyTripCallPush/);
     assert.match(route, /statusWithPresence\(cmd, member\.group, member\.id\)/);
-    assert.match(readFileSync("lib/trip-group-post.ts", "utf8"), /else afterResponse\(push\);/);
+    assert.match(readFileSync("lib/trip-group-post.ts", "utf8"), /else void import\("next\/server"\)\.then\(\(\{ after \}\) => after\(push\)/);
   });
   test("while ringing the caller checks every 15 seconds and shows No answer when the call is gone", () => {
     assert.equal(RING_POLL_MS, 15_000);
@@ -211,7 +212,7 @@ describe("vc112 call over and idempotent decline (store)", () => {
     const route = readFileSync("lib/trip-call-route.ts", "utf8");
     assert.match(route, /notifyTripCallOverPush/);
     assert.match(route, /keepAlive\(send\);/);
-    assert.match(route, /try \{ after\(task\); \} catch \{ void task\(\); \}/);
+    assert.match(route, /\{ after\(task\); \} catch \{ void task\(\); \}/);
     assert.match(route, /action === "decline"[\s\S]*return reply\(\{ ok: true, call: null \}\)/);
   });
 });

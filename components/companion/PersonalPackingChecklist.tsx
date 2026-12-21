@@ -5,6 +5,15 @@ import { PACKING_BASICS } from "@/data/packing-basics";
 import { useTripLang } from "@/components/companion/trip-lang";
 import { PACKING_COPY, WALLET_COPY } from "@/lib/trip-wallet-copy";
 
+/** Icon-only packing buttons (Avraham: icons, not text). The words stay as the accessible name, in en, es and he. */
+function PackingIcon({ name }: { name: "plus" | "pencil" | "trash" }) {
+  return <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    {name === "plus" && <><path d="M12 5v14" /><path d="M5 12h14" /></>}
+    {name === "pencil" && <><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" /></>}
+    {name === "trash" && <><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6" /><path d="M14 11v6" /></>}
+  </svg>;
+}
+
 type Tick = { checked: boolean; at: number };
 type CustomItem = { id: string; label: string; checked: boolean; updatedAt: number };
 type Local = { items: Record<string, Tick>; pending: string[]; custom?: CustomItem[] };
@@ -177,7 +186,7 @@ export default function PersonalPackingChecklist({ scope, preview, code }: { sco
             dir="auto"
             className="min-h-11 flex-1 rounded-lg border border-slate-300 px-3 text-sm"
           />
-          <button type="submit" disabled={!ready || customBusy || !newLabel.trim() || customItems.length >= MAX_CUSTOM} className="min-h-11 rounded-lg bg-[#15204A] px-4 text-sm font-semibold text-white disabled:opacity-50">{wc.packingAdd}</button>
+          <button type="submit" disabled={!ready || customBusy || !newLabel.trim() || customItems.length >= MAX_CUSTOM} aria-label={wc.packingAdd} title={wc.packingAdd} className="grid size-11 min-h-11 min-w-11 shrink-0 place-items-center rounded-lg bg-[#15204A] text-white disabled:opacity-50"><PackingIcon name="plus" /></button>
         </form>
         {customError && <p role="alert" className="text-sm text-red-800">{customError}</p>}
         {customItems.length > 0 && <div className="divide-y divide-slate-100">
@@ -202,8 +211,8 @@ export default function PersonalPackingChecklist({ scope, preview, code }: { sco
                     <input type="checkbox" disabled={!ready || customBusy} checked={item.checked} onChange={() => void onToggleCustom(item)} className="size-5 shrink-0 accent-[#15204A]" />
                     <span dir="auto">{item.label}</span>
                   </label>
-                  <button type="button" disabled={customBusy} onClick={() => { setEditingId(item.id); setEditLabel(item.label); setCustomError(null); }} className="min-h-10 rounded-lg border border-slate-300 px-2.5 text-xs font-semibold">{wc.packingRename}</button>
-                  <button type="button" disabled={customBusy} onClick={() => void onDeleteCustom(item.id)} className="min-h-10 rounded-lg border border-slate-300 px-2.5 text-xs font-semibold text-red-800">{wc.packingDelete}</button>
+                  <button type="button" disabled={customBusy} onClick={() => { setEditingId(item.id); setEditLabel(item.label); setCustomError(null); }} aria-label={wc.packingRename} title={wc.packingRename} className="grid size-11 min-h-11 min-w-11 shrink-0 place-items-center rounded-lg border border-slate-300 text-[#15204A] disabled:opacity-50"><PackingIcon name="pencil" /></button>
+                  <button type="button" disabled={customBusy} onClick={() => void onDeleteCustom(item.id)} aria-label={wc.packingDelete} title={wc.packingDelete} className="grid size-11 min-h-11 min-w-11 shrink-0 place-items-center rounded-lg border border-slate-300 text-red-800 disabled:opacity-50"><PackingIcon name="trash" /></button>
                 </>
               )}
             </div>

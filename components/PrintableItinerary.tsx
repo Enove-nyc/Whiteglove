@@ -35,7 +35,7 @@ const MAROON = "#6f2b3e";
  * answer to exactly this and measures 4.79:1 at worst.
  */
 const GOLD = "#9FD4B0";
-const GOLD_INK = "#6B4A1C";
+const GOLD_INK = "#1F5C3C";
 const GOLD_RULE = "#C7BFB1";
 const BODY = "#545454";
 

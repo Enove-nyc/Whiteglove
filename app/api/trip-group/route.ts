@@ -1,7 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
+import type { TripRouteRequest } from "@/lib/trip-route-request";
 import { decodedBase64Size, readClientMessageId, readDurationMs, splitChatDataUrl, TRIP_CHAT_IMAGE_BYTES, TRIP_CHAT_CAPTION_CHARS, TRIP_CHAT_MEDIA_PER_HOUR, tripChatMediaKind } from "@/lib/chat-media";
 import { postTripGroupMessage } from "@/lib/trip-group-post";
-import { blobMediaActive, diskMediaActive, putChatMedia } from "@/lib/media";
 import { resolveTripGroupAccess } from "@/lib/trip-group-access";
 import { sameOrigin } from "@/lib/secure-access";
 import { rateLimit } from "@/lib/rate-limit";
@@ -35,6 +34,7 @@ async function storeTripChatMedia(dataUrl: string, group: string, memberId: stri
   // Voice notes are never base64-decoded here: they go to the raw upload,
   // POST /api/trip-group/media, which streams the bytes straight to R2.
   if (policy.kind === "audio") return { error: "Send voice notes as a raw upload to /api/trip-group/media.", code: "media_type", status: 400 };
+  const { blobMediaActive, diskMediaActive, putChatMedia } = await import("@/lib/media");
   const available = blobMediaActive() || diskMediaActive();
   if (!available) return { error: "Sending photos and voice notes needs the private store connected.", code: "media_unavailable", status: 503 };
   const size = decodedBase64Size(parsed.base64);
@@ -50,10 +50,10 @@ async function storeTripChatMedia(dataUrl: string, group: string, memberId: stri
   return { kind: policy.kind, mediaId };
 }
 function reply(data: unknown, status = 200) {
-  return NextResponse.json(data, { status, headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
+  return Response.json(data, { status, headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
 }
 // POST reads keep the trip credential out of request URLs and access logs.
-export async function POST(request: NextRequest) {
+export async function POST(request: TripRouteRequest) {
   if (!sameOrigin(request)) return reply({ error: "Please open your trip again." }, 403);
   // A photo or voice note arrives as a base64 data URL inside the JSON, so a
   // send may be up to ~11 MB; everything else stays under the old 6,000.

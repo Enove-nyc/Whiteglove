@@ -737,7 +737,7 @@ textarea { resize: none; max-inline-size: 100%; min-inline-size: 0; }
 
 .wg-page-hero {
   background:
-    radial-gradient(circle at 90% 5%, rgba(198, 161, 91, 0.18), transparent 28rem),
+    radial-gradient(circle at 90% 5%, rgba(159, 212, 176, 0.22), transparent 28rem),
     linear-gradient(180deg, var(--surface), var(--cream));
 }
 

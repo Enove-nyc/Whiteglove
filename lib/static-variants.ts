@@ -156,7 +156,10 @@ export function whoTemplateFor(request: RequestLike): { route: string; door: str
     if (key !== "lang" || !SITE_LANGS.has(value)) return null;
   }
   if (url.searchParams.getAll("lang").length > 1) return null;
-  if (/(^|;\s*)white_glove_/.test(request.headers.get("cookie") ?? "")) return null;
+  // Cookies of ours do not change this page: the door page and its layout read
+  // no cookie (the traveler list is loaded by the APIs in the browser), so a
+  // signed-in visitor or a personal-code holder gets the same prerendered copy
+  // instead of a Next render (warm 17-100 ms of CPU before).
   const lang = url.searchParams.get("lang");
   return { route: `${STATIC_VARIANT_PREFIX}/who/${lang === "es" || lang === "he" ? lang : "en"}`, door };
 }

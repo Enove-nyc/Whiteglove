@@ -98,3 +98,41 @@ describe("NAT-076: 60 s hard ring cap and once-only call-over on expiry-on-read"
     assert.equal(active.expired, null);
   });
 });
+
+describe("missed call history entry is stamped with the real ring end", () => {
+  test("extended expiresAt: the missed entry shows ringStartedAt + 60 s, not the extended expiry or the late read", async () => {
+    const { cmd, history } = memoryCmd();
+    const { call } = await startCall(cmd, "g", "alice", 1_000, "Alice");
+    await joinCall(cmd, "g", "alice", call.id, 2_000);
+    // Caller checks at +36 s: the old extend behavior moves expiresAt to 97_000.
+    await statusWithPresence(cmd, "g", "alice", 37_000);
+    const stored = JSON.parse((await cmd<string | null>(["GET", "white-glove:trip-call:g"])) ?? "null") as { expiresAt: number } | null;
+    assert.ok(stored && stored.expiresAt > 61_000, "expiresAt was extended past the cap");
+    // The next read comes at +69 s, after the ring really ended at 61_000.
+    await statusWithPresence(cmd, "g", "alice", 70_000);
+    const rows = history() as { id: string; text: string; at: string }[];
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].text, "missed");
+    assert.equal(Date.parse(rows[0].at), 61_000);
+  });
+
+  test("not extended: the missed entry shows expiresAt (ringStartedAt + 60 s)", async () => {
+    const { cmd, history } = memoryCmd();
+    const { call } = await startCall(cmd, "g", "alice", 5_000, "Alice");
+    await readCallWithExpiry(cmd, "g", 80_000);
+    const rows = history() as { id: string; text: string; at: string }[];
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].id, call.id);
+    assert.equal(rows[0].text, "missed");
+    assert.equal(Date.parse(rows[0].at), 65_000);
+  });
+
+  test("the caller cancelling a ringing call stamps the moment it was cancelled", async () => {
+    const { cmd, history } = memoryCmd();
+    const { call } = await startCall(cmd, "g", "alice", 1_000, "Alice");
+    await endCallWithChange(cmd, "g", "alice", call.id, 20_000);
+    const rows = history() as { text: string; at: string }[];
+    assert.equal(rows.length, 1);
+    assert.equal(Date.parse(rows[0].at), 20_000);
+  });
+});

@@ -1,7 +1,7 @@
-import { after, NextRequest, NextResponse } from "next/server";
+import type { TripRouteRequest } from "@/lib/trip-route-request";
 import { backgroundWaitUntil } from "@/lib/background-work";
 import { liveKitConfig, mintLiveKitToken } from "@/lib/livekit-token";
-import { notifyTripCallOverPush, notifyTripCallPush, type CallOverState } from "@/lib/fcm-notify";
+import type { CallOverState } from "@/lib/fcm-notify";
 import { rateLimit } from "@/lib/rate-limit";
 import { sameOrigin } from "@/lib/secure-access";
 import { resolveTripGroupAccess } from "@/lib/trip-group-access";
@@ -19,7 +19,7 @@ import { declineCallWithChange, endCallWithChange, endDeclinedCall, everyoneDecl
  * No LIVEKIT_* env -> 503 { code: "calls_unavailable" } and the app/site say "Calls aren't available yet".
  */
 function reply(data: unknown, status = 200) {
-  return NextResponse.json(data, { status, headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
+  return Response.json(data, { status, headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
 }
 /**
  * The trip's active members (the identity roster: the organizer and every traveler), as identity keys, to tell when
@@ -74,7 +74,7 @@ async function targetsOrganizer(group: string, to: unknown): Promise<boolean> {
 const ACTIONS = ["status", "start", "join", "decline", "end"] as const;
 type Action = (typeof ACTIONS)[number];
 
-export async function handleTripCall(request: NextRequest, deps: { cmd?: Cmd; env?: Record<string, string | undefined> } = {}) {
+export async function handleTripCall(request: TripRouteRequest, deps: { cmd?: Cmd; env?: Record<string, string | undefined> } = {}) {
   if (!sameOrigin(request)) return reply({ error: "Please open your trip again." }, 403);
   let body: { code?: unknown; action?: unknown; callId?: unknown; to?: unknown };
   try { body = JSON.parse((await request.text()).slice(0, 2000)); } catch { return reply({ error: "That request could not be read." }, 400); }
@@ -111,7 +111,7 @@ export async function handleTripCall(request: NextRequest, deps: { cmd?: Cmd; en
       if (expired) callOver(member.group, member.id, code, expired, expired.answeredAt ? "ended" : "cancelled");
       if (created) {
         // Keep the Worker alive until the ring push is sent (after() hands it to the request's waitUntil), like the chat push in lib/trip-group-post.ts.
-        const ring = () => notifyTripCallPush({ group: member.group, callerId: member.id, callerName: member.name, shareId: code, callId: call.id, expiresAt: new Date(call.expiresAt).toISOString() }).catch(() => undefined);
+        const ring = async () => (await import("@/lib/fcm-notify")).notifyTripCallPush({ group: member.group, callerId: member.id, callerName: member.name, shareId: code, callId: call.id, expiresAt: new Date(call.expiresAt).toISOString() }).catch(() => undefined);
         keepAlive(ring);
       }
       return reply({ ok: true, call: viewFor(call, member.id) });
@@ -153,11 +153,12 @@ export async function handleTripCall(request: NextRequest, deps: { cmd?: Cmd; en
 function keepAlive(task: () => Promise<unknown>) {
   const waitUntil = backgroundWaitUntil();
   if (waitUntil) { waitUntil(task()); return; }
-  try { after(task); } catch { void task(); }
+  // next/server only inside Next (never on the Worker's light path): loaded on demand.
+  void import("next/server").then(({ after }) => { try { after(task); } catch { void task(); } }, () => { void task(); });
 }
 
 /** vc112: tell the other members' phones the call is over, kept alive with after() like the ring push. */
 function callOver(group: string, actorId: string, shareId: string, call: StoredCall, callState: CallOverState) {
-  const send = () => notifyTripCallOverPush({ group, actorId, shareId, callId: call.id, callState, expiresAt: new Date(call.expiresAt).toISOString() }).catch(() => undefined);
+  const send = async () => (await import("@/lib/fcm-notify")).notifyTripCallOverPush({ group, actorId, shareId, callId: call.id, callState, expiresAt: new Date(call.expiresAt).toISOString() }).catch(() => undefined);
   keepAlive(send);
 }

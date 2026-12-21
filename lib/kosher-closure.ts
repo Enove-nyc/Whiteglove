@@ -71,10 +71,10 @@ export const CLOSURE_HTML = `<!doctype html>
   body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
     padding: 24px 16px; background: #F7F4EE; color: #102F35;
     font-family: Georgia, "Times New Roman", serif; }
-  main { width: 100%; max-width: 560px; background: #FFFDFC; border: 1px solid #E4D7BC;
+  main { width: 100%; max-width: 560px; background: #FFFDFC; border: 1px solid #9FD4B0;
     border-top: 4px solid #9FD4B0; padding: 40px 32px; box-shadow: 0 12px 30px rgba(16,47,53,.08); }
   .eyebrow { margin: 0 0 12px; font: 700 12px/1.4 system-ui, -apple-system, sans-serif;
-    letter-spacing: .2em; text-transform: uppercase; color: #8A6A2B; }
+    letter-spacing: .2em; text-transform: uppercase; color: #1F5C3C; }
   h1 { margin: 0 0 16px; font-size: 30px; line-height: 1.2; font-weight: 600; }
   p { margin: 0 0 16px; font: 17px/1.6 system-ui, -apple-system, sans-serif; color: #2B4A50; }
   .actions { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 12px; }

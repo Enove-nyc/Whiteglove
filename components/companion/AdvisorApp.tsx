@@ -225,7 +225,7 @@ export default function AdvisorApp({
               width: `calc((100% - 20px) / ${TABS.length})`,
               background: GOLD,
               borderRadius: 16,
-              boxShadow: "0 3px 10px rgba(198, 161, 91,.34)",
+              boxShadow: "0 3px 10px rgba(159, 212, 176,.45)",
               transition: "left .28s cubic-bezier(.4,0,.2,1)",
             }}
           />

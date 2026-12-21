@@ -26,9 +26,16 @@ describe("light green accent tokens replace #C6A15B site-wide", () => {
     assert.doesNotMatch(css, /#C6A15B/i);
   });
 
-  it("leaves no #C6A15B in app, components, lib or public", () => {
-    const out = execSync("rg -i 'C6A15B' app components lib public || true", { encoding: "utf8" }).trim();
-    assert.equal(out, "", "Found remaining #C6A15B:\n" + out);
+  it("leaves no #C6A15B, its darker/lighter variants or its rgba() form in app, components, lib, data, public or middleware", () => {
+    // P575-02: the old check looked only for the literal C6A15B in four folders, and missed
+    // rgba(198, 161, 91, ...), #6B4A1C, #D8BC7A, data/ and middleware.ts.
+    const out = execSync("rg -i -e 'C6A15B' -e '6B4A1C' -e 'D8BC7A' -e 'B89048' -e 'DFC886' -e '198, ?161, ?91' app components lib data public middleware.ts || true", { encoding: "utf8" }).trim();
+    assert.equal(out, "", "Found remaining gold:\n" + out);
+  });
+
+  it("leaves no other gold or brown accent literals found in the #575 polish sweep", () => {
+    const out = execSync("rg -i -e '795A26' -e 'A3782F' -e '8F6C3A' -e 'B99A62' -e 'E8C985' -e 'EAD5A5' -e 'F6EDDB' -e 'F9F4E8' -e '8A6A2B' app components lib data public middleware.ts || true", { encoding: "utf8" }).trim();
+    assert.equal(out, "", "Found remaining gold or brown accents:\n" + out);
   });
 
   it("meets WCAG AA contrast (>= 4.5:1) in light and dark modes", () => {
