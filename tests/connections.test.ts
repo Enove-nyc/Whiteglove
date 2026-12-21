@@ -172,6 +172,7 @@ const NOT_A_CONNECTION = new Set([
   "PORT",
   // Stamped in at build time by the deployment, not set by anybody.
   "BUILD_TIME",
+  "WGI_PREVIEW_BACKFILL_RESET",
 ]);
 
 describe("nothing is invisible", () => {

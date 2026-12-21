@@ -1,8 +1,7 @@
 /**
  * Remembers, inside this isolate, which share ids GET /api/trip-identity/who
  * answered 404 for. A repeat 404 is answered from here before
- * lib/light-who-api.ts (and the identity helpers it imports) is loaded and
- * before any store read.
+ * lib/light-who-api.ts is loaded and before any store read.
  *
  * Only 404s for shares that matched neither share key are remembered, for
  * 30 s, the same time the edge copy of a who 404 is kept. A share created
@@ -43,14 +42,14 @@ export function clearWhoMisses(): void {
   misses.clear();
 }
 
-/** The 404 the who route sends for a share that is not active. */
+/** The 404 the who route sends for a share that is not active. Same headers as the first 404. */
 export function whoNotFoundResponse(): Response {
   return new Response(WHO_NOT_FOUND_BODY, {
     status: 404,
     headers: {
       "content-type": "application/json",
-      "cache-control": "private, no-cache, no-store, max-age=0, must-revalidate",
-      vary: "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch,Authorization, Cookie",
+      "cache-control": "private, no-store",
+      vary: "Authorization, Cookie",
     },
   });
 }
