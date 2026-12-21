@@ -141,3 +141,17 @@ export async function deleteWalletKeys(keys: string[]): Promise<void> {
   if (!store) return;
   for (const key of keys) if (key.startsWith("wallet/")) await store.delete(key);
 }
+
+/**
+ * Delete every wallet file of one owner (an account email, or a member owner
+ * from memberWalletOwner), across all trips. Used when that person deletes
+ * their data. Returns how many files were removed; 0 when the wallet store
+ * is not available.
+ */
+export async function deleteWalletOwner(owner: string): Promise<number> {
+  const store = await bucket();
+  if (!store) return 0;
+  const objects = await listPrefix(store, accountPrefix(owner));
+  for (const object of objects) await store.delete(object.key);
+  return objects.length;
+}

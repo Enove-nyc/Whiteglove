@@ -79,3 +79,9 @@ export function packingReply(state: PackingState) {
     total: PACKING_ITEM_IDS.size,
   };
 }
+
+/** Delete one trip member's packing ticks. Used when that person deletes their data. Returns true when a stored list was removed. */
+export async function deletePacking(group: string, memberId: string): Promise<boolean> {
+  const removed = await rcmd<number>(["DEL", key(group, memberId)]);
+  return Number(removed) > 0;
+}
