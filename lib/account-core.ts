@@ -50,6 +50,25 @@ export async function redis<T>(command: string | (string | number)[]) {
   }
 }
 
+/** Several commands in one Upstash round trip (POST /pipeline). Returns each result, or undefined on failure. */
+export async function redisPipeline<T = unknown>(commands: (string | number)[][]): Promise<T[] | undefined> {
+  const config = redisConfig();
+  if (!config || !commands.length) return undefined;
+  try {
+    const response = await fetch(`${config.url}/pipeline`, {
+      method: "POST",
+      body: JSON.stringify(commands),
+      headers: { Authorization: `Bearer ${config.token}`, "Content-Type": "application/json" },
+      cache: "no-store",
+    });
+    if (!response.ok) return undefined;
+    const rows = (await response.json()) as RedisResult<T>[];
+    return Array.isArray(rows) ? rows.map((r) => r?.result as T) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function accountKey(email: string) {
   return `white-glove:account:${email}`;
 }
@@ -113,7 +132,13 @@ export async function readJson<T>(key: string) {
 
 export async function writeJson(key: string, value: unknown) {
   const response = await redis<string>(["SET", key, JSON.stringify(value)]);
-  return response?.result === "OK";
+  const ok = response?.result === "OK";
+  // Keep the time-to-leave departure index in step with saved account data.
+  if (ok && key.startsWith("white-glove:account-data:")) {
+    const { afterJsonWrite } = await import("@/lib/time-to-leave-index");
+    await afterJsonWrite(key, value);
+  }
+  return ok;
 }
 
 export async function getAccountRecord(email: string) {
@@ -316,6 +341,10 @@ export async function getCurrentAccountSummary(cookieValue?: string): Promise<Ac
 
 export async function deleteKey(key: string) {
   const response = await redis(`del/${encodeURIComponent(key)}`);
+  if (key.startsWith("white-glove:account-data:")) {
+    const { afterKeyDelete } = await import("@/lib/time-to-leave-index");
+    await afterKeyDelete(key);
+  }
   return Boolean(response);
 }
 
@@ -325,4 +354,29 @@ export async function getCurrentAccountData(cookieValue?: string) {
   const [record, data] = await Promise.all([getAccountRecord(email), getAccountData(email)]);
   if (!record) return null;
   return { email, record, data };
+}
+
+/**
+ * Is this account's record gone from the store? True only when the store
+ * answered and has no record (the account was deleted). False when the record
+ * is there, and also when the store is not configured or cannot be reached, so
+ * an outage never turns a signed-in visitor into a signed-out one.
+ */
+export async function accountRecordGone(email: string): Promise<boolean> {
+  const config = redisConfig();
+  if (!config) return false;
+  try {
+    const response = await fetch(config.url, {
+      method: "POST",
+      body: JSON.stringify(["EXISTS", accountKey(normalizeId(email))]),
+      headers: { Authorization: `Bearer ${config.token}`, "Content-Type": "application/json" },
+      cache: "no-store",
+    });
+    if (!response.ok) return false;
+    const body = (await response.json()) as { result?: unknown; error?: string };
+    if (body.error) return false;
+    return body.result === 0;
+  } catch {
+    return false;
+  }
 }

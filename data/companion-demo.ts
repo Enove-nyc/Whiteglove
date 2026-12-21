@@ -43,6 +43,8 @@ export type CompanionItem = {
   /** A departing flight's landing time — belongs with "When" it lands, not
    *  "Where" it is, so it is its own field rather than living in `place`. */
   arriveNote?: string;
+  /** The organizer marked this flight canceled. */
+  cancelled?: boolean;
   /** A number worth calling — the venue, the driver, the front desk. */
   phone?: string;
   /** A confirmation, booking or reference page for this stop, when there is one. */
@@ -254,7 +256,7 @@ export const COMPANION_KIND: Record<
   { dot: string; tint: string; label: string; fg: string }
 > = {
   travel: { dot: "#78716c", tint: "#D5CEC3", label: "Travel", fg: "#57534e" },
-  sight: { dot: "#C6A15B", tint: "#FAF8F3", label: "On foot", fg: "#6B4A1C" },
+  sight: { dot: "#9FD4B0", tint: "#FAF8F3", label: "On foot", fg: "#1F5C3C" },
   meal: { dot: "#193F46", tint: "#FAF8F3", label: "Eating", fg: "#193F46" },
   rest: { dot: "#a8a29e", tint: "#ffffff", label: "Nothing planned", fg: "#78716c" },
   shabbos: { dot: "#193F46", tint: "#FAF8F3", label: "Shabbos", fg: "#193F46" },
@@ -492,9 +494,9 @@ export const COMPANION_DEMO_TRIP: CompanionTrip = {
       where: "Rome · day 3 of 8",
       status: "Needs you",
       statusBg: "#FAF8F3",
-      statusFg: "#6B4A1C",
+      statusFg: "#1F5C3C",
       bg: "#ffffff",
-      border: "rgba(198, 161, 91,.3)",
+      border: "rgba(159, 212, 176,.3)",
       line: "Rain from three. Two afternoons drafted and held until five — send them and let them pick.",
       action: "Send the two options",
       go: "alerts",
