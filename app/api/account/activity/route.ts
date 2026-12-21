@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { accountCookieName, getActivity, getCurrentAccountData, getTripItinerary, resolveBusinessOwner } from "@/lib/account-store";
 import { mayServeCompanionClients } from "@/lib/account-limits";
 import { getPlan } from "@/lib/account-plan-store";
+import { EMPTY_TRIP_ID_ERROR, tripParamIsEmpty } from "@/lib/trip-id-param";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,10 @@ export async function GET(request: NextRequest) {
   if (!mayServeCompanionClients(await getPlan(email))) {
     return NextResponse.json({ error: "A trip's activity feed is part of a Business account." }, { status: 403 });
   }
+
+  // ?trip= sent but empty is a caller mistake, not "the open trip".
+
+  if (tripParamIsEmpty(request.nextUrl.searchParams)) return NextResponse.json({ error: EMPTY_TRIP_ID_ERROR }, { status: 400 });
 
   const wanted = request.nextUrl.searchParams.get("trip");
   const trip = await getTripItinerary(email, !wanted || wanted === "current" ? undefined : wanted);

@@ -11,6 +11,7 @@ import { rateLimit, tooManyMessage } from "@/lib/rate-limit";
 import { sameOrigin } from "@/lib/secure-access";
 import { siteOrigin } from "@/lib/seo";
 import { currentBrand } from "@/lib/site-brand";
+import { EMPTY_TRIP_ID_ERROR, resolveTripParam, tripIdFieldIsEmpty } from "@/lib/trip-id-param";
 
 export const dynamic = "force-dynamic";
 
@@ -77,7 +78,9 @@ export async function POST(request: NextRequest) {
   const limited = await rateLimit(`itinerary-send:${account.email.toLowerCase()}`, SEND_LIMIT);
   if (!limited.ok) return NextResponse.json({ error: tooManyMessage(limited.retryAfter) }, { status: 429 });
 
-  const trip = await getTripItinerary(owner, body?.tripId);
+  // No tripId means the open trip, which is what the send panel asks for.
+  if (tripIdFieldIsEmpty(body)) return NextResponse.json({ error: EMPTY_TRIP_ID_ERROR }, { status: 400 });
+  const trip = await getTripItinerary(owner, resolveTripParam(body?.tripId));
   if (!trip) return NextResponse.json({ error: "There is no trip to send." }, { status: 404 });
 
   // The share link is made here if it does not exist. Sending somebody a link

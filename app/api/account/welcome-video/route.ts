@@ -6,6 +6,7 @@ import { getPlan } from "@/lib/account-plan-store";
 import { captionProblem, isWelcomeVideoType, type AdvisorWelcome } from "@/data/advisor-welcome";
 import { MAX_CHAT_VIDEO_BYTES, putMedia, videoUploadsAvailable } from "@/lib/media";
 import { sameOrigin } from "@/lib/secure-access";
+import { EMPTY_TRIP_ID_ERROR, tripParamIsEmpty } from "@/lib/trip-id-param";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,8 @@ async function signedInEmail() {
 export async function GET(request: NextRequest) {
   const email = await signedInEmail();
   if (!email) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
+  // ?trip= sent but empty is a caller mistake, not "the open trip".
+  if (tripParamIsEmpty(request.nextUrl.searchParams)) return NextResponse.json({ error: EMPTY_TRIP_ID_ERROR }, { status: 400 });
   const wanted = request.nextUrl.searchParams.get("trip");
   const trip = await getTripItinerary(email, !wanted || wanted === "current" ? undefined : wanted);
   if (!trip) return NextResponse.json({ error: "No trip yet." }, { status: 404 });

@@ -88,9 +88,9 @@ test("Resend 409 with an idempotency key counts as already sent; without one it 
   }
 });
 
-test("N3: saving a trip the signed-in account does not own answers 403", async () => {
+test("N3: saving a trip the signed-in account does not own answers 404", async () => {
   const { readFileSync } = await import("node:fs");
   const src = readFileSync("app/api/account/itinerary/route.ts", "utf8");
   assert.match(src, /body\.tripId && hasAccountStorage\(\) && !\(await accountHasTrip\(owner, body\.tripId\)\)/);
-  assert.match(src, /status: 403/);
+  assert.match(src, /status: 404/);
 });
