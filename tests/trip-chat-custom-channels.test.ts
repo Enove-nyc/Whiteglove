@@ -59,12 +59,34 @@ describe("an open chat stays cheap on the free plans", () => {
   const UI = readFileSync("components/companion/TripGroupChat.tsx", "utf8");
   it("rechecks the authenticated account and active invitation before every chat operation", () => {
     assert.match(ROUTE, /resolveTripGroupAccess\(request, code\)/);
-    assert.match(ACCESS, /getSharedTraveler\(code, account.email\)/);
-    assert.match(ACCESS, /getOwnedTripChatAccess\(code, account.email\)/);
+    assert.match(ACCESS, /tripChatInvite\(code, account\.email\)/);
+    assert.match(ACCESS, /tripChatOwned\(code, account\.email\)/);
     assert.doesNotMatch(ROUTE + ACCESS, /signMember|readMember/);
   });
   it("eases off polling when the conversation is quiet", () => {
     assert.match(UI, /quiet < 60_000 \? 10_000 : quiet < 300_000 \? 30_000 : 60_000/);
     assert.doesNotMatch(UI, /setInterval\(poll, 15000\)/);
+  });
+});
+
+describe("channel rename and per-traveler 5-channel limit", () => {
+  it("exports MAX_TRAVELER_CUSTOM_CHANNELS = 5 and renameTripChannel enforces creator/organizer and blocks defaults", async () => {
+    const { MAX_TRAVELER_CUSTOM_CHANNELS } = await import("@/lib/trip-chat-channels");
+    assert.equal(MAX_TRAVELER_CUSTOM_CHANNELS, 5);
+    const store = readFileSync("lib/trip-group-store.ts", "utf8");
+    assert.match(store, /MAX_TRAVELER_CUSTOM_CHANNELS/);
+    assert.match(store, /export async function renameTripChannel/);
+    assert.match(store, /d\.createdBy~=ARGV\[2\] and ARGV\[4\]~='1'/);
+    const route = readFileSync("app/api/trip-group/route.ts", "utf8");
+    assert.match(route, /action === "rename-channel"/);
+    assert.match(route, /body\.channelId \?\? body\.channel/);
+  });
+
+  it("website chat UI supports add, rename and remove own channels", () => {
+    const ui = readFileSync("components/companion/TripGroupChat.tsx", "utf8");
+    assert.match(ui, /chat-add-channel/);
+    assert.match(ui, /chat-rename-channel/);
+    assert.match(ui, /rename-channel/);
+    assert.match(ui, /MAX_TRAVELER_CUSTOM_CHANNELS/);
   });
 });

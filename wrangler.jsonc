@@ -11,7 +11,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "whiteglove",
-  "main": "cloudflare-worker.ts",
+  "main": "cloudflare-entry.ts",
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "keep_vars": true,
@@ -30,7 +30,9 @@
   "previews": {
     "vars": {
       "WGI_TRAVELER_CODES": "1",
-      "MEDIA_STORE": "r2"
+      "MEDIA_STORE": "r2",
+      "WGI_PREVIEW_BACKFILL_RESET": "1",
+      "WGI_PREVIEW_SCHEDULED_CRON": "0"
     },
     "r2_buckets": [
       { "binding": "MEDIA", "bucket_name": "whiteglove-media-preview" }

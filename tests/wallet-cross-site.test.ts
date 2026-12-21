@@ -37,7 +37,8 @@ describe("account wallet writes refuse cross-site requests", () => {
   it("POST and DELETE on the wallet route use the check, and owner scoping is unchanged", () => {
     const route = readFileSync("app/api/account/wallet/route.ts", "utf8");
     assert.equal((route.match(/if \(!walletMutationAllowed\(request\)\)/g) ?? []).length, 2);
-    assert.equal((route.match(/await signedInEmail\(\)/g) ?? []).length, 3);
+    assert.equal((route.match(/await signedInEmail\(\)/g) ?? []).length, 2, "POST and DELETE");
+    assert.equal((route.match(/await walletSession\(\)/g) ?? []).length, 1, "GET reads the same session cookie");
     assert.match(route, /deleteWalletFile\(email, scope, id\)/);
   });
 });
