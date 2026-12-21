@@ -17,6 +17,7 @@ import { PLAN_LABELS } from "@/lib/account-plans";
 import { getPlan } from "@/lib/account-plan-store";
 import { sameOrigin } from "@/lib/secure-access";
 import type { Proposal } from "@/data/proposal";
+import { EMPTY_TRIP_ID_ERROR, resolveTripParam, tripParamIsEmpty } from "@/lib/trip-id-param";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +44,9 @@ export async function GET(request: NextRequest) {
   // No ?trip= means "whichever trip is open" — the same default the
   // itinerary route itself falls back to, so this reads the same trip the
   // builder is showing without the caller having to already know its id.
-  const wanted = request.nextUrl.searchParams.get("trip") ?? undefined;
+  // ?trip= sent but empty is a caller mistake, not "the open trip".
+  if (tripParamIsEmpty(request.nextUrl.searchParams)) return NextResponse.json({ error: EMPTY_TRIP_ID_ERROR }, { status: 400 });
+  const wanted = resolveTripParam(request.nextUrl.searchParams.get("trip"));
   const trip = await getTripItinerary(email, wanted);
   if (!trip) return NextResponse.json({ error: "No trip to build a proposal for yet." }, { status: 404 });
   const [proposal, advisorWelcome] = await Promise.all([getProposal(email, trip.tripId), getAdvisorWelcome(email, trip.tripId)]);
@@ -69,6 +72,9 @@ export async function POST(request: NextRequest) {
       { status: 403 },
     );
   }
+
+  const trip = await getTripItinerary(email, tripId);
+  if (!trip) return NextResponse.json({ ok: false, error: "Trip not found." }, { status: 404 });
 
   switch (body?.action) {
     case "save": {

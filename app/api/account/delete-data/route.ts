@@ -10,6 +10,8 @@ import { sameOrigin } from "@/lib/secure-access";
 import { bearerOf, revokeFamiliesOf, travelerCodesEnabled, verifyAccessToken } from "@/lib/traveler-identity";
 import { resolveTripGroupAccess } from "@/lib/trip-group-access";
 import { countMemberMessages, deleteMemberMessages } from "@/lib/trip-group-store";
+import { deletePacking } from "@/lib/packing-checklist-store";
+import { deleteWalletOwner, memberWalletOwner } from "@/lib/account-wallet-store";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +36,11 @@ export const dynamic = "force-dynamic";
  * scope "everything" (default for the cookie): the same, plus the website
  * sign-in account and everything stored on it (a Bearer from an email
  * sign-in reaches that account too; a personal-code sign-in has none).
+ *
+ * Also deleted: that traveler's packing ticks on each of those trips, and the
+ * Wallet files kept for them on the trip (a personal-code traveler's files).
+ * When the website account is deleted, the Wallet files kept on that account
+ * are deleted too.
  *
  * Not deleted: messages other people wrote; the organizer's itinerary (it is
  * the organizer's record, and they remove a traveler from it).
@@ -145,7 +152,7 @@ export async function POST(request: NextRequest) {
     return json({ error: "That confirmation has expired. Ask for a new preview.", code: "confirm_expired" }, 400);
   }
 
-  const deleted = { chatMessages: 0, photosAndVoiceNotes: 0, pushTokens: 0, tripSignIns: 0, supportMessages: 0, account: false };
+  const deleted = { chatMessages: 0, photosAndVoiceNotes: 0, pushTokens: 0, tripSignIns: 0, supportMessages: 0, packingLists: 0, walletFiles: 0, account: false };
   try {
     for (const { group, memberId } of subject.chats) {
       const removed = await deleteMemberMessages(group, memberId);
@@ -154,6 +161,8 @@ export async function POST(request: NextRequest) {
       deleted.photosAndVoiceNotes += removed.mediaIds.length;
       deleted.pushTokens += await forgetMemberTokens(group, memberId).catch(() => 0);
       deleted.tripSignIns += await revokeFamiliesOf(group, memberId, "deleted").catch(() => 0);
+      if (await deletePacking(group, memberId)) deleted.packingLists += 1;
+      deleted.walletFiles += await deleteWalletOwner(memberWalletOwner(group, memberId));
     }
     // Contact-support messages this person sent (either scope), and their photos.
     for (const who of supportSubjects(subject)) {
@@ -162,6 +171,7 @@ export async function POST(request: NextRequest) {
       for (const id of support.photoIds) await deleteMedia(id);
     }
     if (includesAccount && subject.accountEmail) {
+      deleted.walletFiles += await deleteWalletOwner(subject.accountEmail);
       const result = await deleteAccount(subject.accountEmail);
       deleted.account = result.ok;
     }

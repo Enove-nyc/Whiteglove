@@ -72,6 +72,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (who.traveler.role === "organizer" && !who.traveler.travelerId && !viewer.sessionEmail) viewer.sessionEmail = who.traveler.ownerEmail;
   }
   let kind: "i" | "t" = "i";
+  let ownerEmail: string | null = null;
   let itinerary;
   if (shareId === SAMPLE_TRIP_CODE) {
     itinerary = SAMPLE_ITINERARY;
@@ -79,11 +80,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const result = await resolveNativeShare(shareId, viewer, loaders);
     if (!result.ok) return fail(result.status, result.code);
     kind = result.share.kind;
+    ownerEmail = result.share.ownerEmail;
     itinerary = { ...emptyItinerary(), ...result.share.itinerary };
     await noteShareOpened(shareId, result.share.ownerEmail);
   }
 
-  const built = buildNativeTripResponse(itinerary, { shareId, kind, timeZone: tripTimeZone(itinerary) });
+  const built = buildNativeTripResponse(itinerary, { shareId, kind, timeZone: tripTimeZone(itinerary), ownerEmail });
   if (!built) return fail(404, "not_found");
   // The signed-in traveler's own wallet (same key as the website), only for the traveler the bearer proved.
   const walletKey = viewer.grant ? await travelerWalletKey(viewer.grant).catch(() => null) : null;

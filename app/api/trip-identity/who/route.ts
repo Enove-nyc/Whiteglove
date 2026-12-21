@@ -1,11 +1,11 @@
-import { NextRequest } from "next/server";
+import type { TripRouteRequest } from "@/lib/trip-route-request";
 import { disabledResponse, gate, guarded, identityError, identityJson } from "@/lib/native-identity-http";
 import { requesterKey } from "@/lib/rate-limit";
 import { whoIsOnTrip } from "@/lib/traveler-identity";
 import { SHARE_SHAPE } from "@/lib/trip-identity-web";
 
 /** GET /api/trip-identity/who?share=… → {title, travelers: [{memberId, firstName}]}. First names only. */
-export async function GET(request: NextRequest) {
+export async function GET(request: TripRouteRequest) {
   const off = disabledResponse(); if (off) return off;
   return guarded(async () => {
     const share = request.nextUrl.searchParams.get("share") ?? "";

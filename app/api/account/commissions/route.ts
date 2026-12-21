@@ -15,6 +15,7 @@ import { mayServeCompanionClients } from "@/lib/account-limits";
 import { getPlan } from "@/lib/account-plan-store";
 import { sameOrigin } from "@/lib/secure-access";
 import type { CommissionRecord } from "@/data/trip-commission";
+import { EMPTY_TRIP_ID_ERROR, tripParamIsEmpty } from "@/lib/trip-id-param";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,10 @@ export async function GET(request: NextRequest) {
     const summaries = await listCommissionSummaries(who.email);
     return NextResponse.json({ summaries });
   }
+
+  // ?trip= sent but empty is a caller mistake, not "the open trip".
+
+  if (tripParamIsEmpty(request.nextUrl.searchParams)) return NextResponse.json({ error: EMPTY_TRIP_ID_ERROR }, { status: 400 });
 
   const wanted = request.nextUrl.searchParams.get("trip");
   const trip = await getTripItinerary(who.email, wanted === "current" ? undefined : wanted || undefined);

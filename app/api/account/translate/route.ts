@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import {
+  accountRecordGone,
   accountCookieName,
   generateTranslation,
   getCurrentAccountData,
@@ -13,6 +14,7 @@ import { isStale } from "@/data/itinerary-translation";
 import { itinerarySignature } from "@/data/itinerary-optimization";
 import { rateLimit, tooManyMessage } from "@/lib/rate-limit";
 import { sameOrigin } from "@/lib/secure-access";
+import { EMPTY_TRIP_ID_ERROR, tripParamIsEmpty } from "@/lib/trip-id-param";
 
 export const dynamic = "force-dynamic";
 
@@ -36,8 +38,19 @@ async function ownerEmail() {
 }
 
 export async function GET(request: NextRequest) {
+  // A cookie whose account was deleted is a dead session: the route's own
+  // signed-out answer, and the cookie cleared as /api/account/me does (#574 N2).
+  const sessionCookie = (await cookies()).get(accountCookieName())?.value;
+  const sessionEmail = readSessionEmail(sessionCookie);
+  if (sessionEmail && (await accountRecordGone(sessionEmail))) {
+    const gone = NextResponse.json({ error: "Please log in first." }, { status: 401 });
+    gone.cookies.set(accountCookieName(), "", { maxAge: 0, path: "/" });
+    return gone;
+  }
   const email = await ownerEmail();
   if (!email) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
+  // ?trip= sent but empty is a caller mistake, not "the open trip".
+  if (tripParamIsEmpty(request.nextUrl.searchParams)) return NextResponse.json({ error: EMPTY_TRIP_ID_ERROR }, { status: 400 });
   const wantedTrip = request.nextUrl.searchParams.get("trip");
   const language = request.nextUrl.searchParams.get("language")?.trim();
   const trip = await getTripItinerary(email, !wantedTrip || wantedTrip === "current" ? undefined : wantedTrip);

@@ -1,8 +1,14 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
-import { accountCookieName, getCurrentAccountData, getTripItinerary, resolveBusinessOwner, saveAccountItinerary } from "@/lib/account-store";
+import { accountCookieName, getAccountData, hasAccountStorage, getCurrentAccountData, getTripItinerary, resolveBusinessOwner, saveAccountItinerary, withTrips } from "@/lib/account-store";
+
+async function accountHasTrip(owner: string, tripId: string): Promise<boolean> {
+  const data = await getAccountData(owner).catch(() => null);
+  return Boolean(data && withTrips(data).trips.some((t) => t.id === tripId));
+}
 import { normalizeTripBudget } from "@/data/trip-budget";
 import type { Itinerary } from "@/data/itinerary";
+import { EMPTY_TRIP_ID_ERROR, resolveTripParam, tripIdFieldIsEmpty, tripParamIsEmpty } from "@/lib/trip-id-param";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +23,11 @@ export async function GET(request: NextRequest) {
   const account = await getCurrentAccountData(cookieStore.get(accountCookieName())?.value);
   if (!account) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
   const owner = await resolveBusinessOwner(account.email);
-  const wanted = request.nextUrl.searchParams.get("trip") ?? undefined;
+  // ?trip= sent but empty is a caller mistake, not "the open trip".
+  if (tripParamIsEmpty(request.nextUrl.searchParams)) return NextResponse.json({ error: EMPTY_TRIP_ID_ERROR }, { status: 400 });
+  const wanted = resolveTripParam(request.nextUrl.searchParams.get("trip"));
   const trip = await getTripItinerary(owner, wanted);
+  if (wanted && !trip) return NextResponse.json({ error: "Trip not found." }, { status: 404 });
   return NextResponse.json({
     itinerary: trip?.itinerary ?? null,
     tripId: trip?.tripId ?? null,
@@ -32,11 +41,19 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => null)) as { itinerary?: Itinerary; tripId?: string } | null;
   if (!body?.itinerary) return NextResponse.json({ error: "Provide an itinerary." }, { status: 400 });
+  // tripId sent but empty used to match no trip and save nothing while answering ok.
+  if (tripIdFieldIsEmpty(body)) return NextResponse.json({ error: EMPTY_TRIP_ID_ERROR }, { status: 400 });
   const cookieStore = await cookies();
   const account = await getCurrentAccountData(cookieStore.get(accountCookieName())?.value);
   if (!account) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
   const owner = await resolveBusinessOwner(account.email);
   if (body.itinerary.budget !== undefined) body.itinerary.budget = normalizeTripBudget(body.itinerary.budget);
+  // A trip id that does not exist or is not one of this account's trips
+  // answers 404 so it never falls back or leaks whether another account owns it.
+  body.tripId = resolveTripParam(body.tripId);
+  if (body.tripId && hasAccountStorage() && !(await accountHasTrip(owner, body.tripId))) {
+    return NextResponse.json({ error: "Trip not found." }, { status: 404 });
+  }
   const saved = await saveAccountItinerary(owner, body.itinerary, body.tripId);
   if (!saved) return NextResponse.json({ error: "Could not save the itinerary." }, { status: 503 });
   return NextResponse.json({ ok: true });

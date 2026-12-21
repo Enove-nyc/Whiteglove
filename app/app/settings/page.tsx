@@ -19,7 +19,7 @@ export default async function AppSettingsPage() {
         <h1 className="mb-4 text-xl font-bold">Your details</h1>
         <AccountSettings initial={{ name: account.name, email: account.email, phone: account.phone, avatarMediaId: account.avatarMediaId }} />
       </section>
-      <Link href="/privacy?app=1#account-deletion" className="flex min-h-12 items-center rounded-xl bg-white px-4 font-semibold">Privacy and account deletion ›</Link>
+      <Link href="/privacy?app=1#account-deletion" prefetch={false} className="flex min-h-12 items-center rounded-xl bg-white px-4 font-semibold">Privacy and account deletion ›</Link>
       <AppSignOut />
       <Link href="/app?enter=1" className="flex min-h-12 items-center justify-center font-semibold">All trips</Link>
     </div>

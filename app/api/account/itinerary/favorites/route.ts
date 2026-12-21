@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { sameOrigin } from "@/lib/secure-access";
 import {
+  accountRecordGone,
   accountCookieName,
   getAccountRecord,
   getShareOwnerEmail,
@@ -40,6 +41,14 @@ async function access(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
+  // A cookie whose account was deleted is a dead session: the route's own
+  // signed-out answer, and the cookie cleared as /api/account/me does (#574 N2).
+  const sessionEmail = readSessionEmail((await cookies()).get(accountCookieName())?.value);
+  if (sessionEmail && (await accountRecordGone(sessionEmail))) {
+    const gone = NextResponse.json({ error: "Please sign in first." }, { status: 401 });
+    gone.cookies.set(accountCookieName(), "", { maxAge: 0, path: "/" });
+    return gone;
+  }
   const found = await access(request);
   if ("error" in found) return found.error;
   return NextResponse.json(

@@ -44,18 +44,15 @@ export default async function ItineraryPage() {
    * component may not go to a store while it renders, and the answer is the
    * same for the whole page.
    */
-  const kosher = itineraries
-    ? await (async () => {
-        if (!account?.email) return false;
-        return (await getAppPrefs(account.email).catch(() => ({ kosherFeatures: false }))).kosherFeatures;
-      })()
-    : true;
-  // Which crossings are on each border and what was found at them. Read here
-  // because the planner runs in the browser and the crossings do not.
-  const crossings = await allCrossings();
-  // How long a day is, how long a stop takes, how fast the driving goes —
-  // /admin/planner. Read here for the same reason the crossings are.
-  const assume = await readAssumptions();
+  const [kosher, crossings, assume] = await Promise.all([
+    itineraries
+      ? account?.email
+        ? getAppPrefs(account.email).then((p) => p.kosherFeatures).catch(() => false)
+        : Promise.resolve(false)
+      : Promise.resolve(true),
+    allCrossings(),
+    readAssumptions(),
+  ]);
   // No starting templates: they were built from the directory, which is the
   // owner's alone now (lib/public-access.ts).
   const templates: never[] = [];
