@@ -2,6 +2,7 @@
 
 import { forgetOfflineData } from "@/lib/offline-forget";
 import { useEffect } from "react";
+import { fetchAccountMe } from "@/lib/account-me-client";
 import { useRouter } from "next/navigation";
 import { withReturnPath } from "@/lib/return-path";
 
@@ -54,9 +55,7 @@ export default function IdleLogout({
 
     async function arm() {
       if (requireAccount) {
-        const data = await fetch("/api/account/me", { cache: "no-store" })
-          .then((r) => r.json())
-          .catch(() => null);
+        const data = await fetchAccountMe();
         if (cancelled || !data?.signedIn) return; // don't arm for signed-out visitors
       }
       events.forEach((e) => window.addEventListener(e, reset, { passive: true }));

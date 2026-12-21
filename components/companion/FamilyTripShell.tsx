@@ -276,7 +276,7 @@ export function FamilyAccount({ name, profileHref, preview, signedIn, onWallet, 
     <div><h2 className="mb-2 text-sm font-bold text-slate-600">{t.help}</h2><div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
       <Link href="/contact?app=1" className={row}>{t.contact} {chev}</Link>
       <Link href="/contact?app=1&amp;reason=app-feedback" className={row}>{t.suggest} {chev}</Link>
-      <Link href="/privacy?app=1" className={row}>{t.privacy} {chev}</Link>
+      <Link href="/privacy?app=1" prefetch={false} className={row}>{t.privacy} {chev}</Link>
       <Link href="/terms?app=1" className={row}>{t.terms} {chev}</Link>
       {signedIn && <Link href="/app/settings" className={row}>{t.manage} {chev}</Link>}
     </div></div>

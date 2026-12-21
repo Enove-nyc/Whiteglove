@@ -30,7 +30,12 @@ const ROUTES: Record<string, string> = {
   "/api/trip-group": "POST",
   "/api/trip-group/packing": "POST",
   "/api/trip-identity/who": "GET",
+  "/api/account/me": "GET",
   "/api/account/itinerary": "GET",
+  "/api/account/itinerary/comments": "GET",
+  "/api/account/itinerary/shared": "GET",
+  "/api/account/itinerary/votes": "GET",
+  "/api/account/itinerary/favorites": "GET",
 };
 
 export function isLightTripRequest(request: { method: string; url: string; headers: { get(name: string): string | null } }): boolean {
@@ -97,12 +102,32 @@ export async function serveLightTripApi(request: Request, waitUntil: (promise: P
       const { POST } = await import("../app/api/trip-group/packing/route");
       return POST(nextRequest as never);
     }
+    if (path === "/api/account/me") {
+      const { serveAccountMe } = await import("./light-account-me");
+      return serveAccountMe(nextRequest);
+    }
     if (path === "/api/account/itinerary") {
       const { serveAccountItinerary } = await import("./light-itinerary-api");
       return serveAccountItinerary(nextRequest);
     }
-    const { GET } = await import("../app/api/trip-identity/who/route");
-    return GET(nextRequest as never);
+    if (path === "/api/account/itinerary/comments") {
+      const { serveAccountCommentsGet } = await import("./light-itinerary-social");
+      return serveAccountCommentsGet(nextRequest);
+    }
+    if (path === "/api/account/itinerary/shared") {
+      const { serveAccountSharedGet } = await import("./light-itinerary-social");
+      return serveAccountSharedGet(nextRequest);
+    }
+    if (path === "/api/account/itinerary/votes") {
+      const { serveAccountVotesGet } = await import("./light-itinerary-social");
+      return serveAccountVotesGet(nextRequest);
+    }
+    if (path === "/api/account/itinerary/favorites") {
+      const { serveAccountFavoritesGet } = await import("./light-itinerary-social");
+      return serveAccountFavoritesGet(nextRequest);
+    }
+    const { serveLightWho } = await import("./light-who-api");
+    return serveLightWho(nextRequest, waitUntil);
   });
   return withSiteHeaders(answer);
 }

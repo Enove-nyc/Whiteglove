@@ -21,6 +21,7 @@ import { handleTripAppCache } from "./lib/trip-app-cache";
 import { isLightApiRequest, serveLightApi } from "./lib/light-api";
 import { QUICK_ADD_PATHS, serveQuickAdd } from "./lib/quick-add-routes";
 import { isLightTripRequest, serveLightTripApi } from "./lib/light-trip-api";
+import { rejectAdminScanner } from "./lib/admin-scanner-guard";
 export { QuickAddLimits } from "./lib/quick-add-limits";
 export { AccountPasswordDerivation } from "./lib/account-password-derivation";
 
@@ -165,6 +166,9 @@ const worker = {
   },
 
   async route(request: Request, env: Env, ctx: ScheduledContext): Promise<Response> {
+    // Reject vulnerability-scanner probes on the admin host before Next loads (MAN-9).
+    const scanned = rejectAdminScanner(request);
+    if (scanned) return scanned;
     // App 2.1.0 quick add: AI reading and place search, without Next (lib/quick-add-routes.ts).
     if (QUICK_ADD_PATHS.has(new URL(request.url).pathname)) {
       return serveQuickAdd(request, (p) => ctx.waitUntil(p));

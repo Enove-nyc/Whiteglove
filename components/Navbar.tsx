@@ -17,6 +17,7 @@ import { ACCOUNT_PLACES, advisorPlacesFor } from "@/lib/account-places";
 import type { AccountPlan } from "@/lib/account-plans";
 import { useOpenSignIn } from "@/components/SignInGate";
 import { signInHref, useViewer } from "@/lib/use-signed-in";
+import { fetchAccountMe } from "@/lib/account-me-client";
 import { forgetOfflineData } from "@/lib/offline-forget";
 import { useBookingLink } from "@/components/BookingLinkProvider";
 
@@ -151,12 +152,11 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
 
   useEffect(() => {
     let active = true;
-    fetch("/api/account/me", { cache: "no-store" })
-      .then((response) => response.json())
+    fetchAccountMe()
       .then((data) => {
         if (!active) return;
         setSignedIn(Boolean(data?.signedIn));
-        setPlan(data?.plan);
+        setPlan(data?.plan as AccountPlan | undefined);
       })
       .catch(() => undefined);
     return () => {
@@ -306,7 +306,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
           {/* The four dropdowns. Hidden below lg (~1024px), where the hamburger
               carries the same categories as an accordion. */}
           <div className="hidden min-w-0 flex-1 items-center gap-0.5 lg:flex">
-            {isItineraries && !minimal && <><Link href="/itinerary" className="whitespace-nowrap rounded-full px-3 py-3 text-sm font-semibold text-[var(--navy)] hover:bg-[var(--cream-deep)]">My itineraries</Link><Link href="/sample-itineraries" className="whitespace-nowrap rounded-full px-3 py-3 text-sm font-semibold text-[var(--navy)] hover:bg-[var(--cream-deep)]">Templates</Link></>}
+            {isItineraries && !minimal && <><Link href="/itinerary" prefetch={false} className="whitespace-nowrap rounded-full px-3 py-3 text-sm font-semibold text-[var(--navy)] hover:bg-[var(--cream-deep)]">My itineraries</Link><Link href="/sample-itineraries" prefetch={false} className="whitespace-nowrap rounded-full px-3 py-3 text-sm font-semibold text-[var(--navy)] hover:bg-[var(--cream-deep)]">Templates</Link></>}
             {categories.filter(category => !isItineraries || category.label !== "My itineraries").map((category) => {
               const key = category.label;
               const current = categoryIsCurrent(category, pathname);
@@ -431,6 +431,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
               {isItineraries && (
                 <Link
                   href="/assistant"
+                  prefetch={false}
                   onNavigate={assistantNavigation}
                   className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--gold)] px-3.5 text-sm font-semibold text-[var(--navy)] transition hover:bg-[var(--navy)] hover:text-white"
                 >
@@ -438,7 +439,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
                   Ask AI
                 </Link>
               )}
-              {isItineraries && !minimal ? <Link href="/app?enter=1" className="inline-flex min-h-10 items-center whitespace-nowrap rounded-full px-3 text-sm font-semibold text-[var(--navy)] hover:bg-[var(--cream-deep)]">Traveler app</Link> : <IconLink icon="suitcase" label="Itinerary" href="/itinerary" />}
+              {isItineraries && !minimal ? <Link href="/app?enter=1" prefetch={false} className="inline-flex min-h-10 items-center whitespace-nowrap rounded-full px-3 text-sm font-semibold text-[var(--navy)] hover:bg-[var(--cream-deep)]">Traveler app</Link> : <IconLink icon="suitcase" label="Itinerary" href="/itinerary" />}
               {/* Signed in, the icon opens the four places an account has —
                   /account is a page holding all four, and somebody who wanted
                   their trips used to land on their own name and scroll. Signed

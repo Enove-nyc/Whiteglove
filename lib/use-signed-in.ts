@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { clearAccountMeCache, fetchAccountMe } from "@/lib/account-me-client";
 
 /**
  * Is there somebody signed in?
@@ -31,9 +32,8 @@ let cached: Promise<Viewer> | null = null;
 const listeners = new Set<(value: Viewer) => void>();
 
 function ask(): Promise<Viewer> {
-  cached ??= fetch("/api/account/me", { cache: "no-store" })
-    .then((r) => (r.ok ? r.json() : null))
-    .then((d): Viewer => (d?.signedIn ? { signedIn: true, name: d.account?.name, id: d.sessionEmail, paid: Boolean(d.paid) } : SIGNED_OUT))
+  cached ??= fetchAccountMe()
+    .then((d): Viewer => (d?.signedIn ? { signedIn: true, name: d.account?.name, id: d.sessionEmail ?? undefined, paid: Boolean(d.paid) } : SIGNED_OUT))
     .catch(() => SIGNED_OUT);
   return cached;
 }
@@ -43,6 +43,7 @@ export function currentViewer(): Promise<Viewer> { return ask(); }
 
 /** Ask again — after signing in or out, so the buttons catch up. */
 export function forgetSignedIn() {
+  clearAccountMeCache();
   cached = null;
   void ask().then((value) => {
     for (const listener of listeners) listener(value);
