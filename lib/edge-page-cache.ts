@@ -74,7 +74,11 @@ type RequestLike = { method: string; url: string; headers: { get(name: string): 
 
 function pathIsCached(pathname: string): boolean {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
-  return EDGE_CACHED_PATHS.has(path) || EDGE_CACHED_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+  return (
+    EDGE_CACHED_PATHS.has(path) ||
+    EDGE_CACHED_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`)) ||
+    /^\/i\/[A-Za-z0-9_-]+\/print$/.test(path)
+  );
 }
 
 export type EdgeCacheBypassReason =

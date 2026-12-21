@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { SavedPlace } from "@/data/route-utils";
+import { fetchAccountMe } from "@/lib/account-me-client";
 
 /**
  * WHAT THIS ACCOUNT HAS SAVED, read once for a whole list.
@@ -31,8 +32,8 @@ async function load(): Promise<void> {
   if (inFlight) return inFlight;
   inFlight = (async () => {
     try {
-      const res = await fetch("/api/account/me", { cache: "no-store" });
-      const data = (await res.json().catch(() => null)) as { data?: { favorites?: SavedPlace[] } | null } | null;
+      // Shared deduplicated /api/account/me read (Navbar, IdleLogout, useSavedPlaces).
+      const data = (await fetchAccountMe()) as { data?: { favorites?: SavedPlace[] } | null } | null;
       cache = data?.data?.favorites ?? [];
     } catch {
       // Signed out, or offline. An empty list means every button draws as "not
