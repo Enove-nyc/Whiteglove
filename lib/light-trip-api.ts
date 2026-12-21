@@ -28,14 +28,18 @@ import { runWithBackground } from "./background-work";
 const ROUTES: Record<string, string> = {
   "/api/trip-group/calls": "POST",
   "/api/trip-group": "POST",
+  "/api/trip-group/packing": "POST",
   "/api/trip-identity/who": "GET",
+  "/api/account/itinerary": "GET",
 };
 
 export function isLightTripRequest(request: { method: string; url: string; headers: { get(name: string): string | null } }): boolean {
   let url: URL;
   try { url = new URL(request.url); } catch { return false; }
   const method = ROUTES[url.pathname];
-  if (!method || request.method !== method) return false;
+  if (!method) return false;
+  if (url.pathname === "/api/account/itinerary") { if (request.method !== "GET" && request.method !== "POST") return false; }
+  else if (request.method !== method) return false;
   return hostMayUsePrerendered(request.headers.get("host") ?? url.host);
 }
 
@@ -88,6 +92,14 @@ export async function serveLightTripApi(request: Request, waitUntil: (promise: P
     if (path === "/api/trip-group") {
       const { POST } = await import("../app/api/trip-group/route");
       return POST(nextRequest as never);
+    }
+    if (path === "/api/trip-group/packing") {
+      const { POST } = await import("../app/api/trip-group/packing/route");
+      return POST(nextRequest as never);
+    }
+    if (path === "/api/account/itinerary") {
+      const { serveAccountItinerary } = await import("./light-itinerary-api");
+      return serveAccountItinerary(nextRequest);
     }
     const { GET } = await import("../app/api/trip-identity/who/route");
     return GET(nextRequest as never);
