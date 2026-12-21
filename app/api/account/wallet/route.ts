@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
-import { accountCookieName, getCurrentAccountData, readSessionEmail } from "@/lib/account-store";
+import { accountCookieName, accountRecordGone, getCurrentAccountData, readSessionEmail } from "@/lib/account-store";
 import {
   FILE_ID_SHAPE, MAX_WALLET_FILE_BYTES, SCOPE_SHAPE, WALLET_KINDS,
   cleanFileName, deleteWalletFile, memberWalletOwner, listWalletFiles, readWalletFile, saveWalletFile, sniffWalletType, walletAvailable,
@@ -40,12 +40,37 @@ async function codeWalletOwner(request: NextRequest): Promise<string | null> {
   return traveler.accountEmail ?? memberWalletOwner(traveler.group, traveler.participantId);
 }
 
+/**
+ * GET only: the website session behind this request, and whether its account
+ * was deleted. Same check as /api/account/me (PR #574 N2): a valid cookie whose
+ * account record is gone is a dead session, so the visitor is signed out and
+ * the cookie is cleared. An outage never counts as deleted (accountRecordGone
+ * fails open), and then the old fallback to the cookie's email still applies.
+ */
+async function walletSession(): Promise<{ email: string | null; deleted: boolean }> {
+  const cookie = (await cookies()).get(accountCookieName())?.value;
+  if (!cookie) return { email: null, deleted: false };
+  const account = await getCurrentAccountData(cookie);
+  if (account?.email) return { email: account.email, deleted: false };
+  const sessionEmail = readSessionEmail(cookie);
+  if (!sessionEmail) return { email: null, deleted: false };
+  if (await accountRecordGone(sessionEmail)) return { email: null, deleted: true };
+  return { email: sessionEmail, deleted: false };
+}
+
 export async function GET(request: NextRequest) {
   const scope = request.nextUrl.searchParams.get("scope") ?? "";
   const id = request.nextUrl.searchParams.get("id");
   if (!SCOPE_SHAPE.test(scope) || (id !== null && !FILE_ID_SHAPE.test(id))) return reply({ error: "Open your trip again." }, 400);
   if (!walletAvailable()) return reply({ available: false });
-  const email = (request.headers.get("authorization") ? null : await signedInEmail()) ?? await codeWalletOwner(request);
+  const session = request.headers.get("authorization") ? { email: null, deleted: false } : await walletSession();
+  const email = session.email ?? await codeWalletOwner(request);
+  if (session.deleted && !email) {
+    // Cleared exactly as /api/account/me clears it.
+    const gone = reply({ available: true, signedIn: false });
+    gone.cookies.set(accountCookieName(), "", { maxAge: 0, path: "/" });
+    return gone;
+  }
   if (!email) return reply({ available: true, signedIn: false });
   try {
     if (id === null) return reply({ available: true, signedIn: true, files: (await listWalletFiles(email, scope)) ?? [] });

@@ -26,7 +26,7 @@ import { isMainstreamPath } from "@/lib/mainstream-property-check";
 import { getBookingOrigin, hasBookingAccess } from "@/lib/private-booking";
 import { prefersMarkdown } from "@/lib/markdown-request";
 import { isStaticVariantPath, staticVariantFor } from "@/lib/static-variants";
-import { guardAccountCookie, responseSetsAccountCookie, upgradedAccountCookie } from "@/lib/account-session-revocation";
+import { guardAccountCookie } from "@/lib/account-session-revocation";
 
 /*
  * The guide lives on the kosher site; the itineraries site is strictly the
@@ -615,10 +615,12 @@ export async function middleware(request: NextRequest) {
   const guard = await guardAccountCookie(request);
   const forwarded = guard.request === request ? request : new NextRequest(guard.request);
   const response = await routeRequest(forwarded);
-  if (guard.upgradeEmail && !responseSetsAccountCookie(response)) {
-    const cookie = await upgradedAccountCookie(guard.upgradeEmail);
-    if (cookie) response.headers.append("set-cookie", cookie);
-  }
+  // The old-format cookie upgrade is NOT added here. Middleware answers before
+  // the route runs, so it cannot see a route that sets or clears the account
+  // cookie (a deleted account's /api/account/me or /api/account/wallet clears
+  // it), and an upgrade added here would land beside that clearing and sign the
+  // visitor back in. cloudflare-worker.ts adds the upgrade after the whole
+  // response exists, and skips it when the response sets or clears the cookie.
   return response;
 }
 
