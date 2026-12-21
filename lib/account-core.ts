@@ -326,3 +326,28 @@ export async function getCurrentAccountData(cookieValue?: string) {
   if (!record) return null;
   return { email, record, data };
 }
+
+/**
+ * Is this account's record gone from the store? True only when the store
+ * answered and has no record (the account was deleted). False when the record
+ * is there, and also when the store is not configured or cannot be reached, so
+ * an outage never turns a signed-in visitor into a signed-out one.
+ */
+export async function accountRecordGone(email: string): Promise<boolean> {
+  const config = redisConfig();
+  if (!config) return false;
+  try {
+    const response = await fetch(config.url, {
+      method: "POST",
+      body: JSON.stringify(["EXISTS", accountKey(normalizeId(email))]),
+      headers: { Authorization: `Bearer ${config.token}`, "Content-Type": "application/json" },
+      cache: "no-store",
+    });
+    if (!response.ok) return false;
+    const body = (await response.json()) as { result?: unknown; error?: string };
+    if (body.error) return false;
+    return body.result === 0;
+  } catch {
+    return false;
+  }
+}

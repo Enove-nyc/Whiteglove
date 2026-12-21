@@ -9,6 +9,8 @@ import AppPrivacyNotice from "@/components/AppPrivacyNotice";
 import { resolvePage } from "@/lib/pages";
 import { contactEmailFor } from "@/lib/site-words";
 import { BRAND_DOMAIN, BRAND_NAME, type SiteBrand } from "@/lib/site-brand-core";
+import LocalizedPrivacy from "@/components/page-views/LocalizedPrivacy";
+import type { PrivacyLang } from "@/lib/privacy-lang";
 
 export async function privacyMetadata(brand: SiteBrand) {
   const name = BRAND_NAME[brand];
@@ -42,11 +44,13 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-export default async function PrivacyView({ brand, inApp = false }: { brand: SiteBrand; inApp?: boolean }) {
+export default async function PrivacyView({ brand, inApp = false, pageLang = "en" }: { brand: SiteBrand; inApp?: boolean; pageLang?: PrivacyLang }) {
   // The owner's published blocks once he has edited this page; the built-in
   // version — still wired to the site words for the contact email — until then.
   const [page, words] = await Promise.all([resolvePage("privacy"), readWords()]);
   const contactEmail = contactEmailFor(brand, words);
+  // Spanish and Hebrew (?lang=es or ?lang=he) get the same policy in that language.
+  if (pageLang !== "en" && brand === "itineraries" && !page?.edited) return <LocalizedPrivacy lang={pageLang} contactEmail={contactEmail} inApp={inApp} />;
   const itineraries = brand === "itineraries";
   const deletionRequest = itineraries && (
     <section id="account-deletion" className="mx-auto max-w-3xl scroll-mt-24 px-5 pb-12 pt-4 sm:px-8">
@@ -78,7 +82,7 @@ export default async function PrivacyView({ brand, inApp = false }: { brand: Sit
         <div className="mx-auto max-w-3xl">
           <p className="text-xs font-bold uppercase tracking-[0.26em] text-[var(--gold-ink)]">{siteName}</p>
           <h1 className="mt-5 font-[family-name:var(--font-display)] text-4xl leading-tight text-[var(--navy)] sm:text-5xl">Privacy Policy</h1>
-          <p className="mt-4 text-sm text-stone-500">Last updated: {itineraries ? "December 8, 2026" : UPDATED}</p>
+          <p className="mt-4 text-sm text-stone-500">Last updated: {itineraries ? "December 20, 2026" : UPDATED}</p>
         </div>
       </section>
 
