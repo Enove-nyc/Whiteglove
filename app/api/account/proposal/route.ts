@@ -73,6 +73,9 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const trip = await getTripItinerary(email, tripId);
+  if (!trip) return NextResponse.json({ ok: false, error: "Trip not found." }, { status: 404 });
+
   switch (body?.action) {
     case "save": {
       if (!body.proposal) return NextResponse.json({ ok: false, error: "Nothing to save." }, { status: 400 });

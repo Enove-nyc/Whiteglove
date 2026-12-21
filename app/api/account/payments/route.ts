@@ -60,6 +60,7 @@ export async function GET(request: NextRequest) {
 
   const wanted = request.nextUrl.searchParams.get("trip") ?? undefined;
   const trip = await getTripItinerary(email, wanted);
+  if (wanted && !trip) return NextResponse.json({ error: "Trip not found." }, { status: 404 });
   const [connect, balance] = await Promise.all([
     getConnectAccount(email),
     trip ? getBalance(email, trip.tripId) : Promise.resolve(null),

@@ -27,6 +27,7 @@ export async function GET(request: NextRequest) {
   if (tripParamIsEmpty(request.nextUrl.searchParams)) return NextResponse.json({ error: EMPTY_TRIP_ID_ERROR }, { status: 400 });
   const wanted = request.nextUrl.searchParams.get("trip") ?? undefined;
   const trip = await getTripItinerary(owner, wanted);
+  if (wanted && !trip) return NextResponse.json({ error: "Trip not found." }, { status: 404 });
   return NextResponse.json({
     itinerary: trip?.itinerary ?? null,
     tripId: trip?.tripId ?? null,
@@ -47,10 +48,10 @@ export async function POST(request: NextRequest) {
   if (!account) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
   const owner = await resolveBusinessOwner(account.email);
   if (body.itinerary.budget !== undefined) body.itinerary.budget = normalizeTripBudget(body.itinerary.budget);
-  // A trip id that is not one of this account's trips (for example a traveler
-  // saving the organizer's trip) is refused with 403, not a save failure (N3).
+  // A trip id that does not exist or is not one of this account's trips
+  // answers 404 so it never falls back or leaks whether another account owns it.
   if (body.tripId && hasAccountStorage() && !(await accountHasTrip(owner, body.tripId))) {
-    return NextResponse.json({ error: "You cannot change this trip." }, { status: 403 });
+    return NextResponse.json({ error: "Trip not found." }, { status: 404 });
   }
   const saved = await saveAccountItinerary(owner, body.itinerary, body.tripId);
   if (!saved) return NextResponse.json({ error: "Could not save the itinerary." }, { status: 503 });

@@ -63,6 +63,48 @@ describe("every per-trip route answers 400 for an empty trip id", () => {
   });
 });
 
+describe("non-empty trip id that does not exist or is not owned returns 404", () => {
+  it("getTripItinerary does not fall back to the open or first trip when id is given", () => {
+    const src = readFileSync("lib/account-itinerary-core.ts", "utf8");
+    assert.match(src, /const trip = id \? trips\.find\(\(t\) => t\.id === id\) : \(trips\.find\(\(t\) => t\.id === activeId\) \?\? trips\[0\]\);/);
+  });
+
+  it("getTripActivity does not fall back to the open or first trip when wanted is given", () => {
+    const src = readFileSync("lib/account-store.ts", "utf8");
+    assert.match(src, /const trip = wanted \? trips\.find\(\(t\) => t\.id === wanted\) : \(trips\.find\(\(t\) => t\.id === activeId\) \?\? trips\[0\]\);/);
+  });
+
+  it("itinerary GET and POST (route and light path) return 404 for unknown or unowned trip ids", () => {
+    const route = readFileSync("app/api/account/itinerary/route.ts", "utf8");
+    assert.match(route, /if \(wanted && !trip\) return NextResponse\.json\(\{ error: "Trip not found\." \}, \{ status: 404 \}\);/);
+    assert.match(route, /if \(body\.tripId && hasAccountStorage\(\) && !\(await accountHasTrip\(owner, body\.tripId\)\)\) \{\s*return NextResponse\.json\(\{ error: "Trip not found\." \}, \{ status: 404 \}\);/);
+
+    const light = readFileSync("lib/light-itinerary-api.ts", "utf8");
+    assert.match(light, /if \(wanted && !trip\) return json\(\{ error: "Trip not found\." \}, 404\);/);
+    assert.match(light, /if \(body\.tripId && hasAccountStorage\(\) && !\(await getTripItinerary\(owner, body\.tripId\)\)\) \{\s*return json\(\{ error: "Trip not found\." \}, 404\);/);
+  });
+
+  it("payments GET, parties GET, and proposal POST return 404 for unknown trip ids", () => {
+    assert.match(readFileSync("app/api/account/payments/route.ts", "utf8"), /if \(wanted && !trip\) return NextResponse\.json\(\{ error: "Trip not found\." \}, \{ status: 404 \}\);/);
+    assert.match(readFileSync("app/api/account/parties/route.ts", "utf8"), /if \(wanted && !trip\) return NextResponse\.json\(\{ error: "Trip not found\." \}, \{ status: 404 \}\);/);
+    assert.match(readFileSync("app/api/account/proposal/route.ts", "utf8"), /const trip = await getTripItinerary\(email, tripId\);\s*if \(!trip\) return NextResponse\.json\(\{ ok: false, error: "Trip not found\." \}, \{ status: 404 \}\);/);
+  });
+
+  it("?trip=current still maps to the open trip on the routes that support it", () => {
+    for (const path of [
+      "app/api/account/packing/route.ts",
+      "app/api/account/optimize/route.ts",
+      "app/api/account/translate/route.ts",
+      "app/api/account/activity/route.ts",
+      "app/api/account/welcome-video/route.ts",
+      "app/api/account/commissions/route.ts",
+    ]) {
+      const src = readFileSync(path, "utf8");
+      assert.match(src, /=== "current"/, path + " lost ?trip=current support");
+    }
+  });
+});
+
 describe("the light itinerary route, signed out", () => {
   let saved: Record<string, string | undefined> = {};
   beforeEach(() => {

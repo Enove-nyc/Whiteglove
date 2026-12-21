@@ -46,6 +46,7 @@ export async function GET(request: NextRequest) {
 
   const wanted = request.nextUrl.searchParams.get("trip") ?? undefined;
   const trip = await getTripItinerary(email, wanted);
+  if (wanted && !trip) return NextResponse.json({ error: "Trip not found." }, { status: 404 });
   if (!trip) return NextResponse.json({ tripId: null, tripName: "", parties: [], totals: null, currency: "USD" });
 
   const [balance, template, responses] = await Promise.all([

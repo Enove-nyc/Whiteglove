@@ -4085,7 +4085,7 @@ export async function getTripActivity(
 ): Promise<{ tripId: string; tripName: string; activity: ActivityEntry[] } | null> {
   const data = await getAccountData(email);
   const { trips, activeId } = withTrips(data);
-  const trip = trips.find((t) => t.id === (wanted || activeId)) ?? trips[0];
+  const trip = wanted ? trips.find((t) => t.id === wanted) : (trips.find((t) => t.id === activeId) ?? trips[0]);
   if (!trip) return null;
   return {
     tripId: trip.id,
