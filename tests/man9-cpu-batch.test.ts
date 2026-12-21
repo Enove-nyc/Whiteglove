@@ -176,3 +176,26 @@ describe("7. Added scope: GET /api/account/trips light path & MobileBottomBar pr
     assert.match(readFileSync("components/MobileBottomBar.tsx", "utf8"), /<Link key=\{item\.key\} href=\{item\.href\} prefetch=\{false\}/);
   });
 });
+
+describe("8. who 404 repeats answered from isolate memory", () => {
+  it("remembers a miss for 30 s and forgets it afterwards", async () => {
+    const { rememberWhoMiss, isRememberedWhoMiss, clearWhoMisses, whoNotFoundResponse } = await import("@/lib/who-miss-memory");
+    clearWhoMisses();
+    assert.equal(isRememberedWhoMiss("nonexistent9999", 1_000), false);
+    rememberWhoMiss("nonexistent9999", 1_000);
+    assert.equal(isRememberedWhoMiss("nonexistent9999", 20_000), true);
+    assert.equal(isRememberedWhoMiss("someothershare", 20_000), false);
+    assert.equal(isRememberedWhoMiss("nonexistent9999", 31_001), false);
+    const res = whoNotFoundResponse();
+    assert.equal(res.status, 404);
+    assert.deepEqual(await res.json(), { error: "code-not-recognized", message: "This trip link is not active." });
+  });
+
+  it("checks the remembered miss before loading lib/light-who-api.ts", () => {
+    const src = readFileSync("lib/light-trip-api.ts", "utf8");
+    const mem = src.indexOf("isRememberedWhoMiss(share)");
+    const load = src.indexOf('await import("./light-who-api")');
+    assert.ok(mem > 0 && load > mem, "memory check must come before the light-who-api import");
+    assert.match(readFileSync("lib/light-who-api.ts", "utf8"), /rememberWhoMiss\(share\)/);
+  });
+});

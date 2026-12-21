@@ -75,6 +75,8 @@ export async function serveLightWho(
       readJson<unknown>(travelerShareKey(share)),
     ]);
     if (!tripShare && !doorShare) {
+      const { rememberWhoMiss } = await import("./who-miss-memory");
+      rememberWhoMiss(share);
       const notFound = identityError(404, "code-not-recognized", "This trip link is not active.");
       if (cache) {
         const write = cache.put(key, cacheableCopy(notFound, WHO_MISS_TTL_S)).catch(() => undefined);

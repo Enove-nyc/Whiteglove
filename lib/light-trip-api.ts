@@ -131,6 +131,12 @@ export async function serveLightTripApi(request: Request, waitUntil: (promise: P
       const { serveAccountFavoritesGet } = await import("./light-itinerary-social");
       return serveAccountFavoritesGet(nextRequest);
     }
+    if (path === "/api/trip-identity/who" && process.env.WGI_TRAVELER_CODES === "1") {
+      // A share this isolate already answered 404 for: same 404, no heavy imports, no store reads.
+      const { isRememberedWhoMiss, whoNotFoundResponse } = await import("./who-miss-memory");
+      const share = new URL(request.url).searchParams.get("share") ?? "";
+      if (share && isRememberedWhoMiss(share)) return whoNotFoundResponse();
+    }
     const { serveLightWho } = await import("./light-who-api");
     return serveLightWho(nextRequest, waitUntil);
   });
