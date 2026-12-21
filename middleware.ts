@@ -26,7 +26,7 @@ import { isMainstreamPath } from "@/lib/mainstream-property-check";
 import { getBookingOrigin, hasBookingAccess } from "@/lib/private-booking";
 import { prefersMarkdown } from "@/lib/markdown-request";
 import { isStaticVariantPath, staticVariantFor } from "@/lib/static-variants";
-import { guardAccountCookie, responseSetsAccountCookie, upgradedAccountCookie } from "@/lib/account-session-revocation";
+import { guardAccountCookie } from "@/lib/account-session-revocation";
 
 /*
  * The guide lives on the kosher site; the itineraries site is strictly the
@@ -90,7 +90,7 @@ function goneResponse(): NextResponse {
     `main{max-width:34rem}h1{font:600 1.6rem/1.25 Georgia,serif;margin:0 0 .75rem}` +
     `p{margin:0 0 1.25rem;color:#57534e}a{display:inline-flex;min-height:44px;align-items:center;` +
     `padding:0 20px;margin:0 8px 8px 0;border-radius:999px;text-decoration:none;font-weight:600}` +
-    `.p{background:#193F46;color:#FFFDFC}.s{border:1px solid #C6A15B;color:#102F35}</style></head>` +
+    `.p{background:#193F46;color:#FFFDFC}.s{border:1px solid #9FD4B0;color:#102F35}</style></head>` +
     `<body><main><h1>This page is not available.</h1>` +
     `<p>Plan your trip in the itinerary planner, or book through our travel partners.</p>` +
     `<p><a class="p" href="/itinerary">Build a trip</a><a class="s" href="/book">Book</a><a class="s" href="/">Home</a></p>` +
@@ -615,10 +615,12 @@ export async function middleware(request: NextRequest) {
   const guard = await guardAccountCookie(request);
   const forwarded = guard.request === request ? request : new NextRequest(guard.request);
   const response = await routeRequest(forwarded);
-  if (guard.upgradeEmail && !responseSetsAccountCookie(response)) {
-    const cookie = await upgradedAccountCookie(guard.upgradeEmail);
-    if (cookie) response.headers.append("set-cookie", cookie);
-  }
+  // The old-format cookie upgrade is NOT added here. Middleware answers before
+  // the route runs, so it cannot see a route that sets or clears the account
+  // cookie (a deleted account's /api/account/me or /api/account/wallet clears
+  // it), and an upgrade added here would land beside that clearing and sign the
+  // visitor back in. cloudflare-worker.ts adds the upgrade after the whole
+  // response exists, and skips it when the response sets or clears the cookie.
   return response;
 }
 

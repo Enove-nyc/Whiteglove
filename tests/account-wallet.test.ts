@@ -29,7 +29,8 @@ describe("only the signed-in account reaches its files", () => {
   const ROUTE = readFileSync("app/api/account/wallet/route.ts", "utf8");
   const STORE = readFileSync("lib/account-wallet-store.ts", "utf8");
   it("reads the account from the session cookie on every verb", () => {
-    assert.equal((ROUTE.match(/await signedInEmail\(\)/g) ?? []).length, 3);
+    assert.equal((ROUTE.match(/await signedInEmail\(\)/g) ?? []).length, 2, "POST and DELETE");
+    assert.equal((ROUTE.match(/await walletSession\(\)/g) ?? []).length, 1, "GET reads the same session cookie");
     assert.doesNotMatch(ROUTE, /searchParams\.get\("email"\)/);
   });
   it("keys every file under the account, never under the trip code alone", () => {
