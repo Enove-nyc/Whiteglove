@@ -1,3 +1,5 @@
+// #570 re-exports redisPipeline from the core (the test reads every re-export list).
+export { redisPipeline } from "@/lib/account-core";
 import { deriveAccountPassword } from "@/lib/account-password";
 import { DateTime } from "luxon";
 import { createInvitedAccount } from "@/lib/account-invitations";
@@ -1095,6 +1097,8 @@ async function addAccountTrip(
     const next = accountWithTrips(data, nextTrips, nextId);
     const saved = await redis<number>(["EVAL", ADD_TRIP, 1, key, raw ?? "", JSON.stringify(next)]);
     if (saved?.result === 1) {
+      const { reindexAccountDepartures } = await import("@/lib/time-to-leave-index");
+      await reindexAccountDepartures(normalizeId(email), next);
       return { ok: true as const, trips: summarize(nextTrips, nextId), activeId: nextId };
     }
     if (saved?.result !== 0) break;
@@ -2083,6 +2087,9 @@ const FLIGHT_CHECK_WINDOW_DAYS = 3;
  */
 export async function checkTripFlightStatus(email: string, tripId: string): Promise<TripAlert[]> {
   if (!hasAccountStorage()) return [];
+  // Option c: no live flight-status alerts and no AeroDataBox status calls.
+  // Every caller (the cron sweep, the advisor page, the advisor trip app) stops here.
+  if (email && tripId) return [];
   const normalized = normalizeId(email);
   const data = await getAccountData(normalized);
   const { trips } = withTrips(data);
@@ -2587,6 +2594,11 @@ async function ensurePrivateTravelerShare(email: string, tripId: string, travele
     ]);
     if (!committed) return null;
     if (committed.result !== 1) continue;
+    // This write can publish the trip to its travelers, so the departure index follows it.
+    {
+      const { reindexAccountDepartures } = await import("@/lib/time-to-leave-index");
+      await reindexAccountDepartures(owner, dataNext);
+    }
     const [indexed, scheduled] = await Promise.all([rememberTravelerInvite(invited.value, token), queueTravelerReminder(owner, tripId, updated.travelerPublication!.itinerary)]);
     return indexed && scheduled ? token : null;
   }

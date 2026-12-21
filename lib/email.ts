@@ -117,6 +117,13 @@ async function postResend(payload: Record<string, unknown>, to: string, kind = "
       body: JSON.stringify({ ...payload, from: SITE_EMAIL_SENDER }),
     });
     const bodyText = await response.text().catch(() => "");
+    // A 409 on a request that carried an Idempotency-Key means Resend already
+    // accepted this same email (a retry or a concurrent request with the same
+    // key). It counts as sent, so the caller never sends it again.
+    if (response.status === 409 && idempotencyKey) {
+      await recordEmailAttempt({ at: new Date().toISOString(), kind, to, ok: true, status: 409 });
+      return { ok: true, status: 409 };
+    }
     if (!response.ok) {
       // Resend rejects the sandbox sender for any recipient other than the
       // account owner — the most common reason owner mail never arrives.
@@ -982,6 +989,33 @@ export async function sendSupportMessage(msg: {
     "support message",
     false,
     `support-${msg.id}`,
+  );
+  return result.ok;
+}
+
+/**
+ * "Time to leave" reminder (lib/time-to-leave.ts). The idempotency key is the
+ * reminder's own record key, so Resend delivers it at most once even if a run
+ * is retried after Resend accepted it.
+ */
+export async function sendTimeToLeaveEmail(
+  to: string,
+  mail: { subject: string; html: string; text: string },
+  idempotencyKey: string,
+  unsubscribeUrl?: string,
+): Promise<boolean> {
+  const result = await postResend(
+    {
+      to,
+      subject: mail.subject,
+      html: mail.html,
+      text: mail.text,
+      ...(unsubscribeUrl ? { headers: { "List-Unsubscribe": `<${unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } } : {}),
+    },
+    to,
+    "time to leave",
+    true,
+    idempotencyKey.slice(0, 250),
   );
   return result.ok;
 }

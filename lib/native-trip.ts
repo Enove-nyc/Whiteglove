@@ -109,6 +109,7 @@ export function nativeItems(itin: Itinerary): NativeItem[] {
       airline,
       flightNo,
       bookedOnSite: f.bookedOnSite ? true : undefined,
+      cancelled: typeof f.cancelled === "boolean" ? f.cancelled : undefined,
     }));
   }
   for (const l of itin.lodging ?? []) {
@@ -198,6 +199,8 @@ export function buildNativeTrip(itin: Itinerary, ctx: NativeTripContext = {}): N
   const support = buildSupport(itin);
   if (support) trip.support = support;
   if (isKnownZone(ctx.homeTimeZone)) trip.homeTimeZone = ctx.homeTimeZone;
+  const liveStatus = nativeFlightLiveStatus(trip.items, itin.updatedAt);
+  if (liveStatus) trip.liveStatus = liveStatus;
   const days = buildDays(itin, trip.items);
   if (days) trip.days = days;
   if (ctx.shareId) {
@@ -218,4 +221,22 @@ export function buildNativeTripResponse(itin: Itinerary, opts: NativeTripOptions
     syncedAt: opts.syncedAt ?? new Date().toISOString(),
     trip,
   };
+}
+
+/**
+ * trip.liveStatus for flights the organizer marked canceled or reinstated.
+ * Built from the items that survived redaction, so a flight another family
+ * may not see never appears here. No live provider status is used (option c).
+ */
+export function nativeFlightLiveStatus(items: NativeItem[], updatedAt?: string): NativeTrip["liveStatus"] | undefined {
+  const out: NonNullable<NativeTrip["liveStatus"]> = {};
+  for (const item of items) {
+    if (item.kind !== "flight" || typeof item.cancelled !== "boolean") continue;
+    out[item.id] = compact({
+      status: item.cancelled ? "Canceled" : "Scheduled",
+      statusCode: item.cancelled ? "cancelled" : "scheduled",
+      updatedAt: updatedAt && !Number.isNaN(Date.parse(updatedAt)) ? updatedAt : undefined,
+    });
+  }
+  return Object.keys(out).length ? out : undefined;
 }

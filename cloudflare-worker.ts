@@ -52,6 +52,17 @@ function loadOpenNext(): Promise<OpenNextWorker> {
  * prerendered pages, which run before OpenNext, read the same settings
  * (WGI_TRAVELER_CODES, the site lock's Upstash) whatever the runtime defaults.
  */
+import { AsyncLocalStorage } from "node:async_hooks";
+/**
+ * Next caches a fake AsyncLocalStorage if one of its modules loads before
+ * OpenNext puts the real one on globalThis. The light cron can load Next
+ * modules (next/cache, next/headers through the account store) on a due run
+ * before any request started Next, and later requests in that isolate then
+ * failed with the intermittent 500 "AsyncLocalStorage accessed in runtime
+ * where it is not available". Set the real one before anything loads.
+ */
+(globalThis as unknown as { AsyncLocalStorage?: unknown }).AsyncLocalStorage ??= AsyncLocalStorage;
+
 let envCopied = false;
 function copyEnvToProcess(env: Record<string, unknown>): void {
   if (envCopied) return;
@@ -117,6 +128,15 @@ function annotate(request: Request, response: Response, debug: Record<string, st
   if (debugOn) for (const [name, value] of Object.entries(debug)) out.headers.set(name, value);
   if (forcePrivate) out.headers.set("cache-control", "private, no-store");
   return out;
+}
+
+function request_is_light_cron(request: Request): boolean {
+  if (request.method !== "GET") return false;
+  try {
+    return new URL(request.url).pathname === "/api/cron/flight-status";
+  } catch {
+    return false;
+  }
 }
 
 const worker = {
@@ -214,18 +234,30 @@ const worker = {
   },
 
   async scheduled(_controller: unknown, env: Env, ctx: ScheduledContext): Promise<void> {
-    if (!env.CRON_SECRET) {
-      console.error("[cron] flight-status timer fired but CRON_SECRET is not set.");
-      return;
-    }
+    // Runs in this invocation, without starting Next (lib/light-cron.ts).
+    copyEnvToProcess(env as unknown as Record<string, unknown>);
     ctx.waitUntil(
-      env.WORKER_SELF_REFERENCE.fetch("https://www.whitegloveitineraries.com/api/cron/flight-status", {
-        headers: { authorization: `Bearer ${env.CRON_SECRET}` },
-      }).then(async (response) => {
-        if (!response.ok) console.error(`[cron] flight-status answered ${response.status}: ${(await response.text()).slice(0, 300)}`);
+      import("./lib/light-cron").then(async ({ runLightCron }) => {
+        const result = await runLightCron();
+        console.log("[cron] flight-status", JSON.stringify(result));
       }),
     );
   },
 };
 
 export default worker;
+
+// The flight-status cron endpoint, without Next and before the account cookie
+// guard (lib/light-cron.ts). It sits here, outside the worker object, so that
+// merging production (which rewrote the top of fetch for the account session
+// check) does not conflict with it. Same order as before: env copied, then the
+// cron path answered, before the guard.
+const guardedFetch = worker.fetch;
+worker.fetch = async (incoming: Request, env: Env, ctx: ScheduledContext): Promise<Response> => {
+  copyEnvToProcess(env as unknown as Record<string, unknown>);
+  if (request_is_light_cron(incoming)) {
+    const { serveLightCron } = await import("./lib/light-cron");
+    return serveLightCron(incoming);
+  }
+  return guardedFetch(incoming, env, ctx);
+};
