@@ -1,3 +1,5 @@
+// #570 re-exports redisPipeline from the core (the test reads every re-export list).
+export { redisPipeline } from "@/lib/account-core";
 import { deriveAccountPassword } from "@/lib/account-password";
 import { DateTime } from "luxon";
 import { createInvitedAccount } from "@/lib/account-invitations";
@@ -40,7 +42,10 @@ import { readTemplatesStore, writeTemplatesStore, type SavedTemplate } from "@/l
 import type { PushSubscriptionRecord } from "@/data/push-subscriptions";
 import { sendPushToSubscriptions, type PushPayload } from "@/lib/push-notify";
 import { accountKey, accountWithTrips, createSessionCookie, dataKey, deleteKey, ensurePersonalTravelerShare, getAccountData, getAccountRecord, getCurrentAccountData, getCurrentAccountSummary, getShareOwnerEmail, getTripForIdentity, hasAccountStorage, normalizeId, passwordMatches, readJson, readSessionEmail, redis, redisConfig, renameTripTraveler, resolveTripShare, shareKey, shareToken, summarizeAccount, travelerShareKey, tripId, verifyAccountStatus, withTrips, writeJson } from "@/lib/account-core";
-export { createRevocableSessionCookie, createSessionCookie, ensurePersonalTravelerShare, getAccountData, getAccountRecord, getCurrentAccountData, getCurrentAccountSummary, getShareOwnerEmail, getTripForIdentity, hasAccountStorage, readSessionEmail, renameTripTraveler, resolveTripShare, summarizeAccount, verifyAccountStatus, withTrips } from "@/lib/account-core";
+import { resolveBusinessOwner, getTripItinerary, saveAccountItinerary, setTripUpdatePush } from "@/lib/account-itinerary-core";
+export { resolveBusinessOwner, getTripItinerary, saveAccountItinerary };
+setTripUpdatePush(queueTripUpdatePush);
+export { accountRecordGone, createRevocableSessionCookie, createSessionCookie, ensurePersonalTravelerShare, getAccountData, getAccountRecord, getCurrentAccountData, getCurrentAccountSummary, getShareOwnerEmail, getTripForIdentity, hasAccountStorage, readSessionEmail, renameTripTraveler, resolveTripShare, summarizeAccount, verifyAccountStatus, withTrips } from "@/lib/account-core";
 
 export type AccountRecord = {
   /**
@@ -913,21 +918,6 @@ export async function getTrips(email: string): Promise<TripSummary[]> {
 }
 
 /** One trip's itinerary, or the open one when no id is given. */
-export async function getTripItinerary(email: string, id?: string) {
-  const data = await getAccountData(email);
-  const { trips, activeId } = withTrips(data);
-  const trip = trips.find((t) => t.id === (id || activeId)) ?? trips[0];
-  return trip
-    ? {
-        itinerary: trip.itinerary,
-        tripId: trip.id,
-        tripName: trip.name,
-        client: trip.client?.trim() ?? "",
-        advisor: trip.advisor?.trim() ?? "",
-        shareId: trip.shareId,
-      }
-    : null;
-}
 
 /** How long a client's name may be. It goes on a cover, not in a database. */
 export const MAX_TRIP_CLIENT = 60;
@@ -1095,6 +1085,8 @@ async function addAccountTrip(
     const next = accountWithTrips(data, nextTrips, nextId);
     const saved = await redis<number>(["EVAL", ADD_TRIP, 1, key, raw ?? "", JSON.stringify(next)]);
     if (saved?.result === 1) {
+      const { reindexAccountDepartures } = await import("@/lib/time-to-leave-index");
+      await reindexAccountDepartures(normalizeId(email), next);
       return { ok: true as const, trips: summarize(nextTrips, nextId), activeId: nextId };
     }
     if (saved?.result !== 0) break;
@@ -1336,34 +1328,6 @@ export async function startTripFromTemplate(email: string, templateId: string, n
 }
 
 /** Save an itinerary into one trip, or into the open one. */
-export async function saveAccountItinerary(email: string, itinerary: Itinerary, id?: string) {
-  if (!hasAccountStorage()) return false;
-  const normalized = normalizeId(email);
-  const data = await getAccountData(normalized);
-  const { trips, activeId } = withTrips(data);
-  if (id && !trips.some((t) => t.id === id)) return false;
-  const targetId = id ?? activeId;
-  const target = trips.find((t) => t.id === targetId);
-  const now = new Date().toISOString();
-  const stamped = { ...itinerary, updatedAt: now };
-
-  // A shared trip has someone else watching it — a client on a per-trip code,
-  // family on a group link. When the plan they were handed moves, record it on
-  // the Changes feed so they see WHAT changed, not just a silently different
-  // itinerary the next time they open the app. A trip nobody has been given a
-  // link to has no such audience, so its edits are logged for no one.
-  const change = target?.shareId ? summarizeItineraryChange(target.itinerary, stamped) : null;
-
-  const next = trips.map((t) => {
-    if (t.id !== targetId) return t;
-    const withPlan = { ...t, itinerary: stamped, name: stamped.title?.trim() || t.name, updatedAt: now };
-    if (change) withPlan.alerts = coalesceItineraryChange(t.alerts ?? [], change, now, tripAlertId);
-    return withPlan;
-  });
-  const saved = Boolean(await writeTrips(normalized, next, activeId));
-  if (saved && change && target?.shareId) await queueTripUpdatePush(normalized, targetId, target.shareId, stamped.title?.trim() || target.name, change);
-  return saved;
-}
 
 /**
  * The Android app's "trip updated" push (push-server-needs.md §3.2) — only
@@ -2083,6 +2047,9 @@ const FLIGHT_CHECK_WINDOW_DAYS = 3;
  */
 export async function checkTripFlightStatus(email: string, tripId: string): Promise<TripAlert[]> {
   if (!hasAccountStorage()) return [];
+  // Option c: no live flight-status alerts and no AeroDataBox status calls.
+  // Every caller (the cron sweep, the advisor page, the advisor trip app) stops here.
+  if (email && tripId) return [];
   const normalized = normalizeId(email);
   const data = await getAccountData(normalized);
   const { trips } = withTrips(data);
@@ -2460,8 +2427,8 @@ export async function getSharedTraveler(shareId: string, viewerEmail?: string | 
     traveler,
     walletKey: `traveler:${trip.travelerWalletKeys?.[traveler.id] ?? shareId}`,
     itinerary: personal
-      ? travelerAttachments(trip.travelerPublication?.itinerary ?? trip.itinerary, traveler.id)
-      : withoutAttachments(trip.itinerary),
+      ? travelerAttachments(markOrganizerTraveler(trip.travelerPublication?.itinerary ?? trip.itinerary, rec.ownerEmail), traveler.id)
+      : withoutAttachments(markOrganizerTraveler(trip.itinerary, rec.ownerEmail)),
     pictures: sharedTripPictures(redactForTraveler(personal ? trip.travelerPublication?.itinerary ?? trip.itinerary : trip.itinerary, traveler.id, { individual: true })),
     currentItinerary: trip.itinerary,
     publishedAt: trip.travelerPublication?.updatedAt,
@@ -2587,6 +2554,11 @@ async function ensurePrivateTravelerShare(email: string, tripId: string, travele
     ]);
     if (!committed) return null;
     if (committed.result !== 1) continue;
+    // This write can publish the trip to its travelers, so the departure index follows it.
+    {
+      const { reindexAccountDepartures } = await import("@/lib/time-to-leave-index");
+      await reindexAccountDepartures(owner, dataNext);
+    }
     const [indexed, scheduled] = await Promise.all([rememberTravelerInvite(invited.value, token), queueTravelerReminder(owner, tripId, updated.travelerPublication!.itinerary)]);
     return indexed && scheduled ? token : null;
   }
@@ -3316,7 +3288,7 @@ export async function getSharedItineraryByShareId(shareId: string, viewerEmail?:
   // reference left behind would tell them a document exists and is being
   // withheld, which is a worse answer than silence.
   return {
-    itinerary: travelerAttachments(normalizeId(viewerEmail??"")===ownerEmail?itinerary:redactForTraveler(itinerary,"",{individual:true})),
+    itinerary: travelerAttachments(normalizeId(viewerEmail??"")===ownerEmail?markOrganizerTraveler(itinerary, ownerEmail):redactForTraveler(markOrganizerTraveler(itinerary, ownerEmail),"",{individual:true})),
     ownerName: record?.name,
     ownerEmail,
     client,
@@ -3762,16 +3734,6 @@ export async function removeTeamMember(ownerEmail: string, memberEmail: string) 
  * Fails closed: a login the owner does not actively list resolves to itself,
  * which is exactly the access it had before it ever joined.
  */
-export async function resolveBusinessOwner(email: string): Promise<string> {
-  const normalized = normalizeId(email);
-  const record = await getAccountRecord(normalized);
-  if (!record?.teamOwnerEmail) return normalized;
-  const owner = normalizeId(record.teamOwnerEmail);
-  if (owner === normalized) return normalized;
-  const ownerRecord = await getAccountRecord(owner);
-  const listedActive = readTeam(ownerRecord?.team).some((m) => m.email === normalized && m.status === "active");
-  return listedActive ? owner : normalized;
-}
 
 /**
  * Whether this login is its own business rather than staff on somebody
@@ -4123,7 +4085,7 @@ export async function getTripActivity(
 ): Promise<{ tripId: string; tripName: string; activity: ActivityEntry[] } | null> {
   const data = await getAccountData(email);
   const { trips, activeId } = withTrips(data);
-  const trip = trips.find((t) => t.id === (wanted || activeId)) ?? trips[0];
+  const trip = wanted ? trips.find((t) => t.id === wanted) : (trips.find((t) => t.id === activeId) ?? trips[0]);
   if (!trip) return null;
   return {
     tripId: trip.id,
@@ -4186,3 +4148,10 @@ export async function markShareRevoked(shareId: string, at = new Date().toISOStr
 }
 
 export { accountCookieName };
+
+/** NAT-073: remember which traveler is the trip owner before redaction removes emails. */
+function markOrganizerTraveler(itin: Itinerary, ownerEmail: string): Itinerary {
+  const owner = ownerEmail.trim().toLowerCase();
+  if (!itin.travelers?.length || !owner) return itin;
+  return { ...itin, travelers: itin.travelers.map((t) => (t.id === "organizer" || t.email?.trim().toLowerCase() === owner ? { ...t, isOrganizer: true } : t)) };
+}

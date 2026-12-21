@@ -42,6 +42,9 @@ async function wasDelivered(shareId: string, message: CompanionChatMessage): Pro
  * checkTripFlightStatus throttles each flight on top of that.
  */
 export async function runFlightStatusSweep(): Promise<{ checked: number; alerted: number }> {
+  // Option c: live flight-status alerts are off (checkTripFlightStatus returns
+  // [] before any provider call), so the sweep does not scan accounts.
+  return { checked: 0, alerted: 0 };
   let checked = 0;
   let alerted = 0;
   const accounts = await listAllAccounts();
