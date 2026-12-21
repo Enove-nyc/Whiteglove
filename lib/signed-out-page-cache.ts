@@ -202,7 +202,8 @@ export async function readShareState(shareId: string, kind: "share" | "print"): 
 export function buildSignedOutCacheUrl(target: SignedOutCacheTarget, version: string, day: string): string {
   const locale = [target.lang, target.langCookie, target.acceptLang, target.device].join("~");
   return (
-    "https://signed-out-cache.internal/v2/" +
+    // v3: entries stored by earlier deploys can hold the owner email (served as stale for up to an hour), so start a fresh namespace.
+    "https://signed-out-cache.internal/v3/" +
     target.kind +
     "/" +
     encodeURIComponent(target.shareId || "guest") +
