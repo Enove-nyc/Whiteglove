@@ -199,3 +199,72 @@ describe("8. who 404 repeats answered from isolate memory", () => {
     assert.match(readFileSync("lib/light-who-api.ts", "utf8"), /rememberWhoMiss\(share\)/);
   });
 });
+
+describe("9. P582-01: repeat who 404 from the edge cache keeps private, no-store and Vary", () => {
+  const prevCodes = process.env.WGI_TRAVELER_CODES;
+  const prevUrl = process.env.UPSTASH_REDIS_REST_URL;
+  const prevTok = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const g = globalThis as unknown as { caches?: unknown };
+  const prevCaches = g.caches;
+
+  beforeEach(() => {
+    process.env.WGI_TRAVELER_CODES = "1";
+    delete process.env.UPSTASH_REDIS_REST_URL;
+    delete process.env.UPSTASH_REDIS_REST_TOKEN;
+  });
+  afterEach(() => {
+    if (prevCodes === undefined) delete process.env.WGI_TRAVELER_CODES; else process.env.WGI_TRAVELER_CODES = prevCodes;
+    if (prevUrl === undefined) delete process.env.UPSTASH_REDIS_REST_URL; else process.env.UPSTASH_REDIS_REST_URL = prevUrl;
+    if (prevTok === undefined) delete process.env.UPSTASH_REDIS_REST_TOKEN; else process.env.UPSTASH_REDIS_REST_TOKEN = prevTok;
+    if (prevCaches === undefined) delete g.caches; else g.caches = prevCaches;
+  });
+
+  function fakeCache() {
+    const store = new Map<string, Response>();
+    return {
+      store,
+      async match(key: Request | string) {
+        const hit = store.get(String(key));
+        return hit ? hit.clone() : undefined;
+      },
+      async put(key: Request | string, response: Response) {
+        store.set(String(key), response);
+      },
+    };
+  }
+
+  it("answers the first 404 and every edge-cache repeat with private, no-store and Vary: Authorization, Cookie", async () => {
+    const cache = fakeCache();
+    g.caches = { default: cache };
+    const url = WWW + "/api/trip-identity/who?share=p582freshunknown1";
+    const first = await serveLightWho(new Request(url));
+    assert.equal(first.status, 404);
+    assert.equal(first.headers.get("cache-control"), "private, no-store");
+    assert.equal(first.headers.get("vary"), "Authorization, Cookie");
+    assert.equal(cache.store.size, 1, "the first 404 is stored in the edge cache");
+    const body = await first.text();
+    for (let i = 0; i < 3; i++) {
+      const repeat = await serveLightWho(new Request(url));
+      assert.equal(repeat.status, 404);
+      assert.equal(await repeat.text(), body);
+      assert.equal(repeat.headers.get("cache-control"), "private, no-store", "repeat " + (i + 1));
+      assert.equal(repeat.headers.get("vary"), "Authorization, Cookie", "repeat " + (i + 1));
+    }
+  });
+
+  it("adds Vary: Authorization, Cookie when an edge-cached answer was stored without it", async () => {
+    const cache = fakeCache();
+    g.caches = { default: cache };
+    cache.store.set(
+      "https://who-cache.internal/v1/p582freshunknown2",
+      new Response(JSON.stringify({ error: "code-not-recognized", message: "This trip link is not active." }), {
+        status: 404,
+        headers: { "content-type": "application/json", "cache-control": "public, max-age=30" },
+      }),
+    );
+    const res = await serveLightWho(new Request(WWW + "/api/trip-identity/who?share=p582freshunknown2"));
+    assert.equal(res.status, 404);
+    assert.equal(res.headers.get("cache-control"), "private, no-store");
+    assert.equal(res.headers.get("vary"), "Authorization, Cookie");
+  });
+});
