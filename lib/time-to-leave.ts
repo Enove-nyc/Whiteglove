@@ -322,7 +322,7 @@ export const redisLeaveStore: LeaveStore = {
 
 export type LeaveSender = (to: string, mail: { subject: string; html: string; text: string }, idempotencyKey: string, unsubscribeUrl?: string) => Promise<boolean>;
 
-export type LeaveRunResult = { due: number; sent: number; skipped: number; failed: number; deferred: number };
+export type LeaveRunResult = { due: number; sent: number; skipped: number; failed: number; deferred: number; reasons?: string[] };
 
 /** Send the due reminders from a prepared candidate list. Exported for tests. */
 export async function sendDueLeaveReminders(
@@ -357,9 +357,11 @@ export async function sendDueLeaveReminders(
         result.sent += 1;
       } else {
         await store.release(key);
+        console.error("[cron] time-to-leave send failed");
         result.failed += 1;
       }
-    } catch {
+    } catch (error) {
+      console.error("[cron] time-to-leave failed", error instanceof Error ? error.message : "unknown");
       result.failed += 1;
     }
   }
@@ -402,6 +404,7 @@ export async function runTimeToLeaveEmails(now = new Date(), deps?: { store?: Le
     }
     const dataOf = new Map<string, Awaited<ReturnType<typeof getAccountData>> | null>();
     const candidates: LeaveCandidate[] = [];
+    let dropped = 0;
     for (const [k, flightIds] of byTrip) {
       const [ownerEmail, tripId] = k.split("\n");
       if (!dataOf.has(ownerEmail)) dataOf.set(ownerEmail, await getAccountData(ownerEmail).catch(() => null));
@@ -412,6 +415,7 @@ export async function runTimeToLeaveEmails(now = new Date(), deps?: { store?: Le
         const stale = due.filter((d) => d.ownerEmail === ownerEmail && d.tripId === tripId)
           .map((d) => JSON.stringify([d.ownerEmail, d.tripId, d.flightId]));
         await dropLeaveIndexMembers(stale);
+        dropped += stale.length;
         continue;
       }
       const invitedEmails: Record<string, string | undefined> = {};
@@ -434,10 +438,19 @@ export async function runTimeToLeaveEmails(now = new Date(), deps?: { store?: Le
       const liveFlights = new Set(publishedFlights.filter((f) => f.cancelled !== true).map((f) => f.id));
       const gone = [...flightIds].filter((id) => !liveFlights.has(id))
         .map((flightId) => JSON.stringify([ownerEmail, tripId, flightId]));
-      if (gone.length) await dropLeaveIndexMembers(gone);
+      if (gone.length) {
+        await dropLeaveIndexMembers(gone);
+        dropped += gone.length;
+      }
     }
     await applyRecipientLanguages(candidates);
-    return await sendDueLeaveReminders(candidates, store, send, nowMs, MAX_SENDS_PER_RUN, requestUrl);
+    const sentResult = await sendDueLeaveReminders(candidates, store, send, nowMs, MAX_SENDS_PER_RUN, requestUrl);
+    if (dropped) {
+      sentResult.due += dropped;
+      sentResult.skipped += dropped;
+      sentResult.reasons = [...(sentResult.reasons ?? []), "dropped"];
+    }
+    return sentResult;
   } catch (error) {
     console.error("[cron] time-to-leave failed", error instanceof Error ? error.message : "unknown");
     return null;
