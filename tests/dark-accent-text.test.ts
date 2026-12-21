@@ -147,3 +147,39 @@ describe("accent text stays #1F5C3C on light surfaces in every mode", () => {
     assert.deepEqual(bad, [], "#9FD4B0 used as text outside dark surfaces:\n" + bad.join("\n"));
   });
 });
+
+describe("text on --accent-tint stays >= 4.5:1 in both light and forced dark (N580-1)", () => {
+  it("pairs --accent-tint-text with --accent-tint in light and dark modes", () => {
+    const all = cssFiles.flatMap((f) => rules(readFileSync(f, "utf8")));
+    const root: Record<string, string> = {};
+    for (const r of all) if (r.selector.includes(":root")) Object.assign(root, decls(r.body));
+    const lightBg = resolve(root["--accent-tint"], root);
+    const lightFg = resolve(root["--accent-tint-text"], root);
+    assert.equal(lightBg, "#E3F2E8");
+    assert.equal(lightFg, DARK_GREEN);
+    assert.ok(contrast(lightFg, lightBg) >= 4.5, "light tint contrast " + contrast(lightFg, lightBg));
+
+    for (const mode of [".dark", '[data-theme="dark"]']) {
+      const vars = { ...root };
+      for (const r of all) if (r.selector.includes(mode) && !isDarkSurfaceSelector(r.selector)) Object.assign(vars, decls(r.body));
+      const darkBg = resolve(vars["--accent-tint"], vars);
+      const darkFg = resolve(vars["--accent-tint-text"], vars);
+      assert.equal(darkBg, "#1B3328");
+      assert.equal(darkFg, LIGHT_GREEN);
+      assert.ok(contrast(darkFg, darkBg) >= 4.5, mode + " tint contrast " + contrast(darkFg, darkBg));
+    }
+  });
+
+  it("no component puts hardcoded #1F5C3C text on bg-[var(--accent-tint)]", () => {
+    const bad: string[] = [];
+    for (const file of [...walk("app"), ...walk("components")].filter((f) => f.endsWith(".tsx"))) {
+      const lines = readFileSync(file, "utf8").split("\n");
+      lines.forEach((line, idx) => {
+        if (line.includes("bg-[var(--accent-tint)]") && /#1F5C3C/i.test(line)) {
+          bad.push(file + ":" + (idx + 1));
+        }
+      });
+    }
+    assert.deepEqual(bad, [], "hardcoded #1F5C3C on --accent-tint:\n" + bad.join("\n"));
+  });
+});
