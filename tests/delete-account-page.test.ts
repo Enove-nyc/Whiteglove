@@ -2,14 +2,17 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const PAGE = readFileSync("app/delete-account/page.tsx", "utf8");
+// The English wording lives in the shared view, which the page and its prerendered twin both render.
+const PAGE = readFileSync("app/delete-account/page.tsx", "utf8") + readFileSync("components/page-views/DeleteAccountView.tsx", "utf8");
 const PANEL = readFileSync("components/DeleteAccountPanel.tsx", "utf8");
 const PRIVACY = readFileSync("components/page-views/PrivacyView.tsx", "utf8");
 
 describe("/delete-account (Google Play data-deletion URL)", () => {
   it("explains the in-app steps and what gets deleted", () => {
-    assert.match(PAGE, /Settings → Privacy/);
+    assert.match(PAGE.replaceAll("&rarr;", "→"), /Settings → Delete my data/);
     assert.match(PAGE, /Clear my data/);
+    assert.match(PAGE, /packing checklist ticks/);
+    assert.match(PAGE, /Wallet files kept on your account/);
     assert.match(PAGE, /What gets deleted/);
     assert.match(PAGE, /photos and voice notes/);
     assert.match(PAGE, /push tokens/);
@@ -17,7 +20,7 @@ describe("/delete-account (Google Play data-deletion URL)", () => {
   it("offers signed-out visitors only an email request — never an unauthenticated delete", () => {
     assert.match(PAGE, /mailto:\$\{CONTACT\}\?subject=/);
     assert.match(PAGE, /contact@whitegloveitineraries\.com/);
-    assert.match(PAGE, /account \? \(\s*<DeleteAccountPanel/);
+    assert.match(PAGE, /account \? <DeleteAccountPanel/);
     assert.doesNotMatch(PAGE, /<form/);
   });
   it("signed-in delete is two steps: preview, then type DELETE, wired to the confirmed route", () => {

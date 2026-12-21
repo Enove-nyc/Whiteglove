@@ -28,6 +28,7 @@ import { PRERENDERED_ASSET_PREFIX, PRERENDERED_MANIFEST_PATH, type PrerenderedMa
 import { webManifest } from "../lib/web-manifest";
 import { siteResponseHeaders } from "../lib/response-headers";
 import { STATIC_VARIANT_PREFIX } from "../lib/static-variants";
+import { withDocumentLang } from "../lib/document-lang";
 
 const HEADERS_MARKER = "# Added by scripts/prerendered-assets.ts.";
 
@@ -66,7 +67,14 @@ export function writePrerenderedAssets(root = process.cwd(), now = Date.now()): 
     if (!existsSync(`${base}.html`) || !existsSync(`${base}.meta`)) continue;
     const meta = JSON.parse(readFileSync(`${base}.meta`, "utf8")) as Meta;
     const tags = (meta.headers?.["x-next-cache-tags"] ?? "").split(",").map((t) => t.trim()).filter(Boolean);
-    copy(`${base}.html`, join(assets, PRERENDERED_ASSET_PREFIX, `${route}.html`));
+    const to = join(assets, PRERENDERED_ASSET_PREFIX, `${route}.html`);
+    if (/^\/static-variant\/(privacy|delete-account)\/(es|he)$/.test(route)) {
+      // Spanish and Hebrew copies carry their own <html lang> (lib/document-lang.ts).
+      mkdirSync(dirname(to), { recursive: true });
+      writeFileSync(to, withDocumentLang(readFileSync(`${base}.html`, "utf8")));
+    } else {
+      copy(`${base}.html`, to);
+    }
     const segments: string[] = [];
     for (const segment of meta.segmentPaths ?? []) {
       const file = `${base}.segments${segment}.segment.rsc`;
