@@ -209,6 +209,8 @@ export type ItinTraveler = {
   traveling?: boolean;
   /** Responsibility is separate from traveling. Editing access is granted through the existing trip sharing system. */
   participantRole?: "co-organizer" | "viewer";
+  /** NAT-073: set by the server before contact details are redacted, when this traveler is the trip owner. */
+  isOrganizer?: boolean;
   name: string;
   kind?: "adult" | "child" | "infant";
   /** Passport notes, seat preference, dietary needs — whatever matters. */
@@ -426,7 +428,7 @@ export function redactForTraveler(itin: Itinerary, viewerTravelerId: string, { i
   const viewer = (itin.travelers ?? []).find((t) => t.id === viewerTravelerId);
   const mine = new Set(individual ? [viewerTravelerId] : unitMates(itin, viewerTravelerId).map((t) => t.id));
   const travelers = (itin.travelers ?? []).map((t) =>
-    mine.has(t.id) ? t : { id: t.id, name: t.name, kind: t.kind, family: t.family, traveling: t.traveling, participantRole: t.participantRole },
+    mine.has(t.id) ? t : { id: t.id, name: t.name, kind: t.kind, family: t.family, traveling: t.traveling, participantRole: t.participantRole, isOrganizer: t.isOrganizer },
   );
   // No matching traveler (a bad/old link) means nothing unit-assigned is
   // this viewer's — safer to show only the shared plan than to guess.
