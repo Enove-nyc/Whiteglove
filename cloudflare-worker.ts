@@ -16,9 +16,11 @@ import { guardAccountCookie, responseSetsAccountCookie, upgradedAccountCookie } 
 import { EDGE_CACHE_REFRESH_HEADER, edgeCacheDebugHeaders, edgeCacheDecision, edgeCacheFreshness, edgeCacheable, mustForcePrivate, parseEdgeCacheStoredAt, storedEdgeResponse, visitorEdgeHeaders, wantsEdgeDebugHeaders } from "./lib/edge-page-cache";
 import { keepNothingInSharedCaches } from "./lib/static-variants";
 import { servePrerendered, type PrerenderedEnv } from "./lib/prerendered-front";
+import { withDocumentLangResponse } from "./lib/document-lang";
 import { handleTripAppCache } from "./lib/trip-app-cache";
 import { isLightApiRequest, serveLightApi } from "./lib/light-api";
 import { QUICK_ADD_PATHS, serveQuickAdd } from "./lib/quick-add-routes";
+import { isLightTripRequest, serveLightTripApi } from "./lib/light-trip-api";
 export { QuickAddLimits } from "./lib/quick-add-limits";
 export { AccountPasswordDerivation } from "./lib/account-password-derivation";
 
@@ -85,7 +87,9 @@ type EdgeCache = { match(key: string): Promise<Response | undefined>; put(key: s
 /** The app's answer; a prerendered public page goes out as private, as it did before (lib/static-variants.ts). */
 async function appFetch(request: Request, env: Env, ctx: ScheduledContext): Promise<Response> {
   const openNextWorker = await loadOpenNext();
-  return withTripVary(keepNothingInSharedCaches(request, await openNextWorker.fetch(request, env, ctx)), new URL(request.url).pathname);
+  const answer = withTripVary(keepNothingInSharedCaches(request, await openNextWorker.fetch(request, env, ctx)), new URL(request.url).pathname);
+  // Spanish and Hebrew /privacy and /delete-account rendered by Next: <html lang> follows the page (lib/document-lang.ts).
+  return withDocumentLangResponse(request, answer);
 }
 
 /**
@@ -175,6 +179,15 @@ const worker = {
     if (isLightApiRequest(request)) {
       try {
         const light = await serveLightApi(request.clone());
+        if (light) return light;
+      } catch {
+        /* the app answers instead */
+      }
+    }
+    // The trip app's call, chat and who routes, without Next (lib/light-trip-api.ts).
+    if (isLightTripRequest(request)) {
+      try {
+        const light = await serveLightTripApi(request, (p) => ctx.waitUntil(p));
         if (light) return light;
       } catch {
         /* the app answers instead */
