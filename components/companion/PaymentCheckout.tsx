@@ -5,7 +5,7 @@ import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-
 import { loadStripe, type Stripe } from "@stripe/stripe-js";
 import type { CompanionPayment } from "@/data/companion-demo";
 
-const GOLD = "#C6A15B";
+const GOLD = "#9FD4B0";
 const serif = "Georgia,'Times New Roman',serif";
 
 function formatCents(cents: number, currency: string): string {
@@ -143,7 +143,7 @@ export default function PaymentCheckout({ payment, publishableKey, onDone }: { p
         <p style={{ margin: "2px 0 0", font: `400 26px/1.2 ${serif}`, color: "#15204A" }}>{formatCents(amountCents, payment.currency)}</p>
       </div>
       {!customOpen ? (
-        <button onClick={() => setCustomOpen(true)} style={{ alignSelf: "flex-start", border: 0, background: "none", cursor: "pointer", color: "#6B4A1C", font: "600 13px/1 Inter,sans-serif", padding: 0 }}>
+        <button onClick={() => setCustomOpen(true)} style={{ alignSelf: "flex-start", border: 0, background: "none", cursor: "pointer", color: "var(--accent-text)", font: "600 13px/1 Inter,sans-serif", padding: 0 }}>
           Enter another amount
         </button>
       ) : (

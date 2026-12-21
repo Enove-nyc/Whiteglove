@@ -285,7 +285,7 @@ export function TripChatMediaComposer({ code, channel, disabled, onSent, draft, 
         <span aria-hidden="true" data-testid="chat-recording-time" className="min-w-0 flex-1 text-sm font-semibold text-red-800"><bdi dir="ltr" className="tabular-nums">{fill(t.recordingStatus, { time: formatDuration(elapsed) || "0:00", max: formatDuration(MAX_RECORDING_MS) })}</bdi></span>
         <button type="button" data-testid="chat-voice-discard" onClick={() => finishRecording("discard")} aria-label={t.discardVoice} title={t.discardVoice} className={round + " border border-slate-200 bg-white text-[#15204A]"}><Icon name="trash" className="size-5" strokeWidth={2} /></button>
         <button type="button" data-testid="chat-stop" onClick={() => finishRecording("review")} aria-label={t.stopRecording} title={t.stopRecording} className={round + " bg-red-700 text-white"}><Icon name="stop" className="size-5" /></button>
-        <button type="button" data-testid="chat-voice-send" onClick={() => finishRecording("send")} aria-label={t.sendVoice} title={t.sendVoice} className={round + " bg-[#C6A15B] text-[#292524]"}><Icon name="send" className="size-5 rtl:-scale-x-100" strokeWidth={2} /></button>
+        <button type="button" data-testid="chat-voice-send" onClick={() => finishRecording("send")} aria-label={t.sendVoice} title={t.sendVoice} className={round + " bg-[#9FD4B0] text-[#292524]"}><Icon name="send" className="size-5 rtl:-scale-x-100" strokeWidth={2} /></button>
       </div> : <>
       {menu && <div ref={menuRef} role="menu" aria-label={t.camera} className="absolute bottom-full start-2 z-10 mb-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
         <button type="button" role="menuitem" onClick={() => cameraRef.current?.click()} className="flex min-h-11 w-full items-center px-4 text-start text-sm font-semibold">{t.takePhoto}</button>
@@ -295,8 +295,8 @@ export function TripChatMediaComposer({ code, channel, disabled, onSent, draft, 
       <label htmlFor={id + "-message"} className="sr-only">{t.messageLabel}</label>
       <textarea id={id + "-message"} dir="auto" value={draft} onChange={(event) => onDraftChange(event.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (hasText && !busy) onSendText(); } }} maxLength={2000} rows={1} disabled={textBusy} placeholder={t.placeholder} className="min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-slate-200 p-2.5 text-base [unicode-bidi:plaintext]" />
       {hasText
-          ? <button type="submit" data-testid="chat-send" disabled={busy} aria-label={textBusy ? t.sending : t.send} title={t.send} className={round + " bg-[#C6A15B] text-[#292524]"}><Icon name="send" className="size-5 rtl:-scale-x-100" /></button>
-          : <button type="button" data-testid="chat-mic" disabled={busy || !canRecord} onClick={() => void startRecording()} aria-label={t.mic} title={canRecord ? t.mic : t.noRecord} className={round + " bg-[#C6A15B] text-[#292524]"}><Icon name="microphone" className="size-5" /></button>}
+          ? <button type="submit" data-testid="chat-send" disabled={busy} aria-label={textBusy ? t.sending : t.send} title={t.send} className={round + " bg-[#9FD4B0] text-[#292524]"}><Icon name="send" className="size-5 rtl:-scale-x-100" /></button>
+          : <button type="button" data-testid="chat-mic" disabled={busy || !canRecord} onClick={() => void startRecording()} aria-label={t.mic} title={canRecord ? t.mic : t.noRecord} className={round + " bg-[#9FD4B0] text-[#292524]"}><Icon name="microphone" className="size-5" /></button>}
       </>}
     </form>
   </div>;
