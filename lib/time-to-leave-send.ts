@@ -40,14 +40,26 @@ const SENDER = "White Glove Itineraries <no-reply@whitegloveitineraries.com>";
  */
 export const DUE_SCRIPT = [
   "local now = tonumber(ARGV[1])",
+  // While the one-time index backfill is unfinished, the cron runs the full
+  // job (lib/time-to-leave.ts). That job claims each record itself, so this
+  // script must not claim first: a fresh claim would make the full job skip
+  // the recipient, and no email would be sent.
+  "if not redis.call('GET', '" + BACKFILL_DONE_KEY + "') then return '{\"backfill\":true}' end",
   "local members = redis.call('ZRANGEBYSCORE', KEYS[1], '(' .. ARGV[1], now + tonumber(ARGV[2]), 'LIMIT', 0, 20)",
   "local claim = tonumber(ARGV[3])",
   "local out = { due = 0, skipped = 0, send = {} }",
+  // Check every due flight has a prepared copy before claiming anyone. A
+  // missing copy sends the run to the full job, which must not find claims
+  // this script already wrote for an earlier flight in the same window.
   "for _, m in ipairs(members) do",
   "  local raw = redis.call('GET', '" + PREPARED_PREFIX + "' .. m)",
   "  if not raw then return '{\"missing\":true}' end",
   "  local ok, flight = pcall(cjson.decode, raw)",
   "  if not ok or type(flight) ~= 'table' or flight.v ~= 1 or type(flight.recipients) ~= 'table' then return '{\"missing\":true}' end",
+  "end",
+  "for _, m in ipairs(members) do",
+  "  local raw = redis.call('GET', '" + PREPARED_PREFIX + "' .. m)",
+  "  local ok, flight = pcall(cjson.decode, raw)",
   "  if now < (tonumber(flight.departureMs) or 0) then",
   "    for _, r in ipairs(flight.recipients) do",
   "      out.due = out.due + 1",
@@ -93,7 +105,7 @@ export type CronCheck = {
   booking: boolean;
   travelers: boolean;
   /** Parsed Lua result, or null when the step failed. */
-  dueResult: { missing?: boolean; due?: number; skipped?: number; send?: PreparedRecipient[] } | null;
+  dueResult: { missing?: boolean; backfill?: boolean; due?: number; skipped?: number; send?: PreparedRecipient[] } | null;
 };
 
 function cfg(): { url: string; token: string } | null {
@@ -154,7 +166,7 @@ export function linkOrigin(requestUrl?: string | null): string {
 
 /** Send the recipients claimed by checkCron. Null means fall back to the full job. */
 export async function sendClaimedLeaveEmails(dueResult: CronCheck["dueResult"], requestUrl?: string | null): Promise<LeaveRunResult | null> {
-  if (!dueResult || dueResult.missing) return null;
+  if (!dueResult || dueResult.missing || dueResult.backfill) return null;
   const send = Array.isArray(dueResult.send) ? dueResult.send : [];
   const result: LeaveRunResult = { due: Number(dueResult.due ?? 0), sent: 0, skipped: Number(dueResult.skipped ?? 0), failed: 0, deferred: 0, prepared: true };
   if (!send.length) return result;
