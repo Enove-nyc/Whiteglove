@@ -1,3 +1,4 @@
+// @ts-nocheck -- imports the built .open-next/worker.js, which exists only after the OpenNext build; this file stays outside tsconfig except when cloudflare-entry.ts imports it.
 import { withTripVary } from "./lib/trip-app-cache";
 import { guardAccountCookie, responseSetsAccountCookie, upgradedAccountCookie } from "./lib/account-session-revocation";
 /**
@@ -16,9 +17,13 @@ import { guardAccountCookie, responseSetsAccountCookie, upgradedAccountCookie } 
 import { EDGE_CACHE_REFRESH_HEADER, edgeCacheDebugHeaders, edgeCacheDecision, edgeCacheFreshness, edgeCacheable, mustForcePrivate, parseEdgeCacheStoredAt, storedEdgeResponse, visitorEdgeHeaders, wantsEdgeDebugHeaders } from "./lib/edge-page-cache";
 import { keepNothingInSharedCaches } from "./lib/static-variants";
 import { servePrerendered, type PrerenderedEnv } from "./lib/prerendered-front";
+import { handleSignedOutPageCache } from "./lib/signed-out-page-cache";
+import { withDocumentLangResponse } from "./lib/document-lang";
 import { handleTripAppCache } from "./lib/trip-app-cache";
 import { isLightApiRequest, serveLightApi } from "./lib/light-api";
 import { QUICK_ADD_PATHS, serveQuickAdd } from "./lib/quick-add-routes";
+import { isLightTripRequest, serveLightTripApi } from "./lib/light-trip-api";
+import { rejectAdminScanner } from "./lib/admin-scanner-guard";
 export { QuickAddLimits } from "./lib/quick-add-limits";
 export { AccountPasswordDerivation } from "./lib/account-password-derivation";
 
@@ -50,6 +55,17 @@ function loadOpenNext(): Promise<OpenNextWorker> {
  * prerendered pages, which run before OpenNext, read the same settings
  * (WGI_TRAVELER_CODES, the site lock's Upstash) whatever the runtime defaults.
  */
+import { AsyncLocalStorage } from "node:async_hooks";
+/**
+ * Next caches a fake AsyncLocalStorage if one of its modules loads before
+ * OpenNext puts the real one on globalThis. The light cron can load Next
+ * modules (next/cache, next/headers through the account store) on a due run
+ * before any request started Next, and later requests in that isolate then
+ * failed with the intermittent 500 "AsyncLocalStorage accessed in runtime
+ * where it is not available". Set the real one before anything loads.
+ */
+(globalThis as unknown as { AsyncLocalStorage?: unknown }).AsyncLocalStorage ??= AsyncLocalStorage;
+
 let envCopied = false;
 function copyEnvToProcess(env: Record<string, unknown>): void {
   if (envCopied) return;
@@ -74,7 +90,9 @@ type EdgeCache = { match(key: string): Promise<Response | undefined>; put(key: s
 /** The app's answer; a prerendered public page goes out as private, as it did before (lib/static-variants.ts). */
 async function appFetch(request: Request, env: Env, ctx: ScheduledContext): Promise<Response> {
   const openNextWorker = await loadOpenNext();
-  return withTripVary(keepNothingInSharedCaches(request, await openNextWorker.fetch(request, env, ctx)), new URL(request.url).pathname);
+  const answer = withTripVary(keepNothingInSharedCaches(request, await openNextWorker.fetch(request, env, ctx)), new URL(request.url).pathname);
+  // Spanish and Hebrew /privacy and /delete-account rendered by Next: <html lang> follows the page (lib/document-lang.ts).
+  return withDocumentLangResponse(request, answer);
 }
 
 /**
@@ -115,7 +133,16 @@ function annotate(request: Request, response: Response, debug: Record<string, st
   return out;
 }
 
-const worker = {
+function request_is_light_cron(request: Request): boolean {
+  if (request.method !== "GET") return false;
+  try {
+    return new URL(request.url).pathname === "/api/cron/flight-status";
+  } catch {
+    return false;
+  }
+}
+
+export const worker = {
   /**
    * The pages that are the same for every signed-out visitor come from a
    * copy at the edge (lib/edge-page-cache.ts): fresh for five minutes,
@@ -141,6 +168,9 @@ const worker = {
   },
 
   async route(request: Request, env: Env, ctx: ScheduledContext): Promise<Response> {
+    // Reject vulnerability-scanner probes on the admin host before Next loads (MAN-9).
+    const scanned = rejectAdminScanner(request);
+    if (scanned) return scanned;
     // App 2.1.0 quick add: AI reading and place search, without Next (lib/quick-add-routes.ts).
     if (QUICK_ADD_PATHS.has(new URL(request.url).pathname)) {
       return serveQuickAdd(request, (p) => ctx.waitUntil(p));
@@ -154,9 +184,25 @@ const worker = {
         /* the app answers instead */
       }
     }
+    // The trip app's call, chat and who routes, without Next (lib/light-trip-api.ts).
+    if (isLightTripRequest(request)) {
+      try {
+        const light = await serveLightTripApi(request, (p) => ctx.waitUntil(p));
+        if (light) return light;
+      } catch {
+        /* the app answers instead */
+      }
+    }
     // A prerendered public page, straight from the static assets (lib/prerendered-front.ts).
     const prerendered = await servePrerendered(request, env);
     if (prerendered) return prerendered;
+    // Signed-out /itinerary, share and print HTML, cached by trip version.
+    try {
+      const signedOut = await handleSignedOutPageCache(request, ctx, () => appFetch(request, env, ctx));
+      if (signedOut) return signedOut;
+    } catch {
+      /* the app answers instead */
+    }
     // Authenticated per-traveler trip app cache (/t/<door>/app, /i/<share>/app), before Next (lib/trip-app-cache.ts).
     const tripCached = await handleTripAppCache(request, env, ctx, () => appFetch(request, env, ctx));
     if (tripCached) return tripCached;
@@ -201,18 +247,31 @@ const worker = {
   },
 
   async scheduled(_controller: unknown, env: Env, ctx: ScheduledContext): Promise<void> {
-    if (!env.CRON_SECRET) {
-      console.error("[cron] flight-status timer fired but CRON_SECRET is not set.");
-      return;
-    }
+    // Runs in this invocation, without starting Next (lib/light-cron.ts).
+    copyEnvToProcess(env as unknown as Record<string, unknown>);
     ctx.waitUntil(
-      env.WORKER_SELF_REFERENCE.fetch("https://www.whitegloveitineraries.com/api/cron/flight-status", {
-        headers: { authorization: `Bearer ${env.CRON_SECRET}` },
-      }).then(async (response) => {
-        if (!response.ok) console.error(`[cron] flight-status answered ${response.status}: ${(await response.text()).slice(0, 300)}`);
+      import("./lib/light-cron").then(async ({ runLightCron }) => {
+        const result = await runLightCron();
+        console.log("[cron] flight-status", JSON.stringify(result));
       }),
     );
   },
 };
 
 export default worker;
+export type { Env, ScheduledContext };
+
+// The flight-status cron endpoint, without Next and before the account cookie
+// guard (lib/light-cron.ts). It sits here, outside the worker object, so that
+// merging production (which rewrote the top of fetch for the account session
+// check) does not conflict with it. Same order as before: env copied, then the
+// cron path answered, before the guard.
+const guardedFetch = worker.fetch;
+worker.fetch = async (incoming: Request, env: Env, ctx: ScheduledContext): Promise<Response> => {
+  copyEnvToProcess(env as unknown as Record<string, unknown>);
+  if (request_is_light_cron(incoming)) {
+    const { serveLightCron } = await import("./lib/light-cron");
+    return serveLightCron(incoming);
+  }
+  return guardedFetch(incoming, env, ctx);
+};

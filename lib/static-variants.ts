@@ -96,13 +96,15 @@ export function staticVariantFor(request: RequestLike): string | null {
   // ?lang=he|es|en only changes words the page sets once it is running in the
   // browser (the Play badge and the problem link, components/GooglePlayBadge.tsx):
   // the server renders these pages in English either way, so it is the same page.
-  const allowed = path === "/app" ? ["_rsc", "enter", "lang"] : ["_rsc", "lang"];
+  const allowed = path === "/app" ? ["_rsc", "enter", "lang"] : path === "/privacy" ? ["_rsc", "lang", "app"] : ["_rsc", "lang"];
   for (const [key, value] of url.searchParams) {
     if (!allowed.includes(key) || (key === "enter" && value !== "1") || (key === "lang" && !SITE_LANGS.has(value))) return null;
   }
   if (url.searchParams.getAll("lang").length > 1) return null;
   const cookie = request.headers.get("cookie") ?? "";
   if (/(^|;\s*)white_glove_/.test(cookie)) return null;
+  // A request that carries Authorization is never answered from a prerendered copy.
+  if (request.headers.get("authorization")) return null;
   // With personal codes on (WGI_TRAVELER_CODES=1) the code box takes a personal
   // code too: that Welcome screen has its own twin, chosen here at request time.
   if (path === "/app") {
@@ -114,6 +116,27 @@ export function staticVariantFor(request: RequestLike): string | null {
   // depends on this deployment's settings, so there is one twin for each.
   if (path === "/login") return `${STATIC_VARIANT_PREFIX}/login/${loginVariant()}`;
   if (path === "/") return STATIC_VARIANT_PREFIX;
+  // /privacy?app=1 is the in-app version (app header, no navbar or footer).
+  // Signed out, it has its own prerendered copy.
+  if (path === "/privacy" && url.searchParams.get("app") === "1") {
+    if (url.searchParams.getAll("app").length > 1) return null;
+    const lang = url.searchParams.get("lang");
+    if (lang === "es" || lang === "he") return null;
+    return STATIC_VARIANT_PREFIX + "/privacy/app";
+  }
+  if (path === "/privacy" && url.searchParams.has("app")) return null;
+
+  // /privacy in Spanish or Hebrew: signed out, each has its own prerendered copy
+  // (app/static-variant/privacy/[lang]), like /delete-account.
+  if (path === "/privacy" && (url.searchParams.get("lang") === "es" || url.searchParams.get("lang") === "he")) {
+    return STATIC_VARIANT_PREFIX + "/privacy/" + url.searchParams.get("lang");
+  }
+  // /delete-account is rendered per request (it checks who is signed in). Signed
+  // out, English, Spanish and Hebrew each have a prerendered copy.
+  if (path === "/delete-account") {
+    const lang = url.searchParams.get("lang");
+    return lang === "es" || lang === "he" ? STATIC_VARIANT_PREFIX + "/delete-account/" + lang : STATIC_VARIANT_PREFIX + "/delete-account";
+  }
   if (PLAIN_PATHS.has(path)) return `${STATIC_VARIANT_PREFIX}${path}`;
   const find = /^\/find\/([a-z-]+)$/.exec(path);
   if (find && FIND_SLUGS.has(find[1])) return `${STATIC_VARIANT_PREFIX}${path}`;
@@ -156,7 +179,10 @@ export function whoTemplateFor(request: RequestLike): { route: string; door: str
     if (key !== "lang" || !SITE_LANGS.has(value)) return null;
   }
   if (url.searchParams.getAll("lang").length > 1) return null;
-  if (/(^|;\s*)white_glove_/.test(request.headers.get("cookie") ?? "")) return null;
+  // Cookies of ours do not change this page: the door page and its layout read
+  // no cookie (the traveler list is loaded by the APIs in the browser), so a
+  // signed-in visitor or a personal-code holder gets the same prerendered copy
+  // instead of a Next render (warm 17-100 ms of CPU before).
   const lang = url.searchParams.get("lang");
   return { route: `${STATIC_VARIANT_PREFIX}/who/${lang === "es" || lang === "he" ? lang : "en"}`, door };
 }
@@ -176,7 +202,7 @@ export function twinCacheControl(request: RequestLike): string {
   // /offline and /sample-itineraries were built once for good by Next, which
   // sent them with a year's shared caching, ?lang= or not; they keep that.
   if (SHARED_CACHE_PATHS.has(path)) return SHARED_CACHE_CONTROL;
-  const newer = url.searchParams.has("lang") || path === "/login" || path === "/join" || path === "/sample-itinerary" || path.startsWith("/sample-itineraries/") || (path === "/app" && process.env.WGI_TRAVELER_CODES === "1");
+  const newer = url.searchParams.has("lang") || path === "/delete-account" || path === "/login" || path === "/join" || path === "/sample-itinerary" || path.startsWith("/sample-itineraries/") || (path === "/app" && process.env.WGI_TRAVELER_CODES === "1");
   return newer ? "private, no-cache, no-store, max-age=0, must-revalidate" : "private, no-cache, max-age=0, must-revalidate";
 }
 
