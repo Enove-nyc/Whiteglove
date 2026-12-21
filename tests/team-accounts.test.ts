@@ -164,22 +164,22 @@ describe("removing a member cuts the link both ways", () => {
   const STORE = readFileSync("lib/account-store.ts", "utf8");
 
   it("clears teamOwnerEmail on the member's own record, not just the owner's roster", () => {
-    const fn = STORE.slice(STORE.indexOf("export async function removeTeamMember"), STORE.indexOf("export async function resolveBusinessOwner"));
+    const fn = STORE.slice(STORE.indexOf("export async function removeTeamMember"), STORE.indexOf("export async function isOwnBusiness"));
     assert.match(fn, /teamOwnerEmail: undefined/);
   });
 
   it("never touches the member's trips or any other data — only the link", () => {
-    const fn = STORE.slice(STORE.indexOf("export async function removeTeamMember"), STORE.indexOf("export async function resolveBusinessOwner"));
+    const fn = STORE.slice(STORE.indexOf("export async function removeTeamMember"), STORE.indexOf("export async function isOwnBusiness"));
     assert.doesNotMatch(fn, /deleteTrip|deleteAccount|writeTrips/);
   });
 
   it("revokes a still-pending invite's own join token — a withdrawn invite is not just off the roster, its link stops working too", () => {
-    const fn = STORE.slice(STORE.indexOf("export async function removeTeamMember"), STORE.indexOf("export async function resolveBusinessOwner"));
+    const fn = STORE.slice(STORE.indexOf("export async function removeTeamMember"), STORE.indexOf("export async function isOwnBusiness"));
     assert.match(fn, /deleteKey\(teamInviteKey\(entry\.inviteToken\)\)/);
   });
 
   it("fails closed when the token cannot be revoked — the roster row holding that token is never dropped after a failed delete", () => {
-    const fn = STORE.slice(STORE.indexOf("export async function removeTeamMember"), STORE.indexOf("export async function resolveBusinessOwner"));
+    const fn = STORE.slice(STORE.indexOf("export async function removeTeamMember"), STORE.indexOf("export async function isOwnBusiness"));
     const revokeAt = fn.indexOf("const revoked = await deleteKey");
     const bailAt = fn.indexOf("if (!revoked)");
     const rosterWriteAt = fn.indexOf("const ownerSaved = await writeJson");

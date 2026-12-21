@@ -9,11 +9,9 @@ import { describe, it } from "node:test";
  */
 
 describe("a staff grant is only as live as the owner's roster says", () => {
-  const STORE = readFileSync("lib/account-store.ts", "utf8");
-  const fn = STORE.slice(
-    STORE.indexOf("export async function resolveBusinessOwner"),
-    STORE.indexOf("export async function isOwnBusiness"),
-  );
+  // resolveBusinessOwner moved to the thin core (lib/account-itinerary-core.ts); account-store re-exports it.
+  const STORE = readFileSync("lib/account-itinerary-core.ts", "utf8");
+  const fn = STORE.slice(STORE.indexOf("export async function resolveBusinessOwner"));
 
   it("checks the OWNER's roster, not just the member's own teamOwnerEmail", () => {
     assert.match(fn, /getAccountRecord\(owner\)/);
