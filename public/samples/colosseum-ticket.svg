@@ -17,21 +17,21 @@
         letter-spacing="2.4" fill="#FAF8F3">SAMPLE DOCUMENT — NOT A VALID TICKET</text>
 
   <text x="24" y="76" font-family="Inter, Arial, Helvetica, sans-serif" font-size="11" font-weight="700"
-        letter-spacing="2.6" fill="#C6A15B">TIMED ENTRY</text>
+        letter-spacing="2.6" fill="#9FD4B0">TIMED ENTRY</text>
   <text x="24" y="108" font-family="Georgia, 'Times New Roman', serif" font-size="27" font-weight="700" fill="#1F2E5C">Colosseum &amp; Roman Forum</text>
 
   <line x1="24" y1="128" x2="596" y2="128" stroke="#C7BFB1"/>
 
-  <text x="24" y="164" font-family="Inter, Arial, Helvetica, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.8" fill="#C6A15B">DATE</text>
+  <text x="24" y="164" font-family="Inter, Arial, Helvetica, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.8" fill="#1F5C3C">DATE</text>
   <text x="24" y="190" font-family="Georgia, 'Times New Roman', serif" font-size="20" fill="#1F2E5C">Tue 27 October 2026</text>
 
-  <text x="24" y="228" font-family="Inter, Arial, Helvetica, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.8" fill="#C6A15B">ENTRY TIME</text>
+  <text x="24" y="228" font-family="Inter, Arial, Helvetica, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.8" fill="#1F5C3C">ENTRY TIME</text>
   <text x="24" y="254" font-family="Georgia, 'Times New Roman', serif" font-size="20" fill="#1F2E5C">09:30 — arrive by 09:15</text>
 
-  <text x="330" y="164" font-family="Inter, Arial, Helvetica, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.8" fill="#C6A15B">ADMITS</text>
+  <text x="330" y="164" font-family="Inter, Arial, Helvetica, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.8" fill="#1F5C3C">ADMITS</text>
   <text x="330" y="190" font-family="Georgia, 'Times New Roman', serif" font-size="20" fill="#1F2E5C">5 people</text>
 
-  <text x="330" y="228" font-family="Inter, Arial, Helvetica, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.8" fill="#C6A15B">MEETING POINT</text>
+  <text x="330" y="228" font-family="Inter, Arial, Helvetica, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.8" fill="#1F5C3C">MEETING POINT</text>
   <text x="330" y="254" font-family="Georgia, 'Times New Roman', serif" font-size="20" fill="#1F2E5C">Guide at the gate</text>
 
   <!-- A block that reads as a scannable code without pretending to encode one. -->

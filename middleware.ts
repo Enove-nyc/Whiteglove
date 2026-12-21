@@ -90,7 +90,7 @@ function goneResponse(): NextResponse {
     `main{max-width:34rem}h1{font:600 1.6rem/1.25 Georgia,serif;margin:0 0 .75rem}` +
     `p{margin:0 0 1.25rem;color:#57534e}a{display:inline-flex;min-height:44px;align-items:center;` +
     `padding:0 20px;margin:0 8px 8px 0;border-radius:999px;text-decoration:none;font-weight:600}` +
-    `.p{background:#193F46;color:#FFFDFC}.s{border:1px solid #C6A15B;color:#102F35}</style></head>` +
+    `.p{background:#193F46;color:#FFFDFC}.s{border:1px solid #9FD4B0;color:#102F35}</style></head>` +
     `<body><main><h1>This page is not available.</h1>` +
     `<p>Plan your trip in the itinerary planner, or book through our travel partners.</p>` +
     `<p><a class="p" href="/itinerary">Build a trip</a><a class="s" href="/book">Book</a><a class="s" href="/">Home</a></p>` +

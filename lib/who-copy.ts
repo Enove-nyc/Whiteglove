@@ -25,6 +25,7 @@ type WhoCopy = {
   haveAccount: string;
   signInEmail: string;
   instead: string;
+  openAnotherLink: string;
   errors: Record<string, string>;
   tooManyMinutes: (n: number) => string;
   tooManyHours: (n: number) => string;
@@ -47,6 +48,7 @@ export const WHO_COPY: Record<WhoLang, WhoCopy> = {
     haveAccount: "Have an account?",
     signInEmail: "Sign in with your email",
     instead: " instead.",
+    openAnotherLink: "Open a different trip link",
     errors: {},
     tooManyMinutes: (n) => `Too many attempts. Try again in ${n} minute${n === 1 ? "" : "s"}.`,
     tooManyHours: (n) => `Too many attempts. Try again in about ${n} hour${n === 1 ? "" : "s"}.`,
@@ -67,6 +69,7 @@ export const WHO_COPY: Record<WhoLang, WhoCopy> = {
     haveAccount: "¿Tiene una cuenta?",
     signInEmail: "Inicie sesión con su correo electrónico",
     instead: ".",
+    openAnotherLink: "Abrir otro enlace de viaje",
     errors: {
       "That code doesn't match this trip. Check it, or ask the organizer.": "Ese código no corresponde a este viaje. Revíselo o pregúntele al organizador.",
       "That code was replaced. Ask the organizer for your current code.": "Ese código fue reemplazado. Pídale al organizador su código actual.",
@@ -104,6 +107,7 @@ export const WHO_COPY: Record<WhoLang, WhoCopy> = {
     haveAccount: "יש לכם חשבון?",
     signInEmail: "היכנסו עם האימייל שלכם",
     instead: " במקום זאת.",
+    openAnotherLink: "פתיחת קישור לטיול אחר",
     errors: {
       "That code doesn't match this trip. Check it, or ask the organizer.": "הקוד הזה לא מתאים לטיול הזה. בדקו אותו, או פנו למארגן.",
       "That code was replaced. Ask the organizer for your current code.": "הקוד הזה הוחלף. בקשו מהמארגן את הקוד הנוכחי שלכם.",
