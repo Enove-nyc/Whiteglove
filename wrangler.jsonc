@@ -30,7 +30,8 @@
   "previews": {
     "vars": {
       "WGI_TRAVELER_CODES": "1",
-      "MEDIA_STORE": "r2"
+      "MEDIA_STORE": "r2",
+      "WGI_PREVIEW_BACKFILL_RESET": "1"
     },
     "r2_buckets": [
       { "binding": "MEDIA", "bucket_name": "whiteglove-media-preview" }
