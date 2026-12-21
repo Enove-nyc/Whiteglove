@@ -366,7 +366,8 @@ export async function handleSignedOutPageCache(
       // wait briefly for it to populate the cache before doing a duplicate SSR.
       locked = await acquireLock(lockKey, LOCK_TTL_S).catch(() => true);
       if (!locked) {
-        for (const delay of [200, 400, 800]) {
+        // Up to about 6 s, under the 8 s lock TTL: a cold print or share render can take longer than 1.4 s.
+        for (const delay of [200, 400, 800, 1200, 1600, 1800]) {
           await sleep(delay);
           try {
             const waited = await cache.match(key);
@@ -385,14 +386,17 @@ export async function handleSignedOutPageCache(
 
       const rendered = await renderOnce(renderFromApp);
       if (rendered.cacheable) {
-        const write = cache.put(key, toStoredResponse(rendered, deps?.now ? deps.now() : Date.now())).catch(() => undefined);
-        ctx.waitUntil(write);
+        // Store before this render finishes, so the cross-isolate lock is only
+        // released (below) once the copy is readable. Otherwise another isolate
+        // waiting on the lock, or arriving after it was released, could miss
+        // and render the same cold key a second time (P586-03).
+        await cache.put(key, toStoredResponse(rendered, deps?.now ? deps.now() : Date.now())).catch(() => undefined);
       }
       return rendered;
     } finally {
       inflight.delete(key);
       if (locked) {
-        ctx.waitUntil(releaseLock(lockKey).catch(() => undefined));
+        await releaseLock(lockKey).catch(() => undefined);
       }
     }
   })();

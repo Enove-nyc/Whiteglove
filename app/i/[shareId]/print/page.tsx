@@ -7,6 +7,7 @@ import { mayBrandOwnItinerary } from "@/lib/account-limits";
 import { getPlan } from "@/lib/account-plan-store";
 import { accountCookieName, readSessionEmail, getSharedItineraryByShareId } from "@/lib/account-store";
 import { printBrandFor } from "@/lib/business-brand";
+import { sharedDisplayName, viewerIsOwner, withoutTravelerContact } from "@/lib/public-share-identity";
 import { readBrand } from "@/lib/business-brand-store";
 import { burialsForSlugs } from "@/lib/kever-search";
 import { readAssumptions } from "@/lib/planner-settings-store";
@@ -22,7 +23,8 @@ export const dynamic = "force-dynamic";
 // footer, advertisement and all.
 export default async function SharedItineraryPrintPage({ params }: { params: Promise<{ shareId: string }> }) {
   const { shareId } = await params;
-  const shared = await getSharedItineraryByShareId(shareId, readSessionEmail((await cookies()).get(accountCookieName())?.value));
+  const viewerEmail = readSessionEmail((await cookies()).get(accountCookieName())?.value);
+  const shared = await getSharedItineraryByShareId(shareId, viewerEmail);
 
   if (!shared) {
     return (
@@ -36,7 +38,10 @@ export default async function SharedItineraryPrintPage({ params }: { params: Pro
     );
   }
 
-  const itin = { ...emptyItinerary(), ...shared.itinerary };
+  // Signed-out visitors and anyone but the owner never receive traveler emails or phones.
+  const itin = viewerIsOwner(viewerEmail, shared.ownerEmail)
+    ? { ...emptyItinerary(), ...shared.itinerary }
+    : withoutTravelerContact({ ...emptyItinerary(), ...shared.itinerary });
   // Rendered on the server, so the burials are read straight from the data
   // rather than fetched the way the planner has to.
   const burials = burialsForSlugs(itin.activities.map((a) => a.keverSlug ?? ""));
@@ -61,7 +66,7 @@ export default async function SharedItineraryPrintPage({ params }: { params: Pro
       // On a branded document "Prepared by <the business>" is already on the
       // cover, and a "Shared by" row saying the same name again reads as the
       // document not knowing who made it.
-      sharedBy={brand ? undefined : shared.ownerName || shared.ownerEmail}
+      sharedBy={brand ? undefined : sharedDisplayName(shared.ownerName)}
       assume={assume}
       brand={brand}
       preparedFor={shared.client}

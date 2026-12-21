@@ -11,7 +11,6 @@ import {
   describeComments,
   inOrder,
   mayDelete,
-  mayResolve,
   whenWritten,
   whoWrote,
 } from "@/lib/trip-comments";
@@ -32,14 +31,15 @@ import {
 
 export default function TripComments({
   shareId,
-  owner,
+  viewerIsOwner,
   now,
   /** Ids of the flights, stays and stops that still exist, for the notes about them. */
   liveIds,
   labels,
 }: {
   shareId: string;
-  owner: string;
+  /** True only when the signed-in viewer owns this trip. Never an email. */
+  viewerIsOwner: boolean;
   now: string;
   liveIds: string[];
   labels: Record<string, string>;
@@ -180,7 +180,7 @@ export default function TripComments({
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-3">
                   {comment.doneAt && <span className="text-xs font-semibold text-emerald-700">Dealt with</span>}
-                  {you && mayResolve(comment, you, owner) && (
+                  {you && (viewerIsOwner || mayDelete(comment, you)) && (
                     <button
                       type="button"
                       disabled={busy}
