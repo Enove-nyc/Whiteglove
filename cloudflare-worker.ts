@@ -139,7 +139,7 @@ function request_is_light_cron(request: Request): boolean {
   }
 }
 
-const worker = {
+export const worker = {
   /**
    * The pages that are the same for every signed-out visitor come from a
    * copy at the edge (lib/edge-page-cache.ts): fresh for five minutes,
@@ -246,6 +246,7 @@ const worker = {
 };
 
 export default worker;
+export type { Env, ScheduledContext };
 
 // The flight-status cron endpoint, without Next and before the account cookie
 // guard (lib/light-cron.ts). It sits here, outside the worker object, so that
