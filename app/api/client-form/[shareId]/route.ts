@@ -14,8 +14,28 @@ export const dynamic = "force-dynamic";
  * change or remove one that already exists.
  */
 
-export async function GET(_request: NextRequest, { params }: { params: Promise<{ shareId: string }> }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ shareId: string }> }) {
   const { shareId } = await params;
+  // App 2.1.19 G19: the app (Bearer) reads the traveler-details form the organizer assigned to it.
+  // Only a traveler the form is assigned to gets it; the app tells it from an open form by "people".
+  if (request.headers.get("authorization") && travelerCodesEnabled()) {
+    const who = await requestTraveler(request, shareId).catch(() => ({ grant: null, failure: undefined }));
+    if (who.failure) return NextResponse.json({ error: who.failure.message }, { status: who.failure.status, headers: { "Cache-Control": "private, no-store" } });
+    const assigned = who.grant ? await getAssignedTravelerDetails(shareId, "", who.grant) : null;
+    if (assigned) {
+      const { fields, note, updatedAt } = assigned.template;
+      return NextResponse.json(
+        {
+          template: { fields, ...(note ? { note } : {}), ...(updatedAt ? { updatedAt } : {}) },
+          ...(assigned.tripName ? { tripName: assigned.tripName } : {}),
+          people: assigned.people.map((p) => ({ id: p.id, name: p.name })),
+          ...(assigned.drafts && Object.keys(assigned.drafts).length ? { drafts: assigned.drafts } : {}),
+          ...(assigned.progress ? { progress: assigned.progress } : {}),
+        },
+        { headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } },
+      );
+    }
+  }
   const shared = await getSharedForm(shareId);
   if (!shared) return NextResponse.json({ error: "Not found." }, { status: 404 });
   return NextResponse.json(shared);
