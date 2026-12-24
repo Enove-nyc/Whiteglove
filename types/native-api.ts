@@ -248,7 +248,7 @@ export type NativeItem = {
   startLocal?: string;
   /**
    * Flights: the arrival (endDate/endTime in `endTimeZone`). Activities: start +
-   * durationMins, in `timeZone`. Same format as startLocal. Absent when any
+   * durationMins, or an explicit endTime (2.1.19), in `timeZone`. Same format as startLocal. Absent when any
    * input is missing. Stays never have one (no check-in/out clock time held).
    */
   endLocal?: string;

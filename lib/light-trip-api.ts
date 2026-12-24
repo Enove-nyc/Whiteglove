@@ -29,6 +29,8 @@ const ROUTES: Record<string, string> = {
   "/api/trip-group/calls": "POST",
   "/api/trip-group": "POST",
   "/api/trip-group/packing": "POST",
+  "/api/trip-group/suggestions": "POST",
+  "/api/trip-group/days": "POST",
   "/api/trip-identity/who": "GET",
   "/api/account/me": "GET",
   "/api/account/trips": "GET",
@@ -45,6 +47,7 @@ export function isLightTripRequest(request: { method: string; url: string; heade
   const method = ROUTES[url.pathname];
   if (!method) return false;
   if (url.pathname === "/api/account/itinerary") { if (request.method !== "GET" && request.method !== "POST") return false; }
+  else if (url.pathname === "/api/trip-group/suggestions") { if (request.method !== "GET" && request.method !== "POST") return false; }
   else if (request.method !== method) return false;
   return hostMayUsePrerendered(request.headers.get("host") ?? url.host);
 }
@@ -101,6 +104,14 @@ export async function serveLightTripApi(request: Request, waitUntil: (promise: P
     }
     if (path === "/api/trip-group/packing") {
       const { POST } = await import("../app/api/trip-group/packing/route");
+      return POST(nextRequest as never);
+    }
+    if (path === "/api/trip-group/suggestions") {
+      const route = await import("../app/api/trip-group/suggestions/route");
+      return nextRequest.method === "GET" ? route.GET(nextRequest as never) : route.POST(nextRequest as never);
+    }
+    if (path === "/api/trip-group/days") {
+      const { POST } = await import("../app/api/trip-group/days/route");
       return POST(nextRequest as never);
     }
     if (path === "/api/account/me") {

@@ -139,6 +139,8 @@ export function nativeItems(itin: Itinerary): NativeItem[] {
       title: a.name.trim().slice(0, 200),
       date: d,
       startTime: clock(a.startTime),
+      // App 2.1.19 F-054: an explicit end time saved on the stop, when the trip holds one.
+      endTime: clock((a as { endTime?: string }).endTime),
       durationMins: typeof a.durationMins === "number" && a.durationMins > 0 ? Math.round(a.durationMins) : undefined,
       address: text(a.address),
       lat: point?.lat,

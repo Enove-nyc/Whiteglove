@@ -41,6 +41,7 @@ const clean = (v?: string, max = 300) => {
   const s = v?.trim();
   return s ? s.slice(0, max) : undefined;
 };
+const nextDate = (day: string) => new Date(Date.parse(day + "T00:00:00Z") + 86_400_000).toISOString().slice(0, 10);
 const minutesOf = (clock?: string) => {
   const m = /^(\d{2}):(\d{2})$/.exec(clock?.trim() ?? "");
   return m ? Number(m[1]) * 60 + Number(m[2]) : undefined;
@@ -56,7 +57,11 @@ export function withItemZones(items: NativeItem[]): NativeItem[] {
     const startLocal = item.startTime ? localIso(timeZone, item.date, item.startTime) : undefined;
     let endLocal: string | undefined;
     if (item.kind === "flight" && item.endTime) endLocal = localIso(endTimeZone, item.endDate ?? item.date, item.endTime);
-    if (item.kind === "activity" && startLocal && timeZone && item.startTime && item.durationMins) {
+    if (item.kind === "activity" && timeZone && item.endTime && item.endTime !== item.startTime) {
+      // An explicit end time wins over start + duration. An end at or before the start is the next day (past midnight).
+      const endDay = item.startTime && item.endTime < item.startTime ? nextDate(item.date) : item.date;
+      endLocal = localIso(timeZone, endDay, item.endTime);
+    } else if (item.kind === "activity" && startLocal && timeZone && item.startTime && item.durationMins) {
       const start = wallToUtcMs(timeZone, item.date, item.startTime);
       endLocal = start === null ? undefined : localIsoAt(timeZone, start + item.durationMins * 60000)?.iso;
     }
