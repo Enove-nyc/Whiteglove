@@ -4,7 +4,7 @@ import { sameOrigin } from "@/lib/secure-access";
 import { rateLimit } from "@/lib/rate-limit";
 import { groupKey } from "@/lib/trip-group-identity";
 import { getAccountData, withTrips } from "@/lib/account-core";
-import { eachDate, type Itinerary } from "@/data/itinerary";
+import type { Itinerary } from "@/data/itinerary";
 import { hideDay, isIsoDate, readHiddenDays, restoreDay } from "@/lib/trip-parity-store";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +17,17 @@ function reply(data: unknown, status = 200) {
  * A day is empty, as the app decides it (isEmptyDay): no item dated that day, and no stay that
  * checks in or checks out that day. The traveler's own phone-only Quick Add items are not on the server.
  */
+/** Same dates as eachDate in data/itinerary.ts, without loading that module (airports, planner assumptions). */
+function eachDate(startDate: string, endDate: string): string[] {
+  const start = Date.parse(startDate + "T00:00:00Z");
+  const end = Date.parse(endDate + "T00:00:00Z");
+  if (Number.isNaN(start) || Number.isNaN(end) || end < start) return [];
+  const out: string[] = [];
+  const dayMs = 24 * 60 * 60 * 1000;
+  for (let t = start; t <= end && out.length < 400; t += dayMs) out.push(new Date(t).toISOString().slice(0, 10));
+  return out;
+}
+
 export function dayIsEmpty(itin: Pick<Itinerary, "flights" | "lodging" | "activities">, day: string): boolean {
   if ((itin.flights ?? []).some((f) => f.date === day)) return false;
   if ((itin.activities ?? []).some((a) => a.date === day)) return false;
