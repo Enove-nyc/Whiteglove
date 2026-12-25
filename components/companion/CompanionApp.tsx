@@ -1758,6 +1758,17 @@ export default function CompanionApp({
 
       <details open={showDays} onToggle={(event) => setShowDays(event.currentTarget.open)} className="mx-4 mt-4 rounded-xl border border-stone-200 bg-white px-3">
         <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">All days · {days.length}</summary>
+        <div className="mb-3 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
+          <p className="font-semibold">Arrival essentials</p>
+          <p>Before you land, keep the hotel address, the booking reference, and a way to reach the driver or front desk.</p>
+          {days[0]?.items.find((item) => item.place)?.place && (
+            <p className="mt-1">
+              <a className="font-semibold underline" href={"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("pharmacy near " + days[0].items.find((item) => item.place)!.place)} target="_blank" rel="noopener noreferrer">Pharmacy</a>
+              {" · "}
+              <a className="font-semibold underline" href={"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("kosher food near " + days[0].items.find((item) => item.place)!.place)} target="_blank" rel="noopener noreferrer">Kosher food</a>
+            </p>
+          )}
+        </div>
         {findBookingGaps(days).length > 0 && (
           <div className="mb-3 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2">
             <p className="text-sm font-semibold">Still to book</p>
