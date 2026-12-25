@@ -142,7 +142,12 @@ async function scopeHashOf(value: string): Promise<string> {
 }
 
 /** Remember which trip a wallet scope belongs to, so a signed-in guest can be matched without an email index. */
+const rememberedScopes = new Map<string, number>();
+
 export async function rememberWalletScopes(ownerEmail: string, tripId: string): Promise<void> {
+  const memo = normalizeId(ownerEmail) + "\n" + tripId;
+  const seen = rememberedScopes.get(memo);
+  if (seen && Date.now() - seen < 10 * 60 * 1000) return;
   const { getTripForIdentity, writeJson } = await import("@/lib/account-core");
   const trip = await getTripForIdentity(ownerEmail, tripId);
   if (!trip) return;
@@ -162,6 +167,7 @@ export async function rememberWalletScopes(ownerEmail: string, tripId: string): 
     const scope = await scopeHashOf(key);
     await writeJson(scopeIndexKey(scope), { ownerEmail: owner, tripId });
   }));
+  rememberedScopes.set(memo, Date.now());
 }
 
 /** Trip for a wallet scope, from the scope index written off the trip's own shares. */

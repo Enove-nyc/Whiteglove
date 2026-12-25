@@ -74,7 +74,14 @@ import {
   } from "./traveler-identity";
 import { todayInTimeZone } from "./zmanim-core";
 
-export const TRIP_CACHE_SCHEMA = "trip-shell-v1";
+
+async function sharingFingerprint(ownerEmail: string, tripId: string): Promise<string> {
+  const group = await sha256Hex(JSON.stringify([identityKey(ownerEmail), tripId]));
+  const raw = await readJson<unknown>("wgi:trip-sharing:" + group).catch(() => undefined);
+  return raw === undefined ? "" : JSON.stringify(raw);
+}
+
+export const TRIP_CACHE_SCHEMA = "trip-shell-v2";
 export const TRIP_CACHE_MAX_AGE_SECONDS = 21_600; // 6 hours max; day rollover & edits invalidate immediately
 export const TRIP_CACHE_TAGS = ["planner-assumptions", "border-crossings", "db-content"] as const;
 const SAMPLE_TRIP_CODE = "12345678";
@@ -357,6 +364,7 @@ export async function resolveTripAppCachePlan(
       travelerId: traveler.id,
       travelerName: traveler.name ?? "",
       travelerRole: traveler.participantRole ?? "",
+      sharing: await sharingFingerprint(rec.ownerEmail, trip.id),
       travelerFamily: traveler.family ?? "",
       alerts: alertsFingerprint(trip),
       kosher: prefs.kosherFeatures ? 1 : 0,
@@ -416,6 +424,7 @@ export async function resolveTripAppCachePlan(
     tripUpdatedAt: trip.updatedAt ?? "",
     pubUpdatedAt: trip.travelerPublication?.updatedAt ?? "",
     alerts: alertsFingerprint(trip),
+    sharing: await sharingFingerprint(share.ownerEmail, trip.id),
   });
   const digest = await sha256Hex(keyMaterial);
   return {

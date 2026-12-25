@@ -20,9 +20,8 @@ function isOwner(access: Extract<Awaited<ReturnType<typeof resolveTripGroupAcces
 }
 
 async function guestsFor(ownerEmail: string, tripId: string, group: string) {
-  const roster = await ensureRoster(ownerEmail, tripId);
-  const overlay = await readSharing(group);
-  const trip = (await getTripForIdentity(ownerEmail, tripId)) ?? roster?.trip;
+  const [roster, overlay] = await Promise.all([ensureRoster(ownerEmail, tripId), readSharing(group)]);
+  const trip = roster?.trip ?? (await getTripForIdentity(ownerEmail, tripId));
   const guests = [];
   for (const member of roster?.members.values() ?? []) {
     if (member.status !== "active" || member.role === "organizer") continue;

@@ -1,6 +1,7 @@
 import AiLinkPanel from "@/components/AiLinkPanel";
 import DisplaySettings from "@/components/DisplaySettings";
 import TravelerProfileCard from "@/components/TravelerProfileCard";
+import { readTravelerProfile } from "@/lib/traveler-profile-store";
 import TwoFactorCard from "@/components/TwoFactorCard";
 import SharingPanel from "@/components/SharingPanel";
 import TravelStatsCard from "@/components/TravelStatsCard";
@@ -313,7 +314,7 @@ export default async function AccountPage() {
         </section>
 
         <DisplaySettings />
-        <TravelerProfileCard />
+        <TravelerProfileCard initial={who ? await readTravelerProfile(who).catch(() => undefined) : undefined} />
         <TwoFactorCard />
         <SharingPanel />
         <TravelStatsCard />

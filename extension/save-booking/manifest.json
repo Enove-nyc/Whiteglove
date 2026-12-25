@@ -1,9 +1,35 @@
 {
   "manifest_version": 3,
-  "name": "White Glove Itineraries — Save a booking",
+  "name": "White Glove Itineraries \u2014 Save a booking",
   "version": "1.0.0",
   "description": "Send the current page into Quick add.",
-  "action": { "default_title": "Save a booking" },
-  "permissions": ["activeTab", "scripting"],
-  "background": { "service_worker": "background.js" }
+  "action": {
+    "default_title": "Save a booking"
+  },
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.whitegloveitineraries.com/*",
+        "https://whitegloveitineraries.com/*",
+        "https://*.workers.dev/*"
+      ],
+      "js": [
+        "remember-origin.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "host_permissions": [
+    "https://*.whitegloveitineraries.com/*",
+    "https://whitegloveitineraries.com/*",
+    "https://*.workers.dev/*"
+  ]
 }

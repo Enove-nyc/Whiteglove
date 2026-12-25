@@ -25,8 +25,20 @@ export async function readTravelerProfile(email: string): Promise<TravelerProfil
   return stored ? clean(stored) : { ...EMPTY };
 }
 
+/** Keep stored values when the incoming field is blank, so an empty form cannot wipe the profile. */
+export function mergeTravelerProfile(stored: TravelerProfile, incoming: Partial<TravelerProfile>): TravelerProfile {
+  const next = clean(incoming);
+  const loyalty = next.loyalty.filter((row) => row.program || row.number);
+  return {
+    name: next.name || stored.name,
+    passportExpiry: next.passportExpiry || stored.passportExpiry,
+    loyalty: loyalty.length ? loyalty : stored.loyalty,
+  };
+}
+
 export async function writeTravelerProfile(email: string, input: Partial<TravelerProfile>): Promise<TravelerProfile> {
-  const profile = clean(input);
+  const stored = await readTravelerProfile(email);
+  const profile = mergeTravelerProfile(stored, input);
   await writeJson(key(email), profile);
   return profile;
 }

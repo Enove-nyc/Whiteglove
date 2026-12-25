@@ -53,6 +53,7 @@ export default function PrintableItinerary({
    * own, nothing changes.
    */
   embedded = false,
+  lang = "en",
   /** Whose trip it is, when somebody else is printing it. */
   sharedBy,
   /**
@@ -111,6 +112,7 @@ export default function PrintableItinerary({
   itin: Itinerary;
   burials: Record<string, string[]>;
   embedded?: boolean;
+  lang?: string;
   sharedBy?: string;
   assume?: PlannerAssumptions;
   brand?: PrintBrand | null;
@@ -138,17 +140,27 @@ export default function PrintableItinerary({
   // page — the countries at 21px, the dates, who it was for, each on its own
   // line. It read as four competing headlines. It is one small list now, under
   // the title, which is what a summary is.
+
+  const he = lang === "he";
+  const L = he ? {
+    prepared: "הוכן עבור", when: "מתי", where: "איפה", traveling: "נוסעים", days: "ימים", flights: "טיסות", sleep: "איפה ישנים", shared: "שותף על ידי", booked: "הוזמן",
+    hint: "השתמשו בהדפסה של הדפדפן ואז שמירה כ־PDF.",
+    button: "הדפסה / שמירה כ־PDF",
+  } : {
+    prepared: "Prepared for", when: "When", where: "Where", traveling: "Traveling", days: "Days", flights: "Flights", sleep: "Where you sleep", shared: "Shared by", booked: "booked",
+    hint: "", button: "Print / Save as PDF",
+  };
   const summary = [
     // First in the list, because on a document handed to a client it is the
     // line that says this one is theirs.
-    brand && preparedFor.trim() && { label: "Prepared for", value: preparedFor.trim() },
-    dates && { label: "When", value: dates },
-    countries && { label: "Where", value: countries },
-    travelerSummary(itin) && { label: "Traveling", value: travelerSummary(itin) },
-    days.length > 0 && { label: "Days", value: `${days.length}` },
-    itin.flights.length > 0 && { label: "Flights", value: `${itin.flights.length}` },
-    itin.lodging.length > 0 && { label: "Where you sleep", value: `${itin.lodging.length} booked` },
-    sharedBy && { label: "Shared by", value: sharedBy },
+    brand && preparedFor.trim() && { label: L.prepared, value: preparedFor.trim() },
+    dates && { label: L.when, value: dates },
+    countries && { label: L.where, value: countries },
+    travelerSummary(itin) && { label: L.traveling, value: travelerSummary(itin) },
+    days.length > 0 && { label: L.days, value: `${days.length}` },
+    itin.flights.length > 0 && { label: L.flights, value: `${itin.flights.length}` },
+    itin.lodging.length > 0 && { label: L.sleep, value: `${itin.lodging.length} ${L.booked}` },
+    sharedBy && { label: L.shared, value: sharedBy },
   ].filter(Boolean) as Array<{ label: string; value: string }>;
 
   return (
@@ -157,14 +169,14 @@ export default function PrintableItinerary({
 
       <div className="wg-toolbar">
         <p>
-          Use your browser&apos;s <strong>Print → Save as PDF</strong>. Choose <strong>Letter</strong>, margins{" "}
-          <strong>None</strong>, and tick <strong>Background graphics</strong>.
+          {he ? L.hint : <>Use your browser&apos;s <strong>Print → Save as PDF</strong>. Choose <strong>Letter</strong>, margins{" "}
+          <strong>None</strong>, and tick <strong>Background graphics</strong>.</>}
         </p>
         {/* 44px, like every other control on this site. It was 40 — invisible
             while this document only ever existed to be printed, and a finding
             at every phone width the moment it appeared on a public page. */}
         <button type="button" className="wg-print-button" onClick={() => window.print()}>
-          Print / Save as PDF
+          {L.button}
         </button>
       </div>
 

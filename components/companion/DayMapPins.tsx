@@ -1,0 +1,31 @@
+"use client";
+
+type Pin = { id: string; name: string; lat: number; lng: number; kind?: string };
+
+/** Static day map: pins placed by latitude and longitude. No map library, so it cannot stay on "Loading map…". */
+export default function DayMapPins({ markers, height = 280 }: { markers: Pin[]; height?: number }) {
+  const pins = markers.filter((m) => Number.isFinite(m.lat) && Number.isFinite(m.lng));
+  if (!pins.length) return null;
+  const lats = pins.map((p) => p.lat);
+  const lngs = pins.map((p) => p.lng);
+  const minLat = Math.min(...lats);
+  const maxLat = Math.max(...lats);
+  const minLng = Math.min(...lngs);
+  const maxLng = Math.max(...lngs);
+  const latSpan = Math.max(maxLat - minLat, 0.01);
+  const lngSpan = Math.max(maxLng - minLng, 0.01);
+  return (
+    <div data-testid="day-map-pins" style={{ position: "relative", height, borderRadius: 12, overflow: "hidden", background: "linear-gradient(#d7e6ef, #eef3e4)", border: "1px solid #d6d3cd" }}>
+      {pins.map((pin, i) => {
+        const left = 12 + ((pin.lng - minLng) / lngSpan) * 76;
+        const top = 12 + ((maxLat - pin.lat) / latSpan) * 68;
+        return (
+          <div key={pin.id} data-testid="day-map-pin" style={{ position: "absolute", left: left + "%", top: top + "%", transform: "translate(-50%, -100%)", textAlign: "center", maxWidth: 140 }}>
+            <span aria-hidden="true" style={{ display: "inline-block", width: 14, height: 14, borderRadius: "50% 50% 50% 0", transform: "rotate(-45deg)", background: "#15204A", border: "2px solid #fff" }} />
+            <span style={{ display: "block", marginTop: 4, fontSize: 11, fontWeight: 600, color: "#15204A", background: "rgba(255,255,255,.85)", borderRadius: 6, padding: "1px 4px" }}>{i + 1}. {pin.name}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
