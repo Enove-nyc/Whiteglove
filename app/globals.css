@@ -1079,8 +1079,9 @@ html[data-theme="dark"] .wg-family-shell textarea::placeholder {
   color: #d6d3d1 !important;
 }
 html[data-theme="dark"] .wg-family-shell option { background: #292524; color: #f5f0e8; }
-html[data-theme="dark"] main h1,
-html[data-theme="dark"] main label {
+html[data-theme="dark"] .wg-family-shell main h1,
+html[data-theme="dark"] .wg-family-shell main label,
+html[data-theme="dark"] main:has(.wg-family-shell) h1 {
   color: #f5f0e8;
 }
 
