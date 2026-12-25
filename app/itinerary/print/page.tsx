@@ -9,6 +9,7 @@ import { GUEST_TRIP_KEY } from "@/lib/guest-trip";
 import { brandForHost } from "@/lib/site-brand-core";
 import { useKeverBurials } from "@/lib/use-kever-burials";
 import { usePlannerAssumptions } from "@/components/usePlannerAssumptions";
+import DocumentLangFromQuery from "@/components/DocumentLangFromQuery";
 
 // The traveler printing their own trip.
 //
@@ -140,6 +141,9 @@ export default function PrintItineraryPage() {
   const siteBrand = brandForHost(window.location.hostname);
 
   return (
+    <>
+    <DocumentLangFromQuery />
     <PrintableItinerary itin={itin} burials={burials} assume={assume} brand={brand} preparedFor={client} siteBrand={siteBrand} />
+    </>
   );
 }

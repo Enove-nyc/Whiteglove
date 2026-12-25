@@ -1,4 +1,8 @@
 import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { SAMPLE_TRIP_CODE } from "@/data/sample-itinerary";
+import DocumentLang from "@/components/DocumentLang";
+import { pageLang, SHARE_COPY } from "@/lib/page-lang";
 import Footer from "@/components/Footer";
 import TripComments from "@/components/TripComments";
 import ItineraryFooter from "@/components/ItineraryFooter";
@@ -38,20 +42,25 @@ export async function generateMetadata() {
 
 export const dynamic = "force-dynamic";
 
-export default async function SharedItineraryPage({ params }: { params: Promise<{ shareId: string }> }) {
+export default async function SharedItineraryPage({ params, searchParams }: { params: Promise<{ shareId: string }>; searchParams?: Promise<{ lang?: string }> }) {
+  const lang = pageLang((await searchParams)?.lang);
+  const copy = SHARE_COPY[lang];
   const { shareId } = await params;
+  // The published Lake Como sample is not a stored share. Send its link to the sample page.
+  if (shareId === SAMPLE_TRIP_CODE) redirect("/sample-itinerary");
   const viewerEmail = readSessionEmail((await cookies()).get(accountCookieName())?.value);
   const shared = await getSharedItineraryByShareId(shareId, viewerEmail);
 
   if (!shared) {
     return (
-      <main className="min-h-screen bg-[var(--cream)]">
+      <main lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="min-h-screen bg-[var(--cream)]">
+      <DocumentLang lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />
         <Navbar />
         <section className="mx-auto max-w-2xl px-5 py-20 sm:px-8">
           <EmptyState
-            title="This trip isn't available"
-            description="The link may have been turned off, or the trip hasn't been built yet. Ask the person who shared it for a fresh link."
-            action={<LinkButton href="/">Back to White Glove</LinkButton>}
+            title={copy.unavailable}
+            description={copy.unavailableDetail}
+            action={<LinkButton href="/">{copy.back}</LinkButton>}
           />
         </section>
         <Footer />
@@ -79,7 +88,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
 
   // The same short list the printed cover carries.
   const summary = [
-    { label: "Shared by", value: sharedByName },
+    { label: copy.sharedBy, value: sharedByName },
     itin.startDate && itin.endDate ? { label: "When", value: `${itin.startDate} → ${itin.endDate}` } : null,
     days.length ? { label: "Days", value: String(days.length) } : null,
     travelerSummary(itin) ? { label: "Traveling", value: travelerSummary(itin) } : null,
@@ -101,11 +110,12 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
   ];
 
   return (
-    <main className="min-h-screen bg-[var(--cream)]">
+    <main lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="min-h-screen bg-[var(--cream)]">
+      <DocumentLang lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />
       <Navbar />
       <section className="mx-auto max-w-3xl px-5 py-10 sm:px-8">
         <Card className="p-6 sm:p-8">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--gold-ink)]">Shared itinerary</p>
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--gold-ink)]">{copy.shared}</p>
           <h1 className="mt-2 font-[family-name:var(--font-display)] text-2xl leading-tight text-[var(--navy)] sm:text-3xl">
             {itin.title || "A trip"}
           </h1>
@@ -122,7 +132,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
             ))}
           </dl>
 
-          <SharedItineraryActions itinerary={itin} shareId={shareId} />
+          <SharedItineraryActions itinerary={itin} shareId={shareId} lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />
         </Card>
 
         {/* HOW LONG UNTIL IT, THEN HOW FAR INTO IT — the same strip the owner
@@ -161,7 +171,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
             <EmptyState
               title="No dates yet"
               description={`This trip doesn't have dates and stops yet — check back once ${sharedByName} has added them.`}
-              action={<LinkButton href="/">Back to White Glove</LinkButton>}
+              action={<LinkButton href="/">{copy.back}</LinkButton>}
             />
           </div>
         ) : (

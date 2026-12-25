@@ -13,6 +13,8 @@ import { allCrossings } from "@/lib/border-store";
 import { readAssumptions } from "@/lib/planner-settings-store";
 import { currentBrand } from "@/lib/site-brand";
 import TripContextBar from "@/components/TripContextBar";
+import DocumentLang from "@/components/DocumentLang";
+import { pageLang, SHARE_COPY } from "@/lib/page-lang";
 
 // Brand-aware: /itinerary is one of the itineraries domain's own pages too.
 export async function generateMetadata() {
@@ -28,7 +30,9 @@ export async function generateMetadata() {
 // The `ask` hand-off used to arrive here, because the travel assistant lived on
 // this page. It has its own page now — app/assistant — and this one is the
 // planner again, so there is no question to read out of the address.
-export default async function ItineraryPage() {
+export default async function ItineraryPage({ searchParams }: { searchParams?: Promise<{ lang?: string }> }) {
+  const lang = pageLang((await searchParams)?.lang);
+  const copy = SHARE_COPY[lang];
   // Open to everyone (AGENTS.md, 18 November 2026). A signed-in traveler's
   // trips are saved to their account as before; anybody else builds a trip
   // that lives only in their own browser — nothing stored on our side.
@@ -58,7 +62,8 @@ export default async function ItineraryPage() {
   const templates: never[] = [];
 
   return (
-    <main className="min-h-screen bg-[var(--cream)]">
+    <main lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="min-h-screen bg-[var(--cream)]">
+      <DocumentLang lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />
       <Navbar />
       {/* Which trip this is, and the trip's other screens. Renders nothing
           for a plan that can only reach one of them. */}
@@ -66,9 +71,9 @@ export default async function ItineraryPage() {
 
       <section className="border-b border-[var(--gold-light)] bg-white px-5 py-5 sm:px-8 sm:py-7">
         <div className="mx-auto max-w-7xl">
-          <PageHeader title="Itinerary planner" />
-          {itineraries && <p className="mt-1 text-sm text-slate-600">Build your trip, add bookings and share it when you’re ready.</p>}
-          {!guest && itineraries && <Link className="mt-3 inline-flex min-h-11 items-center font-semibold underline" href="/itinerary/inbox">Family trip chats</Link>}
+          <PageHeader title={copy.planner} />
+          {itineraries && <p className="mt-1 text-sm text-slate-600">{copy.plannerIntro}</p>}
+          {!guest && itineraries && <Link className="mt-3 inline-flex min-h-11 items-center font-semibold underline" href="/itinerary/inbox">{copy.chats}</Link>}
         </div>
       </section>
 
@@ -83,8 +88,8 @@ export default async function ItineraryPage() {
       {/* Booking partners remain on this site, after the traveler’s planner. */}
       <TravelEssentials
         pageType="itinerary"
-        heading="Travel essentials for this trip"
-        intro="Flights, places to stay, car hire and add-ons through our booking partners."
+        heading={copy.essentials}
+        intro={copy.essentialsIntro}
         placement="itinerary-essentials"
       />
 

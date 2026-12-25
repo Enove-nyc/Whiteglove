@@ -1031,3 +1031,38 @@ main.min-h-screen:has(> footer:last-child) > footer:last-child {
 [data-surface="dark"] {
   --accent-text: var(--accent-text-dark);
 }
+
+/* Trip-page dark mode and text size (G2, F-026, F-041). Stored on this device. */
+html[data-wg-text="large"] { font-size: 112.5%; }
+html[data-wg-text="larger"] { font-size: 125%; }
+html[data-theme="dark"] .wg-family-shell,
+html[data-theme="dark"] .wg-family-shell header {
+  background: #1c1917 !important;
+  color: #f5f0e8 !important;
+  border-color: #44403c !important;
+}
+html[data-theme="dark"] .wg-family-shell [class*="bg-[#F7F4EE]"],
+html[data-theme="dark"] .wg-family-shell [class*="bg-[#FFFDFC]"],
+html[data-theme="dark"] .wg-family-shell [class*="bg-[#FAF8F3]"],
+html[data-theme="dark"] .wg-family-shell [class*="bg-[#EFE8DA]"],
+html[data-theme="dark"] .wg-family-shell [class*="bg-white"],
+html[data-theme="dark"] .wg-family-shell [style*="#ffffff"],
+html[data-theme="dark"] .wg-family-shell [style*="#FFFFFF"],
+html[data-theme="dark"] .wg-family-shell [style*="#fff"],
+html[data-theme="dark"] .wg-family-shell [style*="#FAF8F3"],
+html[data-theme="dark"] .wg-family-shell [style*="#F7F4EE"] {
+  background: #292524 !important;
+  background-color: #292524 !important;
+}
+html[data-theme="dark"] .wg-family-shell [class*="text-[#15204A]"],
+html[data-theme="dark"] .wg-family-shell [class*="text-[#292524]"],
+html[data-theme="dark"] .wg-family-shell [style*="color: #15204A"],
+html[data-theme="dark"] .wg-family-shell [style*="color:#15204A"],
+html[data-theme="dark"] .wg-family-shell [style*="color: #1F2E5C"],
+html[data-theme="dark"] .wg-family-shell [style*="#57534e"] {
+  color: #f5f0e8 !important;
+}
+html[data-theme="dark"] .wg-family-shell [class*="border-[#E2D9CC]"] {
+  border-color: #44403c !important;
+}
+html[data-theme="dark"] body { background: #1c1917; color: #f5f0e8; }
