@@ -65,6 +65,7 @@ import LocalTime from "@/components/companion/LocalTime";
 import OfflineReadinessCard from "@/components/companion/OfflineReadinessCard";
 import { fill } from "@/lib/trip-page-copy";
 import { holidayBadge } from "@/lib/holiday-badge";
+import { bookingGapLabel, findBookingGaps } from "@/lib/still-to-book";
 import { WALLET_COPY, localizeNote, localizeTitle, detailKindLabel, subtitleRepeatsRow, isolateLatin, localizeWalk, formatArriveNote, formatClock, formatClockAt, formatStamp, formatTripRange, walletRef, walletSub } from "@/lib/trip-wallet-copy";
 import { removeDocumentOffline, readDocumentOffline, saveDocumentOffline, readMessagesOffline, saveMessagesOffline } from "@/lib/offline-trip-store";
 
@@ -1754,6 +1755,14 @@ export default function CompanionApp({
 
       <details open={showDays} onToggle={(event) => setShowDays(event.currentTarget.open)} className="mx-4 mt-4 rounded-xl border border-stone-200 bg-white px-3">
         <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">All days · {days.length}</summary>
+        {findBookingGaps(days).length > 0 && (
+          <div className="mb-3 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2">
+            <p className="text-sm font-semibold">Still to book</p>
+            <ul className="mt-1 list-disc pl-5 text-sm">
+              {findBookingGaps(days).map((gap, i) => <li key={i}>{bookingGapLabel(gap)}</li>)}
+            </ul>
+          </div>
+        )}
         {familyNavigation && selIsToday === false && days.some((day) => day.date === deviceToday) && <button type="button" onClick={() => setSt((state) => ({ ...state, selDay: -1 }))} className="mb-2 min-h-11 font-semibold underline">Return to today</button>}
         <div className="mb-2 flex gap-2">
           <button type="button" aria-pressed={!monthView} onClick={() => setMonthView(false)} className="min-h-11 rounded-full border border-stone-300 px-3 text-sm font-semibold">Days</button>
