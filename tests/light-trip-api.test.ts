@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { cookieReader, isLightTripRequest, serveLightTripApi } from "@/lib/light-trip-api";
+import { asNextRequest, cookieReader, isLightTripRequest, serveLightTripApi } from "@/lib/light-trip-api";
 import { backgroundWaitUntil, runWithBackground } from "@/lib/background-work";
 import { POST as callsRoute } from "@/app/api/trip-group/calls/route";
 import { POST as chatRoute } from "@/app/api/trip-group/route";
@@ -120,5 +120,42 @@ describe("work after the answer", () => {
     assert.match(readFileSync("lib/trip-call-route.ts", "utf8"), /backgroundWaitUntil\(\)/);
     assert.match(readFileSync("lib/trip-group-post.ts", "utf8"), /backgroundWaitUntil\(\)/);
     assert.match(readFileSync("cloudflare-worker.ts", "utf8"), /serveLightTripApi\(request, \(p\) => ctx\.waitUntil\(p\)\)/);
+  });
+});
+
+
+describe("GET or HEAD with a body stays on the light path", () => {
+  const withBody = (method: string, path: string, bodyText: string) => {
+    const request = new Request(WWW + path, { method });
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(bodyText));
+        controller.close();
+      },
+    });
+    Object.defineProperty(request, "body", { value: stream });
+    return request;
+  };
+
+  it("GET suggestions with a JSON body returns the same light answer as GET without a body", async () => {
+    const path = "/api/trip-group/suggestions?code=abcdefghijklmnop";
+    const plain = await serveLightTripApi(new Request(WWW + path), noop);
+    const bodied = await serveLightTripApi(withBody("GET", path, JSON.stringify("suggestions-get-before")), noop);
+    assert.ok(plain, "plain GET should be answered on the light path");
+    assert.ok(bodied, "GET with a body should stay on the light path");
+    assert.equal(bodied.status, plain.status);
+    assert.equal(await bodied.text(), await plain.text());
+  });
+
+  it("HEAD with a body is rebuilt without the body and does not throw", async () => {
+    const path = "/api/trip-group/suggestions?code=abcdefghijklmnop";
+    const head = withBody("HEAD", path, JSON.stringify({ probe: true }));
+    const copy = asNextRequest(head);
+    assert.equal(copy.method, "HEAD");
+    assert.equal(copy.body, null);
+    // HEAD is not one of the light-path methods, so the dispatcher still declines it,
+    // but rebuilding it must not throw and send the request on to Next.
+    const answer = await serveLightTripApi(head, noop);
+    assert.equal(answer, null);
   });
 });
