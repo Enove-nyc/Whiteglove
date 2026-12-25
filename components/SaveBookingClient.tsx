@@ -17,10 +17,18 @@ export default function SaveBookingClient() {
     setText(readIncoming());
     setTrip(localStorage.getItem("wg-save-booking-trip") || "");
   }, []);
-  function openTrip() {
+  async function openTrip() {
     const target = trip.trim();
     if (!target || !text.trim()) return;
     localStorage.setItem("wg-save-booking-trip", target);
+    const lines = text.trim().split(/\n+/);
+    const title = (lines[0] || "Saved booking").slice(0, 160);
+    const foundUrl = lines.find((line) => /^https?:\/\//i.test(line.trim()))?.trim();
+    await fetch("/api/save-booking", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: target, title, url: foundUrl, note: text.trim().slice(0, 500), source: "save-booking" }),
+    }).catch(() => null);
     let path = target;
     try {
       const url = new URL(target, window.location.origin);

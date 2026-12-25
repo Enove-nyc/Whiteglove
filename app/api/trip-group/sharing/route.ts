@@ -1,0 +1,63 @@
+import { resolveTripGroupAccess } from "@/lib/trip-group-access";
+import { familyChatMember } from "@/lib/trip-group-identity";
+import { normalizeId } from "@/lib/account-core";
+import { ensureRoster } from "@/lib/traveler-identity";
+import { readSharing, writeSharing, type SharingOverlay } from "@/lib/app-feature-store";
+import type { TripRouteRequest } from "@/lib/trip-route-request";
+
+export const dynamic = "force-dynamic";
+const CODE_RE = /^[A-Za-z0-9_-]{6,128}$/;
+
+function reply(data: unknown, status = 200) {
+  return Response.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
+}
+
+function isOwner(access: Extract<Awaited<ReturnType<typeof resolveTripGroupAccess>>, { ok: true }>) {
+  const ownerId = familyChatMember(access.family.ownerEmail, access.family.tripId, access.family.ownerEmail, "Trip organizer").id;
+  return access.member.id === ownerId || (access.senderEmail !== "" && normalizeId(access.senderEmail) === normalizeId(access.family.ownerEmail));
+}
+
+async function guestsFor(ownerEmail: string, tripId: string, group: string) {
+  const roster = await ensureRoster(ownerEmail, tripId);
+  const overlay = await readSharing(group);
+  const guests = [];
+  for (const member of roster?.members.values() ?? []) {
+    if (member.status !== "active" || member.role === "organizer") continue;
+    const saved = overlay[member.id];
+    const role = saved?.role ?? (member.role === "co-organizer" ? "edit" : "view");
+    guests.push({ id: member.id, name: member.name, role, hideWallet: saved?.hideWallet ?? false });
+  }
+  return guests;
+}
+
+/** GET /api/trip-group/sharing?code= → {guests:[{id,name,role,hideWallet}]} */
+export async function GET(request: TripRouteRequest) {
+  const code = (new URL(request.url).searchParams.get("code") ?? "").trim();
+  if (!CODE_RE.test(code)) return reply({ error: "That trip code is not active." }, 404);
+  const access = await resolveTripGroupAccess(request, code, { names: false });
+  if (!access.ok) return reply({ error: access.error }, access.status);
+  const guests = await guestsFor(access.family.ownerEmail, access.family.tripId, access.member.group);
+  return reply({ guests });
+}
+
+/** POST /api/trip-group/sharing {code, guests} → {ok:true}. Owner only. */
+export async function POST(request: TripRouteRequest) {
+  const body = await request.json().catch(() => null) as { code?: string; guests?: unknown } | null;
+  const code = typeof body?.code === "string" ? body.code.trim() : "";
+  if (!CODE_RE.test(code)) return reply({ error: "That trip code is not active." }, 404);
+  if (!Array.isArray(body?.guests)) return reply({ error: "Send the guests list." }, 400);
+  const access = await resolveTripGroupAccess(request, code, { names: false });
+  if (!access.ok) return reply({ error: access.error }, access.status);
+  if (!isOwner(access)) return reply({ error: "Only the trip owner can change sharing.", code: "forbidden" }, 403);
+  const overlay: SharingOverlay = await readSharing(access.member.group);
+  for (const raw of body.guests.slice(0, 80)) {
+    if (!raw || typeof raw !== "object") continue;
+    const guest = raw as { id?: unknown; role?: unknown; hideWallet?: unknown };
+    if (typeof guest.id !== "string" || !guest.id) continue;
+    const role = guest.role === "edit" ? "edit" : guest.role === "view" ? "view" : null;
+    if (!role) return reply({ error: "Each guest role is view or edit." }, 400);
+    overlay[guest.id] = { role, hideWallet: guest.hideWallet === true };
+  }
+  await writeSharing(access.member.group, overlay);
+  return reply({ ok: true });
+}
