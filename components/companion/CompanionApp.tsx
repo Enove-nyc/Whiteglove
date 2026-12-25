@@ -67,6 +67,7 @@ import { fill } from "@/lib/trip-page-copy";
 import { holidayBadge } from "@/lib/holiday-badge";
 import { airlineFor } from "@/data/airline-links";
 import DayForecast from "@/components/companion/DayForecast";
+import HomeCurrencyTotal from "@/components/companion/HomeCurrencyTotal";
 import { bookingGapLabel, findBookingGaps } from "@/lib/still-to-book";
 import { sanityFlags } from "@/lib/sanity-flags";
 import { WALLET_COPY, localizeNote, localizeTitle, detailKindLabel, subtitleRepeatsRow, isolateLatin, localizeWalk, formatArriveNote, formatClock, formatClockAt, formatStamp, formatTripRange, walletRef, walletSub } from "@/lib/trip-wallet-copy";
@@ -2451,6 +2452,7 @@ export default function CompanionApp({
             {currencyFmt(trip.payment.currency).format(trip.payment.paidCents / 100)} paid so far
             {trip.payment.totalCents ? ` of ${currencyFmt(trip.payment.currency).format(trip.payment.totalCents / 100)} total` : ""}
           </span>
+          <HomeCurrencyTotal amountCents={trip.payment.remainingCents} currency={trip.payment.currency} />
         </button>
       )}
       {walletGroups.length === 0 && (
