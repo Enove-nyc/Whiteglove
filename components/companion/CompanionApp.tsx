@@ -1066,6 +1066,7 @@ export default function CompanionApp({
   // afterward doesn't carry the same shared place along with it.
   const [pendingShare, setPendingShare] = useState(sharedDraft ?? null);
   const [showDays, setShowDays] = useState(familyNavigation);
+  const [monthView, setMonthView] = useState(false);
   const [plansChannel, setPlansChannel] = useState(false);
   const [st, setSt] = useState<State>({
     // A shared-in place has nowhere to go but the Messages/Advisor tab, so
@@ -1754,6 +1755,23 @@ export default function CompanionApp({
       <details open={showDays} onToggle={(event) => setShowDays(event.currentTarget.open)} className="mx-4 mt-4 rounded-xl border border-stone-200 bg-white px-3">
         <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">All days · {days.length}</summary>
         {familyNavigation && selIsToday === false && days.some((day) => day.date === deviceToday) && <button type="button" onClick={() => setSt((state) => ({ ...state, selDay: -1 }))} className="mb-2 min-h-11 font-semibold underline">Return to today</button>}
+        <div className="mb-2 flex gap-2">
+          <button type="button" aria-pressed={!monthView} onClick={() => setMonthView(false)} className="min-h-11 rounded-full border border-stone-300 px-3 text-sm font-semibold">Days</button>
+          <button type="button" aria-pressed={monthView} onClick={() => setMonthView(true)} className="min-h-11 rounded-full border border-stone-300 px-3 text-sm font-semibold">Month</button>
+        </div>
+        {monthView ? (
+          <div className="grid grid-cols-7 gap-1 pb-3">
+            {days.map((d, i) => {
+              const on = i === curDay;
+              return (
+                <button key={i} aria-label={d.name} aria-pressed={on} onClick={() => { setSt((s) => ({ ...s, selDay: i, screen: "day", prev: "home" })); pushScreenHistory("day"); }} className="min-h-11 rounded-lg border px-1 text-xs font-semibold" style={{ borderColor: on ? GOLD : "rgba(21,32,74,.1)", background: on ? GOLD : "#ffffff", color: on ? ON_GOLD : INK }}>
+                  <span className="block">{d.dom}</span>
+                  {holidayBadge(d.date) && <span className="block text-[8px] leading-tight">{holidayBadge(d.date)}</span>}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
         <div className="flex gap-2 overflow-x-auto pb-3">
         {days.map((d, i) => {
           const on = i === curDay;
@@ -1769,6 +1787,7 @@ export default function CompanionApp({
           );
         })}
         </div>
+        )}
       </details>
 
       <div style={{ margin: "22px 14px 0", padding: "20px 18px", borderRadius: 20, background: "#ffffff", border: "1px solid rgba(21,32,74,.08)", display: "flex", flexDirection: "column", gap: 14 }}>
