@@ -721,6 +721,7 @@ function FlightsForm({
         searchLabel="Open Aviasales"
         secondary={{ label: "Compare on Kayak", onClick: openKayak }}
       />
+      {(to || depart) && <p data-testid="partner-date-readback" className="mt-2 text-sm text-stone-600">{[to, depart && ret && !oneWay ? `${depart} → ${ret}` : depart].filter(Boolean).join(" · ")}</p>}
       <PartnerResultsPanel loading={loading} message={liveMessage} detail={liveDetail} rows={rows} />
     </div>
   );
@@ -922,6 +923,7 @@ function HotelsForm({
             : undefined
         }
       />
+      {(dest || checkin) && <p data-testid="partner-date-readback" className="mt-2 text-sm text-stone-600">{[dest, checkin && checkout ? `${checkin} → ${checkout}` : checkin].filter(Boolean).join(" · ")}</p>}
       <PartnerResultsPanel loading={loading} message={liveMessage} detail={liveDetail} rows={rows} />
     </div>
   );
