@@ -49,6 +49,8 @@ export type CompanionItem = {
   endTime?: string;
   endLocal?: string;
   startLocal?: string;
+  /** Minutes on the ground after the previous flight leg, when this leg connects. */
+  layoverMinutes?: number;
   /** A number worth calling — the venue, the driver, the front desk. */
   phone?: string;
   /** A confirmation, booking or reference page for this stop, when there is one. */

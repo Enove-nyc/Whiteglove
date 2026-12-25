@@ -135,6 +135,28 @@ describe("app 2.1.19 server routes", { skip: !available && "redis-server is not 
     assert.equal(short.status, 404);
   });
 
+
+  test("suggestions: DELETE removes the author's own suggestion; another member cannot; the owner can", async () => {
+    const mine = await (await suggestions.POST(req("/api/trip-group/suggestions", { body: { code: TRIP_SHARE, title: "Author delete" }, bearer: moshe.accessToken }))).json();
+    const theirs = await (await suggestions.POST(req("/api/trip-group/suggestions", { body: { code: TRIP_SHARE, title: "Owner delete" }, bearer: moshe.accessToken }))).json();
+    const denied = await suggestions.DELETE(req("/api/trip-group/suggestions", { method: "DELETE", body: { code: TRIP_SHARE, id: mine.id }, bearer: dina.accessToken }));
+    assert.equal(denied.status, 403);
+    const gone = await suggestions.DELETE(req("/api/trip-group/suggestions", { method: "DELETE", body: { code: TRIP_SHARE, id: mine.id }, bearer: moshe.accessToken }));
+    assert.equal(gone.status, 200);
+    assert.deepEqual(await gone.json(), { ok: true, id: mine.id });
+    const { createSessionCookie, accountCookieName } = await import("../lib/account-core");
+    const ownerReq = req("/api/trip-group/suggestions", { method: "DELETE", body: { code: TRIP_SHARE, id: theirs.id } });
+    ownerReq.cookies.set(accountCookieName(), createSessionCookie(OWNER));
+    const ownerDel = await suggestions.DELETE(ownerReq);
+    assert.equal(ownerDel.status, 200, await ownerDel.clone().text());
+    const list = await (await suggestions.GET(req(`/api/trip-group/suggestions?code=${TRIP_SHARE}`, { bearer: moshe.accessToken }))).json();
+    assert.equal(list.suggestions.some((s: { id: string }) => s.id === mine.id || s.id === theirs.id), false);
+    const missing = await suggestions.DELETE(req("/api/trip-group/suggestions", { method: "DELETE", body: { code: TRIP_SHARE, id: mine.id }, bearer: moshe.accessToken }));
+    assert.equal(missing.status, 404);
+    const anon = await suggestions.DELETE(req("/api/trip-group/suggestions", { method: "DELETE", body: { code: TRIP_SHARE, id: theirs.id } }));
+    assert.ok([401, 403, 404].includes(anon.status), String(anon.status));
+  });
+
   test("days: removeEmpty hides an empty day for that traveler only; restore undoes it", async () => {
     const call = (bearer: string, body: Record<string, unknown>) => days.POST(req("/api/trip-group/days", { body: { code: TRIP_SHARE, ...body }, bearer }));
     const removed = await call(moshe.accessToken, { action: "removeEmpty", day: "2027-01-13" });

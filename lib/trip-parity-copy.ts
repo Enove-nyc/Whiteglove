@@ -83,3 +83,9 @@ export function formatLayoverDuration(minutes: number, lang: string): string {
   return `${h}h ${m}m`;
 }
 
+
+export function pushUnavailable(lang: string): string {
+  if (lang === "es") return "Las notificaciones push no están disponibles aquí. En iPhone o iPad, agrega esta app web a la pantalla de inicio y ábrela allí. En Android, usa un navegador compatible con las notificaciones activadas. Las actualizaciones siguen disponibles aquí.";
+  if (lang === "he") return "התראות דחיפה אינן זמינות כאן. באייפון או באייפד, הוסיפו את יישום האינטרנט הזה למסך הבית ופתחו אותו שם. באנדרואיד, השתמשו בדפדפן נתמך עם התראות מופעלות. העדכונים נשארים זמינים כאן.";
+  return "Push notifications are unavailable here. On iPhone or iPad, add this web app to your Home Screen and open it there. On Android, use a supported browser with notifications enabled. Updates remain available here.";
+}

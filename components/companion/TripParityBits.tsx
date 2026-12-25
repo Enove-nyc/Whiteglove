@@ -44,8 +44,9 @@ export function dayLooksEmpty(day: CompanionDay): boolean {
   return day.items.every((item) => item.kind === "rest" || item.kind === "shabbos");
 }
 
-export function ShareTripButton({ shareId }: { shareId: string }) {
-  const lang = useTripLang();
+export function ShareTripButton({ shareId, locale: langProp }: { shareId: string; locale?: string }) {
+  const langFromContext = useTripLang();
+  const lang = langProp ?? langFromContext;
   const t = parityCopy(lang);
   const [note, setNote] = useState("");
   async function share() {
@@ -86,6 +87,7 @@ export function ImportBookingBox({ shareId, tripKey, start, end, timeZone }: { s
   const [draft, setDraft] = useState<{ title: string; kind: QuickKind; date: string; start: string | null; end: string | null; place: string; notes: string } | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
 
   async function read() {
     const pasted = text.trim();
@@ -139,7 +141,10 @@ export function ImportBookingBox({ shareId, tripKey, start, end, timeZone }: { s
 
   return (
     <section data-testid="import-booking" className="rounded-xl border border-slate-200 bg-white p-3">
-      <h2 className="text-sm font-bold">{t.importTitle}</h2>
+      <button type="button" data-testid="import-open" aria-expanded={open} aria-label={t.importTitle} title={t.importTitle} onClick={() => setOpen((v) => !v)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" /></svg>
+      </button>
+      {open && <>
       <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={t.importPh} aria-label={t.importPh} rows={3} className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-base" />
       <div className="mt-2 flex gap-2">
         <button type="button" data-testid="import-parse" disabled={busy || !text.trim()} onClick={() => void read()} className="min-h-11 rounded-lg bg-[#15204A] px-4 text-sm font-semibold text-white disabled:opacity-40">{t.importParse}</button>
@@ -147,6 +152,7 @@ export function ImportBookingBox({ shareId, tripKey, start, end, timeZone }: { s
       </div>
       {draft && <p dir="auto" className="mt-2 text-sm"><strong>{draft.title}</strong>{draft.date ? ` · ${draft.date}` : ""}{draft.start ? ` · ${draft.start}` : ""}{draft.end ? `–${draft.end}` : ""}</p>}
       {note && <p role="status" className="mt-2 text-xs text-slate-600">{note}</p>}
+      </>}
     </section>
   );
 }
@@ -174,9 +180,9 @@ export function useHiddenDays(code?: string) {
   return { hidden, undo, setUndo, post };
 }
 
-export function LayoverPill({ prev, next, dayDate }: { prev: CompanionItem; next: CompanionItem; dayDate?: string }) {
+export function LayoverPill({ prev, next, dayDate, minutes }: { prev?: CompanionItem; next?: CompanionItem; dayDate?: string; minutes?: number }) {
   const lang = useTripLang();
-  const gap = layoverBetween(prev, next, dayDate);
+  const gap = minutes && minutes > 0 ? { minutes, tight: minutes < 45 } : prev && next ? layoverBetween(prev, next, dayDate) : null;
   if (!gap) return null;
   const t = parityCopy(lang);
   const duration = formatLayoverDuration(gap.minutes, lang);

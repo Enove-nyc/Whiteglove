@@ -53,6 +53,14 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
   const nested = ["day", "activity", "pay", "alerts"].includes(screen);
   const active = ["day", "activity", "alerts"].includes(screen) ? "home" : screen === "chat" ? "messages" : screen;
   const lang: ShellLang = callLang === "es" || callLang === "he" ? callLang : "en";
+  useEffect(() => {
+    const root = document.documentElement;
+    const prevLang = root.lang;
+    const prevDir = root.dir;
+    root.lang = lang;
+    root.dir = lang === "he" ? "rtl" : "ltr";
+    return () => { root.lang = prevLang; root.dir = prevDir; };
+  }, [lang]);
   const t = SHELL_COPY[lang];
   const name = isolateLatin(tripTitle?.trim() || t.brand, lang);
   const range = tripTitle?.trim() ? dates?.trim() : "";
@@ -65,7 +73,7 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
           <h1 dir="auto" title={name} data-testid="header-trip-name" className="block truncate text-start font-serif text-xl font-normal leading-tight" style={NOWRAP}>{name}</h1>
           {range && <p dir="auto" data-testid="header-trip-dates" className="block truncate text-start text-xs text-slate-600" style={NOWRAP}>{range}</p>}
         </div>
-        {shareId && <ShareTripButton shareId={shareId} />}
+        {shareId && <ShareTripButton shareId={shareId} locale={lang} />}
         <Link href="/app?enter=1" prefetch={false} id="open-switcher" data-testid="open-switcher" aria-label={t.allTrips} title={t.allTrips} className={headerButton}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M4 8h15" /><path d="m15 4 4 4-4 4" /><path d="M20 16H5" /><path d="m9 12-4 4 4 4" />
@@ -152,7 +160,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
   const [mapOpen, setMapOpen] = useState(false);
   const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const matches = (values: (string | undefined)[]) => terms.every(term => values.join(" ").toLocaleLowerCase().includes(term));
-  const results = terms.length ? days.flatMap((d, di) => d.items.flatMap((item, i) => matches([item.title, item.place, item.note, item.time, d.name, d.date]) ? [{ item, di, i, day: d.name }] : [])) : [];
+  const results = terms.length ? days.flatMap((d, di) => d.items.flatMap((item, i) => matches([item.title, item.place, item.note, item.time, d.name, d.date]) ? [{ item, di, i, day: dayOf(d).name }] : [])) : [];
   const quickAddKey = quickAdd?.tripKey ?? "";
   const [myItems, setMyItems] = useQuickAddItems(quickAddKey);
   const hiddenState = useHiddenDays(quickAdd?.shareId);
@@ -187,14 +195,14 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
     </section>
     {!terms.length && upcoming && <section className="rounded-xl border border-[#9FD4B0] bg-white p-4"><p className="text-sm font-bold text-[#1F5C3C]">{current !== null ? t.happeningNow : t.nextUp}</p><button type="button" onClick={() => open(selected,current ?? next!)} className="mt-2 block min-h-11 w-full text-start"><strong dir="auto" className="block text-lg">{isolateLatin(localizeTitle(upcoming.title, lang), lang)}</strong><span dir="auto" className="text-sm text-slate-600">{formatClock(upcoming.time, lang)}{upcoming.timeZone ? " · " + zoneName(upcoming.timeZone, lang) : ""} · {isolateLatin(place(upcoming.place), lang)}</span></button>{actions(upcoming)}</section>}
     <section className="rounded-xl border border-slate-200 bg-white p-3">
-      <label className="block text-sm font-bold" htmlFor="family-trip-search">{t.find}</label>
-      <div className="mt-2 flex gap-2"><input id="family-trip-search" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={parityCopy(lang).searchPh} className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-base" /></div>
+      <label className="sr-only" htmlFor="family-trip-search">{parityCopy(lang).searchPh}</label>
+      <div className="flex items-center gap-2"><Icon name="search" className="size-5 shrink-0 text-slate-500" /><input id="family-trip-search" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={parityCopy(lang).searchPh} aria-label={parityCopy(lang).searchPh} className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-base" /></div>
       {terms.length > 0 && <div className="mt-3 space-y-2" aria-live="polite">
         <p className="text-sm text-slate-600">{results.length + files.length + mineHits.length + walletHits.length ? fill(t.results, { n: results.length + files.length + mineHits.length + walletHits.length }) : parityCopy(lang).none}</p>
-        {results.map(({item, di, i, day}) => <button key={di + ":" + i} type="button" onClick={() => open(di,i)} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-left"><strong className="block text-sm">{isolateLatin(localizeTitle(item.title, lang), lang)}</strong><span className="text-xs text-slate-600">{day} · {formatClock(item.time, lang)} · {item.place}</span></button>)}
+        {results.map(({item, di, i, day}) => <button key={di + ":" + i} type="button" onClick={() => open(di,i)} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-start"><strong className="block text-sm">{isolateLatin(localizeTitle(item.title, lang), lang)}</strong><span className="text-xs text-slate-600">{day} · {formatClock(item.time, lang)} · {item.place}</span></button>)}
         {mineHits.map((m) => <p key={m.id} className="rounded-lg bg-slate-50 p-3 text-sm"><strong className="block">{m.title}</strong><span className="text-xs text-slate-600">{[m.place, m.start].filter(Boolean).join(" · ")}</span></p>)}
         {walletHits.map(({ row, group }) => <button key={(row.id ?? row.title) + group} type="button" onClick={onWallet} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-start"><strong className="block text-sm">{row.title}</strong><span className="text-xs text-slate-600">{group}{row.ref ? " · " + row.ref : ""}</span></button>)}
-        <button type="button" onClick={onWallet} className="min-h-11 text-sm font-semibold underline">{t.findUploads}</button>
+        <button type="button" onClick={onWallet} aria-label={t.findUploads} title={t.findUploads} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white"><Icon name="list" className="size-5" /></button>
         {files.map(({file,title}) => <div key={file.id + title} className="rounded-lg bg-slate-50 p-3 text-left"><p className="text-xs text-slate-600">{title} · {t.wallet}</p>{openDocument(file)}</div>)}
       </div>}
     </section>
@@ -207,7 +215,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
     </section>
     <section aria-label={t.dailyItin}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div className="max-w-full" style={{ minWidth: "min-content" }}><h2 className="text-lg font-bold">{isToday ? t.today + " · " : ""}{dayOf(day).name}</h2><p className="mt-1 text-sm text-slate-600">{fill(t.dayOf, { n: selected + 1, total: days.length })}{items.some(item => item.timeZone && item.timeZone !== timeZone) ? " · " + t.localTimes : timeZone ? " · " + zoneName(timeZone, lang) : ""}</p></div><div className="ms-auto flex shrink-0 items-center gap-1">{quickAdd && !terms.length && <QuickAddButton label={QUICK_ADD_COPY[lang].open} onOpen={() => { quickAddBefore.current = new Set(myItems.map((m) => m.id)); setQuickAddOpen(true); }} />}<button type="button" aria-label={t.prevDay} disabled={selected===0} onClick={()=>select(selected-1)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-xl disabled:opacity-40"><span className="rtl:-scale-x-100">‹</span></button><button type="button" aria-label={t.nextDay} disabled={selected===days.length-1} onClick={()=>select(selected+1)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-xl disabled:opacity-40"><span className="rtl:-scale-x-100">›</span></button></div></div>
-      <button type="button" aria-expanded={mapOpen} onClick={() => setMapOpen(v => !v)} className="mb-3 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-start text-sm font-semibold"> {mapOpen ? t.mapHide : t.mapShow}</button>
+      <button type="button" aria-expanded={mapOpen} aria-label={mapOpen ? t.mapHide : t.mapShow} title={mapOpen ? t.mapHide : t.mapShow} onClick={() => setMapOpen(v => !v)} className="mb-3 grid size-11 place-items-center rounded-xl border border-slate-200 bg-white"><Icon name="map" className="size-5" /></button>
       {mapOpen && <div className="mb-3 space-y-2 rounded-xl border border-slate-200 bg-white p-3">{markers.length > 0 && <AreaMap key={selected} center={null} centerName={null} markers={markers} height={280} loadKosher={false} tripOnly />}{items.filter(item => item.place && item.kind !== "travel").map((item,i) => <div key={i} className="border-b border-slate-100 pb-2 last:border-0"><p className="font-semibold">{isolateLatin(localizeTitle(item.title, lang), lang)}</p><p className="text-sm text-slate-600">{item.place}</p>{actions(item)}</div>)}{!items.some(item => item.place && item.kind !== "travel") && <p className="text-sm text-slate-600">{t.noLocations}</p>}</div>}
       {day.guideNote && <p className="mb-3 rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed">{day.guideNote}</p>}
       {day.shabbosNote && <p className="mb-3 rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed">{day.shabbosNote}</p>}
@@ -219,15 +227,14 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
           const links = actions(item);
           const prev = i > 0 ? items[i - 1] : undefined;
           const endClock = item.endTime || wallClockOf(item.endLocal);
-          return <div key={item.event?.id ?? i} className="space-y-2">{prev && <LayoverPill prev={prev} next={item} dayDate={day.date} />}<article className={`overflow-hidden rounded-xl border bg-white ${status ? "border-[#9FD4B0]" : "border-slate-200"}`}>
+          return <div key={item.event?.id ?? i} className="space-y-2">{item.layoverMinutes ? <LayoverPill minutes={item.layoverMinutes} /> : prev && <LayoverPill prev={prev} next={item} dayDate={day.date} />}<article className={`overflow-hidden rounded-xl border bg-white ${status ? "border-[#9FD4B0]" : "border-slate-200"}`}>
             <button type="button" onClick={() => open(selected, i)} className="flex min-h-[86px] w-full items-start gap-3 p-3.5 text-start hover:bg-slate-50">
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#edf0f7]"><Icon name={eventIcon(item)} className="size-5" /></span>
               <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-slate-600">{formatClock(item.time, lang) || t.anytime}{item.time && item.timeZone && <span className="text-xs font-normal">{zoneName(item.timeZone, lang)}</span>}{status && <span className="rounded-full bg-[var(--accent-tint)] px-2 py-0.5 text-[var(--accent-tint-text)]">{status}</span>}</span>
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-slate-600">{formatClock(item.time, lang) || t.anytime}{endClock && (item.kind === "sight" || item.kind === "meal" || item.kind === "travel") ? ` – ${formatClock(endClock, lang)}` : ""}{item.time && item.timeZone && <span className="text-xs font-normal">{zoneName(item.timeZone, lang)}</span>}{status && <span className="rounded-full bg-[var(--accent-tint)] px-2 py-0.5 text-[var(--accent-tint-text)]">{status}</span>}</span>
                 <span dir="auto" className="mt-1 block text-[15px] font-bold leading-snug">{isolateLatin(localizeTitle(item.title, lang), lang)}</span>{item.cancelled && <span data-flight-cancelled="true" lang={lang} dir="auto" className="mt-1 inline-block rounded-full border border-red-800 bg-red-50 px-2 py-0.5 text-xs font-bold text-red-800">{lang === "he" ? "בוטלה" : lang === "es" ? "Cancelado" : "Canceled"}</span>}{item.place && <span dir="auto" className="mt-1 block text-sm leading-snug text-slate-600">{isolateLatin(place(item.place), lang)}</span>}
               </span><span aria-hidden="true" className="self-center text-xl text-slate-500 rtl:-scale-x-100">›</span>
             </button>
-            {endClock && (item.kind === "sight" || item.kind === "meal" || item.kind === "travel") && <p className="px-4 pb-2 text-xs text-slate-600">{formatClock(endClock, lang)}</p>}
             {links && <div className="border-t border-slate-100 px-4 py-1.5">{links}</div>}
           </article></div>;
         })}
@@ -238,7 +245,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
         days={days} defaultDate={day?.date ?? null} timeZone={timeZone} near={quickAddNear} walletScope={quickAdd.walletScope} onSaved={(items) => { setMyItems(items); const added = items.find((m) => !quickAddBefore.current.has(m.id)); if (added) quickAddReveal.current = added.id; }} />}
     </section>
     {quickAdd && <ImportBookingBox shareId={quickAdd.shareId} tripKey={quickAdd.tripKey} start={days[0]?.date} end={days[days.length - 1]?.date} timeZone={timeZone} />}
-    {quickAdd && day?.date && dayLooksEmpty(day) && !hiddenState.hidden.includes(day.date) && <button type="button" data-testid="remove-empty-day" className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold" onClick={() => { const d = day.date!; void hiddenState.post("removeEmpty", d).then((ok) => { if (ok) hiddenState.setUndo(d); }); }}>{parityCopy(lang).remove}</button>}
+    {quickAdd && day?.date && dayLooksEmpty(day) && !hiddenState.hidden.includes(day.date) && <button type="button" data-testid="remove-empty-day" aria-label={parityCopy(lang).remove} title={parityCopy(lang).remove} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white" onClick={() => { const d = day.date!; void hiddenState.post("removeEmpty", d).then((ok) => { if (ok) hiddenState.setUndo(d); }); }}><Icon name="close" className="size-5" /></button>}
     {hiddenState.undo && <div data-testid="empty-day-undo" className="flex items-center justify-between gap-3 rounded-xl bg-[#15204A] px-4 py-3 text-sm text-white"><span>{parityCopy(lang).removed}</span><button type="button" className="min-h-11 font-semibold underline" onClick={() => { const d = hiddenState.undo!; void hiddenState.post("restore", d).then(() => hiddenState.setUndo(null)); }}>{parityCopy(lang).undo}</button></div>}
     {extras}
   </div>;
