@@ -5,7 +5,7 @@ import { accountCookieName, getCurrentAccountSummary, readSessionEmail, getShare
 import { sharedAttachmentIds, sharedTripPictures } from "@/lib/attachments";
 import { rateLimit, requesterKey, tooManyMessage } from "@/lib/rate-limit";
 import { requestTraveler, travelerCodesEnabled } from "@/lib/traveler-identity";
-import { tripHasHiddenWallet, walletHiddenFor } from "@/lib/trip-sharing";
+import { walletHiddenFor } from "@/lib/trip-sharing";
 import { normalizeId } from "@/lib/account-core";
 
 export const dynamic = "force-dynamic";
@@ -66,15 +66,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const readerEmail = sessionEmail ?? door?.accountEmail ?? null;
     const isOwner = Boolean(readerEmail && normalizeId(readerEmail) === normalizeId(shared.ownerEmail)) || door?.role === "organizer";
     if (!isOwner) {
-      const travelerId = door?.travelerId ?? (invite?.privateInvite ? invite.traveler.id : null);
-      const identified = Boolean(door?.participantId || travelerId || readerEmail);
-      const hidden = identified
-        ? await walletHiddenFor(shared.ownerEmail, shared.tripId, {
-            participantId: door?.participantId ?? null,
-            travelerId,
-            email: readerEmail,
-          }).catch(() => false)
-        : await tripHasHiddenWallet(shared.ownerEmail, shared.tripId).catch(() => false);
+      const hidden = await walletHiddenFor(shared.ownerEmail, shared.tripId, {
+        participantId: door?.participantId ?? null,
+        travelerId: door?.travelerId ?? (invite?.privateInvite ? invite.traveler.id : null),
+        email: readerEmail,
+      }).catch(() => false);
       if (hidden) return NextResponse.json({ error: "Not found." }, { status: 404 });
     }
   }

@@ -138,11 +138,10 @@ describe("sharing roles, hideWallet and 2FA login", { skip: !available && "redis
     const ownerTrip = await native.GET(req("/api/native/v1/trips/" + TRIP_SHARE, { bearer: ownerToken }), { params: Promise.resolve({ shareId: TRIP_SHARE }) });
     const ownerBody = await ownerTrip.json() as { trip: { bookingFacts?: unknown[] } };
     assert.ok(ownerBody.trip.bookingFacts?.length);
-    assert.equal(await hide.tripHasHiddenWallet(OWNER, "trip1"), true);
     const anon = await native.GET(req("/api/native/v1/trips/" + TRIP_SHARE), { params: Promise.resolve({ shareId: TRIP_SHARE }) });
     assert.equal(anon.status, 200);
-    const anonBody = await anon.json() as { trip: { bookingFacts?: unknown } };
-    assert.equal(anonBody.trip.bookingFacts, undefined);
+    const anonBody = await anon.json() as { trip: { bookingFacts?: unknown[] } };
+    assert.ok(anonBody.trip.bookingFacts?.length, "unidentified shared-link reader keeps the anonymous default");
   });
 
   test("2FA: web and native login ask for the code when it is on", async () => {

@@ -61,22 +61,66 @@ async function walletSession(): Promise<{ email: string | null; deleted: boolean
 }
 
 
+async function scopeHash(value: string): Promise<string> {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, "0")).join("");
+}
+
+async function scopeBelongsToTrip(scope: string, keys: string[]): Promise<boolean> {
+  if (!scope) return false;
+  for (const key of keys) {
+    if (!key) continue;
+    if (await scopeHash(key) === scope) return true;
+  }
+  return false;
+}
+
+/** Signed-in guest with no share: trips this account was added to as a collaborator. */
+async function walletHiddenByMembership(sessionEmail: string, scope: string): Promise<boolean> {
+  const { readJson, resolveTripShare } = await import("@/lib/account-core");
+  const shared = (await readJson<{ ownerEmail: string; shareId: string }[]>("white-glove:shared-with:" + normalizeId(sessionEmail)).catch(() => null)) ?? [];
+  let hiddenSomewhere = false;
+  let matchedHidden = false;
+  let matchedOwn = false;
+  for (const entry of shared) {
+    if (!entry?.shareId || normalizeId(entry.ownerEmail) === normalizeId(sessionEmail)) continue;
+    const trip = await resolveTripShare(entry.shareId).catch(() => null);
+    if (!trip) continue;
+    const hidden = await walletHiddenFor(trip.ownerEmail, trip.tripId, { travelerId: trip.travelerId ?? null, email: sessionEmail }).catch(() => false);
+    const keys = [`trip:${entry.shareId}`, `traveler:${entry.shareId}`];
+    const belongs = await scopeBelongsToTrip(scope, keys);
+    if (belongs && !hidden) matchedOwn = true;
+    if (hidden) {
+      hiddenSomewhere = true;
+      if (belongs) matchedHidden = true;
+    }
+  }
+  if (matchedOwn) return false;
+  if (matchedHidden) return true;
+  return hiddenSomewhere;
+}
+
 /** hideWallet: a guest the owner hid the wallet from reads nothing here for that trip. The owner always sees everything. */
 async function walletHiddenFromReader(request: NextRequest, sessionEmail: string | null): Promise<boolean> {
   const share = request.headers.get("x-wallet-share") ?? request.nextUrl.searchParams.get("share") ?? "";
-  if (!travelerCodesEnabled()) return false;
   if (!/^[A-Za-z0-9_-]{6,128}$/.test(share)) {
-    // No share named: a door cookie still identifies the guest.
-    const { webTravelers } = await import("@/lib/traveler-identity");
-    const doors = await webTravelers(await cookies()).catch(() => []);
-    for (const door of doors) {
-      if (door.role === "organizer") continue;
-      if (sessionEmail && normalizeId(sessionEmail) === normalizeId(door.ownerEmail)) continue;
-      const hidden = await walletHiddenFor(door.ownerEmail, door.tripId, { participantId: door.participantId, travelerId: door.travelerId, email: door.accountEmail ?? sessionEmail }).catch(() => false);
-      if (hidden) return true;
+    const scope = request.nextUrl.searchParams.get("scope") ?? "";
+    // No share named: a door cookie still identifies the guest, but only for that door's own wallet scope.
+    if (travelerCodesEnabled()) {
+      const { webTravelers } = await import("@/lib/traveler-identity");
+      const doors = await webTravelers(await cookies()).catch(() => []);
+      for (const door of doors) {
+        if (door.role === "organizer") continue;
+        if (sessionEmail && normalizeId(sessionEmail) === normalizeId(door.ownerEmail)) continue;
+        const hidden = await walletHiddenFor(door.ownerEmail, door.tripId, { participantId: door.participantId, travelerId: door.travelerId, email: door.accountEmail ?? sessionEmail }).catch(() => false);
+        if (!hidden) continue;
+        if (await scopeBelongsToTrip(scope, [door.travelerShareId ? `trip:${door.travelerShareId}` : "", door.travelerShareId ? `traveler:${door.travelerShareId}` : ""])) return true;
+      }
     }
-    return false;
+    if (!sessionEmail) return false;
+    return walletHiddenByMembership(sessionEmail, scope);
   }
+  if (!travelerCodesEnabled()) return false;
   const { traveler } = await requestTraveler(request, share).catch(() => ({ traveler: null }));
   if (traveler) {
     if (traveler.role === "organizer") return false;

@@ -18,7 +18,7 @@ import { tripTimeZone } from "@/lib/trip-timezone";
 import { buildNativeTripResponse } from "@/lib/native-trip";
 import { etagFor, etagMatches, resolveNativeShare, type NativeShareLoaders, type NativeViewer } from "@/lib/native-trip-access";
 import type { NativeErrorCode } from "@/types/native-api";
-import { tripHasHiddenWallet, walletHiddenFor } from "@/lib/trip-sharing";
+import { walletHiddenFor } from "@/lib/trip-sharing";
 import type { NativeTraveler } from "@/types/native-identity";
 
 export const dynamic = "force-dynamic";
@@ -107,8 +107,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (share && !isOwner) {
       if (share.travelerId || sessionEmail) {
         hidden = await walletHiddenFor(share.ownerEmail, share.tripId, { travelerId: share.travelerId ?? null, email: sessionEmail }).catch(() => false);
-      } else {
-        hidden = await tripHasHiddenWallet(share.ownerEmail, share.tripId).catch(() => false);
       }
     }
   }
