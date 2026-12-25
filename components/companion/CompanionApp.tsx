@@ -66,6 +66,7 @@ import OfflineReadinessCard from "@/components/companion/OfflineReadinessCard";
 import { fill } from "@/lib/trip-page-copy";
 import { holidayBadge } from "@/lib/holiday-badge";
 import { bookingGapLabel, findBookingGaps } from "@/lib/still-to-book";
+import { sanityFlags } from "@/lib/sanity-flags";
 import { WALLET_COPY, localizeNote, localizeTitle, detailKindLabel, subtitleRepeatsRow, isolateLatin, localizeWalk, formatArriveNote, formatClock, formatClockAt, formatStamp, formatTripRange, walletRef, walletSub } from "@/lib/trip-wallet-copy";
 import { removeDocumentOffline, readDocumentOffline, saveDocumentOffline, readMessagesOffline, saveMessagesOffline } from "@/lib/offline-trip-store";
 
@@ -1760,6 +1761,14 @@ export default function CompanionApp({
             <p className="text-sm font-semibold">Still to book</p>
             <ul className="mt-1 list-disc pl-5 text-sm">
               {findBookingGaps(days).map((gap, i) => <li key={i}>{bookingGapLabel(gap)}</li>)}
+            </ul>
+          </div>
+        )}
+        {sanityFlags(days).length > 0 && (
+          <div className="mb-3 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2">
+            <p className="text-sm font-semibold">Worth a look</p>
+            <ul className="mt-1 list-disc pl-5 text-sm">
+              {sanityFlags(days).map((flag) => <li key={flag.id}>{flag.message}</li>)}
             </ul>
           </div>
         )}
