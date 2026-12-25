@@ -2587,6 +2587,11 @@ export default function CompanionApp({
           Download trip calendar
         </a>
       )}
+      {calendarHref && (
+        <a href={calendarHref + (calendarHref.includes("?") ? "&" : "?") + "subscribe=1"} className="inline-flex min-h-11 items-center self-start rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold text-[#15204A]">
+          Subscribe to trip calendar
+        </a>
+      )}
       {trip.prefs.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
           <div style={{ ...kicker(NAVY), paddingLeft: 4 }}>From your planning answers</div>
