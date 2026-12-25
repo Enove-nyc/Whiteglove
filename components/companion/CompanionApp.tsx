@@ -1830,6 +1830,9 @@ export default function CompanionApp({
         {items.length <= 2 && (
           <a href="/book" className="text-sm font-semibold underline">Find tours and activities for this open day</a>
         )}
+        {days[curDay + 1]?.items.find((item) => item.kind !== "rest") && (
+          <p className="text-sm text-stone-600">Tomorrow: {days[curDay + 1].items.find((item) => item.kind !== "rest")!.title}{days[curDay + 1].items.find((item) => item.kind !== "rest")!.time ? " · " + days[curDay + 1].items.find((item) => item.kind !== "rest")!.time : ""}</p>
+        )}
         {/* The one thing today that most needs finding fast: where the plan
             says the traveler should actually be right now, or what's next —
             worked out from the clock, not assumed to be the first row. When
