@@ -26,8 +26,9 @@ function toEpochMs(iso?: string | null, fallbackDate?: string | null, hhmm?: str
 export function layoverBetween(prev: CompanionItem, next: CompanionItem, dayDate?: string) {
   if (prev.kind !== "travel" || next.kind !== "travel") return null;
   if (prev.cancelled || next.cancelled) return null;
-  const endMs = toEpochMs(prev.endLocal, dayDate, prev.endTime);
-  const startMs = toEpochMs(next.startLocal, dayDate, next.time);
+  const bothLocal = Boolean(prev.endLocal && next.startLocal);
+  const endMs = bothLocal ? toEpochMs(prev.endLocal, dayDate, prev.endTime) : toEpochMs(undefined, dayDate, prev.endTime);
+  const startMs = bothLocal ? toEpochMs(next.startLocal, dayDate, next.time) : toEpochMs(undefined, dayDate, next.time);
   if (endMs === null || startMs === null) return null;
   const minutes = Math.round((startMs - endMs) / 60_000);
   if (minutes <= 0 || minutes > 24 * 60) return null;
