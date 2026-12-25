@@ -2143,6 +2143,12 @@ export default function CompanionApp({
               Show this screen
             </a>
           )}
+          {act.place && (
+            <>
+              <a href={"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("pharmacy near " + act.place)} target="_blank" rel="noopener noreferrer" className="wg-warm" style={{ border: "1px solid rgba(21,32,74,.16)", background: "#ffffff", cursor: "pointer", font: `400 14px/1 ${serif}`, padding: "13px 20px", borderRadius: 14, color: INK, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Nearby pharmacy</a>
+              <a href={"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("kosher food near " + act.place)} target="_blank" rel="noopener noreferrer" className="wg-warm" style={{ border: "1px solid rgba(21,32,74,.16)", background: "#ffffff", cursor: "pointer", font: `400 14px/1 ${serif}`, padding: "13px 20px", borderRadius: 14, color: INK, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Nearby kosher food</a>
+            </>
+          )}
           <button
             onClick={() => {
               setSt((s) => ({ ...s, chatSubject: act.title }));
