@@ -133,3 +133,42 @@ export function hideCompanionWallet<T extends { walletGroups: unknown[]; days?: 
   }));
   return { ...trip, walletGroups: [], ...(days ? { days } : {}) };
 }
+
+const scopeIndexKey = (scope: string) => "white-glove:wallet-scope:" + scope;
+
+async function scopeHashOf(value: string): Promise<string> {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, "0")).join("");
+}
+
+/** Remember which trip a wallet scope belongs to, so a signed-in guest can be matched without an email index. */
+export async function rememberWalletScopes(ownerEmail: string, tripId: string): Promise<void> {
+  const { getTripForIdentity, writeJson } = await import("@/lib/account-core");
+  const trip = await getTripForIdentity(ownerEmail, tripId);
+  if (!trip) return;
+  const keys = new Set<string>();
+  if (trip.shareId) keys.add("trip:" + trip.shareId);
+  for (const token of Object.values(trip.travelerShares ?? {})) {
+    if (token) {
+      keys.add("traveler:" + token);
+      keys.add("trip:" + token);
+    }
+  }
+  for (const wallet of Object.values(trip.travelerWalletKeys ?? {})) {
+    if (wallet) keys.add("traveler:" + wallet);
+  }
+  const owner = normalizeId(ownerEmail);
+  await Promise.all([...keys].map(async (key) => {
+    const scope = await scopeHashOf(key);
+    await writeJson(scopeIndexKey(scope), { ownerEmail: owner, tripId });
+  }));
+}
+
+/** Trip for a wallet scope, from the scope index written off the trip's own shares. */
+export async function tripForWalletScope(scope: string): Promise<{ ownerEmail: string; tripId: string } | null> {
+  if (!/^[a-f0-9]{64}$/.test(scope)) return null;
+  const { readJson } = await import("@/lib/account-core");
+  const found = await readJson<{ ownerEmail?: string; tripId?: string }>(scopeIndexKey(scope)).catch(() => null);
+  if (!found?.ownerEmail || !found.tripId) return null;
+  return { ownerEmail: found.ownerEmail, tripId: found.tripId };
+}

@@ -8,7 +8,7 @@ import {
 import { rateLimit, tooManyMessage } from "@/lib/rate-limit";
 import { walletMutationAllowed } from "@/lib/wallet-cross-site";
 import { requestTraveler, travelerCodesEnabled } from "@/lib/traveler-identity";
-import { walletHiddenFor } from "@/lib/trip-sharing";
+import { tripForWalletScope, walletHiddenFor } from "@/lib/trip-sharing";
 import { normalizeId } from "@/lib/account-core";
 
 export const dynamic = "force-dynamic";
@@ -142,6 +142,11 @@ async function walletHiddenFromReader(request: NextRequest, sessionEmail: string
       }
     }
     if (!sessionEmail) return false;
+    const mapped = await tripForWalletScope(scope).catch(() => null);
+    if (mapped && normalizeId(sessionEmail) !== normalizeId(mapped.ownerEmail)) {
+      return walletHiddenFor(mapped.ownerEmail, mapped.tripId, { email: sessionEmail }).catch(() => false);
+    }
+    if (mapped && normalizeId(sessionEmail) === normalizeId(mapped.ownerEmail)) return false;
     return walletHiddenByMembership(sessionEmail, scope);
   }
   if (!travelerCodesEnabled()) return false;

@@ -4,7 +4,7 @@ import { normalizeId } from "@/lib/account-core";
 import { ensureRoster } from "@/lib/traveler-identity";
 import { readSharing, writeSharing, type SharingOverlay } from "@/lib/app-feature-store";
 import type { TripRouteRequest } from "@/lib/trip-route-request";
-import { applyGuestRoles, realGuestRole, type GuestChange } from "@/lib/trip-sharing";
+import { applyGuestRoles, realGuestRole, rememberWalletScopes, type GuestChange } from "@/lib/trip-sharing";
 import { getTripForIdentity } from "@/lib/account-core";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +40,7 @@ export async function GET(request: TripRouteRequest) {
   const access = await resolveTripGroupAccess(request, code, { names: false });
   if (!access.ok) return reply({ error: access.error }, access.status);
   const guests = await guestsFor(access.family.ownerEmail, access.family.tripId, access.member.group);
+  await rememberWalletScopes(access.family.ownerEmail, access.family.tripId).catch(() => {});
   return reply({ guests });
 }
 
@@ -71,5 +72,6 @@ export async function POST(request: TripRouteRequest) {
   const applied = await applyGuestRoles(access.family.ownerEmail, access.family.tripId, changes);
   if (!applied) return reply({ error: "Could not save sharing. Try again." }, 503);
   await writeSharing(access.member.group, overlay);
+  await rememberWalletScopes(access.family.ownerEmail, access.family.tripId).catch(() => {});
   return reply({ ok: true });
 }

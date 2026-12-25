@@ -1,4 +1,6 @@
 import { bearerOf, verifyAccessToken } from "@/lib/traveler-identity";
+import { getAccountRecord, readSessionEmail } from "@/lib/account-core";
+import { accountCookieName } from "@/lib/account-session";
 import { readTwoFactor as read, writeTwoFactor as write, deleteTwoFactor as writeTwoFactorDelete } from "@/lib/two-factor";
 import { newTotpSecret, openSecret, otpauthUri, sealSecret, totpMatches } from "@/lib/totp";
 
@@ -9,9 +11,18 @@ function reply(data: unknown, status = 200) {
 }
 
 async function accountOf(request: Request): Promise<string | null> {
-  const verified = await verifyAccessToken(bearerOf(request));
-  if (!verified.ok) return null;
-  return verified.value.accountEmail;
+  const bearer = bearerOf(request);
+  if (bearer) {
+    const verified = await verifyAccessToken(bearer);
+    if (!verified.ok) return null;
+    return verified.value.accountEmail;
+  }
+  const cookie = request.headers.get("cookie") ?? "";
+  const match = cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith(accountCookieName() + "="));
+  const email = readSessionEmail(match ? decodeURIComponent(match.slice(accountCookieName().length + 1)) : undefined);
+  if (!email) return null;
+  const record = await getAccountRecord(email);
+  return record ? email : null;
 }
 
 /** GET /api/native/v1/auth/2fa → {enabled} */

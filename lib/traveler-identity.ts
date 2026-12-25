@@ -392,7 +392,12 @@ export async function claimForWeb(code: unknown, shareId?: string | null, member
 export async function loginForNative(email: string, password: string, shareId?: string | null, secondFactorCode?: unknown): Promise<Outcome<NativeTokenResponse>> {
   const status = await verifyAccountStatus(email, password).catch(() => null);
   if (!status?.ok) return fail(401, "invalid-credentials", "Those details do not match our records.");
-  // Two-step sign-in: checked after the password and before any token is made.
+  return loginForNativeAccount(email, shareId, secondFactorCode);
+}
+
+/** Same token response as password login, after the caller has already proved who the account is. */
+export async function loginForNativeAccount(email: string, shareId?: string | null, secondFactorCode?: unknown): Promise<Outcome<NativeTokenResponse>> {
+  // Two-step sign-in: checked after the account is known and before any token is made.
   {
     const { twoFactorCodeMatches, twoFactorEnabled } = await import("@/lib/two-factor");
     const account = identityKey(email);

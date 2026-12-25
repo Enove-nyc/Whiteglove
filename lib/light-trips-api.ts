@@ -1,5 +1,6 @@
 import { accountCookieName } from "@/lib/account-session";
-import { getAccountData, getAccountRecord, getCurrentAccountData, redisPipeline, withTrips } from "@/lib/account-core";
+import { accountKey, dataKey, getAccountData, getAccountRecord, readSessionEmail, redisPipeline, withTrips } from "@/lib/account-core";
+import type { AccountData } from "@/lib/account-store";
 import { readTeam } from "@/data/team";
 import { openStatus, type OpenStatus, type ShareOpens } from "@/lib/share-opens";
 import { tripTimeZone } from "@/lib/trip-timezone";
@@ -88,18 +89,46 @@ function summarize(trips: SavedTrip[], activeId: string): TripSummary[] {
   }));
 }
 
+type AccountRecordLite = { teamOwnerEmail?: string };
+const parsedAccounts = new Map<string, { raw: string; data: AccountData }>();
+
+function parseStored<T>(raw: string | null | undefined): T | null {
+  if (!raw) return null;
+  try { return JSON.parse(raw) as T; } catch { return null; }
+}
+
+function accountDataFromRaw(email: string, raw: string | null | undefined): AccountData {
+  if (!raw) return { route: [], favorites: [] };
+  const cached = parsedAccounts.get(email);
+  if (cached && cached.raw === raw) return cached.data;
+  const data = parseStored<AccountData>(raw) ?? { route: [], favorites: [] };
+  parsedAccounts.set(email, { raw, data });
+  if (parsedAccounts.size > 40) {
+    const first = parsedAccounts.keys().next().value;
+    if (first) parsedAccounts.delete(first);
+  }
+  return data;
+}
+
 export async function serveAccountTripsGet(request: Request): Promise<Response> {
   const cookies = cookieReader(request.headers.get("cookie"));
-  const account = await getCurrentAccountData(cookies.get(accountCookieName())?.value);
-  if (!account?.email) return Response.json({ error: "Please log in first." }, { status: 401 });
-  const normalized = account.email.trim().toLowerCase();
+  const sessionEmail = readSessionEmail(cookies.get(accountCookieName())?.value);
+  if (!sessionEmail) return Response.json({ error: "Please log in first." }, { status: 401 });
+  const normalized = sessionEmail.trim().toLowerCase();
+  const loaded = await redisPipeline<string | null>([
+    ["GET", accountKey(normalized)],
+    ["GET", dataKey(normalized)],
+  ]);
+  if (!loaded) return Response.json({ error: "Your trips could not be reached. Please try again." }, { status: 503 });
+  const record = parseStored<AccountRecordLite>(loaded[0] ?? null);
+  if (!record) return Response.json({ error: "Please log in first." }, { status: 401 });
   let email = normalized;
-  const teamOwner = account.record?.teamOwnerEmail ? account.record.teamOwnerEmail.trim().toLowerCase() : "";
+  const teamOwner = record.teamOwnerEmail ? record.teamOwnerEmail.trim().toLowerCase() : "";
   if (teamOwner && teamOwner !== normalized) {
     const ownerRecord = await getAccountRecord(teamOwner);
     if (readTeam(ownerRecord?.team).some((m) => m.email === normalized && m.status === "active")) email = teamOwner;
   }
-  const data = email === normalized ? account.data : await getAccountData(email);
+  const data = email === normalized ? accountDataFromRaw(normalized, loaded?.[1] ?? null) : await getAccountData(email);
   const { trips: savedTrips, activeId } = withTrips(data);
   const now = new Date().toISOString();
   const summaries = summarize(savedTrips, activeId);
