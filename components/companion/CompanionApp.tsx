@@ -2067,6 +2067,15 @@ export default function CompanionApp({
             </div>
           ))}
         </div>
+        {/\b(delayed|delay|late)\b/i.test(act.title + " " + act.note) && (
+          <div className="mb-3 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
+            <p className="font-semibold">This delay can push later plans</p>
+            <p>Check the next stops on this day before you leave. A late arrival can shorten the time you have for them.</p>
+          </div>
+        )}
+        {act.href && (
+          <p className="mb-3 text-sm"><a href={act.href} target="_blank" rel="noopener noreferrer" className="font-semibold underline">Receipt or confirmation</a></p>
+        )}
         {/transfer|driver|pickup|pick-up|chauffeur/i.test(act.title + " " + act.place) && (act.place || act.phone) && (
           <div className="mb-3 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
             <p className="font-semibold">Arrival transfer</p>
