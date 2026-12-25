@@ -4,6 +4,8 @@ import { normalizeId } from "@/lib/account-core";
 import { ensureRoster } from "@/lib/traveler-identity";
 import { readSharing, writeSharing, type SharingOverlay } from "@/lib/app-feature-store";
 import type { TripRouteRequest } from "@/lib/trip-route-request";
+import { applyGuestRoles, realGuestRole, type GuestChange } from "@/lib/trip-sharing";
+import { getTripForIdentity } from "@/lib/account-core";
 
 export const dynamic = "force-dynamic";
 const CODE_RE = /^[A-Za-z0-9_-]{6,128}$/;
@@ -20,11 +22,12 @@ function isOwner(access: Extract<Awaited<ReturnType<typeof resolveTripGroupAcces
 async function guestsFor(ownerEmail: string, tripId: string, group: string) {
   const roster = await ensureRoster(ownerEmail, tripId);
   const overlay = await readSharing(group);
+  const trip = (await getTripForIdentity(ownerEmail, tripId)) ?? roster?.trip;
   const guests = [];
   for (const member of roster?.members.values() ?? []) {
     if (member.status !== "active" || member.role === "organizer") continue;
     const saved = overlay[member.id];
-    const role = saved?.role ?? (member.role === "co-organizer" ? "edit" : "view");
+    const role = trip ? realGuestRole(trip, member.travelerId) : (member.role === "co-organizer" ? "edit" : "view");
     guests.push({ id: member.id, name: member.name, role, hideWallet: saved?.hideWallet ?? false });
   }
   return guests;
@@ -50,14 +53,23 @@ export async function POST(request: TripRouteRequest) {
   if (!access.ok) return reply({ error: access.error }, access.status);
   if (!isOwner(access)) return reply({ error: "Only the trip owner can change sharing.", code: "forbidden" }, 403);
   const overlay: SharingOverlay = await readSharing(access.member.group);
+  const roster = await ensureRoster(access.family.ownerEmail, access.family.tripId);
+  const ownerId = familyChatMember(access.family.ownerEmail, access.family.tripId, access.family.ownerEmail, "Trip organizer").id;
+  const changes: GuestChange[] = [];
   for (const raw of body.guests.slice(0, 80)) {
     if (!raw || typeof raw !== "object") continue;
     const guest = raw as { id?: unknown; role?: unknown; hideWallet?: unknown };
     if (typeof guest.id !== "string" || !guest.id) continue;
     const role = guest.role === "edit" ? "edit" : guest.role === "view" ? "view" : null;
     if (!role) return reply({ error: "Each guest role is view or edit." }, 400);
+    // The owner is never a guest and can never be demoted.
+    const member = roster?.members.get(guest.id);
+    if (guest.id === ownerId || member?.role === "organizer") continue;
     overlay[guest.id] = { role, hideWallet: guest.hideWallet === true };
+    changes.push({ id: guest.id, role, hideWallet: guest.hideWallet === true });
   }
+  const applied = await applyGuestRoles(access.family.ownerEmail, access.family.tripId, changes);
+  if (!applied) return reply({ error: "Could not save sharing. Try again." }, 503);
   await writeSharing(access.member.group, overlay);
   return reply({ ok: true });
 }

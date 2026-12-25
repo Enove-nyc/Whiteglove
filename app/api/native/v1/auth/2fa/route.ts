@@ -1,4 +1,5 @@
-import { bearerOf, verifyAccessToken, rcmd } from "@/lib/traveler-identity";
+import { bearerOf, verifyAccessToken } from "@/lib/traveler-identity";
+import { readTwoFactor as read, writeTwoFactor as write, deleteTwoFactor as writeTwoFactorDelete } from "@/lib/two-factor";
 import { newTotpSecret, openSecret, otpauthUri, sealSecret, totpMatches } from "@/lib/totp";
 
 export const dynamic = "force-dynamic";
@@ -7,24 +8,10 @@ function reply(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
 }
 
-type Stored = { enabled: boolean; secret?: string; pending?: string };
-
 async function accountOf(request: Request): Promise<string | null> {
   const verified = await verifyAccessToken(bearerOf(request));
   if (!verified.ok) return null;
   return verified.value.accountEmail;
-}
-
-const key = (email: string) => "wgi:2fa:" + email.toLowerCase();
-
-async function read(email: string): Promise<Stored> {
-  const raw = await rcmd<string | null>(["GET", key(email)]);
-  if (!raw) return { enabled: false };
-  try { return JSON.parse(raw) as Stored; } catch { return { enabled: false }; }
-}
-
-async function write(email: string, value: Stored) {
-  await rcmd(["SET", key(email), JSON.stringify(value)]);
 }
 
 /** GET /api/native/v1/auth/2fa → {enabled} */
@@ -57,7 +44,7 @@ export async function POST(request: Request) {
   if (action === "disable") {
     const secret = stored.secret ? openSecret(stored.secret) : null;
     if (!stored.enabled || !secret || !totpMatches(secret, code)) return reply({ error: "That code did not match.", ok: false }, 400);
-    await rcmd(["DEL", key(email)]);
+    await writeTwoFactorDelete(email);
     return reply({ ok: true });
   }
   return reply({ error: "Choose begin, verify or disable." }, 400);

@@ -389,9 +389,18 @@ export async function claimForWeb(code: unknown, shareId?: string | null, member
  * the ACCOUNT_PASSWORD_DERIVATION Durable Object on Workers), not a fork.
  * Wrong email, wrong password, unverified or Google-only account: one answer.
  */
-export async function loginForNative(email: string, password: string, shareId?: string | null): Promise<Outcome<NativeTokenResponse>> {
+export async function loginForNative(email: string, password: string, shareId?: string | null, secondFactorCode?: unknown): Promise<Outcome<NativeTokenResponse>> {
   const status = await verifyAccountStatus(email, password).catch(() => null);
   if (!status?.ok) return fail(401, "invalid-credentials", "Those details do not match our records.");
+  // Two-step sign-in: checked after the password and before any token is made.
+  {
+    const { twoFactorCodeMatches, twoFactorEnabled } = await import("@/lib/two-factor");
+    const account = identityKey(email);
+    if (await twoFactorEnabled(account)) {
+      if (typeof secondFactorCode !== "string" || !secondFactorCode.trim()) return fail(401, "two-factor-required", "Enter the 6-digit code from your authenticator app.");
+      if (!(await twoFactorCodeMatches(account, secondFactorCode))) return fail(401, "two-factor-invalid", "That code did not match.");
+    }
+  }
   const account = identityKey(email);
   let target: { ownerEmail: string; tripId: string; travelerId?: string; share: string } | null = null;
   if (shareId) {

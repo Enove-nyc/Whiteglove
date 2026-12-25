@@ -1,4 +1,5 @@
 import { withKeptLang } from "@/lib/keep-trip-lang";
+import { hideCompanionWallet, walletHiddenFor } from "@/lib/trip-sharing";
 import Link from "next/link";
 import { familyChatMember } from "@/lib/trip-group-identity";
 import { tripPictureUrls } from "@/lib/attachments";
@@ -102,6 +103,15 @@ export default async function TravelerAppPage({ params, searchParams }: { params
     kosher: prefs.kosherFeatures,
   });
   if (!trip) redirect("/app");
+  // hideWallet: a guest the owner hid the wallet from gets no wallet and no documents. The owner always sees everything.
+  const walletHidden = !organizer && viewer?.email !== shared.ownerEmail && shared.tripId
+    ? await walletHiddenFor(shared.ownerEmail, shared.tripId, {
+        participantId: codeHolder?.participantId ?? null,
+        travelerId: shared.traveler.id,
+        email: byCode ? codeHolder?.accountEmail ?? null : viewer?.email ?? null,
+      }).catch(() => false)
+    : false;
+  if (walletHidden) Object.assign(trip, hideCompanionWallet(trip));
   if (shared.privateInvite) trip.homeTitle = redacted.title || "Your trip";
   if (payment) trip.payment = payment;
   if (!shared.privateInvite) await checkTripFlightStatus(shared.ownerEmail, shared.tripId).catch(() => []);
@@ -129,7 +139,7 @@ export default async function TravelerAppPage({ params, searchParams }: { params
   return (
     <main>
       {!organizer && <ClientCodeMemory path={`/t/${shareId}/app`} />}
-      <CompanionApp callLang={callLang} trip={trip} accountSignedIn={Boolean(viewer)} chat={hasClientFeatures ? chat : undefined} personalWalletKey={organizer ? undefined : shared.walletKey} calendarHref={`/t/${encodeURIComponent(shareId)}/calendar`} travelerGroupCode={shared.internalChatKey ? shareId : undefined} pictures={tripPictureUrls(shared.pictures, shareId)} travelerInvite={shared.privateInvite} familyChatAccess={shared.privateInvite ? "account" : "invite-required"} coOrganizerEditHref={shared.privateInvite&&shared.traveler.participantRole==="co-organizer" ? `/t/${encodeURIComponent(shareId)}/edit`:undefined} detailsHref={assigned ? `/form/${encodeURIComponent(shareId)}`:undefined} identityShare={byCode ? shareId : undefined} familyMemberId={byCode && codeHolder ? codeHolder.participantId : shared.privateInvite && viewer ? familyChatMember(shared.ownerEmail, shared.tripId, viewer.email, organizer ? viewer.name ?? "Trip organizer" : shared.traveler.name).id : undefined} travelerName={organizer ? viewer?.name : byCode && codeHolder ? codeHolder.name : shared.traveler.name} tripTimeZone={timeZone} pushPublicKey={process.env.VAPID_PUBLIC_KEY} syncedAt={new Date().toISOString()} initialScreen={screen === "alerts" ? "alerts" : screen === "messages" || organizer ? "messages" : undefined} />
+      <CompanionApp callLang={callLang} trip={trip} accountSignedIn={Boolean(viewer)} chat={hasClientFeatures ? chat : undefined} personalWalletKey={organizer || walletHidden ? undefined : shared.walletKey} calendarHref={`/t/${encodeURIComponent(shareId)}/calendar`} travelerGroupCode={shared.internalChatKey ? shareId : undefined} pictures={tripPictureUrls(shared.pictures, shareId)} travelerInvite={shared.privateInvite} familyChatAccess={shared.privateInvite ? "account" : "invite-required"} coOrganizerEditHref={shared.privateInvite&&shared.traveler.participantRole==="co-organizer" ? `/t/${encodeURIComponent(shareId)}/edit`:undefined} detailsHref={assigned ? `/form/${encodeURIComponent(shareId)}`:undefined} identityShare={byCode ? shareId : undefined} familyMemberId={byCode && codeHolder ? codeHolder.participantId : shared.privateInvite && viewer ? familyChatMember(shared.ownerEmail, shared.tripId, viewer.email, organizer ? viewer.name ?? "Trip organizer" : shared.traveler.name).id : undefined} travelerName={organizer ? viewer?.name : byCode && codeHolder ? codeHolder.name : shared.traveler.name} tripTimeZone={timeZone} pushPublicKey={process.env.VAPID_PUBLIC_KEY} syncedAt={new Date().toISOString()} initialScreen={screen === "alerts" ? "alerts" : screen === "messages" || organizer ? "messages" : undefined} />
     </main>
   );
 }

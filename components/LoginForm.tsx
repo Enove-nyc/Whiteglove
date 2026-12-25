@@ -20,6 +20,7 @@ type Delivery = {
   error?: string;
   email?: string;
   verificationRequired?: boolean;
+  twoFactorRequired?: boolean;
   sentVia?: "text message" | "email";
   sentTo?: string;
   delivered?: boolean;
@@ -107,6 +108,9 @@ export default function LoginForm({
   const [mode, setMode] = useState<"signup" | "login" | "verify" | "forgot" | "reset">(initialMode === "signup" ? "signup" : "login");
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  // Two-step sign-in: shown only after the password matched on an account that turned it on.
+  const [needsCode, setNeedsCode] = useState(false);
+  const [secondCode, setSecondCode] = useState("");
   // Signing in was a bare await fetch too. Losing the connection on the
   // login screen left the button reading "Saving…" for ever, which is
   // the worst place on the site to have to guess whether it worked.
@@ -178,7 +182,7 @@ export default function LoginForm({
       if (problem) { setMessage(problem); setSaving(false); return; }
     }
     const endpoint = mode === "signup" ? "/api/account/register" : mode === "login" ? "/api/account/login" : "/api/account/verify";
-    const payload = mode === "verify" ? { email, code } : mode === "signup" ? { email, password, name, phone: contactPhone, invitationToken } : { email, password };
+    const payload = mode === "verify" ? { email, code } : mode === "signup" ? { email, password, name, phone: contactPhone, invitationToken } : { email, password, ...(needsCode ? { code: secondCode } : {}) };
     const result = await saveJson<Delivery>(
       endpoint,
       { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) },
@@ -191,6 +195,7 @@ export default function LoginForm({
       // keeps the route's own sentence, so the mode switch has to be read off
       // the body rather than off the message.
       if (result.data?.verificationRequired) setMode("verify");
+      if (mode === "login" && result.data?.twoFactorRequired) setNeedsCode(true);
       return;
     }
     const data = result.data;
@@ -368,6 +373,16 @@ export default function LoginForm({
         <button type="button" onClick={() => { setMode("forgot"); setMessage(""); }} className="inline-flex min-h-11 items-center self-start text-xs font-bold uppercase tracking-[0.13em] text-[var(--navy)] underline decoration-[var(--gold)] decoration-2 underline-offset-4">
           Forgot password?
         </button>
+      )}
+
+      {mode === "login" && needsCode && (
+        <label className="block text-sm font-semibold text-[var(--navy)]">
+          <span className="inline-flex items-center gap-2">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z" /><path d="M9 12l2 2 4-4" /></svg>
+            Authenticator code
+          </span>
+          <input value={secondCode} onChange={(event) => setSecondCode(event.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" required autoFocus placeholder="6-digit code" className="mt-2 w-full border border-[var(--gold-light)] bg-white px-4 py-3 tracking-[0.3em] outline-none focus:border-[var(--gold)]" />
+        </label>
       )}
 
       {mode === "verify" && (

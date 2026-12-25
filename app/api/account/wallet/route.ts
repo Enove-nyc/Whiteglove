@@ -8,6 +8,8 @@ import {
 import { rateLimit, tooManyMessage } from "@/lib/rate-limit";
 import { walletMutationAllowed } from "@/lib/wallet-cross-site";
 import { requestTraveler, travelerCodesEnabled } from "@/lib/traveler-identity";
+import { walletHiddenFor } from "@/lib/trip-sharing";
+import { normalizeId } from "@/lib/account-core";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +60,23 @@ async function walletSession(): Promise<{ email: string | null; deleted: boolean
   return { email: sessionEmail, deleted: false };
 }
 
+
+/** hideWallet: a guest the owner hid the wallet from reads nothing here for that trip. The owner always sees everything. */
+async function walletHiddenFromReader(request: NextRequest, sessionEmail: string | null): Promise<boolean> {
+  const share = request.headers.get("x-wallet-share") ?? request.nextUrl.searchParams.get("share") ?? "";
+  if (!travelerCodesEnabled() || !/^[A-Za-z0-9_-]{6,128}$/.test(share)) return false;
+  const { traveler } = await requestTraveler(request, share).catch(() => ({ traveler: null }));
+  if (traveler) {
+    if (traveler.role === "organizer") return false;
+    return walletHiddenFor(traveler.ownerEmail, traveler.tripId, { participantId: traveler.participantId, travelerId: traveler.travelerId, email: traveler.accountEmail ?? sessionEmail }).catch(() => false);
+  }
+  if (!sessionEmail) return false;
+  const { resolveTripShare } = await import("@/lib/account-core");
+  const trip = await resolveTripShare(share).catch(() => null);
+  if (!trip || normalizeId(sessionEmail) === normalizeId(trip.ownerEmail)) return false;
+  return walletHiddenFor(trip.ownerEmail, trip.tripId, { travelerId: trip.travelerId ?? null, email: sessionEmail }).catch(() => false);
+}
+
 export async function GET(request: NextRequest) {
   const scope = request.nextUrl.searchParams.get("scope") ?? "";
   const id = request.nextUrl.searchParams.get("id");
@@ -72,6 +91,7 @@ export async function GET(request: NextRequest) {
     return gone;
   }
   if (!email) return reply({ available: true, signedIn: false });
+  if (await walletHiddenFromReader(request, session.email)) return reply({ available: true, signedIn: true, files: [], hidden: true }, id === null ? 200 : 404);
   try {
     if (id === null) return reply({ available: true, signedIn: true, files: (await listWalletFiles(email, scope)) ?? [] });
     const found = await readWalletFile(email, scope, id);
