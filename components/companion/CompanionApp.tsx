@@ -2058,6 +2058,20 @@ export default function CompanionApp({
               {familyNavigation ? WALLET_COPY[callLang ?? "en"].confirmation : "Confirmation"}
             </a>
           )}
+          {(act.place || act.phone || /^Reference /.test(act.note || "")) && (
+            <a
+              href={"/show-card?" + new URLSearchParams({
+                title: act.title || "",
+                address: act.place || "",
+                conf: (act.note || "").match(/^Reference\s+(.+?)\.?$/)?.[1] || "",
+                phone: act.phone || "",
+              }).toString()}
+              className="wg-warm"
+              style={{ border: "1px solid rgba(21,32,74,.16)", background: "#ffffff", cursor: "pointer", font: `400 14px/1 ${serif}`, padding: "13px 20px", borderRadius: 14, color: INK, textDecoration: "none", display: "inline-flex", alignItems: "center" }}
+            >
+              Show this screen
+            </a>
+          )}
           <button
             onClick={() => {
               setSt((s) => ({ ...s, chatSubject: act.title }));
