@@ -72,6 +72,24 @@ export async function addSuggestion(group: string, member: { id: string; name: s
   return item;
 }
 
+
+export async function deleteSuggestion(group: string, id: string): Promise<TripSuggestion | null> {
+  const key = suggestionsKey(group);
+  const raw = await rcmd<unknown>(["LRANGE", key, 0, SUGGESTIONS_MAX - 1]);
+  if (!Array.isArray(raw)) return null;
+  for (const row of raw) {
+    if (typeof row !== "string") continue;
+    try {
+      const v = JSON.parse(row) as TripSuggestion;
+      if (v && v.id === id) {
+        await rcmd(["LREM", key, 1, row]);
+        return v;
+      }
+    } catch { /* skip a damaged row */ }
+  }
+  return null;
+}
+
 export async function readSuggestions(group: string): Promise<TripSuggestion[]> {
   const raw = await rcmd<unknown>(["LRANGE", suggestionsKey(group), 0, SUGGESTIONS_MAX - 1]);
   if (!Array.isArray(raw)) return [];

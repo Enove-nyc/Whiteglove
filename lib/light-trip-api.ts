@@ -51,7 +51,7 @@ export function isLightTripRequest(request: { method: string; url: string; heade
   const method = ROUTES[url.pathname];
   if (!method) return false;
   if (url.pathname === "/api/account/itinerary") { if (request.method !== "GET" && request.method !== "POST") return false; }
-  else if (url.pathname === "/api/trip-group/suggestions") { if (request.method !== "GET" && request.method !== "POST") return false; }
+  else if (url.pathname === "/api/trip-group/suggestions") { if (request.method !== "GET" && request.method !== "POST" && request.method !== "DELETE") return false; }
   else if (request.method !== method) return false;
   return hostMayUsePrerendered(request.headers.get("host") ?? url.host);
 }
@@ -116,7 +116,7 @@ export async function serveLightTripApi(request: Request, waitUntil: (promise: P
     }
     if (path === "/api/trip-group/suggestions") {
       const route = await import("../app/api/trip-group/suggestions/route");
-      return nextRequest.method === "GET" ? route.GET(nextRequest as never) : route.POST(nextRequest as never);
+      return nextRequest.method === "GET" ? route.GET(nextRequest as never) : nextRequest.method === "DELETE" ? route.DELETE(nextRequest as never) : route.POST(nextRequest as never);
     }
     if (path === "/api/trip-group/days") {
       const { POST } = await import("../app/api/trip-group/days/route");
