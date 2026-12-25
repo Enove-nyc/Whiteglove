@@ -27,10 +27,10 @@ import { ImportBookingBox, LayoverPill, ShareTripButton, dayLooksEmpty, parityCo
 
 /** globals.css sets text-wrap: balance on h1 and pretty on p outside any layer, which beats Tailwind's truncate; inline wins, so the name stays on one line with an ellipsis. */
 /** G22: leave for the airport 3 hours before a departing flight, the same lead time as the reminder emails. */
-function leaveByClock(time: string | undefined): string | null {
+function leaveByClock(time: string | undefined, travelMinutes = 0): string | null {
   const m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(time ?? "");
   if (!m) return null;
-  const mins = (Number(m[1]) * 60 + Number(m[2]) - 180 + 1440) % 1440;
+  const mins = (Number(m[1]) * 60 + Number(m[2]) - 180 - travelMinutes + 1440) % 1440;
   return `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
 }
 /** G26: trip countdown from the first and last day, by the viewer's own date. */
@@ -216,6 +216,11 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
   });
   const visibleFrom = isToday ? Math.max(0, current ?? next ?? 0) : 0;
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [travelMinutes, setTravelMinutes] = useState(0);
+  useEffect(() => {
+    const saved = Number(window.localStorage.getItem("wgi-travel-minutes") || "0");
+    if (Number.isFinite(saved) && saved >= 0 && saved <= 600) setTravelMinutes(saved);
+  }, []);
   // After a save, the id of the new item to bring into view once the sheet closes (phones: above the tab bar).
   const quickAddReveal = useRef<string | null>(null);
   const quickAddBefore = useRef<Set<string>>(new Set());
@@ -274,10 +279,15 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#edf0f7]"><Icon name={eventIcon(item)} className="size-5" /></span>
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-slate-600">{formatClock(item.time, lang) || t.anytime}{endClock && endClock !== item.time && (item.kind === "sight" || item.kind === "meal" || item.kind === "travel") ? ` – ${formatClock(endClock, lang)}` : ""}{item.time && item.timeZone && <span className="text-xs font-normal">{zoneName(item.timeZone, lang)}</span>}{status && <span className="rounded-full bg-[var(--accent-tint)] px-2 py-0.5 text-[var(--accent-tint-text)]">{status}</span>}</span>
-                <span dir="auto" className="mt-1 block text-[15px] font-bold leading-snug">{isolateLatin(localizeTitle(item.title, lang), lang)}</span>{item.kind === "travel" && item.arriveNote && !item.cancelled && leaveByClock(item.time) && <span data-testid="time-to-leave" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="mt-1 block text-xs font-semibold text-slate-600">{leaveByLabel(lang)} {formatClock(leaveByClock(item.time)!, lang)}</span>}
+                <span dir="auto" className="mt-1 block text-[15px] font-bold leading-snug">{isolateLatin(localizeTitle(item.title, lang), lang)}</span>{item.kind === "travel" && item.arriveNote && !item.cancelled && leaveByClock(item.time, travelMinutes) && <span data-testid="time-to-leave" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="mt-1 block text-xs font-semibold text-slate-600">{leaveByLabel(lang)} {formatClock(leaveByClock(item.time, travelMinutes)!, lang)}</span>}
                 {item.cancelled && <span data-flight-cancelled="true" lang={lang} dir="auto" className="mt-1 inline-block rounded-full border border-red-800 bg-red-50 px-2 py-0.5 text-xs font-bold text-red-800">{lang === "he" ? "בוטלה" : lang === "es" ? "Cancelado" : "Canceled"}</span>}{item.place && <span dir="auto" className="mt-1 block text-sm leading-snug text-slate-600">{isolateLatin(place(item.place), lang)}</span>}
               </span><span aria-hidden="true" className="self-center text-xl text-slate-500 rtl:-scale-x-100">›</span>
             </button>
+            {item.kind === "travel" && item.arriveNote && !item.cancelled && (
+              <label className="block px-4 pb-2 text-xs text-slate-600">Travel time to the airport (minutes)
+                <input type="number" min={0} max={600} value={travelMinutes} onChange={(event) => { const next = Math.max(0, Math.min(600, Number(event.target.value) || 0)); setTravelMinutes(next); window.localStorage.setItem("wgi-travel-minutes", String(next)); }} className="ml-2 min-h-11 w-20 rounded border border-stone-300 px-2" />
+              </label>
+            )}
             {links && <div className="border-t border-slate-100 px-4 py-1.5">{links}</div>}
           </article></div>;
         })}
