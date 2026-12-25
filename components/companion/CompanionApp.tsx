@@ -64,6 +64,7 @@ import TravelDocumentPreview, { preparePdfViewer } from "@/components/companion/
 import LocalTime from "@/components/companion/LocalTime";
 import OfflineReadinessCard from "@/components/companion/OfflineReadinessCard";
 import { fill } from "@/lib/trip-page-copy";
+import { holidayBadge } from "@/lib/holiday-badge";
 import { WALLET_COPY, localizeNote, localizeTitle, detailKindLabel, subtitleRepeatsRow, isolateLatin, localizeWalk, formatArriveNote, formatClock, formatClockAt, formatStamp, formatTripRange, walletRef, walletSub } from "@/lib/trip-wallet-copy";
 import { removeDocumentOffline, readDocumentOffline, saveDocumentOffline, readMessagesOffline, saveMessagesOffline } from "@/lib/offline-trip-store";
 
@@ -1763,6 +1764,7 @@ export default function CompanionApp({
               <span style={{ font: "600 10px/1 Inter,sans-serif", letterSpacing: ".1em", textTransform: "uppercase", opacity: 0.75 }}>{d.dow}</span>
               <span style={{ font: `400 20px/1 ${serif}` }}>{d.dom}</span>
               <span style={{ fontSize: 9.5, opacity: 0.75, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 56 }}>{d.short}</span>
+              {holidayBadge(d.date) && <span style={{ fontSize: 8.5, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 68 }}>{holidayBadge(d.date)}</span>}
             </button>
           );
         })}
