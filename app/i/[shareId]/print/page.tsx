@@ -37,7 +37,7 @@ export default async function SharedItineraryPrintPage({ params, searchParams }:
       <main lang={lang} dir={lang === "he" ? "rtl" : "ltr"}>
       <RememberLang /><DocumentLang lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />
       <PrintableItinerary
-      lang={lang}
+      lang={lang} dir={lang === "he" ? "rtl" : "ltr"}
         itin={sample}
         burials={burialsForSlugs(sample.activities.map((a) => a.keverSlug ?? ""))}
         assume={await readAssumptions()}
@@ -87,7 +87,7 @@ export default async function SharedItineraryPrintPage({ params, searchParams }:
     <main lang={lang} dir={lang === "he" ? "rtl" : "ltr"}>
     <RememberLang /><DocumentLang lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />
     <PrintableItinerary
-      lang={lang}
+      lang={lang} dir={lang === "he" ? "rtl" : "ltr"}
       itin={itin}
       burials={burials}
       // On a branded document "Prepared by <the business>" is already on the

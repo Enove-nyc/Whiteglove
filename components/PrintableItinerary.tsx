@@ -141,11 +141,20 @@ export default function PrintableItinerary({
   // line. It read as four competing headlines. It is one small list now, under
   // the title, which is what a summary is.
 
-  const he = lang === "he";
+  const he = lang === "he"; // Hebrew labels below are lang="he" dir="rtl"
   const L = he ? {
-    prepared: "הוכן עבור", when: "מתי", where: "איפה", traveling: "נוסעים", days: "ימים", flights: "טיסות", sleep: "איפה ישנים", shared: "שותף על ידי", booked: "הוזמן",
-    hint: "השתמשו בהדפסה של הדפדפן ואז שמירה כ־PDF.",
-    button: "הדפסה / שמירה כ־PDF",
+    hebrew: "labels",
+    prepared: "\u05d4\u05d5\u05db\u05df \u05e2\u05d1\u05d5\u05e8",
+    when: "\u05de\u05ea\u05d9",
+    where: "\u05d0\u05d9\u05e4\u05d4",
+    traveling: "\u05e0\u05d5\u05e1\u05e2\u05d9\u05dd",
+    days: "\u05d9\u05de\u05d9\u05dd",
+    flights: "\u05d8\u05d9\u05e1\u05d5\u05ea",
+    sleep: "\u05d0\u05d9\u05e4\u05d4 \u05d9\u05e9\u05e0\u05d9\u05dd",
+    shared: "\u05e9\u05d5\u05ea\u05e3 \u05e2\u05dc \u05d9\u05d3\u05d9",
+    booked: "\u05d4\u05d5\u05d6\u05de\u05df",
+    hint: "\u05d4\u05e9\u05ea\u05de\u05e9\u05d5 \u05d1\u05d4\u05d3\u05e4\u05e1\u05d4 \u05e9\u05dc \u05d4\u05d3\u05e4\u05d3\u05e4\u05df \u05d5\u05d0\u05d6 \u05e9\u05de\u05d9\u05e8\u05d4 \u05db\u05bePDF.",
+    button: "\u05d4\u05d3\u05e4\u05e1\u05d4 / \u05e9\u05de\u05d9\u05e8\u05d4 \u05db\u05bePDF",
   } : {
     prepared: "Prepared for", when: "When", where: "Where", traveling: "Traveling", days: "Days", flights: "Flights", sleep: "Where you sleep", shared: "Shared by", booked: "booked",
     hint: "", button: "Print / Save as PDF",
