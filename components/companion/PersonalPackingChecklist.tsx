@@ -170,6 +170,7 @@ export default function PersonalPackingChecklist({ scope, preview, code }: { sco
     <summary className="cursor-pointer px-4 py-4 font-semibold">{wc.packing} · <bdi>{count}/{totalCount}</bdi></summary>
     <div className="space-y-4 border-t border-slate-100 p-4">
       <p dir="auto" className="text-sm text-slate-600">{preview ? wc.packingSample : live ? wc.packingShared : wc.packingPersonal}</p>
+      <p className="text-sm text-slate-600">Check the forecast on each trip day before you pack. Rain or cold can change what you bring.</p>
       {status && <p role="status" data-testid="packing-sync" data-state={sync} dir="auto" className="text-xs font-semibold text-slate-600">{status}</p>}
       {error && <p role="alert" className="text-sm text-red-800">{wc.packingError}</p>}
       <section data-testid="packing-custom-section" className="space-y-2">
