@@ -147,7 +147,7 @@ export default async function AccountPage() {
     account?.name || (isPhoneIdentity(identity) ? describeIdentity(identity) : identity.split("@")[0]) || "Traveler";
 
   return (
-    <main className="min-h-screen bg-[var(--cream)]">
+    <main className="wg-account min-h-screen bg-[var(--cream)]">
       <Navbar />
       <DevelopmentNotice />
       <section className="mx-auto max-w-5xl px-5 py-14 sm:px-8 sm:py-20">

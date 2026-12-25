@@ -1123,3 +1123,22 @@ html[data-theme="dark"] .wg-family-shell [class*="border-slate-300"],
 html[data-theme="dark"] .wg-family-shell [class*="divide-slate-100"] > * {
   border-color: #57534e !important;
 }
+
+html[data-theme="dark"] .wg-account {
+  background: #1c1917;
+  color: #f5f0e8;
+}
+html[data-theme="dark"] .wg-account .bg-white,
+html[data-theme="dark"] .wg-account [class*="bg-white"] {
+  background: #292524;
+  color: #f5f0e8;
+}
+html[data-theme="dark"] .wg-account h1,
+html[data-theme="dark"] .wg-account h2,
+html[data-theme="dark"] .wg-account .text-[var(--navy)] {
+  color: #f5f0e8;
+}
+html[data-theme="dark"] .wg-account .text-stone-600,
+html[data-theme="dark"] .wg-account .text-stone-500 {
+  color: #d6d3d1;
+}
