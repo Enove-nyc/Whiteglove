@@ -66,6 +66,7 @@ import OfflineReadinessCard from "@/components/companion/OfflineReadinessCard";
 import { fill } from "@/lib/trip-page-copy";
 import { holidayBadge } from "@/lib/holiday-badge";
 import { airlineFor } from "@/data/airline-links";
+import DayForecast from "@/components/companion/DayForecast";
 import { bookingGapLabel, findBookingGaps } from "@/lib/still-to-book";
 import { sanityFlags } from "@/lib/sanity-flags";
 import { WALLET_COPY, localizeNote, localizeTitle, detailKindLabel, subtitleRepeatsRow, isolateLatin, localizeWalk, formatArriveNote, formatClock, formatClockAt, formatStamp, formatTripRange, walletRef, walletSub } from "@/lib/trip-wallet-copy";
@@ -2031,6 +2032,7 @@ export default function CompanionApp({
       {(sel.weather || sel.walk) && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           {sel.weather && <span style={{ font: "600 11.5px/1 Inter,sans-serif", background: "var(--color-surface-muted)", color: "#15204A", padding: "8px 12px", borderRadius: 14 }}>{sel.weather}</span>}
+          <DayForecast coordinates={items.find((item) => item.coordinates)?.coordinates} date={sel.date} />
           {sel.walk && <span style={{ font: "600 11.5px/1 Inter,sans-serif", background: "var(--color-surface-muted)", color: "#15204A", padding: "8px 12px", borderRadius: 14 }}>{sel.walk}</span>}
         </div>
       )}
