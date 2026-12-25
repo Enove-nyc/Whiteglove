@@ -29,6 +29,8 @@ const ROUTES: Record<string, string> = {
   "/api/trip-group/calls": "POST",
   "/api/trip-group": "POST",
   "/api/trip-group/packing": "POST",
+  "/api/trip-group/suggestions": "POST",
+  "/api/trip-group/days": "POST",
   "/api/trip-identity/who": "GET",
   "/api/account/me": "GET",
   "/api/account/trips": "GET",
@@ -42,9 +44,14 @@ const ROUTES: Record<string, string> = {
 export function isLightTripRequest(request: { method: string; url: string; headers: { get(name: string): string | null } }): boolean {
   let url: URL;
   try { url = new URL(request.url); } catch { return false; }
+  if (/^\/api\/client-form\/[A-Za-z0-9_-]{6,128}$/.test(url.pathname)) {
+    if (request.method !== "GET") return false;
+    return hostMayUsePrerendered(request.headers.get("host") ?? url.host);
+  }
   const method = ROUTES[url.pathname];
   if (!method) return false;
   if (url.pathname === "/api/account/itinerary") { if (request.method !== "GET" && request.method !== "POST") return false; }
+  else if (url.pathname === "/api/trip-group/suggestions") { if (request.method !== "GET" && request.method !== "POST" && request.method !== "DELETE") return false; }
   else if (request.method !== method) return false;
   return hostMayUsePrerendered(request.headers.get("host") ?? url.host);
 }
@@ -91,6 +98,10 @@ export async function serveLightTripApi(request: Request, waitUntil: (promise: P
   const path = new URL(request.url).pathname;
   const nextRequest = asNextRequest(request);
   const answer = await runWithBackground(waitUntil, async () => {
+    if (path.startsWith("/api/client-form/")) {
+      const { serveLightClientFormGet } = await import("./light-client-form");
+      return serveLightClientFormGet(nextRequest, decodeURIComponent(path.slice("/api/client-form/".length)));
+    }
     if (path === "/api/trip-group/calls") {
       const { handleTripCall } = await import("./trip-call-route");
       return handleTripCall(nextRequest as never);
@@ -101,6 +112,14 @@ export async function serveLightTripApi(request: Request, waitUntil: (promise: P
     }
     if (path === "/api/trip-group/packing") {
       const { POST } = await import("../app/api/trip-group/packing/route");
+      return POST(nextRequest as never);
+    }
+    if (path === "/api/trip-group/suggestions") {
+      const route = await import("../app/api/trip-group/suggestions/route");
+      return nextRequest.method === "GET" ? route.GET(nextRequest as never) : nextRequest.method === "DELETE" ? route.DELETE(nextRequest as never) : route.POST(nextRequest as never);
+    }
+    if (path === "/api/trip-group/days") {
+      const { POST } = await import("../app/api/trip-group/days/route");
       return POST(nextRequest as never);
     }
     if (path === "/api/account/me") {

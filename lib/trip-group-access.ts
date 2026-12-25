@@ -8,7 +8,7 @@
  * Bearer token (#525), or a personal-code holder's door cookie. The last two
  * only when personal codes are on (WGI_TRAVELER_CODES=1).
  */
-import { getCurrentAccountSummary } from "@/lib/account-core";
+import { getAccountRecord, normalizeId, readSessionEmail } from "@/lib/account-core";
 import { accountCookieName } from "@/lib/account-session";
 import { tripChatInvite, tripChatOwned } from "@/lib/trip-chat-account-access";
 import { familyChatMember, type TripGroupMember } from "@/lib/trip-group-identity";
@@ -34,7 +34,7 @@ export type TripGroupAccess =
 
 export async function resolveTripGroupAccess(request: RequestLike, code: string, options: { names?: boolean } = {}): Promise<TripGroupAccess> {
   const bearer = request.headers.get("authorization");
-  const account = bearer ? null : await getCurrentAccountSummary(request.cookies.get(accountCookieName())?.value);
+  const account = bearer ? null : await accountForTripGroup(request.cookies.get(accountCookieName())?.value);
   const invite = account ? await tripChatInvite(code, account.email) : null;
   const personalInvite = invite?.privateInvite ? invite : null;
   const owned = account && !personalInvite ? await tripChatOwned(code, account.email) : null;
@@ -68,4 +68,13 @@ export async function resolveTripGroupAccess(request: RequestLike, code: string,
     nameMap = Object.fromEntries(Object.entries(names).map(([id, row]) => [id, row.name]));
   }
   return { ok: true, member, family, senderEmail, nameMap, via };
+}
+
+/** Same signed-in check as getCurrentAccountSummary (session, and the account record still exists), without reading the account's saved trips just for a name. */
+async function accountForTripGroup(cookieValue?: string): Promise<{ email: string; name?: string } | null> {
+  const email = readSessionEmail(cookieValue);
+  if (!email) return null;
+  const record = await getAccountRecord(email);
+  if (!record) return null;
+  return { email: normalizeId(email), name: record.name };
 }
