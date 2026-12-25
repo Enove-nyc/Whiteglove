@@ -75,11 +75,16 @@ export function cookieReader(header: string | null) {
   };
 }
 
-function asNextRequest(request: Request): Request {
+export function asNextRequest(request: Request): Request {
   const url = new URL(request.url);
   const headers = new Headers(request.headers);
   if (!headers.has("x-forwarded-for")) headers.set("x-forwarded-for", "::1");
-  const copy = new Request(url, { method: request.method, headers, body: request.body, duplex: "half" } as RequestInit);
+  // A GET or HEAD can still arrive with a body. The Request constructor rejects
+  // that ("Request with GET/HEAD method cannot have body"), and the Worker then
+  // falls back to Next, which costs a few hundred ms of CPU. Drop the body.
+  const method = request.method.toUpperCase();
+  const body = method === "GET" || method === "HEAD" ? undefined : request.body;
+  const copy = new Request(url, body ? { method: request.method, headers, body, duplex: "half" } as RequestInit : { method: request.method, headers });
   Object.defineProperty(copy, "cookies", { value: cookieReader(headers.get("cookie")) });
   Object.defineProperty(copy, "nextUrl", { value: url });
   return copy;
