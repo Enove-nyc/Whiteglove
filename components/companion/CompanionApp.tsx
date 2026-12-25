@@ -2073,6 +2073,12 @@ export default function CompanionApp({
             <p>Check the next stops on this day before you leave. A late arrival can shorten the time you have for them.</p>
           </div>
         )}
+        {/self[- ]transfer|separate tickets?/i.test(act.title + " " + act.note) && (
+          <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm">
+            <p className="font-semibold">Separate tickets</p>
+            <p>This connection is on separate tickets. If the first flight is late, the next airline does not have to rebook you. Leave extra time, and collect bags if the connection needs it.</p>
+          </div>
+        )}
         {act.href && (
           <p className="mb-3 text-sm"><a href={act.href} target="_blank" rel="noopener noreferrer" className="font-semibold underline">Receipt or confirmation</a></p>
         )}
