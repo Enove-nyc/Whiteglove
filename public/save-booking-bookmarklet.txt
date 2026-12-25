@@ -1,1 +1,0 @@
-javascript:(function(){var t=(document.title||'')+'\n'+location.href+'\n'+((document.body&&document.body.innerText)||'').slice(0,1200);window.open('https://www.whitegloveitineraries.com/save-booking#quickadd='+encodeURIComponent(t),'_blank');})();
