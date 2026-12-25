@@ -1142,3 +1142,11 @@ html[data-theme="dark"] .wg-account .text-stone-600,
 html[data-theme="dark"] .wg-account .text-stone-500 {
   color: #d6d3d1;
 }
+
+html[data-theme="dark"] .wg-show-card {
+  background: #1c1917;
+  color: #f5f0e8;
+}
+html[data-theme="dark"] .wg-show-card p {
+  color: #f5f0e8;
+}
