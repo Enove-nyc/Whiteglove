@@ -2256,6 +2256,13 @@ export default function CompanionApp({
             </span>
             <div style={{ font: `400 20px/1.15 ${serif}`, color: unread ? "var(--accent-text)" : INK }}>{a.title}</div>
             <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: unread ? "var(--accent-text)" : "#57534e", textWrap: "pretty" }}>{a.note}</p>
+            {(a.kind === "itinerary_update" || /schedule change|time change|rescheduled/i.test(a.title + " " + a.note)) && (
+              <div className="rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
+                <p className="font-semibold">Schedule change</p>
+                <p>Open the updated stop, or ask your trip organizer what changed and what to do next.</p>
+                <button type="button" onClick={() => { setSt((s) => ({ ...s, chatSubject: a.title })); go(usesRealChat ? "messages" : "chat"); }} className="mt-1 min-h-11 font-semibold underline">Ask about this change</button>
+              </div>
+            )}
             {destinations.map(({ day, index, title }) => (
               <button key={`${day}-${index}`} type="button" onClick={() => openActivity(day, index)} className="min-h-11 self-start text-start text-sm font-semibold underline">{fill(wc.viewTitle, { title })}</button>
             ))}
