@@ -1,6 +1,6 @@
 import { accountCookieName } from "@/lib/account-session";
-import { getAccountData, getCurrentAccountData, readJson, withTrips } from "@/lib/account-core";
-import { resolveBusinessOwner } from "@/lib/account-itinerary-core";
+import { getAccountData, getAccountRecord, getCurrentAccountData, redisPipeline, withTrips } from "@/lib/account-core";
+import { readTeam } from "@/data/team";
 import { openStatus, type OpenStatus, type ShareOpens } from "@/lib/share-opens";
 import { tripTimeZone } from "@/lib/trip-timezone";
 import { releaseDeletedTripPasses } from "@/lib/trip-pass-store";
@@ -91,26 +91,37 @@ function summarize(trips: SavedTrip[], activeId: string): TripSummary[] {
 export async function serveAccountTripsGet(request: Request): Promise<Response> {
   const cookies = cookieReader(request.headers.get("cookie"));
   const account = await getCurrentAccountData(cookies.get(accountCookieName())?.value);
-  const email = account?.email ? await resolveBusinessOwner(account.email) : null;
-  if (!email || !account) return Response.json({ error: "Please log in first." }, { status: 401 });
-
-  const data = email === account.email ? account.data : await getAccountData(email);
+  if (!account?.email) return Response.json({ error: "Please log in first." }, { status: 401 });
+  const normalized = account.email.trim().toLowerCase();
+  let email = normalized;
+  const teamOwner = account.record?.teamOwnerEmail ? account.record.teamOwnerEmail.trim().toLowerCase() : "";
+  if (teamOwner && teamOwner !== normalized) {
+    const ownerRecord = await getAccountRecord(teamOwner);
+    if (readTeam(ownerRecord?.team).some((m) => m.email === normalized && m.status === "active")) email = teamOwner;
+  }
+  const data = email === normalized ? account.data : await getAccountData(email);
   const { trips: savedTrips, activeId } = withTrips(data);
   const now = new Date().toISOString();
   const summaries = summarize(savedTrips, activeId);
-  const trips = await Promise.all(
-    summaries.map(async (summary) => {
-      if (summary.links.length === 0) return summary;
-      const zone = tripTimeZone(savedTrips.find((t) => t.id === summary.id)?.itinerary);
-      const links = await Promise.all(
-        summary.links.map(async (link) => {
-          const opens = (await readJson<ShareOpens>(`white-glove:share-opens:${link.shareId}`).catch(() => null)) ?? {};
-          return { ...link, opens, status: openStatus(opens, now, zone) };
-        }),
-      );
-      return { ...summary, links };
-    }),
-  );
+  const shareIds = summaries.flatMap((summary) => summary.links.map((link) => link.shareId));
+  const piped = shareIds.length
+    ? await redisPipeline<string | null>(shareIds.map((shareId) => ["GET", `white-glove:share-opens:${shareId}`]))
+    : [];
+  const opensByShare = new Map<string, ShareOpens>();
+  shareIds.forEach((shareId, i) => {
+    const raw = piped?.[i];
+    if (!raw) return;
+    try { opensByShare.set(shareId, JSON.parse(raw) as ShareOpens); } catch { /* ignore bad rows */ }
+  });
+  const trips = summaries.map((summary) => {
+    if (summary.links.length === 0) return summary;
+    const zone = tripTimeZone(savedTrips.find((t) => t.id === summary.id)?.itinerary);
+    const links = summary.links.map((link) => {
+      const opens = opensByShare.get(link.shareId) ?? {};
+      return { ...link, opens, status: openStatus(opens, now, zone) };
+    });
+    return { ...summary, links };
+  });
 
   await releaseDeletedTripPasses(email, trips.map((trip) => trip.id)).catch(() => {});
   return Response.json({ trips, activeId: trips.find((t) => t.active)?.id ?? null });
