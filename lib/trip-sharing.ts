@@ -13,7 +13,7 @@
 import { accountWithTrips, dataKey, normalizeId, redis, withTrips } from "@/lib/account-core";
 import type { AccountData, SavedTrip } from "@/lib/account-store";
 import { readCollaborators } from "@/lib/trip-roles";
-import { ensureRoster, tripGroup } from "@/lib/traveler-identity";
+import { emailMemberId, ensureRoster, tripGroup } from "@/lib/traveler-identity";
 import { readSharing, type SharingOverlay } from "@/lib/app-feature-store";
 
 export type GuestChange = { id: string; role: "view" | "edit"; hideWallet: boolean };
@@ -107,14 +107,20 @@ export async function walletHiddenFor(
   if (!reader.travelerId && !reader.email) return false;
   const roster = await ensureRoster(owner, tripId).catch(() => null);
   if (!roster) return false;
+  const readerEmail = reader.email ? normalizeId(reader.email) : "";
+  const readerEmailId = readerEmail ? await emailMemberId(group, readerEmail) : "";
+  const collaborators = readCollaborators(roster.trip.collaborators);
+  const collaboratorHere = Boolean(readerEmail && collaborators.some((c) => same(c.person, readerEmail)));
   for (const id of hiddenIds) {
     const member = roster.members.get(id);
     if (!member || member.role === "organizer") continue;
     if (reader.travelerId && member.travelerId === reader.travelerId) return true;
-    if (reader.email && member.travelerId) {
-      const traveler = roster.trip.itinerary.travelers?.find((t) => t.id === member.travelerId);
-      if (traveler?.email && same(traveler.email, reader.email)) return true;
-    }
+    if (readerEmailId && id === readerEmailId) return true;
+    const traveler = member.travelerId ? roster.trip.itinerary.travelers?.find((t) => t.id === member.travelerId) : undefined;
+    if (readerEmail && traveler?.email && same(traveler.email, readerEmail)) return true;
+    // A collaborator on this trip is the same guest when their email is the
+    // hidden participant's email, or when that participant was created from it.
+    if (collaboratorHere && readerEmailId && (id === readerEmailId || (traveler?.email && same(traveler.email, readerEmail)))) return true;
   }
   return false;
 }

@@ -92,9 +92,9 @@ export async function serveAccountTripsGet(request: Request): Promise<Response> 
   const cookies = cookieReader(request.headers.get("cookie"));
   const account = await getCurrentAccountData(cookies.get(accountCookieName())?.value);
   const email = account?.email ? await resolveBusinessOwner(account.email) : null;
-  if (!email) return Response.json({ error: "Please log in first." }, { status: 401 });
+  if (!email || !account) return Response.json({ error: "Please log in first." }, { status: 401 });
 
-  const data = await getAccountData(email);
+  const data = email === account.email ? account.data : await getAccountData(email);
   const { trips: savedTrips, activeId } = withTrips(data);
   const now = new Date().toISOString();
   const summaries = summarize(savedTrips, activeId);

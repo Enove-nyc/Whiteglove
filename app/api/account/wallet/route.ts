@@ -94,7 +94,18 @@ async function walletHiddenByMembership(sessionEmail: string, scope: string): Pr
     const trip = await resolveTripShare(entry.shareId).catch(() => null);
     if (!trip || normalizeId(trip.ownerEmail) === normalizeId(sessionEmail)) continue;
     const hidden = await walletHiddenFor(trip.ownerEmail, trip.tripId, { travelerId: trip.travelerId ?? null, email: sessionEmail }).catch(() => false);
+    const { getAccountData, withTrips } = await import("@/lib/account-core");
+    const ownerTrip = withTrips(await getAccountData(trip.ownerEmail).catch(() => ({ route: [], favorites: [] }))).trips.find((item) => item.id === trip.tripId);
     const keys = [`trip:${entry.shareId}`, `traveler:${entry.shareId}`];
+    if (ownerTrip?.shareId) keys.push(`trip:${ownerTrip.shareId}`);
+    for (const [travelerId, token] of Object.entries(ownerTrip?.travelerShares ?? {})) {
+      if (token) keys.push(`traveler:${token}`, `trip:${token}`);
+      const wallet = ownerTrip?.travelerWalletKeys?.[travelerId];
+      if (wallet) keys.push(`traveler:${wallet}`);
+    }
+    for (const wallet of Object.values(ownerTrip?.travelerWalletKeys ?? {})) {
+      if (wallet) keys.push(`traveler:${wallet}`);
+    }
     const belongs = await scopeBelongsToTrip(scope, keys);
     if (belongs && !hidden) matchedOwn = true;
     if (hidden) {
@@ -121,7 +132,13 @@ async function walletHiddenFromReader(request: NextRequest, sessionEmail: string
         if (sessionEmail && normalizeId(sessionEmail) === normalizeId(door.ownerEmail)) continue;
         const hidden = await walletHiddenFor(door.ownerEmail, door.tripId, { participantId: door.participantId, travelerId: door.travelerId, email: door.accountEmail ?? sessionEmail }).catch(() => false);
         if (!hidden) continue;
-        if (await scopeBelongsToTrip(scope, [door.travelerShareId ? `trip:${door.travelerShareId}` : "", door.travelerShareId ? `traveler:${door.travelerShareId}` : ""])) return true;
+        const { getAccountData, withTrips } = await import("@/lib/account-core");
+        const ownerTrip = withTrips(await getAccountData(door.ownerEmail).catch(() => ({ route: [], favorites: [] }))).trips.find((item) => item.id === door.tripId);
+        const keys = [door.travelerShareId ? `trip:${door.travelerShareId}` : "", door.travelerShareId ? `traveler:${door.travelerShareId}` : ""];
+        if (ownerTrip?.shareId) keys.push(`trip:${ownerTrip.shareId}`);
+        const wallet = door.travelerId ? ownerTrip?.travelerWalletKeys?.[door.travelerId] : undefined;
+        if (wallet) keys.push(`traveler:${wallet}`);
+        if (await scopeBelongsToTrip(scope, keys)) return true;
       }
     }
     if (!sessionEmail) return false;

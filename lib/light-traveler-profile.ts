@@ -1,4 +1,4 @@
-import { accountCookieName, getCurrentAccountData } from "@/lib/account-core";
+import { accountCookieName, getAccountRecord, readSessionEmail } from "@/lib/account-core";
 import { readTravelerProfile, writeTravelerProfile, type TravelerProfile } from "@/lib/traveler-profile-store";
 import { sameOrigin } from "@/lib/secure-access";
 import { cookieReader } from "@/lib/light-trip-api";
@@ -8,8 +8,12 @@ function reply(data: unknown, status = 200) {
 }
 
 async function who(request: Request): Promise<string> {
-  const account = await getCurrentAccountData(cookieReader(request.headers.get("cookie")).get(accountCookieName())?.value);
-  return account?.email ?? "";
+  const email = readSessionEmail(cookieReader(request.headers.get("cookie")).get(accountCookieName())?.value);
+  if (!email) return "";
+  // The account record is enough to know the session still belongs to an account.
+  // The trip list is not read, so a warm profile GET stays small.
+  const record = await getAccountRecord(email);
+  return record ? email : "";
 }
 
 /** Signed-in traveler profile, answered before Next so a cold isolate does not load the app. */
