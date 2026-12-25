@@ -389,9 +389,23 @@ export async function claimForWeb(code: unknown, shareId?: string | null, member
  * the ACCOUNT_PASSWORD_DERIVATION Durable Object on Workers), not a fork.
  * Wrong email, wrong password, unverified or Google-only account: one answer.
  */
-export async function loginForNative(email: string, password: string, shareId?: string | null): Promise<Outcome<NativeTokenResponse>> {
+export async function loginForNative(email: string, password: string, shareId?: string | null, secondFactorCode?: unknown): Promise<Outcome<NativeTokenResponse>> {
   const status = await verifyAccountStatus(email, password).catch(() => null);
   if (!status?.ok) return fail(401, "invalid-credentials", "Those details do not match our records.");
+  return loginForNativeAccount(email, shareId, secondFactorCode);
+}
+
+/** Same token response as password login, after the caller has already proved who the account is. */
+export async function loginForNativeAccount(email: string, shareId?: string | null, secondFactorCode?: unknown): Promise<Outcome<NativeTokenResponse>> {
+  // Two-step sign-in: checked after the account is known and before any token is made.
+  {
+    const { twoFactorCodeMatches, twoFactorEnabled } = await import("@/lib/two-factor");
+    const account = identityKey(email);
+    if (await twoFactorEnabled(account)) {
+      if (typeof secondFactorCode !== "string" || !secondFactorCode.trim()) return fail(401, "two-factor-required", "Enter the 6-digit code from your authenticator app.");
+      if (!(await twoFactorCodeMatches(account, secondFactorCode))) return fail(401, "two-factor-invalid", "That code did not match.");
+    }
+  }
   const account = identityKey(email);
   let target: { ownerEmail: string; tripId: string; travelerId?: string; share: string } | null = null;
   if (shareId) {
@@ -645,13 +659,13 @@ export function orderWhoTravelers<M extends Pick<TripMember, "id" | "travelerId"
 }
 
 /** First names only, for someone holding just the shared trip code. */
-export async function whoIsOnTrip(shareId: string): Promise<{ title: string; travelers: { memberId: string; firstName: string }[] } | null> {
+export async function whoIsOnTrip(shareId: string): Promise<{ title: string; travelers: { memberId: string; firstName: string; isOrganizer: boolean }[] } | null> {
   const share = await resolveTripShare(shareId);
   if (!share) return null;
   const roster = await ensureRoster(share.ownerEmail, share.tripId);
   if (!roster) return null;
   const travelers = orderWhoTravelers([...roster.members.values()], roster.trip.itinerary?.travelers ?? [])
-    .map((m) => ({ memberId: m.id, firstName: firstName(m.name) }));
+    .map((m) => ({ memberId: m.id, firstName: firstName(m.name), isOrganizer: m.role === "organizer" }));
   return { title: roster.trip.itinerary?.title || roster.trip.name, travelers };
 }
 
