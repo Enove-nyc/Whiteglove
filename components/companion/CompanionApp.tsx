@@ -65,6 +65,7 @@ import LocalTime from "@/components/companion/LocalTime";
 import OfflineReadinessCard from "@/components/companion/OfflineReadinessCard";
 import { fill } from "@/lib/trip-page-copy";
 import { holidayBadge } from "@/lib/holiday-badge";
+import { airlineFor } from "@/data/airline-links";
 import { bookingGapLabel, findBookingGaps } from "@/lib/still-to-book";
 import { sanityFlags } from "@/lib/sanity-flags";
 import { WALLET_COPY, localizeNote, localizeTitle, detailKindLabel, subtitleRepeatsRow, isolateLatin, localizeWalk, formatArriveNote, formatClock, formatClockAt, formatStamp, formatTripRange, walletRef, walletSub } from "@/lib/trip-wallet-copy";
@@ -2451,6 +2452,14 @@ export default function CompanionApp({
                 <span style={{ flex: "none", font: "400 11.5px/1 ui-monospace,Menlo,monospace", color: MUTED }}><bdi>{isolateLatin(walletRef(r, tripLang), tripLang)}</bdi></span>
               </div>
               {r.sub && <span dir="auto" style={{ fontSize: 12.5, lineHeight: 1.5, color: "#57534e", textWrap: "pretty" }}>{isolateLatin(walletSub(r, tripLang), tripLang)}</span>}
+              {(r.refCode || r.stopKind === "lodging" || r.stopKind === "flight") && (
+                <div className="mt-1 flex flex-col gap-1 text-sm">
+                  {r.refCode && <span>Confirmation: {r.refCode}</span>}
+                  {r.stopKind === "lodging" && r.when?.date && r.when?.endDate && <span>Check-in {r.when.date} · Check-out {r.when.endDate}{(() => { const a = Date.parse(r.when.date + "T00:00:00Z"); const b = Date.parse(r.when.endDate + "T00:00:00Z"); const n = Math.round((b - a) / 86400000); return n > 0 ? " · " + n + (n === 1 ? " night" : " nights") : ""; })()}</span>}
+                  {r.stopKind === "flight" && (() => { const airline = airlineFor({ airline: r.when?.tail?.[0], flightNo: r.title }); const href = airline?.checkIn || airline?.website; return href ? <a href={href} target="_blank" rel="noopener noreferrer" className="font-semibold underline">Online check-in{airline?.checkInOpensHoursBefore ? " · opens " + airline.checkInOpensHoursBefore + " hours before departure" : ""}</a> : null; })()}
+                  {r.stopKind === "lodging" && r.phone && <span>Who fixes this: the property{r.phone ? " · " + r.phone : ""}</span>}
+                </div>
+              )}
               {(r.phone || r.address) && (
                 /* CALL AND DIRECTIONS ARE THE TWO THINGS SOMEBODY TAPS WHILE
                    STANDING IN A STREET, and they were 12.5px of underlined
