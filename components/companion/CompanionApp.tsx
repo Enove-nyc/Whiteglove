@@ -1813,6 +1813,9 @@ export default function CompanionApp({
           <h3 style={{ margin: 0, font: `400 21px/1.1 ${serif}` }}>{sel.name}</h3>
           <button onClick={() => go("day")} className="wg-link" style={{ border: 0, background: "none", cursor: "pointer", font: "600 12px/1 Inter,sans-serif", color: "var(--accent-text)", ...TAP_INLINE }}>Full day →</button>
         </div>
+        {items.length <= 2 && (
+          <a href="/book" className="text-sm font-semibold underline">Find tours and activities for this open day</a>
+        )}
         {/* The one thing today that most needs finding fast: where the plan
             says the traveler should actually be right now, or what's next —
             worked out from the clock, not assumed to be the first row. When
