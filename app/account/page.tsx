@@ -318,6 +318,7 @@ export default async function AccountPage() {
         <TravelStatsCard />
       <CurrencyConverter />
       <AirportStatusCard />
+      <p className="mt-4"><a href="/api/account/export" className="text-sm font-semibold underline">Export my trips</a></p>
         <AiLinkPanel />
         {siteBrand === "itineraries" && <section aria-labelledby="account-deletion-heading" className="mt-10">
           <h2 id="account-deletion-heading" className="font-[family-name:var(--font-display)] text-3xl text-[var(--navy)]">Delete account</h2>
