@@ -3,6 +3,7 @@ import DisplaySettings from "@/components/DisplaySettings";
 import TravelerProfileCard from "@/components/TravelerProfileCard";
 import TwoFactorCard from "@/components/TwoFactorCard";
 import SharingPanel from "@/components/SharingPanel";
+import TravelStatsCard from "@/components/TravelStatsCard";
 import DevelopmentNotice from "@/components/DevelopmentNotice";
 import Link from "next/link";
 import TravelPreferencesPanel from "@/components/TravelPreferencesPanel";
@@ -312,6 +313,7 @@ export default async function AccountPage() {
         <TravelerProfileCard />
         <TwoFactorCard />
         <SharingPanel />
+        <TravelStatsCard />
         <AiLinkPanel />
         {siteBrand === "itineraries" && <section aria-labelledby="account-deletion-heading" className="mt-10">
           <h2 id="account-deletion-heading" className="font-[family-name:var(--font-display)] text-3xl text-[var(--navy)]">Delete account</h2>
