@@ -119,6 +119,13 @@ export async function walletHiddenFor(
   return false;
 }
 
+/** True when the owner hid the wallet from at least one guest on this trip. */
+export async function tripHasHiddenWallet(ownerEmail: string, tripId: string): Promise<boolean> {
+  const group = await tripGroup(ownerEmail, tripId);
+  const overlay: SharingOverlay = await readSharing(group).catch(() => ({}));
+  return Object.values(overlay).some((v) => v?.hideWallet === true);
+}
+
 /** Strip the wallet and documents from a companion trip payload. */
 export function hideCompanionWallet<T extends { walletGroups: unknown[]; days?: Array<{ items?: Array<{ note?: string }> }> }>(trip: T): T {
   const days = trip.days?.map((day) => ({

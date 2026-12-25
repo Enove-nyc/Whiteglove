@@ -64,7 +64,19 @@ async function walletSession(): Promise<{ email: string | null; deleted: boolean
 /** hideWallet: a guest the owner hid the wallet from reads nothing here for that trip. The owner always sees everything. */
 async function walletHiddenFromReader(request: NextRequest, sessionEmail: string | null): Promise<boolean> {
   const share = request.headers.get("x-wallet-share") ?? request.nextUrl.searchParams.get("share") ?? "";
-  if (!travelerCodesEnabled() || !/^[A-Za-z0-9_-]{6,128}$/.test(share)) return false;
+  if (!travelerCodesEnabled()) return false;
+  if (!/^[A-Za-z0-9_-]{6,128}$/.test(share)) {
+    // No share named: a door cookie still identifies the guest.
+    const { webTravelers } = await import("@/lib/traveler-identity");
+    const doors = await webTravelers(await cookies()).catch(() => []);
+    for (const door of doors) {
+      if (door.role === "organizer") continue;
+      if (sessionEmail && normalizeId(sessionEmail) === normalizeId(door.ownerEmail)) continue;
+      const hidden = await walletHiddenFor(door.ownerEmail, door.tripId, { participantId: door.participantId, travelerId: door.travelerId, email: door.accountEmail ?? sessionEmail }).catch(() => false);
+      if (hidden) return true;
+    }
+    return false;
+  }
   const { traveler } = await requestTraveler(request, share).catch(() => ({ traveler: null }));
   if (traveler) {
     if (traveler.role === "organizer") return false;

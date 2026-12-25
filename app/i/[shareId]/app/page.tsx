@@ -1,7 +1,7 @@
 import { withKeptLang } from "@/lib/keep-trip-lang";
 import { familyChatMember } from "@/lib/trip-group-identity";
 import { sharedTripPictures, tripPictureUrls } from "@/lib/attachments";
-import { hideCompanionWallet, walletHiddenFor } from "@/lib/trip-sharing";
+import { hideCompanionWallet, tripHasHiddenWallet, walletHiddenFor } from "@/lib/trip-sharing";
 import { noteShareOpened } from "@/lib/share-open-recorder";
 import { travelerCodesEnabled, webTravelers } from "@/lib/traveler-identity";
 import { redirect } from "next/navigation";
@@ -55,8 +55,10 @@ export default async function SharedAppPage({ params, searchParams }: { params: 
   });
   if (!trip) redirect(withKeptLang(`/i/${encodeURIComponent(shareId)}`, doorLang));
   if (shared.tripId) trip.liveAlerts = await getTripAlerts(shared.ownerEmail, shared.tripId).catch(() => []);
-  const walletHidden = !organizer && shared.tripId && viewer?.email
-    ? await walletHiddenFor(shared.ownerEmail, shared.tripId, { email: viewer.email }).catch(() => false)
+  const walletHidden = !organizer && shared.tripId
+    ? viewer?.email
+      ? await walletHiddenFor(shared.ownerEmail, shared.tripId, { email: viewer.email }).catch(() => false)
+      : await tripHasHiddenWallet(shared.ownerEmail, shared.tripId).catch(() => false)
     : false;
   if (walletHidden) Object.assign(trip, hideCompanionWallet(trip));
   return <main>

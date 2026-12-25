@@ -18,7 +18,7 @@ import { tripTimeZone } from "@/lib/trip-timezone";
 import { buildNativeTripResponse } from "@/lib/native-trip";
 import { etagFor, etagMatches, resolveNativeShare, type NativeShareLoaders, type NativeViewer } from "@/lib/native-trip-access";
 import type { NativeErrorCode } from "@/types/native-api";
-import { walletHiddenFor } from "@/lib/trip-sharing";
+import { tripHasHiddenWallet, walletHiddenFor } from "@/lib/trip-sharing";
 import type { NativeTraveler } from "@/types/native-identity";
 
 export const dynamic = "force-dynamic";
@@ -96,16 +96,29 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   let body = walletKey ? { ...built, wallet: { key: walletKey, scope: await personalWalletScope(walletKey) } } : built;
   // hideWallet: a guest the owner hid the wallet from gets no wallet and no booking documents. The owner always sees everything.
   const reader = bearerTraveler as NativeTraveler | null;
+  let hidden = false;
   if (ownerEmail && reader && reader.role !== "organizer") {
-    const hidden = await walletHiddenFor(ownerEmail, reader.tripId, { participantId: reader.participantId, travelerId: reader.travelerId, email: reader.accountEmail }).catch(() => false);
-    if (hidden) {
+    hidden = await walletHiddenFor(ownerEmail, reader.tripId, { participantId: reader.participantId, travelerId: reader.travelerId, email: reader.accountEmail }).catch(() => false);
+  } else if (ownerEmail && !reader) {
+    const { resolveTripShare, normalizeId } = await import("@/lib/account-core");
+    const share = await resolveTripShare(shareId).catch(() => null);
+    const sessionEmail = viewer.sessionEmail ?? null;
+    const isOwner = Boolean(sessionEmail && share && normalizeId(sessionEmail) === normalizeId(share.ownerEmail));
+    if (share && !isOwner) {
+      if (share.travelerId || sessionEmail) {
+        hidden = await walletHiddenFor(share.ownerEmail, share.tripId, { travelerId: share.travelerId ?? null, email: sessionEmail }).catch(() => false);
+      } else {
+        hidden = await tripHasHiddenWallet(share.ownerEmail, share.tripId).catch(() => false);
+      }
+    }
+  }
+  if (hidden) {
       const { wallet: _wallet, ...rest } = body;
       void _wallet;
       const { bookingFacts: _facts, ...trip } = rest.trip;
       void _facts;
       body = { ...rest, trip };
     }
-  }
   const etag = await etagFor({ ...body, syncedAt: undefined });
   if (etagMatches(request.headers.get("if-none-match"), etag)) {
     return new NextResponse(null, { status: 304, headers: { ...NO_STORE, etag } });
