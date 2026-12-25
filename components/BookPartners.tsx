@@ -742,6 +742,20 @@ function HotelsForm({
   // Dates chosen on the home page's search arrive as depart/return.
   const [checkin, setCheckin] = useState(prefill?.depart ?? "");
   const [checkout, setCheckout] = useState(prefill?.ret ?? "");
+  useEffect(() => {
+    const now = new Date();
+    if (now.getHours() >= 4) return;
+    const todayIso = today();
+    setCheckin((current) => {
+      if (current && current !== todayIso) return current;
+      const previous = new Date(now);
+      previous.setDate(previous.getDate() - 1);
+      const y = previous.getFullYear();
+      const m = String(previous.getMonth() + 1).padStart(2, "0");
+      const d = String(previous.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    });
+  }, []);
   const [guests, setGuests] = useState("2");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -887,7 +901,7 @@ function HotelsForm({
           <DateField
             ariaLabel="Check-in date"
             value={checkin}
-            min={today()}
+            min={new Date().getHours() < 4 && checkin && checkin < today() ? checkin : today()}
             onChange={(v) => {
               setCheckin(v);
               setCheckout((c) => correctedEnd(v, c, "exclusive"));
