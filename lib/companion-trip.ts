@@ -28,11 +28,15 @@ import {
   type ItineraryDay,
   travelerSummary,
   travelersOf,
+  flightArrivalDate,
+  type ItinJourney,
+  type ItinFlight,
 } from "@/data/itinerary";
 import { normalizeTripBudget } from "@/data/trip-budget";
 import { AIRPORTS } from "@/data/airports";
 import { coordinatesToPoint } from "@/data/route-utils";
 import { timeZoneAt } from "@/lib/place-lookup";
+import { localIso, wallToUtcMs } from "@/lib/native-trip-zones";
 import type { ZmanimDay } from "@/lib/zmanim-day";
 import type {
   CompanionDay,
@@ -170,7 +174,7 @@ function zoneForAirport(name: string) {
   const airport = AIRPORTS.find(a => a.code === code);
   return airport ? timeZoneAt(airport.lat, airport.lng) ?? undefined : undefined;
 }
-function itemsForDay(day: ItineraryDay, kosher: boolean): CompanionItem[] {
+function itemsForDay(day: ItineraryDay, kosher: boolean, journeys: ItinJourney[] = []): CompanionItem[] {
   const items: CompanionItem[] = [];
 
   for (const f of day.flightsArriving) {
@@ -200,25 +204,71 @@ function itemsForDay(day: ItineraryDay, kosher: boolean): CompanionItem[] {
       timeZone: zoneForCoordinates(a.coordinates),
       kind: STOP_KIND,
       note: a.notes || "",
+      ...((a as { endTime?: string }).endTime ? { endTime: (a as { endTime?: string }).endTime } : {}),
       ...(walk ? { walk } : {}),
       ...(a.phone ? { phone: a.phone } : {}),
       ...(a.href ? { href: a.href } : {}),
     });
   }
 
-  for (const f of day.flightsDeparting) {
-    items.push({
-      time: f.departTime ?? "",
-      timeZone: zoneForAirport(f.from),
-      title: `${f.from} → ${f.to}`,
-      event: { kind: "flight", id: f.id },
-      ...(f.cancelled === true ? { cancelled: true } : {}),
-      // The airline/flight, like an arriving leg — a landing time is not a
-      // place, and doesn't belong in the "Where" row it used to sit in.
-      place: f.airline ? `${f.airline}${f.flightNo ? " " + f.flightNo : ""}` : "By air",
-      kind: "travel",
-      note: f.confirmation ? `Reference ${f.confirmation}.` : "",
-      ...(f.arriveTime ? { arriveNote: `Lands ${f.arriveTime}${f.arriveDate ? " next day" : ""}` } : {}),
+  const pool = journeys.length ? journeys : day.flightsDeparting;
+  for (const f of pool) {
+    const legs = f.legs && f.legs.length > 1 ? f.legs : [f];
+    legs.forEach((leg, index) => {
+      if ((leg.date || f.date) !== day.date) return;
+      const zone = zoneForAirport(leg.from);
+      const arriveZone = zoneForAirport(leg.to);
+      const arriveDay = flightArrivalDate(leg);
+      const startLocal = leg.departTime && zone ? localIso(zone, leg.date || f.date, leg.departTime) : undefined;
+      const endLocal = leg.arriveTime && arriveZone ? localIso(arriveZone, arriveDay, leg.arriveTime) : undefined;
+      const prev = index > 0 ? legs[index - 1] : undefined;
+      let layoverMinutes: number | undefined;
+      if (prev?.arriveTime && leg.departTime) {
+        const prevZone = zoneForAirport(prev.to);
+        const prevArrive = flightArrivalDate(prev);
+        const arrived = prevZone ? wallToUtcMs(prevZone, prevArrive, prev.arriveTime) : null;
+        const departs = zone ? wallToUtcMs(zone, leg.date || f.date, leg.departTime) : null;
+        if (arrived !== null && departs !== null) {
+          const minutes = Math.round((departs - arrived) / 60000);
+          if (minutes > 0 && minutes <= 24 * 60) layoverMinutes = minutes;
+        }
+      }
+      items.push({
+        time: leg.departTime ?? "",
+        timeZone: zone,
+        title: `${leg.from} → ${leg.to}`,
+        event: { kind: "flight", id: leg.id },
+        ...(leg.cancelled === true || f.cancelled === true ? { cancelled: true } : {}),
+        place: leg.airline ? `${leg.airline}${leg.flightNo ? " " + leg.flightNo : ""}` : "By air",
+        kind: "travel",
+        note: leg.confirmation ? `Reference ${leg.confirmation}.` : "",
+        ...(leg.arriveTime ? { arriveNote: `Lands ${leg.arriveTime}${arriveDay !== (leg.date || f.date) ? " next day" : ""}`, endTime: leg.arriveTime } : {}),
+        ...(startLocal ? { startLocal } : {}),
+        ...(endLocal ? { endLocal } : {}),
+        ...(layoverMinutes ? { layoverMinutes } : {}),
+      });
+    });
+    // A later leg that leaves on a different local day than the leg before it
+    // still needs that earlier arrival on this day, so the connection reads in order.
+    legs.forEach((leg, index) => {
+      if (index === 0) return;
+      const prev = legs[index - 1];
+      if (!prev.arriveTime) return;
+      const arriveDay = flightArrivalDate(prev);
+      if (arriveDay !== day.date) return;
+      if ((prev.date || f.date) === day.date) return;
+      const zone = zoneForAirport(prev.to);
+      const startLocal = zone ? localIso(zone, arriveDay, prev.arriveTime) : undefined;
+      items.push({
+        time: prev.arriveTime,
+        timeZone: zone,
+        title: `Land at ${prev.to}`,
+        place: prev.airline ? `${prev.airline}${prev.flightNo ? " " + prev.flightNo : ""}` : "By air",
+        kind: "travel",
+        note: "",
+        endTime: prev.arriveTime,
+        ...(startLocal ? { startLocal, endLocal: startLocal } : {}),
+      });
     });
   }
 
@@ -247,10 +297,16 @@ function itemsForDay(day: ItineraryDay, kosher: boolean): CompanionItem[] {
     }
   }
 
-  return items.sort((x, y) => minutesOf(x.time) - minutesOf(y.time));
+  return items.sort((x, y) => {
+    const ax = x.startLocal ? Date.parse(x.startLocal) : NaN;
+    const ay = y.startLocal ? Date.parse(y.startLocal) : NaN;
+    if (Number.isFinite(ax) && Number.isFinite(ay) && ax !== ay) return ax - ay;
+    return minutesOf(x.time) - minutesOf(y.time);
+  });
 }
 
 function dayFor(
+  journeys: ItinJourney[],
   day: ItineraryDay,
   index: number,
   lastIndex: number,
@@ -280,7 +336,7 @@ function dayFor(
     walk: travelChip,
     today: day.date === today || undefined,
     ...(guideNote?.trim() ? { guideNote: guideNote.trim() } : {}),
-    items: itemsForDay(day, kosher),
+    items: itemsForDay(day, kosher, journeys),
   };
 
   // The Shabbos side of a day is part of the kosher-and-Shabbos layer, off
@@ -437,7 +493,7 @@ export function itineraryToCompanionTrip(
   const zmanimByDate = kosherOn ? opts.layer?.zmanimByDate : undefined;
   const kosherNearby = kosherOn ? (opts.layer?.kosher ?? []) : [];
   const lastIndex = days.length - 1;
-  const compDays = days.map((d, i) => dayFor(d, i, lastIndex, opts.today, itin.guideNotes?.[d.date], zmanimByDate?.[d.date], kosherOn));
+  const compDays = days.map((d, i) => dayFor(days.flatMap((day) => [...day.flightsDeparting, ...day.flightsArriving]).filter((j, i, all) => all.findIndex((x) => x.id === j.id) === i), d, i, lastIndex, opts.today, itin.guideNotes?.[d.date], zmanimByDate?.[d.date], kosherOn));
 
   // Which day the app opens on: today when the trip is on now, else the
   // first — a reasonable page to land a browser on, whether the trip hasn't

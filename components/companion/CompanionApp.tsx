@@ -40,6 +40,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import PersonalTravelWallet from "@/components/companion/PersonalTravelWallet";
 import { useTripLang } from "@/components/companion/trip-lang";
+import { pushUnavailable } from "@/lib/trip-parity-copy";
 import TripGroupChat from "@/components/companion/TripGroupChat";
 import { FamilyTripShell, FamilySchedule, FamilyAccount } from "@/components/companion/FamilyTripShell";
 import { TRIP_COPY, type CallLang } from "@/lib/trip-page-copy";
@@ -2070,7 +2071,7 @@ export default function CompanionApp({
                 embedded in the advisor app) and "Ask about this" everywhere the
                 viewer is the traveler — a client link, a Gold member's own
                 trip, or the sample preview. */}
-            {advisorInbox || embedded ? "Comment on this" : familyNavigation ? WALLET_COPY[callLang ?? "en"].askAbout : "Ask about this"}
+            {advisorInbox || embedded ? "Comment on this" : WALLET_COPY[callLang ?? "en"].askAbout}
           </button>
         </div>
       </div>
@@ -2615,13 +2616,13 @@ export default function CompanionApp({
         const url = file.sampleUrl || (isClientViewer ? share && `/api/trip-file/${encodeURIComponent(share)}?id=${encodeURIComponent(file.id)}` : `/api/account/attachments?id=${encodeURIComponent(file.id)}`);
         return url ? <WalletDocLink url={url} fileId={walletScope ? `${walletScope}:${file.id}` : file.id} name={file.name} explicitDownload offlineCapable={!file.sampleUrl} /> : null;
       }}
-      extras={<>{coOrganizerEditHref&&<Link href={coOrganizerEditHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">{wc.editShared}</Link>}{detailsHref&&<Link href={detailsHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">{wc.completeDetails}</Link>}{(accountFamilyChat || travelerPreview) && <button type="button" onClick={() => {setPlansChannel(true);go("messages");}} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 font-semibold">{wc.suggestPlans}</button>}{trip.budget?.length ? <TripBudget rows={trip.budget} /> : null}{trip.payment && trip.payment.remainingCents > 0 ? <button type="button" onClick={() => go("pay")} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white font-semibold">{wc.viewBalance}</button> : null}</>} />;
+      extras={<>{coOrganizerEditHref&&<Link href={coOrganizerEditHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">{wc.editShared}</Link>}{detailsHref&&<Link href={detailsHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">{wc.completeDetails}</Link>}{(accountFamilyChat || travelerPreview) && <button type="button" onClick={() => {setPlansChannel(true);go("messages");}} aria-label={wc.suggestPlans} title={wc.suggestPlans} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white"><Icon name="lightbulb" className="size-5" /></button>}{trip.budget?.length ? <TripBudget rows={trip.budget} /> : null}{trip.payment && trip.payment.remainingCents > 0 ? <button type="button" onClick={() => go("pay")} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white font-semibold">{wc.viewBalance}</button> : null}</>} />;
     const headerDates = formatTripRange(days[0]?.date, days[days.length - 1]?.date, tripLang) || (tripLang === "en" ? trip.tripDates : "");
     const account = <FamilyAccount name={travelerName} profileHref={accountSignedIn && !travelerPreview ? "/app/settings" : undefined} preview={travelerPreview} signedIn={travelerInvite || accountSignedIn}
       onWallet={() => go("wallet")} onUpdates={() => go("alerts")} calendarHref={calendarHref} packingScope={accountFamilyChat ? personalWalletKey : undefined} packingCode={groupCode} personalCode={travelerInvite && liveChat?.side === "client" ? groupCode : undefined} />;
     const familyBody = st.screen === "home" || st.screen === "day" ? schedule : st.screen === "profile" ? account : body;
     return <><style>{COMPANION_CSS}</style><FamilyTripShell screen={st.screen} tripTitle={trip.tripTitle} dates={headerDates}
-      callCode={(accountFamilyChat || travelerInvite) && groupCode ? groupCode : undefined} callLang={callLang}
+      callCode={(accountFamilyChat || travelerInvite) && groupCode ? groupCode : undefined} callLang={callLang} shareId={groupCode ?? liveChat?.shareId}
       preview={travelerPreview} offline={offline} unread={unread} updates={unreadAlerts.length > 0} go={go} back={back}
       scrollRef={screenScroll} hideTabs={composerUp && st.screen === "messages"} notice={topNotice}> {familyBody}</FamilyTripShell></>;
   }
@@ -2955,6 +2956,7 @@ type NotifyStatus = "checking" | "unsupported" | "off" | "on" | "denied";
  * is not an offer.
  */
 function NotifyControl({ shareId, privateInvite, pushPublicKey }: { shareId: string; privateInvite?: boolean; pushPublicKey?: string }) {
+  const tripLang = useTripLang();
   const publicKey = pushPublicKey || process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const [status, setStatus] = useState<NotifyStatus>("checking");
   const [busy, setBusy] = useState(false);
@@ -3048,7 +3050,7 @@ function NotifyControl({ shareId, privateInvite, pushPublicKey }: { shareId: str
 
   if (status === "checking") return null;
   if (status === "unsupported") return privateInvite
-    ? <p className="text-sm leading-6">Push notifications are unavailable here. On iPhone or iPad, add this web app to your Home Screen and open it there. On Android, use a supported browser with notifications enabled. Updates remain available here.</p>
+    ? <p className="text-sm leading-6">{pushUnavailable(tripLang)}</p>
     : null;
 
   const serif = "Georgia,'Times New Roman',serif";

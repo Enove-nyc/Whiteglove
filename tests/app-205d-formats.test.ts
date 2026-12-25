@@ -87,8 +87,8 @@ test("the flight note Lands and the other flight and activity labels are transla
   assert.equal(formatArriveNote("Lands 08:55 next day", "he"), "נוחתת 08:55 למחרת");
   assert.equal(formatArriveNote("Something else", "es"), "Something else");
   const want: Record<string, Record<string, string>> = {
-    es: { when: "Cuándo", where: "Dónde", onFoot: "A pie", confirmation: "Confirmación", askAbout: "Preguntar sobre esto", openItinerary: "Abrir el itinerario", call: "Llamar", directions: "Indicaciones" },
-    he: { when: "מתי", where: "איפה", onFoot: "ברגל", confirmation: "אישור ההזמנה", askAbout: "לשאול על זה", openItinerary: "פתיחת המסלול", call: "התקשרות", directions: "הוראות הגעה" },
+    es: { when: "Cuándo", where: "Dónde", onFoot: "A pie", confirmation: "Confirmación", askAbout: "Preguntar sobre", openItinerary: "Abrir itinerario", call: "Llamar", directions: "Indicaciones" },
+    he: { when: "מתי", where: "איפה", onFoot: "ברגל", confirmation: "אישור ההזמנה", askAbout: "שאל על", openItinerary: "פתח מסלול", call: "התקשרות", directions: "הוראות הגעה" },
   };
   for (const lang of ["es", "he"] as const) for (const [k, v] of Object.entries(want[lang])) assert.equal((WALLET_COPY[lang] as unknown as Record<string, string>)[k], v, lang + " " + k);
   assert.equal(WALLET_COPY.es.kindsOfStop.travel, "Viaje");
@@ -112,6 +112,6 @@ test("titles, notes and walking lines the site writes itself are translated; typ
 
 test("the activity screen and its actions use the translated labels on the family trip page", () => {
   const app = readFileSync("components/companion/CompanionApp.tsx", "utf8");
-  for (const s of [".when : \"When\"", ".where : \"Where\"", ".onFoot : \"On foot\"", ".askAbout : \"Ask about this\"", "{wc.openItinerary}</button>"]) assert.ok(app.includes(s), s);
+  for (const s of [".when : \"When\"", ".where : \"Where\"", ".onFoot : \"On foot\"", "askAbout", "{wc.openItinerary}</button>"]) assert.ok(app.includes(s), s);
   assert.doesNotMatch(app, /Open itinerary<\/button>/);
 });

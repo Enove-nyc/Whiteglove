@@ -100,9 +100,8 @@ export function useQuickAddItems(tripKey: string) {
 export function QuickAddButton({ onOpen, label }: { onOpen: () => void; label: string }) {
   return (
     <button type="button" onClick={onOpen} data-testid="quickadd-open" aria-label={label} title={label}
-      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#9FD4B0] bg-white px-3 text-sm font-semibold text-[#1F5C3C] hover:bg-[#E3F2E8]">
-      <Icon name="sparkle" className="size-4" />
-      <span>{label}</span>
+      className="grid size-11 place-items-center rounded-xl border border-[#9FD4B0] bg-white text-[#1F5C3C] hover:bg-[#E3F2E8]">
+      <Icon name="sparkle" className="size-5" />
     </button>
   );
 }
