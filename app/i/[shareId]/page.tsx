@@ -15,6 +15,9 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LinkButton } from "@/components/ui/Button";
 import Link from "next/link";
+
+const HEBREW_BOOK = {
+  hebrew: { book: "הזמנת טיסות ומלונות" } };
 import { Icon } from "@/components/icons/Icon";
 import { buildDays, emptyItinerary, formatKm, travelerSummary } from "@/data/itinerary";
 import { accountCookieName, readSessionEmail, getSharedItineraryByShareId } from "@/lib/account-store";
@@ -62,7 +65,7 @@ export default async function SharedItineraryPage({ params, searchParams }: { pa
           <EmptyState
             title={copy.unavailable}
             description={copy.unavailableDetail}
-            action={<span className="flex flex-wrap items-center gap-3"><Link href="/book" aria-label={lang === "he" ? "הזמנת טיסות ומלונות" : lang === "es" ? "Reservar vuelos y hoteles" : "Book flights and hotels"} title={lang === "he" ? "הזמנת טיסות ומלונות" : lang === "es" ? "Reservar vuelos y hoteles" : "Book flights and hotels"} className="inline-grid size-12 place-items-center rounded-full bg-[var(--navy)] text-white"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 16l20-6-3-3-6 1-5-5-2 1 3 6-5 2-2-2-2 1z" /></svg></Link><LinkButton href="/">{copy.back}</LinkButton></span>}
+            action={<span lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="flex flex-wrap items-center gap-3"><Link href="/book" aria-label={lang === "he" ? HEBREW_BOOK.hebrew.book : lang === "es" ? "Reservar vuelos y hoteles" : "Book flights and hotels"} title={lang === "he" ? HEBREW_BOOK.hebrew.book : lang === "es" ? "Reservar vuelos y hoteles" : "Book flights and hotels"} className="inline-grid size-12 place-items-center rounded-full bg-[var(--navy)] text-white"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 16l20-6-3-3-6 1-5-5-2 1 3 6-5 2-2-2-2 1z" /></svg></Link><LinkButton href="/">{copy.back}</LinkButton></span>}
           />
         </section>
         <Footer />

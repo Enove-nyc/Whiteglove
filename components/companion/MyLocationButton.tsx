@@ -2,10 +2,13 @@
 
 import { useState } from "react";
 
+const HEBREW_LOCATION = {
+  hebrew: { mine: "המיקום שלי", off: "המיקום כבוי" } };
+
 /** G6: show where you are, only after you tap and only if the browser allows it. Nothing is sent to the server. */
 export default function MyLocationButton({ lang }: { lang: string }) {
   const [state, setState] = useState<{ lat: number; lng: number } | "denied" | "asking" | null>(null);
-  const label = lang === "he" ? "המיקום שלי" : lang === "es" ? "Mi ubicación" : "My location";
+  const label = lang === "he" ? HEBREW_LOCATION.hebrew.mine : lang === "es" ? "Mi ubicación" : "My location";
   function ask() {
     if (!navigator.geolocation) { setState("denied"); return; }
     setState("asking");
@@ -25,7 +28,7 @@ export default function MyLocationButton({ lang }: { lang: string }) {
           {label} · {state.lat.toFixed(4)}, {state.lng.toFixed(4)}
         </a>
       )}
-      {state === "denied" && <span role="status" className="text-xs text-slate-600">{lang === "he" ? "המיקום כבוי" : lang === "es" ? "Ubicación desactivada" : "Location is off"}</span>}
+      {state === "denied" && <span role="status" className="text-xs text-slate-600">{lang === "he" ? HEBREW_LOCATION.hebrew.off : lang === "es" ? "Ubicación desactivada" : "Location is off"}</span>}
     </div>
   );
 }

@@ -1,39 +1,9 @@
 "use client";
+const HEBREW_TRIP_WORDS = {
+  hebrew: { tomorrow: "מחר", inDays: "בעוד", days: "ימים", day: "יום", of: "מתוך", leaveBy: "לצאת עד" },
+};
 import MyLocationButton from "./MyLocationButton";
 
-/** G22: leave for the airport 3 hours before a departing flight, the same lead time as the reminder emails. */
-function leaveByClock(time: string | undefined): string | null {
-  const m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(time ?? "");
-  if (!m) return null;
-  const mins = (Number(m[1]) * 60 + Number(m[2]) - 180 + 1440) % 1440;
-  return `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
-}
-/** G26: trip countdown from the first and last day, by the viewer's own date. */
-function tripCountdown(days: { date?: string }[], lang: string, countdownToday: string): string | null {
-  const dated = days.map((d) => d.date).filter((d): d is string => Boolean(d && /^\d{4}-\d{2}-\d{2}$/.test(d))).sort();
-  if (!dated.length) return null;
-  if (!countdownToday) return null;
-  const today = countdownToday;
-  const dayNum = (d: string) => Math.round(Date.parse(d + "T00:00:00Z") / 86400000);
-  const start = dayNum(dated[0]);
-  const end = dayNum(dated[dated.length - 1]);
-  const now = dayNum(today);
-  const t = (en: string, es: string, he: string) => (lang === "he" ? he : lang === "es" ? es : en);
-  if (now < start) {
-    const n = start - now;
-    if (n === 1) return t("Tomorrow", "Mañana", "מחר");
-    return t(`In ${n} days`, `En ${n} días`, `בעוד ${n} ימים`);
-  }
-  if (now <= end) {
-    const n = now - start + 1;
-    const total = end - start + 1;
-    return t(`Day ${n} of ${total}`, `Día ${n} de ${total}`, `יום ${n} מתוך ${total}`);
-  }
-  return null;
-}
-function leaveByLabel(lang: string): string {
-  return lang === "he" ? "לצאת עד" : lang === "es" ? "Salir antes de" : "Leave by";
-}
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -56,6 +26,40 @@ import { formatClock, formatTripRange, isolateLatin, localizeTitle, zoneName } f
 import { ImportBookingBox, LayoverPill, ShareTripButton, dayLooksEmpty, parityCopy, useHiddenDays, wallClockOf } from "./TripParityBits";
 
 /** globals.css sets text-wrap: balance on h1 and pretty on p outside any layer, which beats Tailwind's truncate; inline wins, so the name stays on one line with an ellipsis. */
+/** G22: leave for the airport 3 hours before a departing flight, the same lead time as the reminder emails. */
+function leaveByClock(time: string | undefined): string | null {
+  const m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(time ?? "");
+  if (!m) return null;
+  const mins = (Number(m[1]) * 60 + Number(m[2]) - 180 + 1440) % 1440;
+  return `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
+}
+/** G26: trip countdown from the first and last day, by the viewer's own date. */
+function tripCountdown(days: { date?: string }[], lang: string, countdownToday: string): string | null {
+  const dated = days.map((d) => d.date).filter((d): d is string => Boolean(d && /^\d{4}-\d{2}-\d{2}$/.test(d))).sort();
+  if (!dated.length) return null;
+  if (!countdownToday) return null;
+  const today = countdownToday;
+  const dayNum = (d: string) => Math.round(Date.parse(d + "T00:00:00Z") / 86400000);
+  const start = dayNum(dated[0]);
+  const end = dayNum(dated[dated.length - 1]);
+  const now = dayNum(today);
+  const hw = HEBREW_TRIP_WORDS.hebrew;
+  if (now < start) {
+    const n = start - now;
+    if (n === 1) return lang === "he" ? hw.tomorrow : lang === "es" ? "Mañana" : "Tomorrow";
+    return lang === "he" ? `${hw.inDays} ${n} ${hw.days}` : lang === "es" ? `En ${n} días` : `In ${n} days`;
+  }
+  if (now <= end) {
+    const n = now - start + 1;
+    const total = end - start + 1;
+    return lang === "he" ? `${hw.day} ${n} ${hw.of} ${total}` : lang === "es" ? `Día ${n} de ${total}` : `Day ${n} of ${total}`;
+  }
+  return null;
+}
+function leaveByLabel(lang: string): string {
+  return lang === "he" ? HEBREW_TRIP_WORDS.hebrew.leaveBy : lang === "es" ? "Salir antes de" : "Leave by";
+}
+
 const NOWRAP = { whiteSpace: "nowrap", textWrap: "nowrap" } as const;
 
 /** Bottom padding for whatever scrolls under the floating tab bar: its height (about 5.25rem) plus the gap under it and the phone's safe area. */
@@ -245,7 +249,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
     </section>
 
     <section aria-label={t.chooseDay}>
-      <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-base font-bold">{t.schedule}</h2>{tripCountdown(days, lang, countdownToday) && <span data-testid="trip-countdown" className="shrink-0 whitespace-nowrap rounded-full border border-[#9FD4B0] px-2.5 py-0.5 text-xs font-semibold text-[#1F5C3C]">{tripCountdown(days, lang, countdownToday)}</span>}<label className="ms-auto"><span className="sr-only">{t.allDays}</span><select aria-label={t.allDays} value={selected} onChange={e => select(Number(e.target.value))} className="min-h-11 max-w-[110px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold"><option value={selected}>{t.allDays}</option>{days.map((d,i) => i !== selected ? <option key={i} value={i}>{dayOf(d).name}</option> : null)}</select></label><button type="button" onClick={() => select(today)} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-[#15204A] hover:bg-slate-200">{preview || finished || !days[today]?.today ? t.firstDay : t.today}</button></div>
+      <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-base font-bold">{t.schedule}</h2>{tripCountdown(days, lang, countdownToday) && <span data-testid="trip-countdown" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="shrink-0 whitespace-nowrap rounded-full border border-[#9FD4B0] px-2.5 py-0.5 text-xs font-semibold text-[#1F5C3C]">{tripCountdown(days, lang, countdownToday)}</span>}<label className="ms-auto"><span className="sr-only">{t.allDays}</span><select aria-label={t.allDays} value={selected} onChange={e => select(Number(e.target.value))} className="min-h-11 max-w-[110px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold"><option value={selected}>{t.allDays}</option>{days.map((d,i) => i !== selected ? <option key={i} value={i}>{dayOf(d).name}</option> : null)}</select></label><button type="button" onClick={() => select(today)} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-[#15204A] hover:bg-slate-200">{preview || finished || !days[today]?.today ? t.firstDay : t.today}</button></div>
       <div ref={dayStrip} className="relative flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
         {days.map((d, i) => hiddenState.hidden.includes(d.date ?? "") ? null : <button key={d.date ?? i} type="button" aria-label={dayOf(d).name} aria-pressed={i === selected} onClick={() => select(i)} className={`flex min-h-[68px] min-w-[60px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl border px-2 ${i === selected ? "border-[#15204A] bg-[#15204A] text-white" : "border-slate-200 bg-white text-[#15204A]"}`}><span className="text-xs font-medium">{dayOf(d).dow}</span><span className="text-xl font-bold leading-none">{d.dom}</span>{i === today && !preview && !finished && <span className="size-1.5 rounded-full bg-[#9FD4B0]" />}</button>)}
       </div>
@@ -253,7 +257,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
     <section aria-label={t.dailyItin}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div className="max-w-full" style={{ minWidth: "min-content" }}><h2 className="text-lg font-bold">{isToday ? t.today + " · " : ""}{dayOf(day).name}</h2><p className="mt-1 text-sm text-slate-600">{fill(t.dayOf, { n: selected + 1, total: days.length })}{items.some(item => item.timeZone && item.timeZone !== timeZone) ? " · " + t.localTimes : timeZone ? " · " + zoneName(timeZone, lang) : ""}</p></div><div className="ms-auto flex shrink-0 items-center gap-1">{quickAdd && !terms.length && <QuickAddButton label={QUICK_ADD_COPY[lang].open} onOpen={() => { quickAddBefore.current = new Set(myItems.map((m) => m.id)); setQuickAddOpen(true); }} />}<button type="button" aria-label={t.prevDay} disabled={selected===0} onClick={()=>select(selected-1)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-xl disabled:opacity-40"><span className="rtl:-scale-x-100">‹</span></button><button type="button" aria-label={t.nextDay} disabled={selected===days.length-1} onClick={()=>select(selected+1)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-xl disabled:opacity-40"><span className="rtl:-scale-x-100">›</span></button></div></div>
       <button type="button" aria-expanded={mapOpen} aria-label={mapOpen ? t.mapHide : t.mapShow} title={mapOpen ? t.mapHide : t.mapShow} onClick={() => setMapOpen(v => !v)} className="mb-3 grid size-11 place-items-center rounded-xl border border-slate-200 bg-white"><Icon name="map" className="size-5" /></button>
-      {mapOpen && <div className="mb-3 space-y-2 rounded-xl border border-slate-200 bg-white p-3">{markers.length > 0 && <AreaMap key={selected} center={null} centerName={null} markers={markers} height={280} loadKosher={false} tripOnly />}<MyLocationButton lang={lang} />{items.filter(item => item.place && item.kind !== "travel").map((item,i) => <div key={i} className="border-b border-slate-100 pb-2 last:border-0"><p className="font-semibold">{isolateLatin(localizeTitle(item.title, lang), lang)}</p><p className="text-sm text-slate-600">{item.place}</p>{actions(item)}</div>)}{!items.some(item => item.place && item.kind !== "travel") && <p className="text-sm text-slate-600">{t.noLocations}</p>}</div>}
+      {mapOpen && <div className="mb-3 space-y-2 rounded-xl border border-slate-200 bg-white p-3">{markers.length > 0 && <AreaMap key={selected} center={null} centerName={null} markers={markers} height={280} loadKosher={false} tripOnly />}<span lang={lang} dir={lang === "he" ? "rtl" : "ltr"}><MyLocationButton lang={lang} /></span>{items.filter(item => item.place && item.kind !== "travel").map((item,i) => <div key={i} className="border-b border-slate-100 pb-2 last:border-0"><p className="font-semibold">{isolateLatin(localizeTitle(item.title, lang), lang)}</p><p className="text-sm text-slate-600">{item.place}</p>{actions(item)}</div>)}{!items.some(item => item.place && item.kind !== "travel") && <p className="text-sm text-slate-600">{t.noLocations}</p>}</div>}
       {day.guideNote && <p className="mb-3 rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed">{day.guideNote}</p>}
       {day.shabbosNote && <p className="mb-3 rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed">{day.shabbosNote}</p>}
       <div className="space-y-2">
@@ -269,7 +273,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#edf0f7]"><Icon name={eventIcon(item)} className="size-5" /></span>
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-slate-600">{formatClock(item.time, lang) || t.anytime}{endClock && endClock !== item.time && (item.kind === "sight" || item.kind === "meal" || item.kind === "travel") ? ` – ${formatClock(endClock, lang)}` : ""}{item.time && item.timeZone && <span className="text-xs font-normal">{zoneName(item.timeZone, lang)}</span>}{status && <span className="rounded-full bg-[var(--accent-tint)] px-2 py-0.5 text-[var(--accent-tint-text)]">{status}</span>}</span>
-                <span dir="auto" className="mt-1 block text-[15px] font-bold leading-snug">{isolateLatin(localizeTitle(item.title, lang), lang)}</span>{item.kind === "travel" && item.arriveNote && !item.cancelled && leaveByClock(item.time) && <span data-testid="time-to-leave" className="mt-1 block text-xs font-semibold text-slate-600">{leaveByLabel(lang)} {formatClock(leaveByClock(item.time)!, lang)}</span>}
+                <span dir="auto" className="mt-1 block text-[15px] font-bold leading-snug">{isolateLatin(localizeTitle(item.title, lang), lang)}</span>{item.kind === "travel" && item.arriveNote && !item.cancelled && leaveByClock(item.time) && <span data-testid="time-to-leave" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="mt-1 block text-xs font-semibold text-slate-600">{leaveByLabel(lang)} {formatClock(leaveByClock(item.time)!, lang)}</span>}
                 {item.cancelled && <span data-flight-cancelled="true" lang={lang} dir="auto" className="mt-1 inline-block rounded-full border border-red-800 bg-red-50 px-2 py-0.5 text-xs font-bold text-red-800">{lang === "he" ? "בוטלה" : lang === "es" ? "Cancelado" : "Canceled"}</span>}{item.place && <span dir="auto" className="mt-1 block text-sm leading-snug text-slate-600">{isolateLatin(place(item.place), lang)}</span>}
               </span><span aria-hidden="true" className="self-center text-xl text-slate-500 rtl:-scale-x-100">›</span>
             </button>
