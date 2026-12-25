@@ -1065,7 +1065,7 @@ html[data-theme="dark"] .wg-family-shell [style*="#57534e"] {
 html[data-theme="dark"] .wg-family-shell [class*="border-[#E2D9CC]"] {
   border-color: #44403c !important;
 }
-html[data-theme="dark"] body { background: #1c1917; color: #f5f0e8; }
+html[data-theme="dark"] body:has(.wg-family-shell) { background: #1c1917; color: #f5f0e8; }
 
 html[data-theme="dark"] .wg-family-shell input,
 html[data-theme="dark"] .wg-family-shell select,
