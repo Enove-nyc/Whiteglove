@@ -2073,6 +2073,13 @@ export default function CompanionApp({
             <p>Check the next stops on this day before you leave. A late arrival can shorten the time you have for them.</p>
           </div>
         )}
+        {/flight|airport|airline/i.test(act.title) && (
+          <div className="mb-3 flex flex-wrap gap-2 text-xs font-semibold">
+            <span className="rounded-full border border-stone-300 px-2 py-1">{act.cancelled ? "Canceled" : "Booked"}</span>
+            <span className="rounded-full border border-stone-300 px-2 py-1">Check-in</span>
+            <span className="rounded-full border border-stone-300 px-2 py-1">Boarding</span>
+          </div>
+        )}
         {/self[- ]transfer|separate tickets?/i.test(act.title + " " + act.note) && (
           <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm">
             <p className="font-semibold">Separate tickets</p>
