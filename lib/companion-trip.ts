@@ -200,6 +200,7 @@ function itemsForDay(day: ItineraryDay, kosher: boolean): CompanionItem[] {
       timeZone: zoneForCoordinates(a.coordinates),
       kind: STOP_KIND,
       note: a.notes || "",
+      ...((a as { endTime?: string }).endTime ? { endTime: (a as { endTime?: string }).endTime } : {}),
       ...(walk ? { walk } : {}),
       ...(a.phone ? { phone: a.phone } : {}),
       ...(a.href ? { href: a.href } : {}),
@@ -207,19 +208,22 @@ function itemsForDay(day: ItineraryDay, kosher: boolean): CompanionItem[] {
   }
 
   for (const f of day.flightsDeparting) {
-    items.push({
-      time: f.departTime ?? "",
-      timeZone: zoneForAirport(f.from),
-      title: `${f.from} → ${f.to}`,
-      event: { kind: "flight", id: f.id },
-      ...(f.cancelled === true ? { cancelled: true } : {}),
-      // The airline/flight, like an arriving leg — a landing time is not a
-      // place, and doesn't belong in the "Where" row it used to sit in.
-      place: f.airline ? `${f.airline}${f.flightNo ? " " + f.flightNo : ""}` : "By air",
-      kind: "travel",
-      note: f.confirmation ? `Reference ${f.confirmation}.` : "",
-      ...(f.arriveTime ? { arriveNote: `Lands ${f.arriveTime}${f.arriveDate ? " next day" : ""}` } : {}),
-    });
+    const legs = f.legs && f.legs.length > 1 ? f.legs : [f];
+    for (const leg of legs) {
+      items.push({
+        time: leg.departTime ?? "",
+        timeZone: zoneForAirport(leg.from),
+        title: `${leg.from} → ${leg.to}`,
+        event: { kind: "flight", id: leg.id },
+        ...(leg.cancelled === true || f.cancelled === true ? { cancelled: true } : {}),
+        // The airline/flight, like an arriving leg — a landing time is not a
+        // place, and doesn't belong in the "Where" row it used to sit in.
+        place: leg.airline ? `${leg.airline}${leg.flightNo ? " " + leg.flightNo : ""}` : "By air",
+        kind: "travel",
+        note: leg.confirmation ? `Reference ${leg.confirmation}.` : "",
+        ...(leg.arriveTime ? { arriveNote: `Lands ${leg.arriveTime}${leg.arriveDate ? " next day" : ""}`, endTime: leg.arriveTime } : {}),
+      });
+    }
   }
 
   const stay = day.lodging;

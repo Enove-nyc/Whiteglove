@@ -2070,7 +2070,7 @@ export default function CompanionApp({
                 embedded in the advisor app) and "Ask about this" everywhere the
                 viewer is the traveler — a client link, a Gold member's own
                 trip, or the sample preview. */}
-            {advisorInbox || embedded ? "Comment on this" : familyNavigation ? WALLET_COPY[callLang ?? "en"].askAbout : "Ask about this"}
+            {advisorInbox || embedded ? "Comment on this" : WALLET_COPY[callLang ?? "en"].askAbout}
           </button>
         </div>
       </div>
@@ -2621,7 +2621,7 @@ export default function CompanionApp({
       onWallet={() => go("wallet")} onUpdates={() => go("alerts")} calendarHref={calendarHref} packingScope={accountFamilyChat ? personalWalletKey : undefined} packingCode={groupCode} personalCode={travelerInvite && liveChat?.side === "client" ? groupCode : undefined} />;
     const familyBody = st.screen === "home" || st.screen === "day" ? schedule : st.screen === "profile" ? account : body;
     return <><style>{COMPANION_CSS}</style><FamilyTripShell screen={st.screen} tripTitle={trip.tripTitle} dates={headerDates}
-      callCode={(accountFamilyChat || travelerInvite) && groupCode ? groupCode : undefined} callLang={callLang}
+      callCode={(accountFamilyChat || travelerInvite) && groupCode ? groupCode : undefined} callLang={callLang} shareId={groupCode ?? liveChat?.shareId}
       preview={travelerPreview} offline={offline} unread={unread} updates={unreadAlerts.length > 0} go={go} back={back}
       scrollRef={screenScroll} hideTabs={composerUp && st.screen === "messages"} notice={topNotice}> {familyBody}</FamilyTripShell></>;
   }

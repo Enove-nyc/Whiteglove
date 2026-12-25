@@ -82,6 +82,6 @@ describe("embedded mode: the trip fills the advisor shell without a second app f
 
 describe("the advisor comments, the traveller asks", () => {
   it("the itinerary button reads 'Comment on this' for the advisor, 'Ask about this' for the traveller", () => {
-    assert.match(COMPANION, /advisorInbox \|\| embedded \? "Comment on this" : familyNavigation \? WALLET_COPY\[callLang \?\? "en"\]\.askAbout : "Ask about this"/);
+    assert.match(COMPANION, /advisorInbox \|\| embedded \? "Comment on this" : WALLET_COPY\[callLang \?\? "en"\]\.askAbout/);
   });
 });

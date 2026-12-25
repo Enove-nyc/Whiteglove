@@ -45,6 +45,10 @@ export type CompanionItem = {
   arriveNote?: string;
   /** The organizer marked this flight canceled. */
   cancelled?: boolean;
+  /** Optional end clock, HH:MM, when the stop has one. */
+  endTime?: string;
+  endLocal?: string;
+  startLocal?: string;
   /** A number worth calling — the venue, the driver, the front desk. */
   phone?: string;
   /** A confirmation, booking or reference page for this stop, when there is one. */

@@ -18,6 +18,7 @@ import { TripCallButton } from "./TripCallButton";
 import { TripLangContext, useTripCopy, useTripLang } from "./trip-lang";
 import { fill, localDay } from "@/lib/trip-page-copy";
 import { formatClock, formatTripRange, isolateLatin, localizeTitle, zoneName } from "@/lib/trip-wallet-copy";
+import { ImportBookingBox, LayoverPill, ShareTripButton, dayLooksEmpty, parityCopy, useHiddenDays, wallClockOf } from "./TripParityBits";
 
 /** globals.css sets text-wrap: balance on h1 and pretty on p outside any layer, which beats Tailwind's truncate; inline wins, so the name stays on one line with an ellipsis. */
 const NOWRAP = { whiteSpace: "nowrap", textWrap: "nowrap" } as const;
@@ -44,8 +45,8 @@ export function personInitials(name?: string): string {
   return ((parts[0][0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] ?? "" : "")).toUpperCase();
 }
 
-export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, unread, updates, go, back, scrollRef, children, notice, hideTabs, callCode, callLang }: {
-  callCode?: string; callLang?: "en" | "he" | "es";
+export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, unread, updates, go, back, scrollRef, children, notice, hideTabs, callCode, callLang, shareId }: {
+  callCode?: string; callLang?: "en" | "he" | "es"; shareId?: string;
   screen: FamilyScreen; tripTitle: string; /** Localized date range under the trip name, e.g. "12 – 17 December 2026". */ dates?: string; preview: boolean; offline: boolean; unread: boolean; updates: boolean;
   go: (screen: FamilyScreen) => void; back: () => void; scrollRef?: RefObject<HTMLDivElement | null>; children: ReactNode; notice?: ReactNode; hideTabs?: boolean;
 }) {
@@ -64,6 +65,7 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
           <h1 dir="auto" title={name} data-testid="header-trip-name" className="block truncate text-start font-serif text-xl font-normal leading-tight" style={NOWRAP}>{name}</h1>
           {range && <p dir="auto" data-testid="header-trip-dates" className="block truncate text-start text-xs text-slate-600" style={NOWRAP}>{range}</p>}
         </div>
+        {shareId && <ShareTripButton shareId={shareId} />}
         <Link href="/app?enter=1" prefetch={false} id="open-switcher" data-testid="open-switcher" aria-label={t.allTrips} title={t.allTrips} className={headerButton}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M4 8h15" /><path d="m15 4 4 4-4 4" /><path d="M20 16H5" /><path d="m9 12-4 4 4 4" />
@@ -150,7 +152,12 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
   const [mapOpen, setMapOpen] = useState(false);
   const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const matches = (values: (string | undefined)[]) => terms.every(term => values.join(" ").toLocaleLowerCase().includes(term));
-  const results = terms.length ? days.flatMap((d, di) => d.items.flatMap((item, i) => matches([item.title, item.place, item.time, d.name, d.date]) ? [{ item, di, i, day: d.name }] : [])) : [];
+  const results = terms.length ? days.flatMap((d, di) => d.items.flatMap((item, i) => matches([item.title, item.place, item.note, item.time, d.name, d.date]) ? [{ item, di, i, day: d.name }] : [])) : [];
+  const quickAddKey = quickAdd?.tripKey ?? "";
+  const [myItems, setMyItems] = useQuickAddItems(quickAddKey);
+  const hiddenState = useHiddenDays(quickAdd?.shareId);
+  const mineHits = terms.length ? myItems.filter((m) => matches([m.title, m.place, m.notes])) : [];
+  const walletHits = terms.length ? walletGroups.flatMap((g) => g.rows.filter((r) => matches([r.title, r.ref, r.sub, r.address, g.name])).map((r) => ({ row: r, group: g.name }))) : [];
   const files = terms.length ? walletGroups.flatMap(g => g.rows.flatMap(r => (r.attachments ?? []).filter(a => matches([r.title, r.address, a.name])).map(a => ({ file: a, title: r.title })))) : [];
   const upcoming = isToday ? items[current ?? next ?? -1] : undefined;
   const markers: MapMarker[] = items.flatMap((item,i) => {
@@ -158,8 +165,6 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
     return point && Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180 ? [{id:String(i), name:localizeTitle(item.title, lang), kind:item.event?.kind === "lodging" ? "stay" : "attraction", ...point}] : [];
   });
   const visibleFrom = isToday ? Math.max(0, current ?? next ?? 0) : 0;
-  const quickAddKey = quickAdd?.tripKey ?? "";
-  const [myItems, setMyItems] = useQuickAddItems(quickAddKey);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   // After a save, the id of the new item to bring into view once the sheet closes (phones: above the tab bar).
   const quickAddReveal = useRef<string | null>(null);
@@ -183,10 +188,12 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
     {!terms.length && upcoming && <section className="rounded-xl border border-[#9FD4B0] bg-white p-4"><p className="text-sm font-bold text-[#1F5C3C]">{current !== null ? t.happeningNow : t.nextUp}</p><button type="button" onClick={() => open(selected,current ?? next!)} className="mt-2 block min-h-11 w-full text-start"><strong dir="auto" className="block text-lg">{isolateLatin(localizeTitle(upcoming.title, lang), lang)}</strong><span dir="auto" className="text-sm text-slate-600">{formatClock(upcoming.time, lang)}{upcoming.timeZone ? " · " + zoneName(upcoming.timeZone, lang) : ""} · {isolateLatin(place(upcoming.place), lang)}</span></button>{actions(upcoming)}</section>}
     <section className="rounded-xl border border-slate-200 bg-white p-3">
       <label className="block text-sm font-bold" htmlFor="family-trip-search">{t.find}</label>
-      <div className="mt-2 flex gap-2"><input id="family-trip-search" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={t.findPh} className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-base" /></div>
+      <div className="mt-2 flex gap-2"><input id="family-trip-search" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={parityCopy(lang).searchPh} className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-base" /></div>
       {terms.length > 0 && <div className="mt-3 space-y-2" aria-live="polite">
-        <p className="text-sm text-slate-600">{fill(t.results, { n: results.length + files.length })}</p>
+        <p className="text-sm text-slate-600">{results.length + files.length + mineHits.length + walletHits.length ? fill(t.results, { n: results.length + files.length + mineHits.length + walletHits.length }) : parityCopy(lang).none}</p>
         {results.map(({item, di, i, day}) => <button key={di + ":" + i} type="button" onClick={() => open(di,i)} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-left"><strong className="block text-sm">{isolateLatin(localizeTitle(item.title, lang), lang)}</strong><span className="text-xs text-slate-600">{day} · {formatClock(item.time, lang)} · {item.place}</span></button>)}
+        {mineHits.map((m) => <p key={m.id} className="rounded-lg bg-slate-50 p-3 text-sm"><strong className="block">{m.title}</strong><span className="text-xs text-slate-600">{[m.place, m.start].filter(Boolean).join(" · ")}</span></p>)}
+        {walletHits.map(({ row, group }) => <button key={(row.id ?? row.title) + group} type="button" onClick={onWallet} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-start"><strong className="block text-sm">{row.title}</strong><span className="text-xs text-slate-600">{group}{row.ref ? " · " + row.ref : ""}</span></button>)}
         <button type="button" onClick={onWallet} className="min-h-11 text-sm font-semibold underline">{t.findUploads}</button>
         {files.map(({file,title}) => <div key={file.id + title} className="rounded-lg bg-slate-50 p-3 text-left"><p className="text-xs text-slate-600">{title} · {t.wallet}</p>{openDocument(file)}</div>)}
       </div>}
@@ -195,7 +202,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
     <section aria-label={t.chooseDay}>
       <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-base font-bold">{t.schedule}</h2><label className="ms-auto"><span className="sr-only">{t.allDays}</span><select aria-label={t.allDays} value={selected} onChange={e => select(Number(e.target.value))} className="min-h-11 max-w-[110px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold"><option value={selected}>{t.allDays}</option>{days.map((d,i) => i !== selected ? <option key={i} value={i}>{dayOf(d).name}</option> : null)}</select></label><button type="button" onClick={() => select(today)} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-[#15204A] hover:bg-slate-200">{preview || finished || !days[today]?.today ? t.firstDay : t.today}</button></div>
       <div ref={dayStrip} className="relative flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
-        {days.map((d, i) => <button key={d.date ?? i} type="button" aria-label={dayOf(d).name} aria-pressed={i === selected} onClick={() => select(i)} className={`flex min-h-[68px] min-w-[60px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl border px-2 ${i === selected ? "border-[#15204A] bg-[#15204A] text-white" : "border-slate-200 bg-white text-[#15204A]"}`}><span className="text-xs font-medium">{dayOf(d).dow}</span><span className="text-xl font-bold leading-none">{d.dom}</span>{i === today && !preview && !finished && <span className="size-1.5 rounded-full bg-[#9FD4B0]" />}</button>)}
+        {days.map((d, i) => hiddenState.hidden.includes(d.date ?? "") ? null : <button key={d.date ?? i} type="button" aria-label={dayOf(d).name} aria-pressed={i === selected} onClick={() => select(i)} className={`flex min-h-[68px] min-w-[60px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl border px-2 ${i === selected ? "border-[#15204A] bg-[#15204A] text-white" : "border-slate-200 bg-white text-[#15204A]"}`}><span className="text-xs font-medium">{dayOf(d).dow}</span><span className="text-xl font-bold leading-none">{d.dom}</span>{i === today && !preview && !finished && <span className="size-1.5 rounded-full bg-[#9FD4B0]" />}</button>)}
       </div>
     </section>
     <section aria-label={t.dailyItin}>
@@ -210,7 +217,9 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
           if (!showEarlier && i < visibleFrom) return null;
           const status = isToday && i === current ? t.happeningNow : isToday && i === next ? t.nextUp : "";
           const links = actions(item);
-          return <article key={item.event?.id ?? i} className={`overflow-hidden rounded-xl border bg-white ${status ? "border-[#9FD4B0]" : "border-slate-200"}`}>
+          const prev = i > 0 ? items[i - 1] : undefined;
+          const endClock = item.endTime || wallClockOf(item.endLocal);
+          return <div key={item.event?.id ?? i} className="space-y-2">{prev && <LayoverPill prev={prev} next={item} dayDate={day.date} />}<article className={`overflow-hidden rounded-xl border bg-white ${status ? "border-[#9FD4B0]" : "border-slate-200"}`}>
             <button type="button" onClick={() => open(selected, i)} className="flex min-h-[86px] w-full items-start gap-3 p-3.5 text-start hover:bg-slate-50">
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#edf0f7]"><Icon name={eventIcon(item)} className="size-5" /></span>
               <span className="min-w-0 flex-1">
@@ -218,8 +227,9 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
                 <span dir="auto" className="mt-1 block text-[15px] font-bold leading-snug">{isolateLatin(localizeTitle(item.title, lang), lang)}</span>{item.cancelled && <span data-flight-cancelled="true" lang={lang} dir="auto" className="mt-1 inline-block rounded-full border border-red-800 bg-red-50 px-2 py-0.5 text-xs font-bold text-red-800">{lang === "he" ? "בוטלה" : lang === "es" ? "Cancelado" : "Canceled"}</span>}{item.place && <span dir="auto" className="mt-1 block text-sm leading-snug text-slate-600">{isolateLatin(place(item.place), lang)}</span>}
               </span><span aria-hidden="true" className="self-center text-xl text-slate-500 rtl:-scale-x-100">›</span>
             </button>
+            {endClock && (item.kind === "sight" || item.kind === "meal" || item.kind === "travel") && <p className="px-4 pb-2 text-xs text-slate-600">{formatClock(endClock, lang)}</p>}
             {links && <div className="border-t border-slate-100 px-4 py-1.5">{links}</div>}
-          </article>;
+          </article></div>;
         })}
         {!items.length && <p className="rounded-xl bg-white p-5 text-sm text-slate-600">{t.nothing}</p>}
       </div>
@@ -227,6 +237,9 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
       {quickAdd && <QuickAddSheet open={quickAddOpen} onClose={() => setQuickAddOpen(false)} tripKey={quickAdd.tripKey} shareId={quickAdd.shareId} sample={preview}
         days={days} defaultDate={day?.date ?? null} timeZone={timeZone} near={quickAddNear} walletScope={quickAdd.walletScope} onSaved={(items) => { setMyItems(items); const added = items.find((m) => !quickAddBefore.current.has(m.id)); if (added) quickAddReveal.current = added.id; }} />}
     </section>
+    {quickAdd && <ImportBookingBox shareId={quickAdd.shareId} tripKey={quickAdd.tripKey} start={days[0]?.date} end={days[days.length - 1]?.date} timeZone={timeZone} />}
+    {quickAdd && day?.date && dayLooksEmpty(day) && !hiddenState.hidden.includes(day.date) && <button type="button" data-testid="remove-empty-day" className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold" onClick={() => { const d = day.date!; void hiddenState.post("removeEmpty", d).then((ok) => { if (ok) hiddenState.setUndo(d); }); }}>{parityCopy(lang).remove}</button>}
+    {hiddenState.undo && <div data-testid="empty-day-undo" className="flex items-center justify-between gap-3 rounded-xl bg-[#15204A] px-4 py-3 text-sm text-white"><span>{parityCopy(lang).removed}</span><button type="button" className="min-h-11 font-semibold underline" onClick={() => { const d = hiddenState.undo!; void hiddenState.post("restore", d).then(() => hiddenState.setUndo(null)); }}>{parityCopy(lang).undo}</button></div>}
     {extras}
   </div>;
 }
