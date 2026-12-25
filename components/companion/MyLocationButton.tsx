@@ -6,14 +6,14 @@ const HEBREW_LOCATION = {
   hebrew: { mine: "המיקום שלי", off: "המיקום כבוי" } };
 
 /** G6: show where you are, only after you tap and only if the browser allows it. Nothing is sent to the server. */
-export default function MyLocationButton({ lang }: { lang: string }) {
+export default function MyLocationButton({ lang, onLocated }: { lang: string; onLocated?: (point: { lat: number; lng: number }) => void }) {
   const [state, setState] = useState<{ lat: number; lng: number } | "denied" | "asking" | null>(null);
   const label = lang === "he" ? HEBREW_LOCATION.hebrew.mine : lang === "es" ? "Mi ubicación" : "My location";
   function ask() {
     if (!navigator.geolocation) { setState("denied"); return; }
     setState("asking");
     navigator.geolocation.getCurrentPosition(
-      (pos) => setState({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      (pos) => { const point = { lat: pos.coords.latitude, lng: pos.coords.longitude }; setState(point); onLocated?.(point); },
       () => setState("denied"),
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
     );

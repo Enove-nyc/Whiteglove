@@ -17,19 +17,36 @@ function passportStatus(expiry: string): { text: string; warn: boolean } | null 
   return { text: "Valid", warn: false };
 }
 
-/** G3: profile, loyalty numbers and passport-expiry check. Kept in this browser only. */
+/** G3: profile, loyalty numbers and passport-expiry check. Saved on the signed-in account. */
 export default function TravelerProfileCard() {
   const [profile, setProfile] = useState<Profile>(EMPTY);
   const [saved, setSaved] = useState(false);
   useEffect(() => {
+    let local: Profile | null = null;
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw) setProfile({ ...EMPTY, ...JSON.parse(raw) });
+      if (raw) local = { ...EMPTY, ...JSON.parse(raw) };
     } catch { /* storage blocked */ }
+    if (local) setProfile(local);
+    void fetch("/api/account/traveler-profile", { credentials: "same-origin" }).then(async (res) => {
+      if (!res.ok) return;
+      const data = await res.json() as { profile?: Profile };
+      const remote = data.profile;
+      if (!remote) return;
+      const remoteEmpty = !remote.name && !remote.passportExpiry && !(remote.loyalty ?? []).length;
+      if (remoteEmpty && local && (local.name || local.passportExpiry || local.loyalty.length)) {
+        await fetch("/api/account/traveler-profile", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(local) }).catch(() => null);
+        return;
+      }
+      setProfile({ ...EMPTY, ...remote, loyalty: remote.loyalty ?? [] });
+    }).catch(() => null);
   }, []);
   function save(next: Profile) {
     setProfile(next);
-    try { localStorage.setItem(KEY, JSON.stringify(next)); setSaved(true); } catch { /* storage blocked */ }
+    try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* storage blocked */ }
+    void fetch("/api/account/traveler-profile", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(next) })
+      .then((res) => { if (res.ok) setSaved(true); })
+      .catch(() => null);
   }
   const status = passportStatus(profile.passportExpiry);
   const field = "mt-1 w-full min-h-11 border border-[var(--gold-light)] bg-white px-3 py-2 text-sm outline-none focus:border-[var(--gold)]";
