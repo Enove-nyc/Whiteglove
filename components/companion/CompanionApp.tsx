@@ -2236,6 +2236,7 @@ export default function CompanionApp({
           <div key={a.id} style={{ padding: "18px 18px", borderRadius: 20, background: unread ? "#FAF8F3" : "#ffffff", border: `1px solid ${unread ? "rgba(159, 212, 176,.28)" : "rgba(21,32,74,.08)"}`, display: "flex", flexDirection: "column", gap: 8 }}>
             <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <span style={kicker(unread ? "var(--accent-text)" : MUTED)}>{formatStamp(a.createdAt, tripLang)}</span>
+              {(() => { const age = Date.now() - Date.parse(a.createdAt); if (!Number.isFinite(age) || age < 0) return null; const mins = Math.round(age / 60000); const label = mins < 1 ? "Updated just now" : mins < 60 ? "Updated " + mins + " min ago" : "Updated " + Math.round(mins / 60) + " h ago"; return <span className="text-xs text-stone-500">{label}</span>; })()}
               {unread && <span aria-label={wc.newLabel} style={{ width: 7, height: 7, borderRadius: 14, background: GOLD }} />}
             </span>
             <div style={{ font: `400 20px/1.15 ${serif}`, color: unread ? "var(--accent-text)" : INK }}>{a.title}</div>
