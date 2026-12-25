@@ -79,13 +79,20 @@ async function scopeBelongsToTrip(scope: string, keys: string[]): Promise<boolea
 async function walletHiddenByMembership(sessionEmail: string, scope: string): Promise<boolean> {
   const { readJson, resolveTripShare } = await import("@/lib/account-core");
   const shared = (await readJson<{ ownerEmail: string; shareId: string }[]>("white-glove:shared-with:" + normalizeId(sessionEmail)).catch(() => null)) ?? [];
+  const invites = (await readJson<string[]>("white-glove:traveler-invites:" + normalizeId(sessionEmail)).catch(() => null)) ?? [];
+  const entries = [
+    ...shared.map((entry) => ({ ownerEmail: entry.ownerEmail, shareId: entry.shareId })),
+    ...invites.filter((shareId) => typeof shareId === "string").map((shareId) => ({ ownerEmail: "", shareId })),
+  ];
+  const { getAccountData, withTrips } = await import("@/lib/account-core");
+  const ownTrips = withTrips(await getAccountData(sessionEmail).catch(() => ({ route: [], favorites: [] }))).trips;
   let hiddenSomewhere = false;
   let matchedHidden = false;
-  let matchedOwn = false;
-  for (const entry of shared) {
-    if (!entry?.shareId || normalizeId(entry.ownerEmail) === normalizeId(sessionEmail)) continue;
+  let matchedOwn = ownTrips.length > 0;
+  for (const entry of entries) {
+    if (!entry?.shareId || (entry.ownerEmail && normalizeId(entry.ownerEmail) === normalizeId(sessionEmail))) continue;
     const trip = await resolveTripShare(entry.shareId).catch(() => null);
-    if (!trip) continue;
+    if (!trip || normalizeId(trip.ownerEmail) === normalizeId(sessionEmail)) continue;
     const hidden = await walletHiddenFor(trip.ownerEmail, trip.tripId, { travelerId: trip.travelerId ?? null, email: sessionEmail }).catch(() => false);
     const keys = [`trip:${entry.shareId}`, `traveler:${entry.shareId}`];
     const belongs = await scopeBelongsToTrip(scope, keys);
@@ -95,8 +102,8 @@ async function walletHiddenByMembership(sessionEmail: string, scope: string): Pr
       if (belongs) matchedHidden = true;
     }
   }
-  if (matchedOwn) return false;
   if (matchedHidden) return true;
+  if (matchedOwn) return false;
   return hiddenSomewhere;
 }
 
