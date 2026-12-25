@@ -15,6 +15,7 @@ import { currentBrand } from "@/lib/site-brand";
 import { SAMPLE_ITINERARY, SAMPLE_TRIP_CODE } from "@/data/sample-itinerary";
 import DocumentLang from "@/components/DocumentLang";
 import { pageLang, SHARE_COPY } from "@/lib/page-lang";
+import RememberLang from "@/components/RememberLang";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ export default async function SharedItineraryPrintPage({ params, searchParams }:
     const sample = { ...emptyItinerary(), ...SAMPLE_ITINERARY };
     return (
       <main lang={lang} dir={lang === "he" ? "rtl" : "ltr"}>
-      <DocumentLang lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />
+      <RememberLang /><DocumentLang lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />
       <PrintableItinerary
         itin={sample}
         burials={burialsForSlugs(sample.activities.map((a) => a.keverSlug ?? ""))}
@@ -50,7 +51,7 @@ export default async function SharedItineraryPrintPage({ params, searchParams }:
   if (!shared) {
     return (
       <main lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="mx-auto max-w-2xl px-5 py-20">
-        <DocumentLang lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />
+        <RememberLang /><DocumentLang lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />
         <EmptyState
           title={copy.printUnavailable}
           description={copy.printUnavailableDetail}
@@ -83,7 +84,7 @@ export default async function SharedItineraryPrintPage({ params, searchParams }:
 
   return (
     <main lang={lang} dir={lang === "he" ? "rtl" : "ltr"}>
-    <DocumentLang lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />
+    <RememberLang /><DocumentLang lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />
     <PrintableItinerary
       itin={itin}
       burials={burials}

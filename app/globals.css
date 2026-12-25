@@ -1083,3 +1083,42 @@ html[data-theme="dark"] main h1,
 html[data-theme="dark"] main label {
   color: #f5f0e8;
 }
+
+/* Dark trip page: flight times, muted labels and links stay readable.
+   #9FD4B0 is the only green text on dark; #1B3328 is the dark green tint. */
+html[data-theme="dark"] .wg-family-shell [class*="text-slate-400"],
+html[data-theme="dark"] .wg-family-shell [class*="text-slate-500"],
+html[data-theme="dark"] .wg-family-shell [class*="text-slate-600"],
+html[data-theme="dark"] .wg-family-shell [class*="text-slate-700"],
+html[data-theme="dark"] .wg-family-shell [class*="text-stone-400"],
+html[data-theme="dark"] .wg-family-shell [class*="text-stone-500"],
+html[data-theme="dark"] .wg-family-shell [class*="text-stone-600"],
+html[data-theme="dark"] .wg-family-shell [class*="text-stone-700"],
+html[data-theme="dark"] .wg-family-shell [class*="text-gray-500"],
+html[data-theme="dark"] .wg-family-shell [class*="text-gray-600"] {
+  color: #e7e5e4 !important;
+}
+html[data-theme="dark"] .wg-family-shell [style*="#1F2E5C"],
+html[data-theme="dark"] .wg-family-shell [style*="#1f2e5c"],
+html[data-theme="dark"] .wg-family-shell [style*="#57534E"],
+html[data-theme="dark"] .wg-family-shell [style*="#78716c"],
+html[data-theme="dark"] .wg-family-shell [style*="#78716C"],
+html[data-theme="dark"] .wg-family-shell [style*="#44403c"],
+html[data-theme="dark"] .wg-family-shell [style*="#44403C"] {
+  color: #e7e5e4 !important;
+}
+html[data-theme="dark"] .wg-family-shell [class*="text-[#1F5C3C]"],
+html[data-theme="dark"] .wg-family-shell [class*="text-[#1f5c3c]"],
+html[data-theme="dark"] .wg-family-shell [style*="color: #1F5C3C"],
+html[data-theme="dark"] .wg-family-shell [style*="color:#1F5C3C"],
+html[data-theme="dark"] .wg-family-shell [style*="color: #1f5c3c"] {
+  color: #9FD4B0 !important;
+}
+html[data-theme="dark"] .wg-family-shell [class*="bg-[#edf0f7]"] {
+  background-color: #1B3328 !important;
+}
+html[data-theme="dark"] .wg-family-shell [class*="border-slate-200"],
+html[data-theme="dark"] .wg-family-shell [class*="border-slate-300"],
+html[data-theme="dark"] .wg-family-shell [class*="divide-slate-100"] > * {
+  border-color: #57534e !important;
+}

@@ -10,6 +10,7 @@ import { brandForHost } from "@/lib/site-brand-core";
 import { useKeverBurials } from "@/lib/use-kever-burials";
 import { usePlannerAssumptions } from "@/components/usePlannerAssumptions";
 import DocumentLangFromQuery from "@/components/DocumentLangFromQuery";
+import RememberLang from "@/components/RememberLang";
 
 // The traveler printing their own trip.
 //
@@ -142,7 +143,7 @@ export default function PrintItineraryPage() {
 
   return (
     <>
-    <DocumentLangFromQuery />
+    <RememberLang /><DocumentLangFromQuery />
     <PrintableItinerary itin={itin} burials={burials} assume={assume} brand={brand} preparedFor={client} siteBrand={siteBrand} />
     </>
   );

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { SAMPLE_TRIP_CODE } from "@/data/sample-itinerary";
 import DocumentLang from "@/components/DocumentLang";
 import { pageLang, SHARE_COPY } from "@/lib/page-lang";
+import RememberLang from "@/components/RememberLang";
 import Footer from "@/components/Footer";
 import TripComments from "@/components/TripComments";
 import ItineraryFooter from "@/components/ItineraryFooter";
@@ -13,6 +14,7 @@ import TripProgressStrip from "@/components/TripProgressStrip";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LinkButton } from "@/components/ui/Button";
+import Link from "next/link";
 import { Icon } from "@/components/icons/Icon";
 import { buildDays, emptyItinerary, formatKm, travelerSummary } from "@/data/itinerary";
 import { accountCookieName, readSessionEmail, getSharedItineraryByShareId } from "@/lib/account-store";
@@ -54,13 +56,13 @@ export default async function SharedItineraryPage({ params, searchParams }: { pa
   if (!shared) {
     return (
       <main lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="min-h-screen bg-[var(--cream)]">
-      <DocumentLang lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />
+      <RememberLang /><DocumentLang lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />
         <Navbar />
         <section className="mx-auto max-w-2xl px-5 py-20 sm:px-8">
           <EmptyState
             title={copy.unavailable}
             description={copy.unavailableDetail}
-            action={<LinkButton href="/">{copy.back}</LinkButton>}
+            action={<span className="flex flex-wrap items-center gap-3"><Link href="/book" aria-label={lang === "he" ? "הזמנת טיסות ומלונות" : lang === "es" ? "Reservar vuelos y hoteles" : "Book flights and hotels"} title={lang === "he" ? "הזמנת טיסות ומלונות" : lang === "es" ? "Reservar vuelos y hoteles" : "Book flights and hotels"} className="inline-grid size-12 place-items-center rounded-full bg-[var(--navy)] text-white"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 16l20-6-3-3-6 1-5-5-2 1 3 6-5 2-2-2-2 1z" /></svg></Link><LinkButton href="/">{copy.back}</LinkButton></span>}
           />
         </section>
         <Footer />
@@ -111,7 +113,7 @@ export default async function SharedItineraryPage({ params, searchParams }: { pa
 
   return (
     <main lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="min-h-screen bg-[var(--cream)]">
-      <DocumentLang lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />
+      <RememberLang /><DocumentLang lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />
       <Navbar />
       <section className="mx-auto max-w-3xl px-5 py-10 sm:px-8">
         <Card className="p-6 sm:p-8">
