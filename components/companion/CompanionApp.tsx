@@ -927,7 +927,7 @@ function MediaViewer({
           {canShare && (
             <button onClick={() => void share()} aria-label="Share" title="Share" style={controlBtn}><Icon name="share" className="h-4 w-4" /></button>
           )}
-          <button onClick={download} aria-label="Download" title="Download" style={controlBtn}><DownloadGlyph /></button>
+          <button onClick={download} aria-label="Save a copy" title="Save a copy" style={controlBtn}><DownloadGlyph /></button>
         </div>
       </div>
 
