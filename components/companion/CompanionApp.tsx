@@ -2067,6 +2067,14 @@ export default function CompanionApp({
             </div>
           ))}
         </div>
+        {/transfer|driver|pickup|pick-up|chauffeur/i.test(act.title + " " + act.place) && (act.place || act.phone) && (
+          <div className="mb-3 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
+            <p className="font-semibold">Arrival transfer</p>
+            {act.place && <p>Meeting point: {act.place}</p>}
+            {act.phone && <p>Driver phone: {act.phone}</p>}
+            {act.note && <p>{act.note}</p>}
+          </div>
+        )}
         <div style={{ display: "flex", gap: 9, flexWrap: "wrap" }}>
           {act.event ? eventActions(act) : actHasDirections && (
             <a
