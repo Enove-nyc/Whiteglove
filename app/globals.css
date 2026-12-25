@@ -1066,3 +1066,20 @@ html[data-theme="dark"] .wg-family-shell [class*="border-[#E2D9CC]"] {
   border-color: #44403c !important;
 }
 html[data-theme="dark"] body { background: #1c1917; color: #f5f0e8; }
+
+html[data-theme="dark"] .wg-family-shell input,
+html[data-theme="dark"] .wg-family-shell select,
+html[data-theme="dark"] .wg-family-shell textarea {
+  background: #292524 !important;
+  color: #f5f0e8 !important;
+  border-color: #57534e !important;
+}
+html[data-theme="dark"] .wg-family-shell input::placeholder,
+html[data-theme="dark"] .wg-family-shell textarea::placeholder {
+  color: #d6d3d1 !important;
+}
+html[data-theme="dark"] .wg-family-shell option { background: #292524; color: #f5f0e8; }
+html[data-theme="dark"] main h1,
+html[data-theme="dark"] main label {
+  color: #f5f0e8;
+}
