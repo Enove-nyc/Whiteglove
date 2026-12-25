@@ -12,6 +12,10 @@ import { readBrand } from "@/lib/business-brand-store";
 import { burialsForSlugs } from "@/lib/kever-search";
 import { readAssumptions } from "@/lib/planner-settings-store";
 import { currentBrand } from "@/lib/site-brand";
+import { SAMPLE_ITINERARY, SAMPLE_TRIP_CODE } from "@/data/sample-itinerary";
+import DocumentLang from "@/components/DocumentLang";
+import { pageLang, SHARE_COPY } from "@/lib/page-lang";
+import RememberLang from "@/components/RememberLang";
 
 export const dynamic = "force-dynamic";
 
@@ -21,18 +25,37 @@ export const dynamic = "force-dynamic";
 // the person handed the itinerary is usually the one who actually wants it on
 // paper. It used to print whatever the web page looked like: navigation bar,
 // footer, advertisement and all.
-export default async function SharedItineraryPrintPage({ params }: { params: Promise<{ shareId: string }> }) {
+export default async function SharedItineraryPrintPage({ params, searchParams }: { params: Promise<{ shareId: string }>; searchParams?: Promise<{ lang?: string }> }) {
+  const lang = pageLang((await searchParams)?.lang);
+  const copy = SHARE_COPY[lang];
   const { shareId } = await params;
+  // The public Lake Como sample (code 12345678) is not a stored share, so the
+  // lookup below would say the trip is unavailable. Print the published sample.
+  if (shareId === SAMPLE_TRIP_CODE) {
+    const sample = { ...emptyItinerary(), ...SAMPLE_ITINERARY };
+    return (
+      <main lang={lang} dir={lang === "he" ? "rtl" : "ltr"}>
+      <RememberLang /><DocumentLang lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />
+      <PrintableItinerary
+        itin={sample}
+        burials={burialsForSlugs(sample.activities.map((a) => a.keverSlug ?? ""))}
+        assume={await readAssumptions()}
+        siteBrand={await currentBrand()}
+      />
+      </main>
+    );
+  }
   const viewerEmail = readSessionEmail((await cookies()).get(accountCookieName())?.value);
   const shared = await getSharedItineraryByShareId(shareId, viewerEmail);
 
   if (!shared) {
     return (
-      <main className="mx-auto max-w-2xl px-5 py-20">
+      <main lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="mx-auto max-w-2xl px-5 py-20">
+        <RememberLang /><DocumentLang lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />
         <EmptyState
-          title="This trip isn't available"
-          description="The link may have been turned off. Ask the person who shared it for a fresh one."
-          action={<LinkButton href="/">Back to White Glove</LinkButton>}
+          title={copy.printUnavailable}
+          description={copy.printUnavailableDetail}
+          action={<LinkButton href="/">{copy.back}</LinkButton>}
         />
       </main>
     );
@@ -60,6 +83,8 @@ export default async function SharedItineraryPrintPage({ params }: { params: Pro
   const brand = owner && ownerPlan ? printBrandFor(rawBrand, mayBrandOwnItinerary(ownerPlan)) : null;
 
   return (
+    <main lang={lang} dir={lang === "he" ? "rtl" : "ltr"}>
+    <RememberLang /><DocumentLang lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />
     <PrintableItinerary
       itin={itin}
       burials={burials}
@@ -72,5 +97,6 @@ export default async function SharedItineraryPrintPage({ params }: { params: Pro
       preparedFor={shared.client}
       siteBrand={await currentBrand()}
     />
+    </main>
   );
 }

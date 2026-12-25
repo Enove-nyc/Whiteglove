@@ -21,8 +21,8 @@ export function pageMainLang(html: string): "es" | "he" | null {
 }
 
 /** The HTML with <html lang> set to the page's language (dir="rtl" for Hebrew). Unchanged when the page is English. */
-export function withDocumentLang(html: string): string {
-  const lang = pageMainLang(html);
+export function withDocumentLang(html: string, forced?: "es" | "he" | null): string {
+  const lang = forced ?? pageMainLang(html);
   if (!lang || !HTML_EN.test(html)) return html;
   return html.replace(HTML_EN, (_all, attrs: string) => `<html${attrs} lang="${lang}"${lang === "he" ? ' dir="rtl"' : ""}`);
 }
@@ -33,7 +33,8 @@ export function wantsDocumentLang(request: { method: string; url: string }): boo
   let url: URL;
   try { url = new URL(request.url); } catch { return false; }
   const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : url.pathname;
-  if (path !== "/privacy" && path !== "/delete-account") return false;
+  const shareOrPrint = /^\/i\/[^/]+(\/print)?$/.test(path) || path === "/itinerary" || path === "/itinerary/print";
+  if (path !== "/privacy" && path !== "/delete-account" && !shareOrPrint) return false;
   const lang = url.searchParams.get("lang");
   return lang === "es" || lang === "he";
 }
@@ -45,5 +46,7 @@ export async function withDocumentLangResponse(request: Request, response: Respo
   const html = await response.text();
   const headers = new Headers(response.headers);
   headers.delete("content-length");
-  return new Response(request.method === "HEAD" ? null : withDocumentLang(html), { status: response.status, statusText: response.statusText, headers });
+  const asked = new URL(request.url).searchParams.get("lang");
+  const forced = asked === "es" || asked === "he" ? asked : null;
+  return new Response(request.method === "HEAD" ? null : withDocumentLang(html, forced), { status: response.status, statusText: response.statusText, headers });
 }

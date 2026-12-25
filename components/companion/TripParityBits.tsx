@@ -89,6 +89,14 @@ export function ImportBookingBox({ shareId, tripKey, start, end, timeZone }: { s
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const hash = window.location.hash.startsWith("#quickadd=") ? window.location.hash.slice("#quickadd=".length) : "";
+    const query = new URLSearchParams(window.location.search).get("quickadd") || "";
+    const incoming = hash || query;
+    if (!incoming) return;
+    try { setText(decodeURIComponent(incoming).slice(0, 1200)); } catch { setText(incoming.slice(0, 1200)); }
+    setOpen(true);
+  }, []);
 
   async function read() {
     const pasted = text.trim();

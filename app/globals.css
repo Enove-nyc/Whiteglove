@@ -1031,3 +1031,95 @@ main.min-h-screen:has(> footer:last-child) > footer:last-child {
 [data-surface="dark"] {
   --accent-text: var(--accent-text-dark);
 }
+
+/* Trip-page dark mode and text size (G2, F-026, F-041). Stored on this device. */
+html[data-wg-text="large"] { font-size: 112.5%; }
+html[data-wg-text="larger"] { font-size: 125%; }
+html[data-theme="dark"] .wg-family-shell,
+html[data-theme="dark"] .wg-family-shell header {
+  background: #1c1917 !important;
+  color: #f5f0e8 !important;
+  border-color: #44403c !important;
+}
+html[data-theme="dark"] .wg-family-shell [class*="bg-[#F7F4EE]"],
+html[data-theme="dark"] .wg-family-shell [class*="bg-[#FFFDFC]"],
+html[data-theme="dark"] .wg-family-shell [class*="bg-[#FAF8F3]"],
+html[data-theme="dark"] .wg-family-shell [class*="bg-[#EFE8DA]"],
+html[data-theme="dark"] .wg-family-shell [class*="bg-white"],
+html[data-theme="dark"] .wg-family-shell [style*="#ffffff"],
+html[data-theme="dark"] .wg-family-shell [style*="#FFFFFF"],
+html[data-theme="dark"] .wg-family-shell [style*="#fff"],
+html[data-theme="dark"] .wg-family-shell [style*="#FAF8F3"],
+html[data-theme="dark"] .wg-family-shell [style*="#F7F4EE"] {
+  background: #292524 !important;
+  background-color: #292524 !important;
+}
+html[data-theme="dark"] .wg-family-shell [class*="text-[#15204A]"],
+html[data-theme="dark"] .wg-family-shell [class*="text-[#292524]"],
+html[data-theme="dark"] .wg-family-shell [style*="color: #15204A"],
+html[data-theme="dark"] .wg-family-shell [style*="color:#15204A"],
+html[data-theme="dark"] .wg-family-shell [style*="color: #1F2E5C"],
+html[data-theme="dark"] .wg-family-shell [style*="#57534e"] {
+  color: #f5f0e8 !important;
+}
+html[data-theme="dark"] .wg-family-shell [class*="border-[#E2D9CC]"] {
+  border-color: #44403c !important;
+}
+html[data-theme="dark"] body:has(.wg-family-shell) { background: #1c1917; color: #f5f0e8; }
+
+html[data-theme="dark"] .wg-family-shell input,
+html[data-theme="dark"] .wg-family-shell select,
+html[data-theme="dark"] .wg-family-shell textarea {
+  background: #292524 !important;
+  color: #f5f0e8 !important;
+  border-color: #57534e !important;
+}
+html[data-theme="dark"] .wg-family-shell input::placeholder,
+html[data-theme="dark"] .wg-family-shell textarea::placeholder {
+  color: #d6d3d1 !important;
+}
+html[data-theme="dark"] .wg-family-shell option { background: #292524; color: #f5f0e8; }
+html[data-theme="dark"] .wg-family-shell main h1,
+html[data-theme="dark"] .wg-family-shell main label,
+html[data-theme="dark"] main:has(.wg-family-shell) h1 {
+  color: #f5f0e8;
+}
+
+/* Dark trip page: flight times, muted labels and links stay readable.
+   #9FD4B0 is the only green text on dark; #1B3328 is the dark green tint. */
+html[data-theme="dark"] .wg-family-shell [class*="text-slate-400"],
+html[data-theme="dark"] .wg-family-shell [class*="text-slate-500"],
+html[data-theme="dark"] .wg-family-shell [class*="text-slate-600"],
+html[data-theme="dark"] .wg-family-shell [class*="text-slate-700"],
+html[data-theme="dark"] .wg-family-shell [class*="text-stone-400"],
+html[data-theme="dark"] .wg-family-shell [class*="text-stone-500"],
+html[data-theme="dark"] .wg-family-shell [class*="text-stone-600"],
+html[data-theme="dark"] .wg-family-shell [class*="text-stone-700"],
+html[data-theme="dark"] .wg-family-shell [class*="text-gray-500"],
+html[data-theme="dark"] .wg-family-shell [class*="text-gray-600"] {
+  color: #e7e5e4 !important;
+}
+html[data-theme="dark"] .wg-family-shell [style*="#1F2E5C"],
+html[data-theme="dark"] .wg-family-shell [style*="#1f2e5c"],
+html[data-theme="dark"] .wg-family-shell [style*="#57534E"],
+html[data-theme="dark"] .wg-family-shell [style*="#78716c"],
+html[data-theme="dark"] .wg-family-shell [style*="#78716C"],
+html[data-theme="dark"] .wg-family-shell [style*="#44403c"],
+html[data-theme="dark"] .wg-family-shell [style*="#44403C"] {
+  color: #e7e5e4 !important;
+}
+html[data-theme="dark"] .wg-family-shell [class*="text-[#1F5C3C]"],
+html[data-theme="dark"] .wg-family-shell [class*="text-[#1f5c3c]"],
+html[data-theme="dark"] .wg-family-shell [style*="color: #1F5C3C"],
+html[data-theme="dark"] .wg-family-shell [style*="color:#1F5C3C"],
+html[data-theme="dark"] .wg-family-shell [style*="color: #1f5c3c"] {
+  color: #9FD4B0 !important;
+}
+html[data-theme="dark"] .wg-family-shell [class*="bg-[#edf0f7]"] {
+  background-color: #1B3328 !important;
+}
+html[data-theme="dark"] .wg-family-shell [class*="border-slate-200"],
+html[data-theme="dark"] .wg-family-shell [class*="border-slate-300"],
+html[data-theme="dark"] .wg-family-shell [class*="divide-slate-100"] > * {
+  border-color: #57534e !important;
+}

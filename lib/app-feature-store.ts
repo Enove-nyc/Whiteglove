@@ -1,0 +1,69 @@
+import { randomUUID } from "node:crypto";
+import { rcmd } from "@/lib/traveler-identity";
+
+export type SavedBooking = {
+  id: string;
+  title: string;
+  url?: string;
+  date?: string;
+  price?: string;
+  source?: string;
+  note?: string;
+  savedAt?: string;
+};
+
+export type SharingOverlay = Record<string, { role: "view" | "edit"; hideWallet: boolean }>;
+
+const savedKey = (group: string) => "wgi:saved-bookings:" + group;
+const sharingKey = (group: string) => "wgi:trip-sharing:" + group;
+const tripAiKey = (ownerEmail: string, tripId: string) => "wgi:ai-link-trip:" + ownerEmail.toLowerCase() + ":" + tripId;
+
+export async function addSavedBooking(group: string, draft: Omit<SavedBooking, "id" | "savedAt">): Promise<SavedBooking> {
+  const item: SavedBooking = { ...draft, id: randomUUID(), savedAt: new Date().toISOString() };
+  await rcmd(["LPUSH", savedKey(group), JSON.stringify(item)]);
+  await rcmd(["LTRIM", savedKey(group), 0, 99]);
+  return item;
+}
+
+export async function listSavedBookings(group: string): Promise<SavedBooking[]> {
+  const rows = await rcmd<string[] | null>(["LRANGE", savedKey(group), 0, 99]);
+  const out: SavedBooking[] = [];
+  for (const row of rows ?? []) {
+    try {
+      const item = JSON.parse(row) as SavedBooking;
+      if (item?.id && item.title) out.push(item);
+    } catch { /* skip bad row */ }
+  }
+  return out;
+}
+
+export async function ackSavedBooking(group: string, id: string): Promise<boolean> {
+  const items = await listSavedBookings(group);
+  const keep = items.filter((item) => item.id !== id);
+  if (keep.length === items.length) return false;
+  await rcmd(["DEL", savedKey(group)]);
+  for (const item of [...keep].reverse()) await rcmd(["LPUSH", savedKey(group), JSON.stringify(item)]);
+  return true;
+}
+
+export async function readSharing(group: string): Promise<SharingOverlay> {
+  const raw = await rcmd<string | null>(["GET", sharingKey(group)]);
+  if (!raw) return {};
+  try { return JSON.parse(raw) as SharingOverlay; } catch { return {}; }
+}
+
+export async function writeSharing(group: string, overlay: SharingOverlay): Promise<void> {
+  await rcmd(["SET", sharingKey(group), JSON.stringify(overlay)]);
+}
+
+export async function rememberTripAiToken(ownerEmail: string, tripId: string, token: string): Promise<void> {
+  await rcmd(["SET", tripAiKey(ownerEmail, tripId), token]);
+}
+
+export async function readTripAiToken(ownerEmail: string, tripId: string): Promise<string | null> {
+  return (await rcmd<string | null>(["GET", tripAiKey(ownerEmail, tripId)])) || null;
+}
+
+export async function forgetTripAiToken(ownerEmail: string, tripId: string): Promise<void> {
+  await rcmd(["DEL", tripAiKey(ownerEmail, tripId)]);
+}

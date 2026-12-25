@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { Itinerary } from "@/data/itinerary";
 import { useRequireSignIn } from "@/components/SignInGate";
 import { useSignedIn } from "@/lib/use-signed-in";
+import { SHARE_COPY, type PageLang } from "@/lib/page-lang";
 
 /**
  * What you can do with a trip somebody shared with you.
@@ -22,7 +23,8 @@ import { useSignedIn } from "@/lib/use-signed-in";
  * keep. Pressing "Add to my itineraries" signed out now opens the sign-in dialog
  * and completes the same save the moment it succeeds.
  */
-export default function SharedItineraryActions({ itinerary, shareId }: { itinerary: Itinerary; shareId: string }) {
+export default function SharedItineraryActions({ itinerary, shareId, lang = "en" }: { itinerary: Itinerary; shareId: string; lang?: PageLang; dir?: "rtl" | "ltr" }) {
+  const copy = SHARE_COPY[lang];
   const router = useRouter();
   const signedIn = useSignedIn();
   const requireSignIn = useRequireSignIn();
@@ -40,14 +42,14 @@ export default function SharedItineraryActions({ itinerary, shareId }: { itinera
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.ok) {
-        setNote({ ok: false, text: data?.error ?? "Could not add it. Try again." });
+        setNote({ ok: false, text: data?.error ?? copy.addFailed });
         return;
       }
-      setNote({ ok: true, text: "Added as its own trip — your other trips are untouched." });
+      setNote({ ok: true, text: copy.added });
       router.push("/itinerary");
       router.refresh();
     } catch {
-      setNote({ ok: false, text: "Could not reach the server." });
+      setNote({ ok: false, text: copy.unreachable });
     } finally {
       setBusy(false);
     }
@@ -61,21 +63,21 @@ export default function SharedItineraryActions({ itinerary, shareId }: { itinera
         {/* A real link, so it opens the printable document rather than
             printing whatever this page happens to look like. */}
         <Link
-          href={`/i/${shareId}/print`}
+          href={lang === "en" ? `/i/${shareId}/print` : `/i/${shareId}/print?lang=${lang}`}
           prefetch={false}
           target="_blank"
           className={`${buttonBase} border border-[var(--gold)] text-[var(--navy)] hover:bg-[var(--navy)] hover:text-white`}
         >
-          Print / Save as PDF
+          {copy.print}
         </Link>
 
         <button
           type="button"
           disabled={busy || signedIn === null}
-          onClick={() => requireSignIn(() => void addAsOwnTrip(), "Sign in to save")}
+          onClick={() => requireSignIn(() => void addAsOwnTrip(), copy.signIn)}
           className={`${buttonBase} border border-[var(--navy)] bg-[var(--navy)] text-white hover:border-[var(--gold)] hover:bg-[var(--gold)] disabled:opacity-60`}
         >
-          {busy ? "Adding…" : "Add to my itineraries"}
+          {busy ? copy.adding : copy.add}
         </button>
       </div>
 

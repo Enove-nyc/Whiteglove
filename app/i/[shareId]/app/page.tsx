@@ -1,6 +1,7 @@
 import { withKeptLang } from "@/lib/keep-trip-lang";
 import { familyChatMember } from "@/lib/trip-group-identity";
 import { sharedTripPictures, tripPictureUrls } from "@/lib/attachments";
+import { hideCompanionWallet, walletHiddenFor } from "@/lib/trip-sharing";
 import { noteShareOpened } from "@/lib/share-open-recorder";
 import { travelerCodesEnabled, webTravelers } from "@/lib/traveler-identity";
 import { redirect } from "next/navigation";
@@ -54,9 +55,13 @@ export default async function SharedAppPage({ params, searchParams }: { params: 
   });
   if (!trip) redirect(withKeptLang(`/i/${encodeURIComponent(shareId)}`, doorLang));
   if (shared.tripId) trip.liveAlerts = await getTripAlerts(shared.ownerEmail, shared.tripId).catch(() => []);
+  const walletHidden = !organizer && shared.tripId && viewer?.email
+    ? await walletHiddenFor(shared.ownerEmail, shared.tripId, { email: viewer.email }).catch(() => false)
+    : false;
+  if (walletHidden) Object.assign(trip, hideCompanionWallet(trip));
   return <main>
     <ClientCodeMemory path={`/i/${shareId}/app`} />
-    <CompanionApp callLang={callLang} trip={trip} accountSignedIn={accountSignedIn} travelerGroupCode={shareId} familyChatAccess={organizer ? "account" : "invite-required"} whoHref={codesOn && !organizer && shared.tripId ? withKeptLang(`/i/${encodeURIComponent(shareId)}/who`, doorLang) : undefined} familyMemberId={organizer && viewer && shared.tripId ? familyChatMember(shared.ownerEmail, shared.tripId, viewer.email, viewer.name ?? "Trip organizer").id : undefined} initialScreen={screen === "messages" && organizer ? "messages" : undefined} travelerName={organizer ? viewer?.name : undefined} tripTimeZone={timeZone} syncedAt={new Date().toISOString()} pictures={tripPictureUrls(sharedTripPictures(shared.itinerary), shareId)} personalWalletKey={`trip:${shareId}`} calendarHref={`/i/${encodeURIComponent(shareId)}/calendar`} />
+    <CompanionApp callLang={callLang} trip={trip} accountSignedIn={accountSignedIn} travelerGroupCode={shareId} familyChatAccess={organizer ? "account" : "invite-required"} whoHref={codesOn && !organizer && shared.tripId ? withKeptLang(`/i/${encodeURIComponent(shareId)}/who`, doorLang) : undefined} familyMemberId={organizer && viewer && shared.tripId ? familyChatMember(shared.ownerEmail, shared.tripId, viewer.email, viewer.name ?? "Trip organizer").id : undefined} initialScreen={screen === "messages" && organizer ? "messages" : undefined} travelerName={organizer ? viewer?.name : undefined} tripTimeZone={timeZone} syncedAt={new Date().toISOString()} pictures={tripPictureUrls(sharedTripPictures(shared.itinerary), shareId)} personalWalletKey={walletHidden ? undefined : `trip:${shareId}`} calendarHref={`/i/${encodeURIComponent(shareId)}/calendar`} />
   </main>;
 }
 

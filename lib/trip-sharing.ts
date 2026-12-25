@@ -1,0 +1,135 @@
+/**
+ * Trip sharing set from the app (POST /api/trip-group/sharing).
+ *
+ * view/edit is written onto the trip's REAL access, not only an overlay:
+ * - the traveler's participantRole ("co-organizer" edits shared plans through
+ *   their own door, anything else does not), and
+ * - the trip's collaborators list, when that traveler's email is on it
+ *   ("editor" edits, "viewer" does not).
+ * The owner is never in the guests list and is never changed.
+ * hideWallet stays in the per-trip overlay and is enforced when a guest reads
+ * the wallet or documents.
+ */
+import { accountWithTrips, dataKey, normalizeId, redis, withTrips } from "@/lib/account-core";
+import type { AccountData, SavedTrip } from "@/lib/account-store";
+import { readCollaborators } from "@/lib/trip-roles";
+import { emailMemberId, ensureRoster, tripGroup } from "@/lib/traveler-identity";
+import { readSharing, type SharingOverlay } from "@/lib/app-feature-store";
+
+export type GuestChange = { id: string; role: "view" | "edit"; hideWallet: boolean };
+
+const same = (a: string, b: string) => normalizeId(a) === normalizeId(b);
+
+/** Apply view/edit to the trip record. Returns false only when the write could not be saved. */
+export async function applyGuestRoles(ownerEmail: string, tripId: string, changes: GuestChange[]): Promise<boolean> {
+  if (!changes.length) return true;
+  const roster = await ensureRoster(ownerEmail, tripId);
+  if (!roster) return false;
+  const owner = normalizeId(ownerEmail);
+  const byTraveler = new Map<string, "view" | "edit">();
+  for (const change of changes) {
+    const member = roster.members.get(change.id);
+    if (!member || member.status !== "active" || member.role === "organizer" || !member.travelerId) continue;
+    byTraveler.set(member.travelerId, change.role);
+  }
+  if (!byTraveler.size) return true;
+  const key = dataKey(owner);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const raw = (await redis<string>(`get/${encodeURIComponent(key)}`))?.result;
+    if (!raw) return false;
+    const data = JSON.parse(raw) as AccountData;
+    const { trips, activeId } = withTrips(data);
+    const trip = trips.find((t) => t.id === tripId);
+    if (!trip) return false;
+    const travelers = trip.itinerary.travelers ?? [];
+    const emails = new Map<string, "view" | "edit">();
+    const nextTravelers = travelers.map((traveler) => {
+      const role = byTraveler.get(traveler.id);
+      if (!role) return traveler;
+      if (traveler.email && same(traveler.email, owner)) return traveler;
+      if (traveler.email?.trim()) emails.set(normalizeId(traveler.email), role);
+      const participantRole = role === "edit" ? "co-organizer" as const : "viewer" as const;
+      return traveler.participantRole === participantRole ? traveler : { ...traveler, participantRole };
+    });
+    let collaborators = readCollaborators(trip.collaborators);
+    let collaboratorsChanged = false;
+    if (emails.size) {
+      collaborators = collaborators.map((c) => {
+        const role = [...emails].find(([email]) => same(email, c.person))?.[1];
+        if (!role || same(c.person, owner)) return c;
+        const next = role === "edit" ? "editor" as const : "viewer" as const;
+        if (c.role === next) return c;
+        collaboratorsChanged = true;
+        return { ...c, role: next };
+      });
+    }
+    const travelersChanged = nextTravelers.some((t, i) => t !== travelers[i]);
+    if (!travelersChanged && !collaboratorsChanged) return true;
+    const updated: SavedTrip = {
+      ...trip,
+      itinerary: { ...trip.itinerary, travelers: nextTravelers },
+      ...(collaboratorsChanged ? { collaborators } : {}),
+    };
+    const next = accountWithTrips(data, trips.map((t) => (t.id === tripId ? updated : t)), activeId);
+    const result = await redis<number>(["EVAL", "if redis.call('GET',KEYS[1]) ~= ARGV[1] then return 0 end redis.call('SET',KEYS[1],ARGV[2]); return 1", 1, key, raw, JSON.stringify(next)]);
+    if (!result) return false;
+    if (result.result === 1) return true;
+  }
+  return false;
+}
+
+/** The role a guest really has now, from the trip record. */
+export function realGuestRole(trip: SavedTrip, travelerId: string | null): "view" | "edit" {
+  const traveler = travelerId ? trip.itinerary.travelers?.find((t) => t.id === travelerId) : undefined;
+  if (!traveler) return "view";
+  if (traveler.participantRole === "co-organizer") return "edit";
+  const email = traveler.email?.trim();
+  if (email && readCollaborators(trip.collaborators).some((c) => same(c.person, email) && c.role === "editor")) return "edit";
+  return "view";
+}
+
+/**
+ * Whether this reader must not see the trip wallet and documents.
+ * The owner always sees everything. Anyone not identified as a guest is not hidden.
+ */
+export async function walletHiddenFor(
+  ownerEmail: string,
+  tripId: string,
+  reader: { participantId?: string | null; travelerId?: string | null; email?: string | null },
+): Promise<boolean> {
+  const owner = normalizeId(ownerEmail);
+  if (reader.email && same(reader.email, owner)) return false;
+  const group = await tripGroup(owner, tripId);
+  const overlay: SharingOverlay = await readSharing(group).catch(() => ({}));
+  const hiddenIds = Object.entries(overlay).filter(([, v]) => v?.hideWallet === true).map(([id]) => id);
+  if (!hiddenIds.length) return false;
+  if (reader.participantId && overlay[reader.participantId]?.hideWallet === true) return true;
+  if (!reader.travelerId && !reader.email) return false;
+  const roster = await ensureRoster(owner, tripId).catch(() => null);
+  if (!roster) return false;
+  const readerEmail = reader.email ? normalizeId(reader.email) : "";
+  const readerEmailId = readerEmail ? await emailMemberId(group, readerEmail) : "";
+  const collaborators = readCollaborators(roster.trip.collaborators);
+  const collaboratorHere = Boolean(readerEmail && collaborators.some((c) => same(c.person, readerEmail)));
+  for (const id of hiddenIds) {
+    const member = roster.members.get(id);
+    if (!member || member.role === "organizer") continue;
+    if (reader.travelerId && member.travelerId === reader.travelerId) return true;
+    if (readerEmailId && id === readerEmailId) return true;
+    const traveler = member.travelerId ? roster.trip.itinerary.travelers?.find((t) => t.id === member.travelerId) : undefined;
+    if (readerEmail && traveler?.email && same(traveler.email, readerEmail)) return true;
+    // A collaborator on this trip is the same guest when their email is the
+    // hidden participant's email, or when that participant was created from it.
+    if (collaboratorHere && readerEmailId && (id === readerEmailId || (traveler?.email && same(traveler.email, readerEmail)))) return true;
+  }
+  return false;
+}
+
+/** Strip the wallet and documents from a companion trip payload. */
+export function hideCompanionWallet<T extends { walletGroups: unknown[]; days?: Array<{ items?: Array<{ note?: string }> }> }>(trip: T): T {
+  const days = trip.days?.map((day) => ({
+    ...day,
+    items: day.items?.map((item) => (item.note && /^Reference /.test(item.note) ? { ...item, note: "" } : item)),
+  }));
+  return { ...trip, walletGroups: [], ...(days ? { days } : {}) };
+}
