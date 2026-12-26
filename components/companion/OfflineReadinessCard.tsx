@@ -10,8 +10,9 @@ import type { CallLang } from "@/lib/trip-page-copy";
  * is invisible on a touch screen, so the button opens the same words in the card (tap again to close). The tooltip stays
  * for a mouse. The button is a 44px target that sits in the heading row without making it taller.
  */
-export default function OfflineReadinessCard({ lang, heading, infoLabel, advice, countsText, syncedAt, syncedTemplate, noSyncText }: {
+export default function OfflineReadinessCard({ lang, heading, infoLabel, advice, countsText, syncedAt, syncedTemplate, noSyncText, onSaveAll, saveAllLabel = "Save all for offline" }: {
   lang: CallLang; heading: string; infoLabel: string; advice: string; countsText: string; syncedAt: string | null | undefined; syncedTemplate: string; noSyncText: string;
+  onSaveAll?: () => Promise<void> | void; saveAllLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -23,6 +24,7 @@ export default function OfflineReadinessCard({ lang, heading, infoLabel, advice,
       </button>
     </div>
     <p dir="auto" className="mt-1 text-sm text-slate-600"><span className="font-semibold text-[#15204A]">{countsText}</span>{" · "}{syncedAt ? <LocalTime iso={syncedAt} lang={lang} template={syncedTemplate} short /> : noSyncText}</p>
+    {onSaveAll && <button type="button" onClick={() => void onSaveAll()} className="mt-3 min-h-11 rounded-xl bg-[#15204A] px-4 text-sm font-semibold text-white">{saveAllLabel}</button>}
     <p id={panelId} hidden={!open} dir="auto" data-testid="wallet-readiness-advice" className="mt-2 rounded-2xl bg-[#F7F4EE] p-3 text-sm text-slate-700">{advice}</p>
   </section>;
 }

@@ -6,6 +6,7 @@ import { readSharing, writeSharing, type SharingOverlay } from "@/lib/app-featur
 import type { TripRouteRequest } from "@/lib/trip-route-request";
 import { applyGuestRoles, realGuestRole, rememberWalletScopes, type GuestChange } from "@/lib/trip-sharing";
 import { getTripForIdentity } from "@/lib/account-core";
+import { readShareExpiry, readShareExpiryDays, writeShareExpiry } from "@/lib/share-expiry";
 
 export const dynamic = "force-dynamic";
 const CODE_RE = /^[A-Za-z0-9_-]{6,128}$/;
@@ -14,6 +15,21 @@ function reply(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
 }
 
+
+function expiryDate(days: 7 | 30) {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+function daysFromUntil(until: string | null): 7 | 30 | null {
+  if (!until) return null;
+  const today = new Date().toISOString().slice(0, 10);
+  const diff = Math.round((Date.parse(until + "T00:00:00Z") - Date.parse(today + "T00:00:00Z")) / 86400000);
+  if (diff === 7) return 7;
+  if (diff === 30) return 30;
+  return null;
+}
 function isOwner(access: Extract<Awaited<ReturnType<typeof resolveTripGroupAccess>>, { ok: true }>) {
   const ownerId = familyChatMember(access.family.ownerEmail, access.family.tripId, access.family.ownerEmail, "Trip organizer").id;
   return access.member.id === ownerId || (access.senderEmail !== "" && normalizeId(access.senderEmail) === normalizeId(access.family.ownerEmail));
@@ -40,18 +56,31 @@ export async function GET(request: TripRouteRequest) {
   if (!access.ok) return reply({ error: access.error }, access.status);
   const guests = await guestsFor(access.family.ownerEmail, access.family.tripId, access.member.group);
   await rememberWalletScopes(access.family.ownerEmail, access.family.tripId).catch(() => {});
-  return reply({ guests });
+  const expiresOn = await readShareExpiry(code);
+  return reply({ guests, expiresOn, linkExpiryDays: (await readShareExpiryDays(code)) ?? daysFromUntil(expiresOn) });
 }
 
 /** POST /api/trip-group/sharing {code, guests} → {ok:true}. Owner only. */
 export async function POST(request: TripRouteRequest) {
-  const body = await request.json().catch(() => null) as { code?: string; guests?: unknown } | null;
+  const body = await request.json().catch(() => null) as { code?: string; guests?: unknown; linkExpiryDays?: unknown } | null;
   const code = typeof body?.code === "string" ? body.code.trim() : "";
   if (!CODE_RE.test(code)) return reply({ error: "That trip code is not active." }, 404);
-  if (!Array.isArray(body?.guests)) return reply({ error: "Send the guests list." }, 400);
+  const expiryGiven = body != null && Object.prototype.hasOwnProperty.call(body, "linkExpiryDays");
+  if (!Array.isArray(body?.guests) && !expiryGiven) return reply({ error: "Send the guests list." }, 400);
+  if (expiryGiven && body?.linkExpiryDays !== 7 && body?.linkExpiryDays !== 30 && body?.linkExpiryDays !== null) {
+    return reply({ error: "linkExpiryDays must be 7, 30, or null." }, 400);
+  }
   const access = await resolveTripGroupAccess(request, code, { names: false });
   if (!access.ok) return reply({ error: access.error }, access.status);
   if (!isOwner(access)) return reply({ error: "Only the trip owner can change sharing.", code: "forbidden" }, 403);
+  if (expiryGiven) {
+    const days = body?.linkExpiryDays;
+    await writeShareExpiry(code, days === 7 || days === 30 ? expiryDate(days) : null, days === 7 || days === 30 ? days : null);
+  }
+  if (!Array.isArray(body?.guests)) {
+    const expiresOn = await readShareExpiry(code);
+    return reply({ ok: true, expiresOn, linkExpiryDays: (await readShareExpiryDays(code)) ?? daysFromUntil(expiresOn) });
+  }
   const overlay: SharingOverlay = await readSharing(access.member.group);
   const roster = await ensureRoster(access.family.ownerEmail, access.family.tripId);
   const ownerId = familyChatMember(access.family.ownerEmail, access.family.tripId, access.family.ownerEmail, "Trip organizer").id;
@@ -72,5 +101,6 @@ export async function POST(request: TripRouteRequest) {
   if (!applied) return reply({ error: "Could not save sharing. Try again." }, 503);
   await writeSharing(access.member.group, overlay);
   await rememberWalletScopes(access.family.ownerEmail, access.family.tripId).catch(() => {});
-  return reply({ ok: true });
+  const expiresOn = await readShareExpiry(code);
+  return reply({ ok: true, expiresOn, linkExpiryDays: (await readShareExpiryDays(code)) ?? daysFromUntil(expiresOn) });
 }

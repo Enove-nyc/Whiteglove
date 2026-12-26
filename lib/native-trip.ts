@@ -78,16 +78,30 @@ export function travelerIsOrganizer(t: { id: string; email?: string; isOrganizer
   return Boolean(owner && email && owner === email);
 }
 
-export function nativeTravelers(itin: Itinerary, ownerEmail?: string | null): NativeTraveler[] {
+function tripFileUrl(shareId: string, id: string) {
+  return `/api/trip-file/${encodeURIComponent(shareId)}?id=${encodeURIComponent(id)}`;
+}
+
+function sharedPhotoId(files: Array<{ id?: string; kind?: string; shared?: boolean }> | undefined) {
+  const photo = (files ?? []).find((file) => file.kind === "photo" && file.shared === true && typeof file.id === "string" && file.id);
+  return photo?.id;
+}
+
+function freeCancel(value: unknown) {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
+}
+
+export function nativeTravelers(itin: Itinerary, ownerEmail?: string | null, shareId?: string): NativeTraveler[] {
   return travelersOf(itin).flatMap((t) => {
     const name = firstName(t.name);
-    return name ? [compact({ id: t.id, firstName: name, kind: t.kind, isOrganizer: travelerIsOrganizer(t, ownerEmail) })] : [];
+    const photoId = shareId ? sharedPhotoId((t as { attachments?: Array<{ id?: string; kind?: string; shared?: boolean }> }).attachments) : undefined;
+    return name ? [compact({ id: t.id, firstName: name, kind: t.kind, isOrganizer: travelerIsOrganizer(t, ownerEmail), photoUrl: photoId && shareId ? tripFileUrl(shareId, photoId) : undefined })] : [];
   });
 }
 
 const sortKey = (item: NativeItem) => `${item.date}T${item.startTime ?? (item.kind === "stay" ? "23:59" : "12:00")}`;
 
-export function nativeItems(itin: Itinerary): NativeItem[] {
+export function nativeItems(itin: Itinerary, shareId?: string): NativeItem[] {
   const items: NativeItem[] = [];
   for (const f of itin.flights ?? []) {
     const d = date(f.date);
@@ -110,6 +124,7 @@ export function nativeItems(itin: Itinerary): NativeItem[] {
       flightNo,
       bookedOnSite: f.bookedOnSite ? true : undefined,
       cancelled: typeof f.cancelled === "boolean" ? f.cancelled : undefined,
+      freeCancelUntil: freeCancel((f as { freeCancelUntil?: string }).freeCancelUntil),
     }));
   }
   for (const l of itin.lodging ?? []) {
@@ -127,6 +142,8 @@ export function nativeItems(itin: Itinerary): NativeItem[] {
       lng: point?.lng,
       phone: text(l.phone, 40),
       bookedOnSite: l.bookedOnSite ? true : undefined,
+      photoUrl: shareId && sharedPhotoId(l.attachments) ? tripFileUrl(shareId, sharedPhotoId(l.attachments)!) : undefined,
+      freeCancelUntil: freeCancel((l as { freeCancelUntil?: string }).freeCancelUntil),
     }));
   }
   for (const a of itin.activities ?? []) {
@@ -148,6 +165,7 @@ export function nativeItems(itin: Itinerary): NativeItem[] {
       phone: text(a.phone, 40),
       href: safeHref(a.href),
       bookedOnSite: a.bookedOnSite ? true : undefined,
+      freeCancelUntil: freeCancel((a as { freeCancelUntil?: string }).freeCancelUntil),
     }));
   }
   return items.sort((x, y) => sortKey(x).localeCompare(sortKey(y)) || (x.id < y.id ? -1 : 1));
@@ -185,9 +203,11 @@ export function buildNativeTrip(itin: Itinerary, ctx: NativeTripContext = {}): N
     startDate,
     endDate,
     timeZone: "UTC",
-    travelers: nativeTravelers(itin, ctx.ownerEmail),
-    items: withItemZones(nativeItems(itin)),
+    travelers: nativeTravelers(itin, ctx.ownerEmail, ctx.shareId),
+    items: withItemZones(nativeItems(itin, ctx.shareId)),
   };
+  const cover = itin.coverPhoto;
+  if (ctx.shareId && cover?.kind === "photo" && cover.id && cover.shared !== false) trip.coverPhotoUrl = tripFileUrl(ctx.shareId, cover.id);
   const budget = normalizeTripBudget(itin.budget);
   if (budget.length) trip.budgetTotals = budgetTotals(budget);
   const map = buildTripMap(itin);

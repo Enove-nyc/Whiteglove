@@ -59,6 +59,8 @@ export type ItinLodging = {
    * thing to find on a phone with one bar of signal.
    */
   confirmation?: string;
+  /** F-005: last day free cancellation is available, YYYY-MM-DD. */
+  freeCancelUntil?: string;
   /**
    * Boarding passes, tickets, booking confirmations.
    *
@@ -122,6 +124,8 @@ export type ItinFlight = {
   unitKey?: string;
   /** The airline's booking reference. See ItinLodging.confirmation. */
   confirmation?: string;
+  /** F-005: last day free cancellation is available, YYYY-MM-DD. */
+  freeCancelUntil?: string;
   /**
    * Marked by the organizer in the flight form when the flight is canceled.
    * true: canceled. false: was canceled and is flying again (reinstated).

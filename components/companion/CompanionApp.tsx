@@ -2437,7 +2437,21 @@ export default function CompanionApp({
       {/* My travel documents comes first (app 2.0.7), and every card on this screen has large rounded corners all the way round. */}
       {personalWalletKey && !hideWallet ? <PersonalTravelWallet key={personalWalletKey} tripKey={personalWalletKey} share={identityShare} /> : null}
       {familyNavigation && <section className="rounded-3xl bg-[#15204A] p-4 text-white"><div className="flex items-center gap-3"><Icon name="wallet" className="size-7 shrink-0 text-[var(--accent-fill)]" /><div><h2 className="text-lg font-bold">{wc.title}</h2><p className="mt-1 text-sm text-white/85">{wc.subtitle}</p></div></div></section>}
-      {familyNavigation && !travelerPreview && <OfflineReadinessCard lang={tripLang} heading={wc.readiness} infoLabel={wc.readinessInfo} advice={wc.saveTickets} countsText={fill(wc.docsKept, { kept: offlineDocs.kept, total: offlineDocs.total })} syncedAt={syncedAt} syncedTemplate={wc.syncedAt} noSyncText={wc.noSync} />}
+      {familyNavigation && !travelerPreview && <OfflineReadinessCard lang={tripLang} heading={wc.readiness} infoLabel={wc.readinessInfo} advice={wc.saveTickets} countsText={fill(wc.docsKept, { kept: offlineDocs.kept, total: offlineDocs.total })} syncedAt={syncedAt} syncedTemplate={wc.syncedAt} noSyncText={wc.noSync} onSaveAll={async () => {
+        const shareId = groupCode ?? liveChat?.shareId;
+        const files = trip.walletGroups.flatMap((g) => g.rows).flatMap((r) => r.attachments ?? []).filter((a) => !a.sampleUrl);
+        for (const file of files) {
+          try {
+            const key = shareId ? `${shareId}:${file.id}` : file.id;
+            if (await readDocumentOffline(key) || await readDocumentOffline(file.id)) continue;
+            const url = shareId ? `/api/trip-file/${encodeURIComponent(shareId)}?id=${encodeURIComponent(file.id)}` : `/api/account/attachments?id=${encodeURIComponent(file.id)}`;
+            const res = await fetch(url, { cache: "no-store" });
+            if (!res.ok) continue;
+            await saveDocumentOffline(key, await res.blob());
+          } catch { /* leave for next try */ }
+        }
+        window.dispatchEvent(new Event("wg-wallet-offline-change"));
+      }} />}
       {!familyNavigation && offlineDocs.total > 0 && (() => {
         // Only promise "works with no signal" when every document is actually
         // on the device. Until then, say plainly how many are kept and what to
