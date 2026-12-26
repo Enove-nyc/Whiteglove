@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { rcmd } from "@/lib/traveler-identity";
+import { rcmd, rpipe } from "@/lib/traveler-identity";
 
 export type SavedBooking = {
   id: string;
@@ -38,11 +38,20 @@ export async function listSavedBookings(group: string): Promise<SavedBooking[]> 
 }
 
 export async function ackSavedBooking(group: string, id: string): Promise<boolean> {
-  const items = await listSavedBookings(group);
-  const keep = items.filter((item) => item.id !== id);
-  if (keep.length === items.length) return false;
-  await rcmd(["DEL", savedKey(group)]);
-  for (const item of [...keep].reverse()) await rcmd(["LPUSH", savedKey(group), JSON.stringify(item)]);
+  const rows = (await rcmd<string[] | null>(["LRANGE", savedKey(group), 0, 99])) ?? [];
+  const keep: string[] = [];
+  let removed = false;
+  for (const row of rows) {
+    try {
+      const item = JSON.parse(row) as SavedBooking;
+      if (item?.id === id) { removed = true; continue; }
+    } catch { /* keep damaged rows as they were */ }
+    keep.push(row);
+  }
+  if (!removed) return false;
+  const commands: (string | number)[][] = [["DEL", savedKey(group)]];
+  for (const row of [...keep].reverse()) commands.push(["LPUSH", savedKey(group), row]);
+  await rpipe(commands);
   return true;
 }
 

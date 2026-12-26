@@ -141,6 +141,38 @@ async function scopeHashOf(value: string): Promise<string> {
   return Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, "0")).join("");
 }
 
+
+const hiddenEmailKey = (email: string) => "white-glove:hidden-wallet-email:" + normalizeId(email);
+
+/** Index hidden guests by their traveler email, so a signed-in guest can be matched without scanning accounts. */
+export async function rememberHiddenGuestEmails(ownerEmail: string, tripId: string): Promise<void> {
+  const { readJson, writeJson, getTripForIdentity } = await import("@/lib/account-core");
+  const trip = await getTripForIdentity(ownerEmail, tripId);
+  if (!trip) return;
+  const group = await tripGroup(normalizeId(ownerEmail), tripId);
+  const overlay = await readSharing(group).catch(() => ({} as SharingOverlay));
+  const roster = await ensureRoster(ownerEmail, tripId).catch(() => null);
+  if (!roster) return;
+  const owner = normalizeId(ownerEmail);
+  for (const member of roster.members.values()) {
+    if (member.role === "organizer" || !member.travelerId) continue;
+    const traveler = trip.itinerary.travelers?.find((item) => item.id === member.travelerId);
+    const email = traveler?.email?.trim();
+    if (!email) continue;
+    const key = hiddenEmailKey(email);
+    const list = (await readJson<{ ownerEmail: string; tripId: string; travelerId: string }[]>(key).catch(() => null)) ?? [];
+    const hidden = overlay[member.id]?.hideWallet === true;
+    const next = list.filter((row) => !(row.ownerEmail === owner && row.tripId === tripId));
+    if (hidden) next.push({ ownerEmail: owner, tripId, travelerId: member.travelerId });
+    if (JSON.stringify(next) !== JSON.stringify(list)) await writeJson(key, next);
+  }
+}
+
+export async function hiddenTripsForEmail(email: string): Promise<{ ownerEmail: string; tripId: string; travelerId: string }[]> {
+  const { readJson } = await import("@/lib/account-core");
+  return (await readJson<{ ownerEmail: string; tripId: string; travelerId: string }[]>(hiddenEmailKey(email)).catch(() => null)) ?? [];
+}
+
 /** Remember which trip a wallet scope belongs to, so a signed-in guest can be matched without an email index. */
 const rememberedScopes = new Map<string, number>();
 
@@ -168,6 +200,7 @@ export async function rememberWalletScopes(ownerEmail: string, tripId: string): 
     await writeJson(scopeIndexKey(scope), { ownerEmail: owner, tripId });
   }));
   rememberedScopes.set(memo, Date.now());
+  await rememberHiddenGuestEmails(ownerEmail, tripId).catch(() => {});
 }
 
 /** Trip for a wallet scope, from the scope index written off the trip's own shares. */

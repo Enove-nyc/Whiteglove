@@ -90,6 +90,7 @@ function summarize(trips: SavedTrip[], activeId: string): TripSummary[] {
 }
 
 type AccountRecordLite = { teamOwnerEmail?: string };
+const tripResponseCache = new Map<string, { stamp: string; body: string; shareIds: string[]; tripIds: string[] }>();
 const parsedAccounts = new Map<string, { raw: string; data: AccountData }>();
 
 function parseStored<T>(raw: string | null | undefined): T | null {
@@ -128,6 +129,17 @@ export async function serveAccountTripsGet(request: Request): Promise<Response> 
     const ownerRecord = await getAccountRecord(teamOwner);
     if (readTeam(ownerRecord?.team).some((m) => m.email === normalized && m.status === "active")) email = teamOwner;
   }
+  const dataRaw = email === normalized ? (loaded?.[1] ?? "") : "";
+  const minute = new Date().toISOString().slice(0, 16);
+  const prior = tripResponseCache.get(email);
+  if (prior && email === normalized && prior.stamp.startsWith(email + "\n" + dataRaw + "\n") && prior.stamp.endsWith("\n" + minute)) {
+    const opensNow = prior.shareIds.length ? await redisPipeline<string | null>(prior.shareIds.map((shareId) => ["GET", `white-glove:share-opens:${shareId}`])) : [];
+    const stampNow = email + "\n" + dataRaw + "\n" + (opensNow ?? []).join("\n") + "\n" + minute;
+    if (prior.stamp === stampNow) {
+      await releaseDeletedTripPasses(email, prior.tripIds).catch(() => {});
+      return new Response(prior.body, { headers: { "content-type": "application/json" } });
+    }
+  }
   const data = email === normalized ? accountDataFromRaw(normalized, loaded?.[1] ?? null) : await getAccountData(email);
   const { trips: savedTrips, activeId } = withTrips(data);
   const now = new Date().toISOString();
@@ -152,6 +164,20 @@ export async function serveAccountTripsGet(request: Request): Promise<Response> 
     return { ...summary, links };
   });
 
+  const stamp = email + "\n" + dataRaw + "\n" + (piped ?? []).join("\n") + "\n" + minute;
+  const cached = tripResponseCache.get(email);
+  let body: string;
+  if (cached && cached.stamp === stamp && email === normalized) body = cached.body;
+  else {
+    body = JSON.stringify({ trips, activeId: trips.find((t) => t.active)?.id ?? null });
+    if (email === normalized) {
+      tripResponseCache.set(email, { stamp, body, shareIds, tripIds: trips.map((trip) => trip.id) });
+      if (tripResponseCache.size > 40) {
+        const first = tripResponseCache.keys().next().value;
+        if (first) tripResponseCache.delete(first);
+      }
+    }
+  }
   await releaseDeletedTripPasses(email, trips.map((trip) => trip.id)).catch(() => {});
-  return Response.json({ trips, activeId: trips.find((t) => t.active)?.id ?? null });
+  return new Response(body, { headers: { "content-type": "application/json" } });
 }

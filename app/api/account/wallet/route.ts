@@ -8,7 +8,7 @@ import {
 import { rateLimit, tooManyMessage } from "@/lib/rate-limit";
 import { walletMutationAllowed } from "@/lib/wallet-cross-site";
 import { requestTraveler, travelerCodesEnabled } from "@/lib/traveler-identity";
-import { tripForWalletScope, walletHiddenFor } from "@/lib/trip-sharing";
+import { hiddenTripsForEmail, tripForWalletScope, walletHiddenFor } from "@/lib/trip-sharing";
 import { normalizeId } from "@/lib/account-core";
 
 export const dynamic = "force-dynamic";
@@ -147,6 +147,19 @@ async function walletHiddenFromReader(request: NextRequest, sessionEmail: string
       return walletHiddenFor(mapped.ownerEmail, mapped.tripId, { email: sessionEmail }).catch(() => false);
     }
     if (mapped && normalizeId(sessionEmail) === normalizeId(mapped.ownerEmail)) return false;
+    const indexed = await hiddenTripsForEmail(sessionEmail).catch(() => []);
+    for (const row of indexed) {
+      if (normalizeId(row.ownerEmail) === normalizeId(sessionEmail)) continue;
+      const hidden = await walletHiddenFor(row.ownerEmail, row.tripId, { travelerId: row.travelerId, email: sessionEmail }).catch(() => false);
+      if (!hidden) continue;
+      const { getAccountData, withTrips } = await import("@/lib/account-core");
+      const ownerTrip = withTrips(await getAccountData(row.ownerEmail).catch(() => ({ route: [], favorites: [] }))).trips.find((item) => item.id === row.tripId);
+      const keys = [];
+      if (ownerTrip?.shareId) keys.push(`trip:${ownerTrip.shareId}`);
+      for (const token of Object.values(ownerTrip?.travelerShares ?? {})) if (token) keys.push(`traveler:${token}`, `trip:${token}`);
+      for (const wallet of Object.values(ownerTrip?.travelerWalletKeys ?? {})) if (wallet) keys.push(`traveler:${wallet}`);
+      if (scope && await scopeBelongsToTrip(scope, keys)) return true;
+    }
     return walletHiddenByMembership(sessionEmail, scope);
   }
   if (!travelerCodesEnabled()) return false;

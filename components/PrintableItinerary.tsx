@@ -54,6 +54,7 @@ export default function PrintableItinerary({
    */
   embedded = false,
   lang = "en",
+  dir,
   /** Whose trip it is, when somebody else is printing it. */
   sharedBy,
   /**
@@ -113,6 +114,7 @@ export default function PrintableItinerary({
   burials: Record<string, string[]>;
   embedded?: boolean;
   lang?: string;
+  dir?: string;
   sharedBy?: string;
   assume?: PlannerAssumptions;
   brand?: PrintBrand | null;
