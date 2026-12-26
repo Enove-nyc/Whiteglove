@@ -872,6 +872,7 @@ export type TripSummary = {
   shared: boolean;
   /** The public token when shared, so a screen can build the link to it. */
   shareId?: string;
+  cover?: string;
   updatedAt: string;
   /** Whether this trip's client gets automatic reminders — see lib/trip-reminders.ts. */
   autoReminders: boolean;
@@ -905,6 +906,7 @@ function summarize(trips: SavedTrip[], activeId: string): TripSummary[] {
     endDate: t.itinerary?.endDate ?? "",
     shared: Boolean(t.shareId),
     shareId: t.shareId,
+    cover: t.shareId && t.itinerary?.coverPhoto?.kind === "photo" ? `/api/trip-file/${encodeURIComponent(t.shareId)}?id=${encodeURIComponent(t.itinerary.coverPhoto.id)}` : undefined,
     updatedAt: t.updatedAt,
     autoReminders: Boolean(t.autoReminders),
     links: linksOf(t),

@@ -40,6 +40,7 @@ type TripSummary = {
   endDate: string;
   shared: boolean;
   shareId?: string;
+  cover?: string;
   updatedAt: string;
   autoReminders: boolean;
   links: TripLinkStatus[];
@@ -83,6 +84,7 @@ function summarize(trips: SavedTrip[], activeId: string): TripSummary[] {
     endDate: t.itinerary?.endDate ?? "",
     shared: Boolean(t.shareId),
     shareId: t.shareId,
+    cover: t.shareId && t.itinerary?.coverPhoto?.kind === "photo" ? `/api/trip-file/${encodeURIComponent(t.shareId)}?id=${encodeURIComponent(t.itinerary.coverPhoto.id)}` : undefined,
     updatedAt: t.updatedAt,
     autoReminders: Boolean(t.autoReminders),
     links: linksOf(t),
