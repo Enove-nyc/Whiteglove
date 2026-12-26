@@ -1,5 +1,5 @@
 import { resolveTripGroupAccess } from "@/lib/trip-group-access";
-import { listSavedBookings } from "@/lib/app-feature-store";
+import { savedBookingsResponseBody } from "@/lib/app-feature-store";
 import type { TripRouteRequest } from "@/lib/trip-route-request";
 
 export const dynamic = "force-dynamic";
@@ -15,5 +15,6 @@ export async function GET(request: TripRouteRequest) {
   if (!CODE_RE.test(code)) return reply({ error: "That trip code is not active." }, 404);
   const access = await resolveTripGroupAccess(request, code, { names: false });
   if (!access.ok) return reply({ error: access.error }, access.status);
-  return reply({ bookings: await listSavedBookings(access.member.group) });
+  const body = await savedBookingsResponseBody(access.member.group);
+  return new Response(body, { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" } });
 }

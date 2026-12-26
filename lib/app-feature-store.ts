@@ -43,8 +43,9 @@ export async function addSavedBooking(group: string, draft: Omit<SavedBooking, "
   return item;
 }
 
-export async function listSavedBookings(group: string): Promise<SavedBooking[]> {
-  const rows = await rcmd<string[] | null>(["LRANGE", savedKey(group), 0, 99]);
+const savedBodyCache = new Map<string, { raw: string; body: string }>();
+
+function parseSavedRows(rows: string[] | null | undefined) {
   const out: SavedBooking[] = [];
   for (const row of rows ?? []) {
     try {
@@ -53,6 +54,23 @@ export async function listSavedBookings(group: string): Promise<SavedBooking[]> 
     } catch { /* skip bad row */ }
   }
   return out;
+}
+
+export async function listSavedBookings(group: string): Promise<SavedBooking[]> {
+  const rows = await rcmd<string[] | null>(["LRANGE", savedKey(group), 0, 99]);
+  return parseSavedRows(rows);
+}
+
+/** Same list as listSavedBookings, already serialized. Reuses the body while the stored rows are unchanged. */
+export async function savedBookingsResponseBody(group: string): Promise<string> {
+  const rows = (await rcmd<string[] | null>(["LRANGE", savedKey(group), 0, 99])) ?? [];
+  const raw = rows.join("\n");
+  const hit = savedBodyCache.get(group);
+  if (hit && hit.raw === raw) return hit.body;
+  const body = JSON.stringify({ bookings: parseSavedRows(rows) });
+  if (savedBodyCache.size > 80) savedBodyCache.clear();
+  savedBodyCache.set(group, { raw, body });
+  return body;
 }
 
 export async function ackSavedBooking(group: string, id: string): Promise<boolean> {

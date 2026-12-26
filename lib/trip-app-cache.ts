@@ -543,6 +543,18 @@ export function buildVisitorTripResponse(hit: Response, patchedHtml: string): Re
   return new Response(patchedHtml, { status: 200, headers });
 }
 
+
+const tripHtmlMemory = new Map<string, { storedAt: number; html: string }>();
+
+async function readCachedTripHtml(cacheKeyUrl: string, storedAt: number, hit: Response) {
+  const remembered = tripHtmlMemory.get(cacheKeyUrl);
+  if (remembered && remembered.storedAt === storedAt) return remembered.html;
+  const html = await hit.text();
+  if (tripHtmlMemory.size > 12) tripHtmlMemory.clear();
+  tripHtmlMemory.set(cacheKeyUrl, { storedAt, html });
+  return html;
+}
+
 /**
  * Try to serve an authenticated trip app HTML request from Cloudflare's edge
  * Cache API, or fall back to `renderFromApp` and store a cacheable 200 HTML
@@ -593,7 +605,7 @@ export async function handleTripAppCache(
           tagsStale = await tripTagsChangedSince(env.NEXT_TAG_CACHE_D1, manifest?.buildId ?? null, storedAt, nowMs);
         }
         if (!tagsStale) {
-          const rawHtml = await hit.text();
+          const rawHtml = await readCachedTripHtml(plan.cacheKeyUrl, storedAt, hit);
           const patched = patchSyncedAt(rawHtml, cachedSyncedAt, nowIso, plan.route.lang);
           ctx.waitUntil(recordTripShareOpenThin(plan, nowIso).catch(() => undefined));
           return buildVisitorTripResponse(hit, patched);
