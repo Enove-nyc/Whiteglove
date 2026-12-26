@@ -7,6 +7,7 @@ import SharingPanel from "@/components/SharingPanel";
 import TravelStatsCard from "@/components/TravelStatsCard";
 import OldTripsCard from "@/components/OldTripsCard";
 import FreeCancelCard from "@/components/FreeCancelCard";
+import CarbonCard from "@/components/CarbonCard";
 import CurrencyConverter from "@/components/CurrencyConverter";
 import AirportStatusCard from "@/components/AirportStatusCard";
 import DevelopmentNotice from "@/components/DevelopmentNotice";
@@ -321,6 +322,7 @@ export default async function AccountPage() {
         <TravelStatsCard />
       <OldTripsCard />
       <FreeCancelCard />
+      <CarbonCard />
       <CurrencyConverter />
       <AirportStatusCard />
       <p className="mt-4"><a href="/api/account/export" className="text-sm font-semibold underline">Export my trips</a></p>
