@@ -1,5 +1,6 @@
 "use client";
 
+import InviteQr from "@/components/InviteQr";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { type Collaborator, ROLE_BLURB, ROLE_LABELS, TRIP_ROLES, type TripRole } from "@/lib/trip-roles";
@@ -142,6 +143,7 @@ export default function ShareItineraryPanel() {
               void fetch("/api/account/itinerary/share", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ expiresOn: next || null }) });
             }} className="min-h-11 rounded-md border border-[var(--gold-light)] bg-white px-3 py-2 text-sm" />
           </label>
+          <InviteQr url={url} label="Share link QR code" />
         </div>
       ) : (
         <div className="mt-3">

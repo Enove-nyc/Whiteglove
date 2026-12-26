@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import InviteQr from "@/components/InviteQr";
 
 export default function TravelerLinkShare({ code, disabled }: { code: string; disabled?: boolean }) {
   const link = `https://app.whitegloveitineraries.com/t/${encodeURIComponent(code)}/app`;
@@ -36,6 +37,7 @@ export default function TravelerLinkShare({ code, disabled }: { code: string; di
       <button type="button" disabled={disabled} onClick={() => void copyLink()} className="min-h-11 font-semibold underline disabled:opacity-50">Copy link</button>
       {showLink && <input readOnly aria-label="Traveler link" value={link} onFocus={(event) => event.target.select()} className="w-full rounded border border-stone-300 px-2 py-1" />}
       {status && <p role="status" className="w-full text-stone-700">{status}</p>}
+      <InviteQr url={link} />
     </div>
   );
 }
