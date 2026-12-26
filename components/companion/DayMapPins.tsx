@@ -14,11 +14,22 @@ export default function DayMapPins({ markers, height = 280 }: { markers: Pin[]; 
   const maxLng = Math.max(...lngs);
   const latSpan = Math.max(maxLat - minLat, 0.01);
   const lngSpan = Math.max(maxLng - minLng, 0.01);
+  const placed = pins.map((pin) => ({
+    pin,
+    left: 12 + ((pin.lng - minLng) / lngSpan) * 76,
+    top: 12 + ((maxLat - pin.lat) / latSpan) * 68,
+  }));
   return (
     <div data-testid="day-map-pins" style={{ position: "relative", height, borderRadius: 12, overflow: "hidden", background: "linear-gradient(#d7e6ef, #eef3e4)", border: "1px solid #d6d3cd" }}>
-      {pins.map((pin, i) => {
-        const left = 12 + ((pin.lng - minLng) / lngSpan) * 76;
-        const top = 12 + ((maxLat - pin.lat) / latSpan) * 68;
+      <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>
+        {placed.slice(1).map((point, i) => {
+          const prev = placed[i];
+          const mx = (prev.left + point.left) / 2;
+          const my = Math.min(prev.top, point.top) - 12;
+          return <path key={point.pin.id} d={`M ${prev.left} ${prev.top} Q ${mx} ${my} ${point.left} ${point.top}`} fill="none" stroke="#15204A" strokeWidth="0.8" strokeDasharray="2 1.5" />;
+        })}
+      </svg>
+      {placed.map(({ pin, left, top }, i) => {
         return (
           <div key={pin.id} data-testid="day-map-pin" style={{ position: "absolute", left: left + "%", top: top + "%", transform: "translate(-50%, -100%)", textAlign: "center", maxWidth: 140 }}>
             <span aria-hidden="true" style={{ display: "inline-block", width: 14, height: 14, borderRadius: "50% 50% 50% 0", transform: "rotate(-45deg)", background: "#15204A", border: "2px solid #fff" }} />
