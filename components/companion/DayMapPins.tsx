@@ -1,6 +1,6 @@
 "use client";
 
-type Pin = { id: string; name: string; lat: number; lng: number; kind?: string };
+type Pin = { id: string; name: string; lat: number; lng: number; kind?: string; photo?: string };
 
 /** Static day map: pins placed by latitude and longitude. No map library, so it cannot stay on "Loading map…". */
 export default function DayMapPins({ markers, height = 280 }: { markers: Pin[]; height?: number }) {
@@ -32,7 +32,7 @@ export default function DayMapPins({ markers, height = 280 }: { markers: Pin[]; 
       {placed.map(({ pin, left, top }, i) => {
         return (
           <div key={pin.id} data-testid="day-map-pin" style={{ position: "absolute", left: left + "%", top: top + "%", transform: "translate(-50%, -100%)", textAlign: "center", maxWidth: 140 }}>
-            <span aria-hidden="true" style={{ display: "inline-block", width: 14, height: 14, borderRadius: "50% 50% 50% 0", transform: "rotate(-45deg)", background: "#15204A", border: "2px solid #fff" }} />
+            {pin.photo ? <img src={pin.photo} alt="" style={{ width: 36, height: 36, objectFit: "cover", borderRadius: 8, border: "2px solid #fff", boxShadow: "0 1px 3px rgba(21,32,74,.35)" }} /> : <span aria-hidden="true" style={{ display: "inline-block", width: 14, height: 14, borderRadius: "50% 50% 50% 0", transform: "rotate(-45deg)", background: "#15204A", border: "2px solid #fff" }} />}
             <span style={{ display: "block", marginTop: 4, fontSize: 11, fontWeight: 600, color: "#15204A", background: "rgba(255,255,255,.85)", borderRadius: 6, padding: "1px 4px" }}>{i + 1}. {pin.name}</span>
           </div>
         );

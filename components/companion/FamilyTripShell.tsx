@@ -181,10 +181,10 @@ function revealQuickAddItem(id: string) {
   else window.scrollBy({ top: delta, behavior });
 }
 
-export function FamilySchedule({ title: _title, dates, days, selected, today, isToday, items, next, current, timeZone, finished, preview, select, open, actions, extras, walletGroups, onWallet, openDocument, quickAdd }: {
+export function FamilySchedule({ title: _title, dates, days, selected, today, isToday, items, next, current, timeZone, finished, preview, select, open, actions, extras, pictures, walletGroups, onWallet, openDocument, quickAdd }: {
   title: string; dates: string; days: CompanionDay[]; selected: number; today: number; isToday: boolean; items: CompanionItem[];
   next: number | null; current: number | null; timeZone?: string; finished?: boolean; preview: boolean;
-  select: (day: number) => void; open: (day: number, item: number) => void; actions: (item: CompanionItem) => ReactNode; extras?: ReactNode; walletGroups: CompanionWalletGroup[]; onWallet: () => void; openDocument: (file: NonNullable<CompanionWalletRow["attachments"]>[number]) => ReactNode;
+  select: (day: number) => void; open: (day: number, item: number) => void; actions: (item: CompanionItem) => ReactNode; extras?: ReactNode; pictures?: { cover?: string; photos: { src: string; label: string }[] }; walletGroups: CompanionWalletGroup[]; onWallet: () => void; openDocument: (file: NonNullable<CompanionWalletRow["attachments"]>[number]) => ReactNode;
   /** Quick add (app 2.1.0 parity): the trip's share id, where its own items are kept in this browser, and the Wallet scope for tickets. */
   quickAdd?: { shareId: string; tripKey: string; walletScope?: string };
 }) {
@@ -211,7 +211,8 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
   const upcoming = isToday ? items[current ?? next ?? -1] : undefined;
   const markers: MapMarker[] = items.flatMap((item,i) => {
     const point = coordinatesToPoint(item.coordinates);
-    return point && Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180 ? [{id:String(i), name:localizeTitle(item.title, lang), kind:item.event?.kind === "lodging" ? "stay" : "attraction", ...point}] : [];
+    const photo = pictures?.photos.find((row) => row.label && (row.label === item.title || row.label === item.place))?.src;
+    return point && Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180 ? [{id:String(i), name:localizeTitle(item.title, lang), kind:item.event?.kind === "lodging" ? "stay" : "attraction", photo, ...point}] : [];
   });
   const visibleFrom = isToday ? Math.max(0, current ?? next ?? 0) : 0;
   const [quickAddOpen, setQuickAddOpen] = useState(false);
