@@ -4,7 +4,6 @@ import { disabledResponse, fromOutcome, gate, guarded, identityError, identityJs
 import { requesterKey } from "@/lib/rate-limit";
 import { recordSignIn, whereFrom } from "@/lib/signin-log";
 import { loginForNativeAccount } from "@/lib/traveler-identity";
-import { signInWithGoogle } from "@/lib/account-store";
 import type { NativeTokenResponse } from "@/types/native-identity";
 
 export const dynamic = "force-dynamic";
@@ -77,6 +76,7 @@ export async function POST(request: NextRequest) {
       return identityError(401, "invalid-credentials", "Google has not verified that email address.");
     }
 
+    const { signInWithGoogle } = await import("@/lib/account-store");
     const linked = await signInWithGoogle({ email, name: info.name, googleId: info.sub });
     if (!linked.ok) return identityError(401, "invalid-credentials", linked.error);
 

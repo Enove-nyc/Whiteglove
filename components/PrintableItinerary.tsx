@@ -162,14 +162,14 @@ export default function PrintableItinerary({
   const summary = [
     // First in the list, because on a document handed to a client it is the
     // line that says this one is theirs.
-    brand && preparedFor.trim() && { label: L.prepared, value: preparedFor.trim() },
-    dates && { label: L.when, value: dates },
-    countries && { label: L.where, value: countries },
-    travelerSummary(itin) && { label: L.traveling, value: travelerSummary(itin) },
-    days.length > 0 && { label: L.days, value: `${days.length}` },
-    itin.flights.length > 0 && { label: L.flights, value: `${itin.flights.length}` },
-    itin.lodging.length > 0 && { label: L.sleep, value: `${itin.lodging.length} ${L.booked}` },
-    sharedBy && { label: L.shared, value: sharedBy },
+    brand && preparedFor.trim() && { label: "Prepared for", value: preparedFor.trim() },
+    dates && { label: "When", value: dates },
+    countries && { label: "Where", value: countries },
+    travelerSummary(itin) && { label: "Traveling", value: travelerSummary(itin) },
+    days.length > 0 && { label: "Days", value: `${days.length}` },
+    itin.flights.length > 0 && { label: "Flights", value: `${itin.flights.length}` },
+    itin.lodging.length > 0 && { label: "Where you sleep", value: `${itin.lodging.length} booked` },
+    sharedBy && { label: "Shared by", value: sharedBy },
   ].filter(Boolean) as Array<{ label: string; value: string }>;
 
   return (
@@ -228,8 +228,8 @@ export default function PrintableItinerary({
             <ul className="wg-cover-summary">
               {summary.map((item) => (
                 <li key={item.label}>
-                  <span className="wg-sum-label">{item.label}</span>
-                  <span className="wg-sum-value">{item.value}</span>
+                  <span className="wg-sum-label">{he ? ({"Prepared for": L.prepared, When: L.when, Where: L.where, Traveling: L.traveling, Days: L.days, Flights: L.flights, "Where you sleep": L.sleep, "Shared by": L.shared}[item.label] ?? item.label) : item.label}</span>
+                  <span className="wg-sum-value">{he && item.value.endsWith(" booked") ? item.value.replace(/ booked$/, " " + L.booked) : item.value}</span>
                 </li>
               ))}
             </ul>
