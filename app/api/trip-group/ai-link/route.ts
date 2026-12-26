@@ -7,6 +7,7 @@ import type { TripRouteRequest } from "@/lib/trip-route-request";
 
 export const dynamic = "force-dynamic";
 
+const aiTokenCache = new Map<string, string>();
 const CODE_RE = /^[A-Za-z0-9_-]{6,128}$/;
 
 function reply(data: unknown, status = 200) {
@@ -14,8 +15,9 @@ function reply(data: unknown, status = 200) {
 }
 
 function isOwner(access: Extract<Awaited<ReturnType<typeof resolveTripGroupAccess>>, { ok: true }>) {
+  if (access.senderEmail !== "" && normalizeId(access.senderEmail) === normalizeId(access.family.ownerEmail)) return true;
   const ownerId = familyChatMember(access.family.ownerEmail, access.family.tripId, access.family.ownerEmail, "Trip organizer").id;
-  return access.member.id === ownerId || (access.senderEmail !== "" && normalizeId(access.senderEmail) === normalizeId(access.family.ownerEmail));
+  return access.member.id === ownerId;
 }
 
 function linkUrl(request: Request, token: string) {
@@ -23,6 +25,9 @@ function linkUrl(request: Request, token: string) {
 }
 
 async function currentToken(ownerEmail: string, tripId: string) {
+  const memo = ownerEmail + "\n" + tripId;
+  const cached = aiTokenCache.get(memo);
+  if (cached) return cached;
   const token = await readTripAiToken(ownerEmail, tripId);
   if (!token) return null;
   const record = await readAiLink(token);
@@ -30,6 +35,7 @@ async function currentToken(ownerEmail: string, tripId: string) {
     await forgetTripAiToken(ownerEmail, tripId);
     return null;
   }
+  aiTokenCache.set(memo, token);
   return token;
 }
 
@@ -61,11 +67,13 @@ export async function POST(request: TripRouteRequest) {
     const token = await readTripAiToken(owner, tripId);
     if (token) await revokeAiLink(owner, token);
     await forgetTripAiToken(owner, tripId);
+    aiTokenCache.delete(owner + "\n" + tripId);
     return reply({ link: null });
   }
   const existing = await currentToken(owner, tripId);
   if (existing) return reply({ url: linkUrl(request, existing) });
   const token = await createAiLink(owner, tripId);
   await rememberTripAiToken(owner, tripId, token);
+  aiTokenCache.set(owner + "\n" + tripId, token);
   return reply({ url: linkUrl(request, token) }, 201);
 }
