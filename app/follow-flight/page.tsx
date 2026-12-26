@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { pageMetadata } from "@/lib/seo";
+import { currentBrand } from "@/lib/site-brand";
+import { BRAND_NAME } from "@/lib/site-brand-core";
 
 export const dynamic = "force-dynamic";
 
-export function generateMetadata() {
+export async function generateMetadata() {
+  const name = BRAND_NAME[await currentBrand()];
   return pageMetadata({
-    title: "Follow a flight | White Glove Itineraries",
+    title: `Follow a flight | ${name}`,
     description: "A shared view of a flight's scheduled times.",
     path: "/follow-flight",
     noIndex: true,

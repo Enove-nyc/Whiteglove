@@ -61,6 +61,8 @@ export const PUBLIC_PAGE_PREFIXES = [
   // Google Play's data-deletion URL: how to delete an account and its data.
   "/delete-account",
   "/save-booking",
+  "/follow-flight",
+  "/show-card",
   // Machine endpoints that are routes rather than files.
   "/version",
   "/site-overview.md",
