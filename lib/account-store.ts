@@ -3270,9 +3270,11 @@ export async function getShareKind(shareId: string): Promise<ShareKind | null> {
  * matches, and falls back to the open trip, which is exactly the one it was.
  */
 export async function getSharedItineraryByShareId(shareId: string, viewerEmail?: string | null) {
+  const { readShareExpiry, shareExpiryPassed } = await import("@/lib/share-expiry");
   const share = await readJson<{ ownerEmail: string; kind?: ShareKind }>(shareKey(shareId));
   const ownerEmail = share?.ownerEmail;
   if (!ownerEmail || (share.kind === "self" && normalizeId(viewerEmail ?? "") !== ownerEmail)) return null;
+  if (normalizeId(viewerEmail ?? "") !== ownerEmail && shareExpiryPassed(await readShareExpiry(shareId))) return null;
   const [data, record] = await Promise.all([getAccountData(ownerEmail), getAccountRecord(ownerEmail)]);
   const trip = withTrips(data).trips.find((t) => t.shareId === shareId);
   if (share.kind === "self" && !trip) return null;

@@ -19,6 +19,7 @@ export default function ShareItineraryPanel() {
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [expiresOn, setExpiresOn] = useState("");
 
   async function load() {
     try {
@@ -28,6 +29,7 @@ export default function ShareItineraryPanel() {
       setLoggedIn(true);
       const data = await res.json().catch(() => ({}));
       setUrl(data.url ?? null);
+      setExpiresOn(typeof data.expiresOn === "string" ? data.expiresOn : "");
       setCollaborators(data.collaborators ?? []);
     } catch {
       // Never leave the panel invisible: if we can't tell whether the traveler
@@ -133,6 +135,13 @@ export default function ShareItineraryPanel() {
             <button type="button" onClick={copyLink} className="border border-[var(--navy)] bg-[var(--navy)] px-4 py-2 text-xs font-bold uppercase tracking-[0.1em] text-white transition hover:bg-[var(--gold)] hover:border-[var(--gold)]">{copied ? "Copied!" : "Copy link"}</button>
             <button type="button" onClick={stopSharing} disabled={busy} className="border border-[var(--gold-light)] px-4 py-2 text-xs font-bold uppercase tracking-[0.1em] text-stone-500 transition hover:border-red-300 hover:text-red-700 disabled:opacity-60">Stop sharing</button>
           </div>
+          <label className="mt-3 flex flex-wrap items-center gap-2 text-sm text-stone-600">Link expires
+            <input type="date" value={expiresOn} onChange={(e) => {
+              const next = e.target.value;
+              setExpiresOn(next);
+              void fetch("/api/account/itinerary/share", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ expiresOn: next || null }) });
+            }} className="min-h-11 rounded-md border border-[var(--gold-light)] bg-white px-3 py-2 text-sm" />
+          </label>
         </div>
       ) : (
         <div className="mt-3">
