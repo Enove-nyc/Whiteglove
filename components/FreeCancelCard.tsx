@@ -1,0 +1,35 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+type Stay = { id: string; name: string; notes?: string; freeCancelUntil?: string; checkIn?: string };
+
+function deadlineOf(stay: Stay): string {
+  if (stay.freeCancelUntil && /^\d{4}-\d{2}-\d{2}$/.test(stay.freeCancelUntil)) return stay.freeCancelUntil;
+  const note = stay.notes ?? "";
+  const match = note.match(/free cancellation(?: until| by)?\s+(\d{4}-\d{2}-\d{2})/i);
+  return match?.[1] ?? "";
+}
+
+/** F-005: free-cancellation deadlines found on stays. */
+export default function FreeCancelCard() {
+  const [rows, setRows] = useState<{ id: string; name: string; until: string }[]>([]);
+  useEffect(() => {
+    void fetch("/api/account/itinerary", { cache: "no-store" }).then((res) => res.ok ? res.json() : null).then((data: { itinerary?: { lodging?: Stay[] } } | null) => {
+      const lodging = data?.itinerary?.lodging ?? [];
+      setRows(lodging.flatMap((stay) => {
+        const until = deadlineOf(stay);
+        return until ? [{ id: stay.id, name: stay.name, until }] : [];
+      }));
+    }).catch(() => undefined);
+  }, []);
+  if (!rows.length) return null;
+  return (
+    <section className="mt-6 rounded-2xl border border-stone-200 bg-white p-5" data-testid="free-cancel">
+      <h2 className="text-lg font-semibold">Free cancellation</h2>
+      <ul className="mt-2 space-y-1 text-sm">
+        {rows.map((row) => <li key={row.id}>{row.name} · until {row.until}</li>)}
+      </ul>
+    </section>
+  );
+}

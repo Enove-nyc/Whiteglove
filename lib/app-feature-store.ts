@@ -10,6 +10,7 @@ export type SavedBooking = {
   source?: string;
   note?: string;
   savedAt?: string;
+  updated?: boolean;
 };
 
 export type SharingOverlay = Record<string, { role: "view" | "edit"; hideWallet: boolean }>;
@@ -19,6 +20,23 @@ const sharingKey = (group: string) => "wgi:trip-sharing:" + group;
 const tripAiKey = (ownerEmail: string, tripId: string) => "wgi:ai-link-trip:" + ownerEmail.toLowerCase() + ":" + tripId;
 
 export async function addSavedBooking(group: string, draft: Omit<SavedBooking, "id" | "savedAt">): Promise<SavedBooking> {
+  const rows = (await rcmd<string[] | null>(["LRANGE", savedKey(group), 0, 99])) ?? [];
+  const same = (a?: string, b?: string) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+  for (const row of rows) {
+    try {
+      const existing = JSON.parse(row) as SavedBooking;
+      if (!existing?.id) continue;
+      const urlMatch = Boolean(draft.url && existing.url && same(draft.url, existing.url));
+      const titleMatch = same(draft.title, existing.title) && (!draft.url || !existing.url || urlMatch);
+      if (!urlMatch && !titleMatch) continue;
+      const item: SavedBooking = { ...existing, ...draft, id: existing.id, savedAt: existing.savedAt, updated: true };
+      const next = rows.map((entry) => entry === row ? JSON.stringify(item) : entry);
+      const commands: (string | number)[][] = [["DEL", savedKey(group)]];
+      for (const entry of [...next].reverse()) commands.push(["LPUSH", savedKey(group), entry]);
+      await rpipe(commands);
+      return item;
+    } catch { /* skip */ }
+  }
   const item: SavedBooking = { ...draft, id: randomUUID(), savedAt: new Date().toISOString() };
   await rcmd(["LPUSH", savedKey(group), JSON.stringify(item)]);
   await rcmd(["LTRIM", savedKey(group), 0, 99]);
