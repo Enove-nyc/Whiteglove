@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../lib/account-html-cache.ts", import.meta.url), "utf8");
-const trips = readFileSync(new URL("../app/api/account/trips/route.ts", import.meta.url), "utf8");
+const trips = readFileSync(new URL("../lib/light-trips-api.ts", import.meta.url), "utf8");
 const core = readFileSync(new URL("../lib/account-core.ts", import.meta.url), "utf8");
 
 test("signed-in HTML cache checks the session before a cached page and keys it by data version and cookie", () => {
@@ -16,10 +16,12 @@ test("signed-in HTML cache checks the session before a cached page and keys it b
 });
 
 test("trip list cache checks the session before a cached list and keys it by data version and cookie", () => {
-  const sessionAt = trips.indexOf("parseAccountSession(cookie)");
-  const edgeAt = trips.indexOf("edge.match(edgeKey)");
-  assert.ok(sessionAt > 0 && edgeAt > sessionAt);
-  assert.match(trips, /cookie \+ "\\n" \+ new URL\(request\.url\)\.search \+ "\\n" \+ dataVersion/);
+  const sessionAt = trips.indexOf("readSessionEmail");
+  const cacheAt = trips.indexOf("tripResponseCache.get");
+  assert.ok(sessionAt > 0 && cacheAt > sessionAt);
+  assert.match(trips, /dataRaw/);
+  assert.match(trips, /import type \{ AccountData \} from "@\/lib\/account-store"/);
+  assert.doesNotMatch(trips, /accountCacheVersion/);
 });
 
 test("account writes bump the cache version", () => {

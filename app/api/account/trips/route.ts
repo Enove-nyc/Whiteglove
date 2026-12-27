@@ -1,4 +1,3 @@
-const tripsHot = new Map<string, { at: number; body: string }>();
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import {
@@ -9,7 +8,6 @@ import {
   ensureTripShare,
   getCurrentAccountData,
   getTrips,
-  listTravelerInvites,
   withLinkOpens,
   importTrip,
   renameTrip,
@@ -27,9 +25,6 @@ import { releaseDeletedTripPasses, spendTripPass } from "@/lib/trip-pass-store";
 import { PLAN_LABELS } from "@/lib/account-plans";
 import { getPlan } from "@/lib/account-plan-store";
 import { sameOrigin } from "@/lib/secure-access";
-import { parseAccountSession } from "@/lib/account-session";
-import { accountCacheVersion } from "@/lib/account-cache-version";
-import { normalizeId } from "@/lib/account-core";
 import type { Itinerary } from "@/data/itinerary";
 
 export const dynamic = "force-dynamic";
@@ -45,41 +40,9 @@ async function signedInEmail() {
   return account?.email ? resolveBusinessOwner(account.email) : null;
 }
 
-async function sha256Cookie(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-const tripsByCookie = new Map<string, { at: number; body: string }>();
-
-export async function GET(request: NextRequest) {
-  const cookie = (await cookies()).get(accountCookieName())?.value ?? "";
-  const sessionEmail = parseAccountSession(cookie);
-  if (!sessionEmail) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
-  const dataVersion = await accountCacheVersion(normalizeId(sessionEmail));
-  const cookieKey = cookie + "\n" + new URL(request.url).search + "\n" + dataVersion;
-  const early = cookie ? tripsByCookie.get(cookieKey) : undefined;
-  if (early && Date.now() - early.at < 10 * 60_000) {
-    return new NextResponse(early.body, { status: 200, headers: { "content-type": "application/json", "cache-control": "private, no-store", "x-wg-trips-cache": "hit" } });
-  }
-  const edge = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
-  const edgeKey = cookie ? "https://trips-cache.whiteglove.internal/" + await sha256Cookie(cookieKey) : "";
-  if (edge && edgeKey) {
-    const hit = await edge.match(edgeKey);
-    if (hit) {
-      const body = await hit.text();
-      if (tripsByCookie.size > 40) tripsByCookie.clear();
-      tripsByCookie.set(cookieKey, { at: Date.now(), body });
-      return new NextResponse(body, { status: 200, headers: { "content-type": "application/json", "cache-control": "private, no-store", "x-wg-trips-cache": "hit" } });
-    }
-  }
+export async function GET() {
   const email = await signedInEmail();
-    if (!email) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
-  const hotKey = email + "\n" + new URL(request.url).search + "\n" + dataVersion;
-  const hot = tripsHot.get(hotKey);
-  if (hot && Date.now() - hot.at < 10 * 60_000) {
-    return new NextResponse(hot.body, { status: 200, headers: { "content-type": "application/json", "cache-control": "private, no-store", "x-wg-trips-cache": "hit" } });
-  }
+  if (!email) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
   // withLinkOpens rather than getTrips: the trip list draws its "opened / not
   // opened yet" line from this, worked out on the server in the trip's own
   // timezone.
@@ -92,56 +55,7 @@ export async function GET(request: NextRequest) {
   // ids in hand, so it costs one lookup and writes only when something needs
   // handing back.
   await releaseDeletedTripPasses(email, trips.map((trip) => trip.id)).catch(() => {});
-  const today = new Date().toISOString().slice(0, 10);
-  const url = new URL(request.url);
-  const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
-  const filter = url.searchParams.get("filter") ?? "";
-  const listed = trips.map((trip) => {
-    const status = !trip.startDate || !trip.endDate ? "undated" : trip.endDate < today ? "past" : trip.startDate > today ? "upcoming" : "in_progress";
-    return {
-      ...trip,
-      status,
-      draft: !trip.shared,
-      sharedWithMe: false,
-      destination: trip.name,
-      canEdit: true,
-      openUrl: `/itinerary?trip=${encodeURIComponent(trip.id)}`,
-      editUrl: `/itinerary?trip=${encodeURIComponent(trip.id)}`,
-    };
-  });
-  const inbox = await listTravelerInvites(email).catch(() => ({ invites: [] as { shareId: string; title: string }[], hasMore: false }));
-  const shared = inbox.invites.map((invite) => ({
-    id: invite.shareId,
-    name: invite.title || "Shared trip",
-    status: "undated",
-    draft: false,
-    sharedWithMe: true,
-    destination: invite.title || "Shared trip",
-    canEdit: false,
-    openUrl: `/t/${encodeURIComponent(invite.shareId)}/app`,
-    editUrl: `/t/${encodeURIComponent(invite.shareId)}/app`,
-    startDate: "",
-    endDate: "",
-  }));
-  const combined = filter === "shared" ? shared : filter ? listed : [...listed, ...shared];
-  const visible = combined.filter((trip) => {
-    if (filter === "drafts" && !trip.draft) return false;
-    if (filter === "shared" && !trip.sharedWithMe) return false;
-    if ((filter === "upcoming" || filter === "in_progress" || filter === "past") && trip.status !== filter) return false;
-    if (!q) return true;
-    return [trip.name, trip.destination, trip.startDate, trip.endDate].some((value) => (value ?? "").toLowerCase().includes(q));
-  });
-  const payload = JSON.stringify({ trips: visible, activeId: trips.find((t) => t.active)?.id ?? null });
-  if (tripsHot.size > 40) tripsHot.clear();
-  tripsHot.set(hotKey, { at: Date.now(), body: payload });
-  if (cookie) {
-    if (tripsByCookie.size > 40) tripsByCookie.clear();
-    tripsByCookie.set(cookieKey, { at: Date.now(), body: payload });
-    if (edge && edgeKey) {
-      await edge.put(edgeKey, new Response(payload, { headers: { "cache-control": "max-age=600", "content-type": "application/json" } }));
-    }
-  }
-  return new NextResponse(payload, { status: 200, headers: { "content-type": "application/json", "cache-control": "private, no-store", "x-wg-trips-cache": "miss" } });
+  return NextResponse.json({ trips, activeId: trips.find((t) => t.active)?.id ?? null });
 }
 
 export async function POST(request: NextRequest) {

@@ -5,6 +5,8 @@ import { readTeam } from "@/data/team";
 import { openStatus, type OpenStatus, type ShareOpens } from "@/lib/share-opens";
 import { tripTimeZone } from "@/lib/trip-timezone";
 import { releaseDeletedTripPasses } from "@/lib/trip-pass-store";
+import { identityKey } from "@/lib/identity";
+import { releaseOrphaned, type TripPass } from "@/lib/trip-pass";
 import { cookieReader } from "@/lib/light-trip-api";
 import type { Itinerary } from "@/data/itinerary";
 
@@ -115,14 +117,45 @@ function accountDataFromRaw(email: string, raw: string | null | undefined): Acco
   return data;
 }
 
+
+function passKey(account: string) {
+  return "white-glove:trip-passes:" + identityKey(account);
+}
+
+function passesFromRaw(raw: string | null | undefined): TripPass[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((pass): pass is TripPass => Boolean(pass) && typeof pass === "object" && typeof (pass as TripPass).id === "string" && typeof (pass as TripPass).boughtAt === "string").map((pass) => ({
+      id: pass.id,
+      boughtAt: pass.boughtAt,
+      tripId: typeof pass.tripId === "string" && pass.tripId ? pass.tripId : null,
+      spentAt: typeof pass.spentAt === "string" && pass.spentAt ? pass.spentAt : null,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+async function releasePassesFromRaw(account: string, raw: string | null | undefined, liveTripIds: readonly string[]) {
+  const passes = passesFromRaw(raw);
+  const next = releaseOrphaned(passes, liveTripIds);
+  if (next.some((pass, i) => pass.tripId !== passes[i]?.tripId)) await releaseDeletedTripPasses(account, liveTripIds).catch(() => {});
+}
+
 export async function serveAccountTripsGet(request: Request): Promise<Response> {
   const cookies = cookieReader(request.headers.get("cookie"));
   const sessionEmail = readSessionEmail(cookies.get(accountCookieName())?.value);
   if (!sessionEmail) return Response.json({ error: "Please log in first." }, { status: 401 });
   const normalized = sessionEmail.trim().toLowerCase();
+  const priorGuess = tripResponseCache.get(normalized);
+  const guessedOpens = priorGuess?.shareIds ?? [];
   const loaded = await redisPipeline<string | null>([
     ["GET", accountKey(normalized)],
     ["GET", dataKey(normalized)],
+    ["GET", passKey(normalized)],
+    ...guessedOpens.map((shareId) => ["GET", `white-glove:share-opens:${shareId}`]),
   ]);
   if (!loaded) return Response.json({ error: "Your trips could not be reached. Please try again." }, { status: 503 });
   const record = parseStored<AccountRecordLite>(loaded[0] ?? null);
@@ -137,10 +170,12 @@ export async function serveAccountTripsGet(request: Request): Promise<Response> 
   const minute = new Date().toISOString().slice(0, 16);
   const prior = tripResponseCache.get(email);
   if (prior && email === normalized && prior.stamp.startsWith(email + "\n" + dataRaw + "\n") && prior.stamp.endsWith("\n" + minute)) {
-    const opensNow = prior.shareIds.length ? await redisPipeline<string | null>(prior.shareIds.map((shareId) => ["GET", `white-glove:share-opens:${shareId}`])) : [];
+    const opensNow = prior.shareIds.length
+      ? (prior === priorGuess ? (loaded ?? []).slice(3, 3 + prior.shareIds.length) : await redisPipeline<string | null>(prior.shareIds.map((shareId) => ["GET", `white-glove:share-opens:${shareId}`])))
+      : [];
     const stampNow = email + "\n" + dataRaw + "\n" + (opensNow ?? []).join("\n") + "\n" + minute;
     if (prior.stamp === stampNow) {
-      await releaseDeletedTripPasses(email, prior.tripIds).catch(() => {});
+      await releasePassesFromRaw(email, loaded?.[2] ?? null, prior.tripIds).catch(() => {});
       return new Response(prior.body, { headers: { "content-type": "application/json" } });
     }
   }
@@ -182,6 +217,7 @@ export async function serveAccountTripsGet(request: Request): Promise<Response> 
       }
     }
   }
-  await releaseDeletedTripPasses(email, trips.map((trip) => trip.id)).catch(() => {});
+  if (email === normalized) await releasePassesFromRaw(email, loaded?.[2] ?? null, trips.map((trip) => trip.id)).catch(() => {});
+  else await releaseDeletedTripPasses(email, trips.map((trip) => trip.id)).catch(() => {});
   return new Response(body, { headers: { "content-type": "application/json" } });
 }
