@@ -3,7 +3,7 @@ import { resolveTripGroupAccess } from "@/lib/trip-group-access";
 import { sameOrigin } from "@/lib/secure-access";
 import { rateLimit } from "@/lib/rate-limit";
 import { groupKey } from "@/lib/trip-group-identity";
-import { addSuggestion, deleteSuggestion, readSuggestionDraft, readSuggestions, type TripSuggestion } from "@/lib/trip-parity-store";
+import { addSuggestion, deleteSuggestion, readSuggestionDraft, readSuggestions, setSuggestionStatus, type TripSuggestion } from "@/lib/trip-parity-store";
 import { familyChatMember } from "@/lib/trip-group-identity";
 import { normalizeId } from "@/lib/account-core";
 
@@ -30,6 +30,17 @@ export async function POST(request: TripRouteRequest) {
   if (!body || typeof body !== "object") return reply({ error: "Open a trip first.", code: "bad_request" }, 400);
   const code = typeof body.code === "string" ? body.code.trim() : "";
   if (!CODE_RE.test(code)) return reply({ error: "That trip code is not active.", code: "not_found" }, 404);
+  if (body.action === "approve" || body.action === "decline") {
+    const id = typeof body.id === "string" ? body.id.trim() : "";
+    if (!/^[A-Za-z0-9-]{8,80}$/.test(id)) return reply({ error: "That suggestion was not found.", code: "not_found" }, 404);
+    const access = await resolveTripGroupAccess(request, code, { names: false });
+    if (!access.ok) return reply({ error: access.error, ...(access.code ? { code: access.code } : {}) }, access.status);
+    const ownerId = familyChatMember(access.family.ownerEmail, access.family.tripId, access.family.ownerEmail, "").id;
+    if (access.member.id !== ownerId) return reply({ error: "Only someone who can edit this trip can review a suggestion.", code: "forbidden" }, 403);
+    const updated = await setSuggestionStatus(access.member.group, id, body.action === "approve" ? "approved" : "declined");
+    if (!updated) return reply({ error: "That suggestion was not found.", code: "not_found" }, 404);
+    return reply({ suggestion: updated });
+  }
   const draft = readSuggestionDraft(body);
   if (!draft) return reply({ error: "Write a title of up to 120 characters, and use a date like 2027-03-03 and a time like 14:30.", code: "bad_request" }, 400);
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
@@ -52,7 +63,9 @@ export async function GET(request: TripRouteRequest) {
   const access = await resolveTripGroupAccess(request, code, { names: false });
   if (!access.ok) return reply({ error: access.error, ...(access.code ? { code: access.code } : {}) }, access.status);
   try {
-    return reply({ suggestions: await readSuggestions(access.member.group) });
+    const all = await readSuggestions(access.member.group);
+    const suggestions = all.filter((item) => item.scope !== "only-me" || item.memberId === access.member.id).map((item) => ({ ...item, scope: item.scope ?? "group", status: item.status ?? "pending" }));
+    return reply({ suggestions });
   } catch { return reply({ error: "The suggestions could not be reached. Please try again.", code: "store_unavailable" }, 503); }
 }
 

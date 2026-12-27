@@ -22,9 +22,11 @@ export type TripSuggestion = {
   /** The trip member who suggested it (a member id, never an email). */
   memberId: string;
   by?: string;
+  scope?: "only-me" | "group";
+  status?: "pending" | "approved" | "declined";
 };
 
-export type SuggestionDraft = { title: string; dayDate?: string; time?: string; place?: string; note?: string };
+export type SuggestionDraft = { title: string; dayDate?: string; time?: string; place?: string; note?: string; scope?: "only-me" | "group" };
 
 const suggestionsKey = (group: string) => `wgi:trip-suggestions:${group}`;
 const hiddenKey = (group: string, memberId: string) => `wgi:hidden-days:${group}:${memberId}`;
@@ -62,11 +64,12 @@ export function readSuggestionDraft(body: Record<string, unknown>): SuggestionDr
   if (time) out.time = time;
   if (place) out.place = place;
   if (note) out.note = note;
+  if (body.scope === "only-me" || body.scope === "group") out.scope = body.scope;
   return out;
 }
 
 export async function addSuggestion(group: string, member: { id: string; name: string }, draft: SuggestionDraft): Promise<TripSuggestion> {
-  const item: TripSuggestion = { id: randomUUID(), ...draft, createdAt: new Date().toISOString(), memberId: member.id, ...(member.name ? { by: member.name } : {}) };
+  const item: TripSuggestion = { id: randomUUID(), ...draft, scope: draft.scope ?? "group", status: "pending", createdAt: new Date().toISOString(), memberId: member.id, ...(member.name ? { by: member.name } : {}) };
   const key = suggestionsKey(group);
   await rpipe([["LPUSH", key, JSON.stringify(item)], ["LTRIM", key, 0, SUGGESTIONS_MAX - 1], ["EXPIRE", key, TTL_SECONDS]]);
   return item;
@@ -115,4 +118,22 @@ export async function restoreDay(group: string, memberId: string, day: string): 
 export async function readHiddenDays(group: string, memberId: string): Promise<string[]> {
   const raw = await rcmd<unknown>(["SMEMBERS", hiddenKey(group, memberId)]);
   return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string").sort() : [];
+}
+
+export async function setSuggestionStatus(group: string, id: string, status: "approved" | "declined"): Promise<TripSuggestion | null> {
+  const key = suggestionsKey(group);
+  const raw = await rcmd<unknown>(["LRANGE", key, 0, SUGGESTIONS_MAX - 1]);
+  if (!Array.isArray(raw)) return null;
+  for (let i = 0; i < raw.length; i += 1) {
+    const row = raw[i];
+    if (typeof row !== "string") continue;
+    try {
+      const v = JSON.parse(row) as TripSuggestion;
+      if (v?.id !== id) continue;
+      const next = { ...v, status };
+      await rcmd(["LSET", key, i, JSON.stringify(next)]);
+      return next;
+    } catch { /* skip */ }
+  }
+  return null;
 }

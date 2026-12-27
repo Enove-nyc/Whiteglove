@@ -338,3 +338,57 @@ export async function voteTripPoll(group: string, channel: TripChatChannel, poll
   }
   return null;
 }
+
+const readKey = (group: string, memberId: string) => `white-glove:trip-group:${group}:read:${memberId}`;
+const pinKey = (group: string, channel: string) => `white-glove:trip-group:${group}:pins:${channel}`;
+
+export async function markChannelRead(group: string, memberId: string, channel: string, messageId: string): Promise<void> {
+  if (!messageId) return;
+  await command(["HSET", readKey(group, memberId), channel, messageId]);
+}
+
+export async function unreadCounts(group: string, memberId: string, channels: string[]): Promise<Array<{ channel: string; count: number }>> {
+  const reads = await command<Record<string, string> | string[] | null>(["HGETALL", readKey(group, memberId)]);
+  const map: Record<string, string> = {};
+  if (Array.isArray(reads)) {
+    for (let i = 0; i < reads.length; i += 2) map[String(reads[i])] = String(reads[i + 1] ?? "");
+  } else if (reads && typeof reads === "object") Object.assign(map, reads);
+  const out: Array<{ channel: string; count: number }> = [];
+  for (const channel of channels) {
+    const rows = await readTripGroup(group, channel);
+    const last = map[channel];
+    const index = last ? rows.findIndex((message) => message.id === last) : -1;
+    const count = rows.slice(index + 1).filter((message) => message.memberId !== memberId).length;
+    out.push({ channel, count });
+  }
+  return out;
+}
+
+export async function setMessagePin(group: string, channel: TripChatChannel, messageId: string, pinned: boolean): Promise<boolean> {
+  const rows = await readTripGroup(group, channel);
+  if (!rows.some((message) => message.id === messageId)) return false;
+  if (pinned) await command(["SADD", pinKey(group, channel), messageId]);
+  else await command(["SREM", pinKey(group, channel), messageId]);
+  return true;
+}
+
+export async function pinnedMessageIds(group: string, channel: string): Promise<Set<string>> {
+  const rows = await command<string[] | null>(["SMEMBERS", pinKey(group, channel)]);
+  return new Set(Array.isArray(rows) ? rows : []);
+}
+
+export async function linkMessageItem(group: string, channel: TripChatChannel, messageId: string, linked: { kind: string; id: string; title: string }): Promise<TripGroupMessage | null> {
+  const key = conversationKey(group, channel);
+  const rows = await command<string[]>(["LRANGE", key, 0, -1]);
+  if (!Array.isArray(rows)) return null;
+  for (let i = 0; i < rows.length; i += 1) {
+    try {
+      const message = JSON.parse(rows[i]) as TripGroupMessage;
+      if (message.id !== messageId) continue;
+      const next = { ...message, linkedItem: linked };
+      await command(["LSET", key, i, JSON.stringify(next)]);
+      return next;
+    } catch { /* skip */ }
+  }
+  return null;
+}

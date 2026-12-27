@@ -6,7 +6,7 @@ import { sameOrigin } from "@/lib/secure-access";
 import { getAccountData } from "@/lib/account-store";
 import { rateLimit } from "@/lib/rate-limit";
 import { familyChatMember, groupKey } from "@/lib/trip-group-identity";
-import { createTripChannel, findClientMessage, newestTripGroupMessage, pollTripGroup, readTripChannels, readTripGroup, removeTripChannel, renameTripChannel, reportFamilyChat, tripHasChannel, voteTripPoll, type TripGroupContent } from "@/lib/trip-group-store";
+import { createTripChannel, findClientMessage, newestTripGroupMessage, pollTripGroup, readTripChannels, readTripGroup, removeTripChannel, renameTripChannel, reportFamilyChat, tripHasChannel, voteTripPoll, unreadCounts, markChannelRead, setMessagePin, pinnedMessageIds, linkMessageItem, type TripGroupContent } from "@/lib/trip-group-store";
 
 import { cleanChannelLabel, isTripChatChannel } from "@/lib/trip-chat-channels";
 import { wantsCallEntries, withoutCallEntries } from "@/lib/trip-chat-call-entries";
@@ -168,6 +168,26 @@ export async function POST(request: TripRouteRequest) {
       if (!voted) return reply({ error: "That poll is no longer available." }, 404);
       return reply({ message: voted, member: who });
     }
+
+    if (action === "unread") {
+      const layout = await channelLayoutFor(access.family.ownerEmail, access.family.tripId);
+      const channels = (await readTripChannels(group, layout)).map((item) => item.id);
+      const unread = await unreadCounts(group, member.id, channels);
+      return reply({ unread, total: unread.reduce((sum, item) => sum + item.count, 0), member: who });
+    }
+    if (action === "pin" || action === "unpin") {
+      const messageId = typeof body.messageId === "string" ? body.messageId : "";
+      const ok = await setMessagePin(group, channel, messageId, action === "pin");
+      return ok ? reply({ ok: true, messageId, pinned: action === "pin" }) : reply({ error: "That message is no longer available." }, 404);
+    }
+    if (action === "link-item") {
+      const messageId = typeof body.messageId === "string" ? body.messageId : "";
+      const itemKind = (body as { itemKind?: unknown }).itemKind;
+      const itemId = typeof (body as { itemId?: unknown }).itemId === "string" ? (body as { itemId: string }).itemId : "";
+      if (itemKind !== "activity" && itemKind !== "flight" && itemKind !== "stay" || !itemId) return reply({ error: "Choose an itinerary item." }, 400);
+      const linked = await linkMessageItem(group, channel, messageId, { kind: itemKind, id: itemId, title: itemId });
+      return linked ? reply({ message: linked, member: who }) : reply({ error: "That message is no longer available." }, 404);
+    }
     if (action === "send") {
       // A message only goes to a channel this trip really has.
       if (!(await tripHasChannel(group, channel))) return reply({ error: "That channel was removed.", channelGone: true }, 404);
@@ -215,6 +235,12 @@ export async function POST(request: TripRouteRequest) {
       return reply({ ...posted, messages: visible(posted.messages) });
     }
     let messages = after ? await pollTripGroup(group, channel, after as string) : await readTripGroup(group, channel);
+    if (messages) {
+      const pins = await pinnedMessageIds(group, channel);
+      messages = messages.map((message) => pins.has(message.id) ? { ...message, pinned: true } : message);
+      const newest = messages[messages.length - 1]?.id;
+      if (newest) await markChannelRead(group, member.id, channel, newest);
+    }
     if (messages && !showCalls) {
       messages = visible(messages);
       // The only newer rows were call-history entries this client does not draw: nothing changed for it.
