@@ -152,7 +152,7 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
         const selected = active === destination;
         const badge = destination === "messages" && unread;
         return <button key={destination} type="button" onClick={() => go(destination)} aria-current={selected ? "page" : undefined} aria-label={badge ? t.unreadMessages : name} data-selected={selected ? "true" : undefined} className={`relative isolate flex min-h-14 flex-col items-center justify-center gap-1 overflow-hidden rounded-[22px] px-1 py-2 text-xs max-[359px]:px-2 [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#15204A] ${selected ? "bg-[#9FD4B0] font-bold text-[#292524]" : "font-medium text-stone-700 hover:bg-[#F7F4EE]"}`}>
-          <span className="relative grid h-6 w-10 place-items-center"><Icon name={icon} className="size-[22px]" strokeWidth={selected ? 2.2 : 1.8} />{badge && <span className="absolute right-2 top-0 size-2.5 rounded-full border-2 border-white bg-[#b13f38]" />}</span><span className={largeText ? "sr-only" : "max-[379px]:text-[13px] max-[339px]:text-xs"}>{name}</span>
+          <span className="relative grid h-6 w-10 place-items-center"><Icon name={icon} className="size-[22px]" strokeWidth={selected ? 2.2 : 1.8} />{badge && <span className="absolute right-2 top-0 size-2.5 rounded-full border-2 border-white bg-[#b13f38]" />}</span><span className={largeText ? undefined : "max-[379px]:text-[13px] max-[339px]:text-xs"} style={largeText ? { position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" } : undefined}>{name}</span>
         </button>;
       })}
       </div>
