@@ -292,7 +292,13 @@ async function serveFromEdgeCache(
 ): Promise<Response | null> {
   const cache = edgeCache();
   const day = new Date().toISOString().slice(0, 10);
-  const key = "https://fresh-html.whiteglove.internal/" + (await sha256(["nostore", target.kind, target.path, target.search, target.shareId, target.locale, version, day].join("\n")));
+  let buildId = version;
+  if (assets) {
+    const { loadPrerenderedManifest } = await import("./prerendered-front");
+    const manifest = await loadPrerenderedManifest(assets, new URL(request.url).origin).catch(() => null);
+    if (manifest?.buildId) buildId = manifest.buildId;
+  }
+  const key = "https://fresh-html.whiteglove.internal/" + (await sha256(["nostore", target.kind, target.path, target.search, target.shareId, target.locale, buildId, day].join("\n")));
   if (cache) {
     try {
       const hit = await cache.match(key);
