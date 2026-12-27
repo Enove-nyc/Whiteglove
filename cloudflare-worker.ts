@@ -273,5 +273,14 @@ worker.fetch = async (incoming: Request, env: Env, ctx: ScheduledContext): Promi
     const { serveLightCron } = await import("./lib/light-cron");
     return serveLightCron(incoming);
   }
+  // Next's image optimizer asks for an IMAGES binding this Worker does not have,
+  // and logs "IMAGES binding is not defined". Serve the original file instead.
+  const imageUrl = new URL(incoming.url);
+  if (imageUrl.pathname === "/_next/image") {
+    const source = imageUrl.searchParams.get("url") || "";
+    if (source.startsWith("/") && !source.startsWith("//")) {
+      return Response.redirect(new URL(source, imageUrl.origin).toString(), 302);
+    }
+  }
   return guardedFetch(incoming, env, ctx);
 };

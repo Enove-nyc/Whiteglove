@@ -46,7 +46,7 @@ export type NativeTokenResponse = {
 /** shareId may be omitted (app 2.0.6): the trip is found from the personal code. */
 export type NativeRedeemRequest = { shareId?: string; personalCode: string };
 /** shareId may be omitted when the account belongs to exactly one trip. */
-export type NativeLoginRequest = { email: string; password: string; shareId?: string };
+export type NativeLoginRequest = { email: string; password: string; shareId?: string; /** The 6-digit authenticator code, when the account has two-step sign-in. */ code?: string };
 export type NativeRefreshRequest = { refreshToken: string };
 /** allDevices: also end this traveler's other sign-ins on THIS trip (never other trips or travelers). */
 export type NativeRevokeRequest = { allDevices?: boolean };
@@ -57,6 +57,8 @@ export type NativeIdentityErrorCode =
   | "disabled"              // 404: the identity feature flag is off
   | "bad-request"           // 400
   | "invalid-credentials"   // 401: login — wrong email/password (always the same answer)
+  | "two-factor-required"   // 401: login — password matched, the account has two-step sign-in and no code was sent
+  | "two-factor-invalid"    // 401: login — the two-step code did not match
   | "code-not-recognized"   // 404: redeem — no such code on that trip (same answer for every miss)
   | "code-replaced"         // 410: redeem — the organizer replaced or removed this code
   | "unauthorized"          // 401: missing/invalid bearer or refresh token

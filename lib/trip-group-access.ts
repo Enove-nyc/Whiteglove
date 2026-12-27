@@ -32,7 +32,30 @@ export type TripGroupAccess =
     }
   | { ok: false; status: number; error: string; code?: string };
 
+
+const ACCESS_TTL_MS = 20_000;
+const accessCache = new Map<string, { at: number; value: TripGroupAccess }>();
+
+function accessCacheKey(request: RequestLike, code: string, names: boolean): string {
+  const bearer = request.headers.get("authorization") || "";
+  const cookie = request.cookies.get(accountCookieName())?.value || "";
+  const door = request.headers.get("cookie") || "";
+  return [code, names ? "1" : "0", bearer, cookie, door].join("|");
+}
+
 export async function resolveTripGroupAccess(request: RequestLike, code: string, options: { names?: boolean } = {}): Promise<TripGroupAccess> {
+  const cacheKey = accessCacheKey(request, code, options.names !== false);
+  const cached = accessCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < ACCESS_TTL_MS) return cached.value;
+  const resolved = await resolveTripGroupAccessUncached(request, code, options);
+  if (resolved.ok) {
+    if (accessCache.size > 200) accessCache.clear();
+    accessCache.set(cacheKey, { at: Date.now(), value: resolved });
+  }
+  return resolved;
+}
+
+async function resolveTripGroupAccessUncached(request: RequestLike, code: string, options: { names?: boolean } = {}): Promise<TripGroupAccess> {
   const bearer = request.headers.get("authorization");
   const account = bearer ? null : await accountForTripGroup(request.cookies.get(accountCookieName())?.value);
   const invite = account ? await tripChatInvite(code, account.email) : null;

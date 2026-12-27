@@ -1,3 +1,4 @@
+import DisplayPrefsApply from "@/components/DisplayPrefsApply";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import SearchPalette from "@/components/SearchPalette";
@@ -96,6 +97,7 @@ export default async function RootLayout({
       className="h-full antialiased"
     >
       <body className="min-h-full flex flex-col">
+        <DisplayPrefsApply />
         {/* First thing in the tab order, on every page. */}
         <a href="#main-content" className="wg-skip-link">Skip to content</a>
         {/* The "Before you travel" popup came off at the owner's word

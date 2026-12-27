@@ -1,10 +1,14 @@
 "use client";
+const HEBREW_TRIP_WORDS = {
+  hebrew: { tomorrow: "מחר", inDays: "בעוד", days: "ימים", day: "יום", of: "מתוך", leaveBy: "לצאת עד" },
+};
+import MyLocationButton from "./MyLocationButton";
+
 
 import Link from "next/link";
-import dynamic from "next/dynamic";
 import { coordinatesToPoint } from "@/data/route-utils";
 import type { MapMarker } from "@/lib/map-markers";
-const AreaMap = dynamic(() => import("@/components/AreaMap"), { ssr: false, loading: () => <p className="p-3 text-sm">Loading map…</p> });
+import DayMapPins from "@/components/companion/DayMapPins";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Icon, type IconName } from "@/components/icons/Icon";
 import type { CompanionDay, CompanionItem, CompanionWalletGroup, CompanionWalletRow } from "@/data/companion-demo";
@@ -21,6 +25,40 @@ import { formatClock, formatTripRange, isolateLatin, localizeTitle, zoneName } f
 import { ImportBookingBox, LayoverPill, ShareTripButton, dayLooksEmpty, parityCopy, useHiddenDays, wallClockOf } from "./TripParityBits";
 
 /** globals.css sets text-wrap: balance on h1 and pretty on p outside any layer, which beats Tailwind's truncate; inline wins, so the name stays on one line with an ellipsis. */
+/** G22: leave for the airport 3 hours before a departing flight, the same lead time as the reminder emails. */
+function leaveByClock(time: string | undefined, travelMinutes = 0, leadMinutes = 180): string | null {
+  const m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(time ?? "");
+  if (!m) return null;
+  const mins = (Number(m[1]) * 60 + Number(m[2]) - leadMinutes - travelMinutes + 1440) % 1440;
+  return `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
+}
+/** G26: trip countdown from the first and last day, by the viewer's own date. */
+function tripCountdown(days: { date?: string }[], lang: string, countdownToday: string): string | null {
+  const dated = days.map((d) => d.date).filter((d): d is string => Boolean(d && /^\d{4}-\d{2}-\d{2}$/.test(d))).sort();
+  if (!dated.length) return null;
+  if (!countdownToday) return null;
+  const today = countdownToday;
+  const dayNum = (d: string) => Math.round(Date.parse(d + "T00:00:00Z") / 86400000);
+  const start = dayNum(dated[0]);
+  const end = dayNum(dated[dated.length - 1]);
+  const now = dayNum(today);
+  const hw = HEBREW_TRIP_WORDS.hebrew;
+  if (now < start) {
+    const n = start - now;
+    if (n === 1) return lang === "he" ? hw.tomorrow : lang === "es" ? "Mañana" : "Tomorrow";
+    return lang === "he" ? `${hw.inDays} ${n} ${hw.days}` : lang === "es" ? `En ${n} días` : `In ${n} days`;
+  }
+  if (now <= end) {
+    const n = now - start + 1;
+    const total = end - start + 1;
+    return lang === "he" ? `${hw.day} ${n} ${hw.of} ${total}` : lang === "es" ? `Día ${n} de ${total}` : `Day ${n} of ${total}`;
+  }
+  return null;
+}
+function leaveByLabel(lang: string): string {
+  return lang === "he" ? HEBREW_TRIP_WORDS.hebrew.leaveBy : lang === "es" ? "Salir antes de" : "Leave by";
+}
+
 const NOWRAP = { whiteSpace: "nowrap", textWrap: "nowrap" } as const;
 
 /** Bottom padding for whatever scrolls under the floating tab bar: its height (about 5.25rem) plus the gap under it and the phone's safe area. */
@@ -45,10 +83,10 @@ export function personInitials(name?: string): string {
   return ((parts[0][0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] ?? "" : "")).toUpperCase();
 }
 
-export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, unread, updates, go, back, scrollRef, children, notice, hideTabs, callCode, callLang, shareId }: {
+export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, unread, updates, go, back, scrollRef, children, notice, hideTabs, hideWallet = false, callCode, callLang, shareId }: {
   callCode?: string; callLang?: "en" | "he" | "es"; shareId?: string;
   screen: FamilyScreen; tripTitle: string; /** Localized date range under the trip name, e.g. "12 – 17 December 2026". */ dates?: string; preview: boolean; offline: boolean; unread: boolean; updates: boolean;
-  go: (screen: FamilyScreen) => void; back: () => void; scrollRef?: RefObject<HTMLDivElement | null>; children: ReactNode; notice?: ReactNode; hideTabs?: boolean;
+  go: (screen: FamilyScreen) => void; back: () => void; scrollRef?: RefObject<HTMLDivElement | null>; children: ReactNode; notice?: ReactNode; hideTabs?: boolean; /** hideWallet: omit the Wallet tab for a guest the owner hid the wallet from. */ hideWallet?: boolean;
 }) {
   const nested = ["day", "activity", "pay", "alerts"].includes(screen);
   const active = ["day", "activity", "alerts"].includes(screen) ? "home" : screen === "chat" ? "messages" : screen;
@@ -101,8 +139,8 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
     </div>
     {/* The tab bar floats over the page as a rounded card (app 2.0.7): about 28px corners, 12 to 16px side margins, a soft shadow, and the phone's bottom and side safe areas kept clear. Everything it covers has bottom padding (TAB_BAR_CLEARANCE) so nothing is hidden behind it. */}
     {!hideTabs && <nav aria-label={t.nav} data-testid="trip-tab-bar" className="pointer-events-none absolute inset-x-0 bottom-0 z-20 pb-[max(0.75rem,calc(env(safe-area-inset-bottom)+0.25rem))] ps-[max(0.75rem,env(safe-area-inset-left))] pe-[max(0.75rem,env(safe-area-inset-right))] sm:px-4">
-      <div className="pointer-events-auto mx-auto grid max-w-md grid-cols-4 gap-1 max-[359px]:gap-0.5 rounded-[28px] border border-[#E2D9CC] bg-[#FFFDFC] p-[7px] shadow-[0_10px_30px_rgba(21,32,74,0.18),0_2px_8px_rgba(21,32,74,0.08)]">
-      {destinations.map(({screen: destination, icon}) => {
+      <div className={`pointer-events-auto mx-auto grid max-w-md ${hideWallet ? "grid-cols-3" : "grid-cols-4"} gap-1 max-[359px]:gap-0.5 rounded-[28px] border border-[#E2D9CC] bg-[#FFFDFC] p-[7px] shadow-[0_10px_30px_rgba(21,32,74,0.18),0_2px_8px_rgba(21,32,74,0.08)]`}>
+      {destinations.filter(({ screen: destination }) => !(hideWallet && destination === "wallet")).map(({screen: destination, icon}) => {
         const name = t.tabs[destination];
         const selected = active === destination;
         const badge = destination === "messages" && unread;
@@ -143,19 +181,22 @@ function revealQuickAddItem(id: string) {
   else window.scrollBy({ top: delta, behavior });
 }
 
-export function FamilySchedule({ title: _title, dates, days, selected, today, isToday, items, next, current, timeZone, finished, preview, select, open, actions, extras, walletGroups, onWallet, openDocument, quickAdd }: {
+export function FamilySchedule({ title: _title, dates, days, selected, today, isToday, items, next, current, timeZone, finished, preview, select, open, actions, extras, pictures, walletGroups, onWallet, openDocument, quickAdd, hideWallet = false }: {
   title: string; dates: string; days: CompanionDay[]; selected: number; today: number; isToday: boolean; items: CompanionItem[];
   next: number | null; current: number | null; timeZone?: string; finished?: boolean; preview: boolean;
-  select: (day: number) => void; open: (day: number, item: number) => void; actions: (item: CompanionItem) => ReactNode; extras?: ReactNode; walletGroups: CompanionWalletGroup[]; onWallet: () => void; openDocument: (file: NonNullable<CompanionWalletRow["attachments"]>[number]) => ReactNode;
+  select: (day: number) => void; open: (day: number, item: number) => void; actions: (item: CompanionItem) => ReactNode; extras?: ReactNode; pictures?: { cover?: string; photos: { src: string; label: string }[] }; walletGroups: CompanionWalletGroup[]; onWallet: () => void; hideWallet?: boolean; openDocument: (file: NonNullable<CompanionWalletRow["attachments"]>[number]) => ReactNode;
   /** Quick add (app 2.1.0 parity): the trip's share id, where its own items are kept in this browser, and the Wallet scope for tickets. */
   quickAdd?: { shareId: string; tripKey: string; walletScope?: string };
 }) {
   const t = useTripCopy();
   const lang = useTripLang();
+  const [countdownToday, setCountdownToday] = useState("");
+  useEffect(() => { setCountdownToday(new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())); }, []);
   const dayOf = (d: CompanionDay) => localDay(d, lang);
   const place = (p?: string) => p === "By air" ? t.byAir : p;
   const day = days[selected] ?? days[0];
   const [showEarlier, setShowEarlier] = useState(false);
+  const [myLocation, setMyLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [query, setQuery] = useState("");
   const [mapOpen, setMapOpen] = useState(false);
   const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
@@ -170,10 +211,21 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
   const upcoming = isToday ? items[current ?? next ?? -1] : undefined;
   const markers: MapMarker[] = items.flatMap((item,i) => {
     const point = coordinatesToPoint(item.coordinates);
-    return point && Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180 ? [{id:String(i), name:localizeTitle(item.title, lang), kind:item.event?.kind === "lodging" ? "stay" : "attraction", ...point}] : [];
+    const photo = pictures?.photos.find((row) => row.label && (row.label === item.title || row.label === item.place))?.src;
+    return point && Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180 ? [{id:String(i), name:localizeTitle(item.title, lang), kind:item.event?.kind === "lodging" ? "stay" : "attraction", photo, ...point}] : [];
   });
   const visibleFrom = isToday ? Math.max(0, current ?? next ?? 0) : 0;
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [travelMinutes, setTravelMinutes] = useState(0);
+  const [leadHours, setLeadHours] = useState(3);
+  useEffect(() => {
+    const saved = Number(window.localStorage.getItem("wgi-lead-hours") || "3");
+    if (saved === 2 || saved === 3 || saved === 4) setLeadHours(saved);
+  }, []);
+  useEffect(() => {
+    const saved = Number(window.localStorage.getItem("wgi-travel-minutes") || "0");
+    if (Number.isFinite(saved) && saved >= 0 && saved <= 600) setTravelMinutes(saved);
+  }, []);
   // After a save, the id of the new item to bring into view once the sheet closes (phones: above the tab bar).
   const quickAddReveal = useRef<string | null>(null);
   const quickAddBefore = useRef<Set<string>>(new Set());
@@ -201,14 +253,14 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
         <p className="text-sm text-slate-600">{results.length + files.length + mineHits.length + walletHits.length ? fill(t.results, { n: results.length + files.length + mineHits.length + walletHits.length }) : parityCopy(lang).none}</p>
         {results.map(({item, di, i, day}) => <button key={di + ":" + i} type="button" onClick={() => open(di,i)} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-start"><strong className="block text-sm">{isolateLatin(localizeTitle(item.title, lang), lang)}</strong><span className="text-xs text-slate-600">{day} · {formatClock(item.time, lang)} · {item.place}</span></button>)}
         {mineHits.map((m) => <p key={m.id} className="rounded-lg bg-slate-50 p-3 text-sm"><strong className="block">{m.title}</strong><span className="text-xs text-slate-600">{[m.place, m.start].filter(Boolean).join(" · ")}</span></p>)}
-        {walletHits.map(({ row, group }) => <button key={(row.id ?? row.title) + group} type="button" onClick={onWallet} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-start"><strong className="block text-sm">{row.title}</strong><span className="text-xs text-slate-600">{group}{row.ref ? " · " + row.ref : ""}</span></button>)}
-        <button type="button" onClick={onWallet} aria-label={t.findUploads} title={t.findUploads} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white"><Icon name="list" className="size-5" /></button>
+        {!hideWallet && walletHits.map(({ row, group }) => <button key={(row.id ?? row.title) + group} type="button" onClick={onWallet} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-start"><strong className="block text-sm">{row.title}</strong><span className="text-xs text-slate-600">{group}{row.ref ? " · " + row.ref : ""}</span></button>)}
+        {!hideWallet && <button type="button" onClick={onWallet} aria-label={t.findUploads} title={t.findUploads} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white"><Icon name="list" className="size-5" /></button>}
         {files.map(({file,title}) => <div key={file.id + title} className="rounded-lg bg-slate-50 p-3 text-left"><p className="text-xs text-slate-600">{title} · {t.wallet}</p>{openDocument(file)}</div>)}
       </div>}
     </section>
 
     <section aria-label={t.chooseDay}>
-      <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-base font-bold">{t.schedule}</h2><label className="ms-auto"><span className="sr-only">{t.allDays}</span><select aria-label={t.allDays} value={selected} onChange={e => select(Number(e.target.value))} className="min-h-11 max-w-[110px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold"><option value={selected}>{t.allDays}</option>{days.map((d,i) => i !== selected ? <option key={i} value={i}>{dayOf(d).name}</option> : null)}</select></label><button type="button" onClick={() => select(today)} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-[#15204A] hover:bg-slate-200">{preview || finished || !days[today]?.today ? t.firstDay : t.today}</button></div>
+      <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-base font-bold">{t.schedule}</h2>{tripCountdown(days, lang, countdownToday) && <span data-testid="trip-countdown" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="shrink-0 whitespace-nowrap rounded-full border border-[#9FD4B0] px-2.5 py-0.5 text-xs font-semibold text-[#1F5C3C]">{tripCountdown(days, lang, countdownToday)}</span>}<label className="ms-auto"><span className="sr-only">{t.allDays}</span><select aria-label={t.allDays} value={selected} onChange={e => select(Number(e.target.value))} className="min-h-11 max-w-[110px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold"><option value={selected}>{t.allDays}</option>{days.map((d,i) => i !== selected ? <option key={i} value={i}>{dayOf(d).name}</option> : null)}</select></label><button type="button" onClick={() => select(today)} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-[#15204A] hover:bg-slate-200">{preview || finished || !days[today]?.today ? t.firstDay : t.today}</button></div>
       <div ref={dayStrip} className="relative flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
         {days.map((d, i) => hiddenState.hidden.includes(d.date ?? "") ? null : <button key={d.date ?? i} type="button" aria-label={dayOf(d).name} aria-pressed={i === selected} onClick={() => select(i)} className={`flex min-h-[68px] min-w-[60px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl border px-2 ${i === selected ? "border-[#15204A] bg-[#15204A] text-white" : "border-slate-200 bg-white text-[#15204A]"}`}><span className="text-xs font-medium">{dayOf(d).dow}</span><span className="text-xl font-bold leading-none">{d.dom}</span>{i === today && !preview && !finished && <span className="size-1.5 rounded-full bg-[#9FD4B0]" />}</button>)}
       </div>
@@ -216,7 +268,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
     <section aria-label={t.dailyItin}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div className="max-w-full" style={{ minWidth: "min-content" }}><h2 className="text-lg font-bold">{isToday ? t.today + " · " : ""}{dayOf(day).name}</h2><p className="mt-1 text-sm text-slate-600">{fill(t.dayOf, { n: selected + 1, total: days.length })}{items.some(item => item.timeZone && item.timeZone !== timeZone) ? " · " + t.localTimes : timeZone ? " · " + zoneName(timeZone, lang) : ""}</p></div><div className="ms-auto flex shrink-0 items-center gap-1">{quickAdd && !terms.length && <QuickAddButton label={QUICK_ADD_COPY[lang].open} onOpen={() => { quickAddBefore.current = new Set(myItems.map((m) => m.id)); setQuickAddOpen(true); }} />}<button type="button" aria-label={t.prevDay} disabled={selected===0} onClick={()=>select(selected-1)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-xl disabled:opacity-40"><span className="rtl:-scale-x-100">‹</span></button><button type="button" aria-label={t.nextDay} disabled={selected===days.length-1} onClick={()=>select(selected+1)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-xl disabled:opacity-40"><span className="rtl:-scale-x-100">›</span></button></div></div>
       <button type="button" aria-expanded={mapOpen} aria-label={mapOpen ? t.mapHide : t.mapShow} title={mapOpen ? t.mapHide : t.mapShow} onClick={() => setMapOpen(v => !v)} className="mb-3 grid size-11 place-items-center rounded-xl border border-slate-200 bg-white"><Icon name="map" className="size-5" /></button>
-      {mapOpen && <div className="mb-3 space-y-2 rounded-xl border border-slate-200 bg-white p-3">{markers.length > 0 && <AreaMap key={selected} center={null} centerName={null} markers={markers} height={280} loadKosher={false} tripOnly />}{items.filter(item => item.place && item.kind !== "travel").map((item,i) => <div key={i} className="border-b border-slate-100 pb-2 last:border-0"><p className="font-semibold">{isolateLatin(localizeTitle(item.title, lang), lang)}</p><p className="text-sm text-slate-600">{item.place}</p>{actions(item)}</div>)}{!items.some(item => item.place && item.kind !== "travel") && <p className="text-sm text-slate-600">{t.noLocations}</p>}</div>}
+      {mapOpen && <div className="mb-3 space-y-2 rounded-xl border border-slate-200 bg-white p-3">{(markers.length > 0 || myLocation) && <DayMapPins markers={myLocation ? [...markers, { id: "my-location", name: lang === "he" ? "המיקום שלי" : lang === "es" ? "Mi ubicación" : "My location", kind: "center", lat: myLocation.lat, lng: myLocation.lng }] : markers} height={280} />}<span lang={lang} dir={lang === "he" ? "rtl" : "ltr"}><MyLocationButton lang={lang} onLocated={setMyLocation} /></span>{items.filter(item => item.place && item.kind !== "travel").map((item,i) => <div key={i} className="border-b border-slate-100 pb-2 last:border-0"><p className="font-semibold">{isolateLatin(localizeTitle(item.title, lang), lang)}</p><p className="text-sm text-slate-600">{item.place}</p>{actions(item)}</div>)}{!items.some(item => item.place && item.kind !== "travel") && <p className="text-sm text-slate-600">{t.noLocations}</p>}</div>}
       {day.guideNote && <p className="mb-3 rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed">{day.guideNote}</p>}
       {day.shabbosNote && <p className="mb-3 rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed">{day.shabbosNote}</p>}
       <div className="space-y-2">
@@ -232,9 +284,23 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#edf0f7]"><Icon name={eventIcon(item)} className="size-5" /></span>
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-slate-600">{formatClock(item.time, lang) || t.anytime}{endClock && endClock !== item.time && (item.kind === "sight" || item.kind === "meal" || item.kind === "travel") ? ` – ${formatClock(endClock, lang)}` : ""}{item.time && item.timeZone && <span className="text-xs font-normal">{zoneName(item.timeZone, lang)}</span>}{status && <span className="rounded-full bg-[var(--accent-tint)] px-2 py-0.5 text-[var(--accent-tint-text)]">{status}</span>}</span>
-                <span dir="auto" className="mt-1 block text-[15px] font-bold leading-snug">{isolateLatin(localizeTitle(item.title, lang), lang)}</span>{item.cancelled && <span data-flight-cancelled="true" lang={lang} dir="auto" className="mt-1 inline-block rounded-full border border-red-800 bg-red-50 px-2 py-0.5 text-xs font-bold text-red-800">{lang === "he" ? "בוטלה" : lang === "es" ? "Cancelado" : "Canceled"}</span>}{item.place && <span dir="auto" className="mt-1 block text-sm leading-snug text-slate-600">{isolateLatin(place(item.place), lang)}</span>}
+                <span dir="auto" className="mt-1 block text-[15px] font-bold leading-snug">{isolateLatin(localizeTitle(item.title, lang), lang)}</span>{item.kind === "travel" && item.arriveNote && !item.cancelled && leaveByClock(item.time, travelMinutes, leadHours * 60) && <span data-testid="time-to-leave" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="mt-1 block text-xs font-semibold text-slate-600">{leaveByLabel(lang)} {formatClock(leaveByClock(item.time, travelMinutes, leadHours * 60)!, lang)}</span>}
+                {item.cancelled && <span data-flight-cancelled="true" lang={lang} dir="auto" className="mt-1 inline-block rounded-full border border-red-800 bg-red-50 px-2 py-0.5 text-xs font-bold text-red-800">{lang === "he" ? "בוטלה" : lang === "es" ? "Cancelado" : "Canceled"}</span>}{item.place && <span dir="auto" className="mt-1 block text-sm leading-snug text-slate-600">{isolateLatin(place(item.place), lang)}</span>}
               </span><span aria-hidden="true" className="self-center text-xl text-slate-500 rtl:-scale-x-100">›</span>
             </button>
+            {item.kind === "travel" && item.arriveNote && !item.cancelled && (<>
+              <label className="block px-4 pb-2 text-xs text-slate-600">Travel time to the airport (minutes)
+                <input type="number" min={0} max={600} value={travelMinutes} onChange={(event) => { const next = Math.max(0, Math.min(600, Number(event.target.value) || 0)); setTravelMinutes(next); window.localStorage.setItem("wgi-travel-minutes", String(next)); }} className="ml-2 min-h-11 w-20 rounded border border-stone-300 px-2" />
+              </label>
+              <label className="block px-4 pb-2 text-xs text-slate-600">Airport lead time
+                <select value={leadHours} onChange={(event) => { const next = Number(event.target.value); setLeadHours(next); window.localStorage.setItem("wgi-lead-hours", String(next)); }} className="ml-2 min-h-11 rounded border border-stone-300 px-2">
+                  <option value={2}>2 hours</option>
+                  <option value={3}>3 hours</option>
+                  <option value={4}>4 hours</option>
+                </select>
+              </label>
+            </>)}
+
             {links && <div className="border-t border-slate-100 px-4 py-1.5">{links}</div>}
           </article></div>;
         })}
@@ -269,8 +335,8 @@ export function AppSignOut() {
   return <><button type="button" onClick={() => void signOut()} disabled={busy} className="flex min-h-12 w-full items-center justify-center rounded-xl border border-red-200 bg-white px-4 font-semibold text-red-800 disabled:opacity-50">{busy ? t.signingOut : t.signOut}</button>{error && <p role="alert" className="text-sm text-red-800">{error}</p>}</>;
 }
 
-export function FamilyAccount({ name, profileHref, preview, signedIn, onWallet, onUpdates, onAssistant, calendarHref, packingScope, packingCode, personalCode }: {
-  name?: string; /** Where the avatar-and-name row leads (the profile); omitted when this traveler has no profile page. */ profileHref?: string; preview: boolean; signedIn: boolean; onWallet: () => void; onUpdates: () => void; onAssistant?: () => void; calendarHref?: string; packingScope?: string; packingCode?: string; personalCode?: string;
+export function FamilyAccount({ name, profileHref, preview, signedIn, onWallet, onUpdates, onAssistant, calendarHref, packingScope, packingCode, personalCode, hideWallet = false }: {
+  name?: string; /** Where the avatar-and-name row leads (the profile); omitted when this traveler has no profile page. */ profileHref?: string; preview: boolean; signedIn: boolean; onWallet: () => void; hideWallet?: boolean; onUpdates: () => void; onAssistant?: () => void; calendarHref?: string; packingScope?: string; packingCode?: string; personalCode?: string;
 }) {
   const t = useTripCopy();
   const row = "flex min-h-14 w-full items-center justify-between gap-4 px-4 text-start text-sm font-semibold";
@@ -288,7 +354,7 @@ export function FamilyAccount({ name, profileHref, preview, signedIn, onWallet, 
     <div><h2 className="mb-2 text-sm font-bold text-slate-600">{t.tripSettings}</h2><div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
       <Link href="/app?enter=1" className={row}>{t.allTrips} {chev}</Link>
       <button onClick={onUpdates} className={row}>{t.notifUpdates} {chev}</button>
-      <button onClick={onWallet} className={row}>{t.offlineTickets} {chev}</button>
+      {!hideWallet && <button onClick={onWallet} className={row}>{t.offlineTickets} {chev}</button>}
       {calendarHref && <a href={calendarHref} download className={row}>{t.calendar} {chev}</a>}
       {onAssistant && <button onClick={onAssistant} className={row}>{t.assistant} {chev}</button>}
     </div></div>

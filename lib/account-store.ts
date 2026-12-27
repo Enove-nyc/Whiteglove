@@ -872,6 +872,8 @@ export type TripSummary = {
   shared: boolean;
   /** The public token when shared, so a screen can build the link to it. */
   shareId?: string;
+  cover?: string;
+  members?: string[];
   updatedAt: string;
   /** Whether this trip's client gets automatic reminders — see lib/trip-reminders.ts. */
   autoReminders: boolean;
@@ -905,6 +907,8 @@ function summarize(trips: SavedTrip[], activeId: string): TripSummary[] {
     endDate: t.itinerary?.endDate ?? "",
     shared: Boolean(t.shareId),
     shareId: t.shareId,
+    cover: t.shareId && t.itinerary?.coverPhoto?.kind === "photo" ? `/api/trip-file/${encodeURIComponent(t.shareId)}?id=${encodeURIComponent(t.itinerary.coverPhoto.id)}` : undefined,
+    members: (t.itinerary?.travelers ?? []).map((person) => person.name?.trim() || "").filter(Boolean).slice(0, 6),
     updatedAt: t.updatedAt,
     autoReminders: Boolean(t.autoReminders),
     links: linksOf(t),
@@ -3270,9 +3274,11 @@ export async function getShareKind(shareId: string): Promise<ShareKind | null> {
  * matches, and falls back to the open trip, which is exactly the one it was.
  */
 export async function getSharedItineraryByShareId(shareId: string, viewerEmail?: string | null) {
+  const { readShareExpiry, shareExpiryPassed } = await import("@/lib/share-expiry");
   const share = await readJson<{ ownerEmail: string; kind?: ShareKind }>(shareKey(shareId));
   const ownerEmail = share?.ownerEmail;
   if (!ownerEmail || (share.kind === "self" && normalizeId(viewerEmail ?? "") !== ownerEmail)) return null;
+  if (normalizeId(viewerEmail ?? "") !== ownerEmail && shareExpiryPassed(await readShareExpiry(shareId))) return null;
   const [data, record] = await Promise.all([getAccountData(ownerEmail), getAccountRecord(ownerEmail)]);
   const trip = withTrips(data).trips.find((t) => t.shareId === shareId);
   if (share.kind === "self" && !trip) return null;

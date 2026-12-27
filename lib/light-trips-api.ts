@@ -1,6 +1,7 @@
 import { accountCookieName } from "@/lib/account-session";
-import { getAccountData, getCurrentAccountData, readJson, withTrips } from "@/lib/account-core";
-import { resolveBusinessOwner } from "@/lib/account-itinerary-core";
+import { accountKey, dataKey, getAccountData, getAccountRecord, readSessionEmail, redisPipeline, withTrips } from "@/lib/account-core";
+import type { AccountData } from "@/lib/account-store";
+import { readTeam } from "@/data/team";
 import { openStatus, type OpenStatus, type ShareOpens } from "@/lib/share-opens";
 import { tripTimeZone } from "@/lib/trip-timezone";
 import { releaseDeletedTripPasses } from "@/lib/trip-pass-store";
@@ -39,6 +40,8 @@ type TripSummary = {
   endDate: string;
   shared: boolean;
   shareId?: string;
+  cover?: string;
+  members?: string[];
   updatedAt: string;
   autoReminders: boolean;
   links: TripLinkStatus[];
@@ -82,36 +85,103 @@ function summarize(trips: SavedTrip[], activeId: string): TripSummary[] {
     endDate: t.itinerary?.endDate ?? "",
     shared: Boolean(t.shareId),
     shareId: t.shareId,
+    cover: t.shareId && t.itinerary?.coverPhoto?.kind === "photo" ? `/api/trip-file/${encodeURIComponent(t.shareId)}?id=${encodeURIComponent(t.itinerary.coverPhoto.id)}` : undefined,
+    members: (t.itinerary?.travelers ?? []).map((person) => person.name?.trim() || "").filter(Boolean).slice(0, 6),
     updatedAt: t.updatedAt,
     autoReminders: Boolean(t.autoReminders),
     links: linksOf(t),
   }));
 }
 
+type AccountRecordLite = { teamOwnerEmail?: string };
+const tripResponseCache = new Map<string, { stamp: string; body: string; shareIds: string[]; tripIds: string[] }>();
+const parsedAccounts = new Map<string, { raw: string; data: AccountData }>();
+
+function parseStored<T>(raw: string | null | undefined): T | null {
+  if (!raw) return null;
+  try { return JSON.parse(raw) as T; } catch { return null; }
+}
+
+function accountDataFromRaw(email: string, raw: string | null | undefined): AccountData {
+  if (!raw) return { route: [], favorites: [] };
+  const cached = parsedAccounts.get(email);
+  if (cached && cached.raw === raw) return cached.data;
+  const data = parseStored<AccountData>(raw) ?? { route: [], favorites: [] };
+  parsedAccounts.set(email, { raw, data });
+  if (parsedAccounts.size > 40) {
+    const first = parsedAccounts.keys().next().value;
+    if (first) parsedAccounts.delete(first);
+  }
+  return data;
+}
+
 export async function serveAccountTripsGet(request: Request): Promise<Response> {
   const cookies = cookieReader(request.headers.get("cookie"));
-  const account = await getCurrentAccountData(cookies.get(accountCookieName())?.value);
-  const email = account?.email ? await resolveBusinessOwner(account.email) : null;
-  if (!email) return Response.json({ error: "Please log in first." }, { status: 401 });
-
-  const data = await getAccountData(email);
+  const sessionEmail = readSessionEmail(cookies.get(accountCookieName())?.value);
+  if (!sessionEmail) return Response.json({ error: "Please log in first." }, { status: 401 });
+  const normalized = sessionEmail.trim().toLowerCase();
+  const loaded = await redisPipeline<string | null>([
+    ["GET", accountKey(normalized)],
+    ["GET", dataKey(normalized)],
+  ]);
+  if (!loaded) return Response.json({ error: "Your trips could not be reached. Please try again." }, { status: 503 });
+  const record = parseStored<AccountRecordLite>(loaded[0] ?? null);
+  if (!record) return Response.json({ error: "Please log in first." }, { status: 401 });
+  let email = normalized;
+  const teamOwner = record.teamOwnerEmail ? record.teamOwnerEmail.trim().toLowerCase() : "";
+  if (teamOwner && teamOwner !== normalized) {
+    const ownerRecord = await getAccountRecord(teamOwner);
+    if (readTeam(ownerRecord?.team).some((m) => m.email === normalized && m.status === "active")) email = teamOwner;
+  }
+  const dataRaw = email === normalized ? (loaded?.[1] ?? "") : "";
+  const minute = new Date().toISOString().slice(0, 16);
+  const prior = tripResponseCache.get(email);
+  if (prior && email === normalized && prior.stamp.startsWith(email + "\n" + dataRaw + "\n") && prior.stamp.endsWith("\n" + minute)) {
+    const opensNow = prior.shareIds.length ? await redisPipeline<string | null>(prior.shareIds.map((shareId) => ["GET", `white-glove:share-opens:${shareId}`])) : [];
+    const stampNow = email + "\n" + dataRaw + "\n" + (opensNow ?? []).join("\n") + "\n" + minute;
+    if (prior.stamp === stampNow) {
+      await releaseDeletedTripPasses(email, prior.tripIds).catch(() => {});
+      return new Response(prior.body, { headers: { "content-type": "application/json" } });
+    }
+  }
+  const data = email === normalized ? accountDataFromRaw(normalized, loaded?.[1] ?? null) : await getAccountData(email);
   const { trips: savedTrips, activeId } = withTrips(data);
   const now = new Date().toISOString();
   const summaries = summarize(savedTrips, activeId);
-  const trips = await Promise.all(
-    summaries.map(async (summary) => {
-      if (summary.links.length === 0) return summary;
-      const zone = tripTimeZone(savedTrips.find((t) => t.id === summary.id)?.itinerary);
-      const links = await Promise.all(
-        summary.links.map(async (link) => {
-          const opens = (await readJson<ShareOpens>(`white-glove:share-opens:${link.shareId}`).catch(() => null)) ?? {};
-          return { ...link, opens, status: openStatus(opens, now, zone) };
-        }),
-      );
-      return { ...summary, links };
-    }),
-  );
+  const shareIds = summaries.flatMap((summary) => summary.links.map((link) => link.shareId));
+  const piped = shareIds.length
+    ? await redisPipeline<string | null>(shareIds.map((shareId) => ["GET", `white-glove:share-opens:${shareId}`]))
+    : [];
+  const opensByShare = new Map<string, ShareOpens>();
+  shareIds.forEach((shareId, i) => {
+    const raw = piped?.[i];
+    if (!raw) return;
+    try { opensByShare.set(shareId, JSON.parse(raw) as ShareOpens); } catch { /* ignore bad rows */ }
+  });
+  const trips = summaries.map((summary) => {
+    if (summary.links.length === 0) return summary;
+    const zone = tripTimeZone(savedTrips.find((t) => t.id === summary.id)?.itinerary);
+    const links = summary.links.map((link) => {
+      const opens = opensByShare.get(link.shareId) ?? {};
+      return { ...link, opens, status: openStatus(opens, now, zone) };
+    });
+    return { ...summary, links };
+  });
 
+  const stamp = email + "\n" + dataRaw + "\n" + (piped ?? []).join("\n") + "\n" + minute;
+  const cached = tripResponseCache.get(email);
+  let body: string;
+  if (cached && cached.stamp === stamp && email === normalized) body = cached.body;
+  else {
+    body = JSON.stringify({ trips, activeId: trips.find((t) => t.active)?.id ?? null });
+    if (email === normalized) {
+      tripResponseCache.set(email, { stamp, body, shareIds, tripIds: trips.map((trip) => trip.id) });
+      if (tripResponseCache.size > 40) {
+        const first = tripResponseCache.keys().next().value;
+        if (first) tripResponseCache.delete(first);
+      }
+    }
+  }
   await releaseDeletedTripPasses(email, trips.map((trip) => trip.id)).catch(() => {});
-  return Response.json({ trips, activeId: trips.find((t) => t.active)?.id ?? null });
+  return new Response(body, { headers: { "content-type": "application/json" } });
 }

@@ -4,9 +4,10 @@ import { accountCookieName, createRevocableSessionCookie, verifyAccountStatus } 
 import { hasSiteAccess } from "@/lib/admin-roles";
 import { identityKey } from "@/lib/identity";
 import { recordSignIn, whereFrom } from "@/lib/signin-log";
+import { twoFactorCodeMatches, twoFactorEnabled } from "@/lib/two-factor";
 
 export async function POST(request: NextRequest) {
-  const body = await request.json().catch(() => null) as { email?: string; password?: string } | null;
+  const body = await request.json().catch(() => null) as { email?: string; password?: string; code?: string } | null;
   if (!body?.email || !body?.password) return NextResponse.json({ error: "Enter your email address or phone number, and your password." }, { status: 400 });
   // Both limits count every attempt. The address limit used to be skipped once
   // the email limit had refused, so attempts past the tenth on one email were
@@ -25,6 +26,15 @@ export async function POST(request: NextRequest) {
   // and the log both have to use it, or the log records a person who does not
   // exist and the cookie signs in a different account than the one checked.
   const email = identityKey(body.email);
+  // Two-step sign-in: the password alone never opens an account that turned it on.
+  if (await twoFactorEnabled(email)) {
+    if (typeof body.code !== "string" || !body.code.trim()) {
+      return NextResponse.json({ error: "Enter the 6-digit code from your authenticator app.", twoFactorRequired: true }, { status: 401 });
+    }
+    if (!(await twoFactorCodeMatches(email, body.code))) {
+      return NextResponse.json({ error: "That code did not match.", twoFactorRequired: true }, { status: 401 });
+    }
+  }
   // "invited" is somebody the owner let in by name, who never needed a code.
   // Worth telling apart in the log from an ordinary visitor account.
   await recordSignIn({

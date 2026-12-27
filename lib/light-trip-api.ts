@@ -31,9 +31,17 @@ const ROUTES: Record<string, string> = {
   "/api/trip-group/packing": "POST",
   "/api/trip-group/suggestions": "POST",
   "/api/trip-group/days": "POST",
+  "/api/trip-group/ai-link": "POST",
+  "/api/trip-group/sharing": "POST",
+  "/api/native/v1/saved-bookings": "GET",
+  "/api/native/v1/saved-bookings/ack": "POST",
+  "/api/native/v1/auth/2fa": "POST",
+  "/api/save-booking": "POST",
+  "/api/ai/trip": "GET",
   "/api/trip-identity/who": "GET",
   "/api/account/me": "GET",
   "/api/account/trips": "GET",
+  "/api/account/traveler-profile": "GET",
   "/api/account/itinerary": "GET",
   "/api/account/itinerary/comments": "GET",
   "/api/account/itinerary/shared": "GET",
@@ -50,8 +58,10 @@ export function isLightTripRequest(request: { method: string; url: string; heade
   }
   const method = ROUTES[url.pathname];
   if (!method) return false;
-  if (url.pathname === "/api/account/itinerary") { if (request.method !== "GET" && request.method !== "POST") return false; }
+  if (url.pathname === "/api/account/traveler-profile") { if (request.method !== "GET" && request.method !== "PUT") return false; }
+  else if (url.pathname === "/api/account/itinerary") { if (request.method !== "GET" && request.method !== "POST") return false; }
   else if (url.pathname === "/api/trip-group/suggestions") { if (request.method !== "GET" && request.method !== "POST" && request.method !== "DELETE") return false; }
+  else if (url.pathname === "/api/trip-group/ai-link" || url.pathname === "/api/trip-group/sharing" || url.pathname === "/api/native/v1/auth/2fa") { if (request.method !== "GET" && request.method !== "POST") return false; }
   else if (request.method !== method) return false;
   return hostMayUsePrerendered(request.headers.get("host") ?? url.host);
 }
@@ -123,6 +133,34 @@ export async function serveLightTripApi(request: Request, waitUntil: (promise: P
       const route = await import("../app/api/trip-group/suggestions/route");
       return nextRequest.method === "GET" ? route.GET(nextRequest as never) : nextRequest.method === "DELETE" ? route.DELETE(nextRequest as never) : route.POST(nextRequest as never);
     }
+    if (path === "/api/trip-group/ai-link") {
+      const route = await import("../app/api/trip-group/ai-link/route");
+      return nextRequest.method === "GET" ? route.GET(nextRequest as never) : route.POST(nextRequest as never);
+    }
+    if (path === "/api/trip-group/sharing") {
+      const route = await import("../app/api/trip-group/sharing/route");
+      return nextRequest.method === "GET" ? route.GET(nextRequest as never) : route.POST(nextRequest as never);
+    }
+    if (path === "/api/native/v1/saved-bookings") {
+      const { GET } = await import("../app/api/native/v1/saved-bookings/route");
+      return GET(nextRequest as never);
+    }
+    if (path === "/api/native/v1/saved-bookings/ack") {
+      const { POST } = await import("../app/api/native/v1/saved-bookings/ack/route");
+      return POST(nextRequest as never);
+    }
+    if (path === "/api/native/v1/auth/2fa") {
+      const route = await import("../app/api/native/v1/auth/2fa/route");
+      return nextRequest.method === "GET" ? route.GET(nextRequest) : route.POST(nextRequest);
+    }
+    if (path === "/api/save-booking") {
+      const { POST } = await import("../app/api/save-booking/route");
+      return POST(nextRequest);
+    }
+    if (path === "/api/ai/trip") {
+      const { GET } = await import("../app/api/ai/trip/route");
+      return GET(nextRequest);
+    }
     if (path === "/api/trip-group/days") {
       const { POST } = await import("../app/api/trip-group/days/route");
       return POST(nextRequest as never);
@@ -130,6 +168,10 @@ export async function serveLightTripApi(request: Request, waitUntil: (promise: P
     if (path === "/api/account/me") {
       const { serveAccountMe } = await import("./light-account-me");
       return serveAccountMe(nextRequest);
+    }
+    if (path === "/api/account/traveler-profile") {
+      const { serveTravelerProfile } = await import("./light-traveler-profile");
+      return serveTravelerProfile(nextRequest);
     }
     if (path === "/api/account/trips") {
       const { serveAccountTripsGet } = await import("./light-trips-api");

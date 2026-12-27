@@ -2,6 +2,7 @@ export const FLIGHT_EXTRA_FIELDS = {
   terminal: "Departure terminal",
   gate: "Departure gate",
   arrivalTerminal: "Arrival terminal",
+  baggageBelt: "Baggage belt",
   operatedBy: "Operated by",
   checkIn: "Check-in instructions",
 } as const;

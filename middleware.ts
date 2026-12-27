@@ -451,6 +451,11 @@ async function routeRequest(request: NextRequest) {
     if (answer?.kind === "redirect" && isPublicPage(answer.to)) {
       return NextResponse.redirect(new URL(answer.to + request.nextUrl.search, request.url), 307);
     }
+    // /search is the closed guide's site search. Send it to booking search,
+    // the same way /hotels is sent to /book.
+    if (pathname === "/search" || pathname.startsWith("/search/")) {
+      return NextResponse.redirect(new URL("/book" + request.nextUrl.search, request.url), 307);
+    }
     return goneResponse();
   }
 

@@ -1,3 +1,16 @@
+import AiLinkPanel from "@/components/AiLinkPanel";
+import DisplaySettings from "@/components/DisplaySettings";
+import TravelerProfileCard from "@/components/TravelerProfileCard";
+import { readTravelerProfile } from "@/lib/traveler-profile-store";
+import TwoFactorCard from "@/components/TwoFactorCard";
+import SharingPanel from "@/components/SharingPanel";
+import TravelStatsCard from "@/components/TravelStatsCard";
+import OldTripsCard from "@/components/OldTripsCard";
+import FreeCancelCard from "@/components/FreeCancelCard";
+import CarbonCard from "@/components/CarbonCard";
+import ReminderSettingsCard from "@/components/ReminderSettingsCard";
+import CurrencyConverter from "@/components/CurrencyConverter";
+import AirportStatusCard from "@/components/AirportStatusCard";
 import DevelopmentNotice from "@/components/DevelopmentNotice";
 import Link from "next/link";
 import TravelPreferencesPanel from "@/components/TravelPreferencesPanel";
@@ -138,7 +151,7 @@ export default async function AccountPage() {
     account?.name || (isPhoneIdentity(identity) ? describeIdentity(identity) : identity.split("@")[0]) || "Traveler";
 
   return (
-    <main className="min-h-screen bg-[var(--cream)]">
+    <main className="wg-account min-h-screen bg-[var(--cream)]">
       <Navbar />
       <DevelopmentNotice />
       <section className="mx-auto max-w-5xl px-5 py-14 sm:px-8 sm:py-20">
@@ -303,6 +316,19 @@ export default async function AccountPage() {
           </p>
         </section>
 
+        <DisplaySettings />
+        <TravelerProfileCard initial={who ? await readTravelerProfile(who).catch(() => undefined) : undefined} />
+        <TwoFactorCard />
+        <SharingPanel />
+        <TravelStatsCard />
+      <OldTripsCard />
+      <FreeCancelCard />
+      <CarbonCard />
+      <ReminderSettingsCard />
+      <CurrencyConverter />
+      <AirportStatusCard />
+      <p className="mt-4"><a href="/api/account/export" className="text-sm font-semibold underline">Export my trips</a></p>
+        <AiLinkPanel />
         {siteBrand === "itineraries" && <section aria-labelledby="account-deletion-heading" className="mt-10">
           <h2 id="account-deletion-heading" className="font-[family-name:var(--font-display)] text-3xl text-[var(--navy)]">Delete account</h2>
           <Link href="/privacy#account-deletion" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Request deletion of your account and data</Link>

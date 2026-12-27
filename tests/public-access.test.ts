@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { DIRECTORY_SEARCH_IS_PUBLIC, isDirectoryApi, isPublicPage } from "@/lib/public-access";
+import { DIRECTORY_SEARCH_IS_PUBLIC, PUBLIC_PAGE_PREFIXES, isDirectoryApi, isPublicPage } from "@/lib/public-access";
 import { brandForHost } from "@/lib/site-brand-core";
 
 /**
@@ -64,5 +64,14 @@ describe("what the public can reach", () => {
     assert.equal(brandForHost("localhost:3000"), "itineraries");
     assert.equal(brandForHost("white-glove.netlify.app"), "itineraries");
     assert.equal(brandForHost("www.whiteglovekoshertravel.com"), "kosher");
+  });
+});
+
+describe("new public pages from this round", () => {
+  it("lists follow-flight, show-card and join in PUBLIC_PAGE_PREFIXES", () => {
+    for (const prefix of ["/follow-flight", "/show-card", "/join"]) {
+      assert.equal((PUBLIC_PAGE_PREFIXES as readonly string[]).includes(prefix), true, prefix);
+      assert.equal(isPublicPage(prefix), true, prefix);
+    }
   });
 });

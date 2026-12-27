@@ -148,7 +148,13 @@ function networkFirst(req) {
     ? fetch(req.url, { credentials: "same-origin", redirect: "manual" })
     : fetch(new Request(req, { cache: "reload" }));
   return fresh
-    .then(store)
+    .then((res) => {
+      // A bot check or challenge can answer 403 while a saved copy exists.
+      if (isNav && res && (res.status === 403 || res.status === 429)) {
+        return caches.match(req).then((cached) => cached || store(res));
+      }
+      return store(res);
+    })
     // A genuine network failure: prefer a cached copy of this very page, and
     // only fall back to the offline shell when there is nothing and this was a
     // navigation. Non-navigation misses resolve undefined and let the browser

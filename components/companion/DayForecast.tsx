@@ -1,0 +1,34 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { coordinatesToPoint } from "@/data/route-utils";
+
+type Point = { time?: string; data?: { instant?: { details?: { air_temperature?: number } }; next_1_hours?: { summary?: { symbol_code?: string } } } };
+
+export default function DayForecast({ coordinates, date }: { coordinates?: string; date?: string }) {
+  const [text, setText] = useState("");
+  useEffect(() => {
+    const point = coordinatesToPoint(coordinates);
+    if (!point || !date) {
+      setText("");
+      return;
+    }
+    let active = true;
+    fetch("/api/weather?lat=" + point.lat + "&lon=" + point.lng, { cache: "no-store" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((data: { properties?: { timeseries?: Point[] } } | null) => {
+        if (!active || !data?.properties?.timeseries) return;
+        const hit = data.properties.timeseries.find((row) => (row.time || "").startsWith(date));
+        const temp = hit?.data?.instant?.details?.air_temperature;
+        if (typeof temp !== "number") return;
+        const symbol = hit?.data?.next_1_hours?.summary?.symbol_code?.replaceAll("_", " ");
+        setText("Forecast " + Math.round(temp) + "°C" + (symbol ? " · " + symbol : ""));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [coordinates, date]);
+  if (!text) return null;
+  return <span className="text-sm font-semibold">{text}</span>;
+}

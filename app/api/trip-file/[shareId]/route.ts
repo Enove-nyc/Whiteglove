@@ -5,6 +5,8 @@ import { accountCookieName, getCurrentAccountSummary, readSessionEmail, getShare
 import { sharedAttachmentIds, sharedTripPictures } from "@/lib/attachments";
 import { rateLimit, requesterKey, tooManyMessage } from "@/lib/rate-limit";
 import { requestTraveler, travelerCodesEnabled } from "@/lib/traveler-identity";
+import { walletHiddenFor } from "@/lib/trip-sharing";
+import { normalizeId } from "@/lib/account-core";
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +59,21 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   const pictures = wholeTrip ? sharedTripPictures(wholeTrip.itinerary) : invite?.pictures;
   const isPicture = pictures?.cover === id || pictures?.photos.some((photo) => photo.id === id);
+  // hideWallet: documents are closed to a guest the owner hid the wallet from. The owner always sees everything.
+  if (!isPicture && shared.tripId) {
+    const sessionEmail = readSessionEmail((await cookies()).get(accountCookieName())?.value);
+    const door = travelerCodesEnabled() ? (await requestTraveler(request, shareId).catch(() => null))?.traveler ?? null : null;
+    const readerEmail = sessionEmail ?? door?.accountEmail ?? null;
+    const isOwner = Boolean(readerEmail && normalizeId(readerEmail) === normalizeId(shared.ownerEmail)) || door?.role === "organizer";
+    if (!isOwner) {
+      const hidden = await walletHiddenFor(shared.ownerEmail, shared.tripId, {
+        participantId: door?.participantId ?? null,
+        travelerId: door?.travelerId ?? (invite?.privateInvite ? invite.traveler.id : null),
+        email: readerEmail,
+      }).catch(() => false);
+      if (hidden) return NextResponse.json({ error: "Not found." }, { status: 404 });
+    }
+  }
   const travelerId = invite?.privateInvite ? invite.traveler.id : undefined;
   const isDocument = sharedAttachmentIds(shared.itinerary, travelerId).has(id) &&
     (!invite || sharedAttachmentIds(invite.currentItinerary, travelerId).has(id));

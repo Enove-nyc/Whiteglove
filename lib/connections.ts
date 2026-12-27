@@ -150,7 +150,7 @@ export const CONNECTIONS: Connection[] = [
     where: "Set it to https://www.whiteglovekoshertravel.com — with the www, which is the address the bare domain redirects to.",
   },
   {
-    vars: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
+    vars: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_ANDROID_CLIENT_ID"],
     what: "Signing in with Google.",
     without:
       "The Google button does not appear on the sign-in page, and everybody signs in by typing an email and a password as before. Nothing else changes and no account is affected.",

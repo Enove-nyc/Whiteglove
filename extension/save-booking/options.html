@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Save a booking options</title></head>
+<body>
+  <h1>Save a booking</h1>
+  <p>Choose which White Glove site this extension opens. A preview host can be selected here.</p>
+  <label>Site
+    <select id="origin">
+      <option value="https://www.whitegloveitineraries.com">Production</option>
+      <option value="https://web-after-shabbat-round-whiteglove.whitegloveitineraries.workers.dev">Preview: after-Shabbat round</option>
+    </select>
+  </label>
+  <label>Or a preview address
+    <input id="custom" type="url" placeholder="https://…workers.dev" size="48">
+  </label>
+  <button id="save" type="button">Save</button>
+  <p id="status" role="status"></p>
+  <script src="options.js"></script>
+</body>
+</html>

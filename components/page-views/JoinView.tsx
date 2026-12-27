@@ -1,5 +1,6 @@
 import AppUtilityHeader from "@/components/companion/AppUtilityHeader";
 import JoinEntry from "@/components/identity/JoinEntry";
+import ScanInviteQr from "@/components/ScanInviteQr";
 import { BRAND_NAME, type SiteBrand } from "@/lib/site-brand-core";
 import { pageMetadata } from "@/lib/seo";
 
@@ -17,6 +18,7 @@ export default function JoinView({ siteBrand, codesOn }: { siteBrand: SiteBrand;
         <p className="text-xs font-semibold uppercase tracking-wide text-[var(--gold-ink)]">{name}</p>
         <h1 className="mt-3 text-2xl font-bold text-[var(--navy)]">Your invitation</h1>
         <JoinEntry codesOn={codesOn} />
+        <ScanInviteQr />
       </div>
     </section>
 

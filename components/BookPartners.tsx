@@ -712,11 +712,16 @@ function FlightsForm({
         </button>
       ) : null}
       {error && <p className="mt-3 text-sm font-semibold text-red-700">{error}</p>}
+      <div data-testid="honest-price-panel" className="mt-4 rounded-xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700">
+        <p className="font-semibold text-[var(--navy)]">Price breakdown before you book</p>
+        <p className="mt-1">Partner prices may add taxes, resort fees, or bag fees at checkout. Review the final total on Kayak or Stay22 before paying.</p>
+      </div>
       <ActionRow
         onSearch={openAviasales}
         searchLabel="Open Aviasales"
         secondary={{ label: "Compare on Kayak", onClick: openKayak }}
       />
+      {(to || depart) && <p data-testid="partner-date-readback" className="mt-2 text-sm text-stone-600">{[to, depart && ret && !oneWay ? `${depart} → ${ret}` : depart].filter(Boolean).join(" · ")}</p>}
       <PartnerResultsPanel loading={loading} message={liveMessage} detail={liveDetail} rows={rows} />
     </div>
   );
@@ -737,6 +742,20 @@ function HotelsForm({
   // Dates chosen on the home page's search arrive as depart/return.
   const [checkin, setCheckin] = useState(prefill?.depart ?? "");
   const [checkout, setCheckout] = useState(prefill?.ret ?? "");
+  useEffect(() => {
+    const now = new Date();
+    if (now.getHours() >= 4) return;
+    const todayIso = today();
+    setCheckin((current) => {
+      if (current && current !== todayIso) return current;
+      const previous = new Date(now);
+      previous.setDate(previous.getDate() - 1);
+      const y = previous.getFullYear();
+      const m = String(previous.getMonth() + 1).padStart(2, "0");
+      const d = String(previous.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    });
+  }, []);
   const [guests, setGuests] = useState("2");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -882,7 +901,7 @@ function HotelsForm({
           <DateField
             ariaLabel="Check-in date"
             value={checkin}
-            min={today()}
+            min={new Date().getHours() < 4 && checkin && checkin < today() ? checkin : today()}
             onChange={(v) => {
               setCheckin(v);
               setCheckout((c) => correctedEnd(v, c, "exclusive"));
@@ -904,6 +923,10 @@ function HotelsForm({
         </Field>
       </SearchGrid>
       {error && <p className="mt-3 text-sm font-semibold text-red-700">{error}</p>}
+      <div data-testid="honest-price-panel" className="mt-4 rounded-xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700">
+        <p className="font-semibold text-[var(--navy)]">Price breakdown before you book</p>
+        <p className="mt-1">Partner prices may add taxes, resort fees, or bag fees at checkout. Review the final total on Kayak or Stay22 before paying.</p>
+      </div>
       <ActionRow
         onSearch={search}
         searchLabel={liveEnabled ? "Search places to stay" : hotelButtonLabel()}
@@ -914,6 +937,7 @@ function HotelsForm({
             : undefined
         }
       />
+      {(dest || checkin) && <p data-testid="partner-date-readback" className="mt-2 text-sm text-stone-600">{[dest, checkin && checkout ? `${checkin} → ${checkout}` : checkin].filter(Boolean).join(" · ")}</p>}
       <PartnerResultsPanel loading={loading} message={liveMessage} detail={liveDetail} rows={rows} />
     </div>
   );

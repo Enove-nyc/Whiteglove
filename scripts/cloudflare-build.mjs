@@ -38,6 +38,7 @@ export const PRODUCTION_BRANCH = "ccr-91e8849e-yfbij3";
  * @type {[string, string[]]}
  */
 export const PRERENDERED_ASSETS_STEP = ["tsx", ["scripts/prerendered-assets.ts"]];
+export const EXTENSION_ZIP_STEP = ["node", ["scripts/write-extension-zip.mjs"]];
 
 /**
  * True only when Workers Builds itself says this is a non-production branch.
@@ -104,6 +105,10 @@ async function main() {
           ? "A database URL was present and was not used."
           : "No database URL was set."),
     );
+  }
+  {
+    const zipCode = await run(...EXTENSION_ZIP_STEP, plan.env);
+    if (zipCode !== 0) return zipCode;
   }
   for (const [command, args] of plan.commands) {
     const code = await run(command, args, plan.env);

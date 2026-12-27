@@ -68,6 +68,8 @@ export type NativeTrip = {
   timeZone: string;
   /** First names only. Never email, phone, notes or surnames. */
   travelers: NativeTraveler[];
+  /** N-01: trip cover photo, /api/trip-file URL, only when the cover is a photo. */
+  coverPhotoUrl?: string;
   /** Everything on the plan, in date/time order. */
   items: NativeItem[];
   /** Read-only budget totals per currency, only when the organizer entered a budget. */
@@ -196,6 +198,8 @@ export type NativeTraveler = {
   kind?: "adult" | "child" | "infant";
   /** NAT-073: true when this traveler is the trip organizer, so the app never offers a per-person call to them. */
   isOrganizer: boolean;
+  /** N-13: shared member photo, /api/trip-file URL, only when one is set. */
+  photoUrl?: string;
 };
 
 export type NativeItemKind = "flight" | "stay" | "activity";
@@ -223,6 +227,10 @@ export type NativeItem = {
   via?: string[];
   airline?: string;
   flightNo?: string;
+  /** N-08: shared hotel photo for a stay. */
+  photoUrl?: string;
+  /** F-005: free-cancellation deadline, YYYY-MM-DD, when the booking has one. */
+  freeCancelUntil?: string;
   /** True when the item was booked through whitegloveitineraries.com. */
   bookedOnSite?: boolean;
   /**

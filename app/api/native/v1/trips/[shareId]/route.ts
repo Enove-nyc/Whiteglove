@@ -18,6 +18,8 @@ import { tripTimeZone } from "@/lib/trip-timezone";
 import { buildNativeTripResponse } from "@/lib/native-trip";
 import { etagFor, etagMatches, resolveNativeShare, type NativeShareLoaders, type NativeViewer } from "@/lib/native-trip-access";
 import type { NativeErrorCode } from "@/types/native-api";
+import { walletHiddenFor } from "@/lib/trip-sharing";
+import type { NativeTraveler } from "@/types/native-identity";
 
 export const dynamic = "force-dynamic";
 
@@ -62,11 +64,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   const { shareId } = await params;
   const viewer = viewerFromRequest(request);
+  let bearerTraveler: NativeTraveler | null = null;
   if (viewer.bearer && travelerCodesEnabled() && shareId !== SAMPLE_TRIP_CODE) {
     // A sent token must be good: an expired one says so (401), so the app refreshes and asks again.
     const who = await getNativeTraveler(request, shareId);
     if (!who.ok) return fail(who.status === 410 ? 410 : who.status === 403 ? 404 : 401, who.status === 410 ? "link_expired" : who.status === 403 ? "not_found" : "signin_required", { identityError: who.error });
     viewer.grant = grantOf(who.traveler);
+    bearerTraveler = who.traveler;
     // The organizer signs in by email and holds no traveler door, so there is no grant. The token proves the account that owns this trip
     // (mayUseShare checked the trip), so it stands for that account's session here: the organizer's own "self" code opens (NAT-031).
     if (who.traveler.role === "organizer" && !who.traveler.travelerId && !viewer.sessionEmail) viewer.sessionEmail = who.traveler.ownerEmail;
@@ -89,7 +93,30 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!built) return fail(404, "not_found");
   // The signed-in traveler's own wallet (same key as the website), only for the traveler the bearer proved.
   const walletKey = viewer.grant ? await travelerWalletKey(viewer.grant).catch(() => null) : null;
-  const body = walletKey ? { ...built, wallet: { key: walletKey, scope: await personalWalletScope(walletKey) } } : built;
+  let body = walletKey ? { ...built, wallet: { key: walletKey, scope: await personalWalletScope(walletKey) } } : built;
+  // hideWallet: a guest the owner hid the wallet from gets no wallet and no booking documents. The owner always sees everything.
+  const reader = bearerTraveler as NativeTraveler | null;
+  let hidden = false;
+  if (ownerEmail && reader && reader.role !== "organizer") {
+    hidden = await walletHiddenFor(ownerEmail, reader.tripId, { participantId: reader.participantId, travelerId: reader.travelerId, email: reader.accountEmail }).catch(() => false);
+  } else if (ownerEmail && !reader) {
+    const { resolveTripShare, normalizeId } = await import("@/lib/account-core");
+    const share = await resolveTripShare(shareId).catch(() => null);
+    const sessionEmail = viewer.sessionEmail ?? null;
+    const isOwner = Boolean(sessionEmail && share && normalizeId(sessionEmail) === normalizeId(share.ownerEmail));
+    if (share && !isOwner) {
+      if (share.travelerId || sessionEmail) {
+        hidden = await walletHiddenFor(share.ownerEmail, share.tripId, { travelerId: share.travelerId ?? null, email: sessionEmail }).catch(() => false);
+      }
+    }
+  }
+  if (hidden) {
+      const { wallet: _wallet, ...rest } = body;
+      void _wallet;
+      const { bookingFacts: _facts, ...trip } = rest.trip;
+      void _facts;
+      body = { ...rest, trip };
+    }
   const etag = await etagFor({ ...body, syncedAt: undefined });
   if (etagMatches(request.headers.get("if-none-match"), etag)) {
     return new NextResponse(null, { status: 304, headers: { ...NO_STORE, etag } });

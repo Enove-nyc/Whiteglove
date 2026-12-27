@@ -27,7 +27,10 @@ export async function POST(request: NextRequest) {
       { key: `ti-login-ip:${requesterKey(request.headers)}`, limit: 10, windowSeconds: 15 * 60 },
     ]);
     if (limited) return limited;
-    const outcome = await loginForNative(body.email, body.password, body.shareId ?? null);
+    const outcome = await loginForNative(body.email, body.password, body.shareId ?? null, (body as { code?: unknown }).code);
+    if (!outcome.ok && (outcome.error === "two-factor-required" || outcome.error === "two-factor-invalid")) {
+      return identityJson({ error: outcome.error, code: outcome.error, message: outcome.message, twoFactorRequired: true }, 401);
+    }
     if (outcome.ok) await recordSignIn({ at: new Date().toISOString(), how: "account", email: identityKey(body.email), ...whereFrom(request.headers) }).catch(() => undefined);
     return fromOutcome(outcome, (value: NativeTokenResponse) => identityJson(value));
   });

@@ -8,6 +8,7 @@ import {
   getItineraryShareState,
   stopItineraryShare,
 } from "@/lib/account-store";
+import { readShareExpiry, writeShareExpiry } from "@/lib/share-expiry";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,7 @@ export async function GET(request: NextRequest) {
     shareId: state.shareId ?? null,
     url: state.shareId ? shareUrl(request, state.shareId) : null,
     collaborators: state.collaborators,
+    expiresOn: state.shareId ? await readShareExpiry(state.shareId) : null,
   });
 }
 
@@ -50,4 +52,17 @@ export async function DELETE(request: NextRequest) {
   if (!account) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
   await stopItineraryShare(account.email);
   return NextResponse.json({ ok: true });
+}
+
+export async function PUT(request: NextRequest) {
+  if (!sameOrigin(request)) return NextResponse.json({ error: "That request did not come from this site." }, { status: 403 });
+  const account = await requireAccount();
+  if (!account) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
+  const state = await getItineraryShareState(account.email);
+  if (!state.shareId) return NextResponse.json({ error: "Share the trip first." }, { status: 400 });
+  const body = await request.json().catch(() => null) as { expiresOn?: string | null } | null;
+  const until = typeof body?.expiresOn === "string" ? body.expiresOn.trim() : "";
+  if (until && !/^\d{4}-\d{2}-\d{2}$/.test(until)) return NextResponse.json({ error: "Use a date." }, { status: 400 });
+  await writeShareExpiry(state.shareId, until || null);
+  return NextResponse.json({ ok: true, expiresOn: until || null });
 }

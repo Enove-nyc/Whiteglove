@@ -98,7 +98,7 @@ export function tripCalendar(itinerary: Itinerary, scope: string, generatedAt = 
   ].map(foldLine).join("\r\n");
 }
 
-export async function tripCalendarResponse(itinerary: Itinerary | null, shareId: string) {
+export async function tripCalendarResponse(itinerary: Itinerary | null, shareId: string, inline = false) {
   const privacy = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" };
   if (!itinerary) return new Response("This itinerary is unavailable.", { status: 404, headers: privacy });
   // Stable per itinerary link without placing that link's access code in a calendar file.
@@ -107,6 +107,6 @@ export async function tripCalendarResponse(itinerary: Itinerary | null, shareId:
   return new Response(tripCalendar(itinerary, scope), { headers: {
     ...privacy,
     "Content-Type": "text/calendar; charset=utf-8",
-    "Content-Disposition": 'attachment; filename="white-glove-trip.ics"',
+    "Content-Disposition": inline ? 'inline; filename="white-glove-trip.ics"' : 'attachment; filename="white-glove-trip.ics"',
   } });
 }
