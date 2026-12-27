@@ -36,6 +36,18 @@ describe("POST bodies stay readable through the worker chain", () => {
   });
 
   it("login through the real entry fetch is not a 500", async () => {
+    (globalThis as { __WG_TEST_NEXT__?: { fetch(request: Request): Promise<Response> } }).__WG_TEST_NEXT__ = {
+      async fetch(request: Request) {
+        if (request.body) {
+          try {
+            await request.arrayBuffer();
+          } catch (error) {
+            return new Response(error instanceof Error ? error.message : "Body has already been used.", { status: 500 });
+          }
+        }
+        return new Response("next-stub", { status: 404 });
+      },
+    };
     const mod: any = await import("../cloudflare-entry");
     const entry = mod.default?.fetch ? mod.default : mod.default.default;
     const ctx = { waitUntil() {}, passThroughOnException() {} };

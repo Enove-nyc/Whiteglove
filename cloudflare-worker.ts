@@ -43,6 +43,10 @@ type OpenNextWorker = { fetch(request: Request, env: unknown, ctx: ScheduledCont
  */
 let openNextModule: Promise<OpenNextWorker> | null = null;
 function loadOpenNext(): Promise<OpenNextWorker> {
+  // Tests set this so a route that falls through to Next does not import the
+  // built OpenNext worker. Node cannot load that bundle (middleware handler.mjs).
+  const stub = (globalThis as { __WG_TEST_NEXT__?: OpenNextWorker }).__WG_TEST_NEXT__;
+  if (stub) return Promise.resolve(stub);
   // Built by `opennextjs-cloudflare build` before Wrangler bundles this file.
   openNextModule ??= import("./.open-next/worker.js").then((module) => module.default as OpenNextWorker);
   return openNextModule;
