@@ -230,11 +230,18 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
   const visibleFrom = isToday ? Math.max(0, current ?? next ?? 0) : 0;
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [travelMinutes, setTravelMinutes] = useState(0);
-  const [leadHours, setLeadHours] = useState(3);
+  const [leadMinutes, setLeadMinutes] = useState(180);
   useEffect(() => {
-    const saved = Number(window.localStorage.getItem("wgi-lead-hours") || "3");
-    if (saved === 2 || saved === 3 || saved === 4) setLeadHours(saved);
-  }, []);
+    const code = quickAdd?.shareId;
+    if (!code) return;
+    fetch(`/api/trip-group/airport-lead?code=${encodeURIComponent(code)}`, { cache: "no-store" })
+      .then((res) => res.ok ? res.json() : null)
+      .then((body: { leadMinutes?: number } | null) => {
+        const value = body?.leadMinutes;
+        if (typeof value === "number" && Number.isInteger(value) && value >= 30 && value <= 600) setLeadMinutes(value);
+      })
+      .catch(() => undefined);
+  }, [quickAdd?.shareId]);
   useEffect(() => {
     const saved = Number(window.localStorage.getItem("wgi-travel-minutes") || "0");
     if (Number.isFinite(saved) && saved >= 0 && saved <= 600) setTravelMinutes(saved);
@@ -299,7 +306,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#edf0f7]"><Icon name={eventIcon(item)} className="size-5" /></span>
               <span className="min-w-0 flex-1">
                 <span lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-slate-600">{formatClock(item.time, lang) || (item.title.startsWith("Staying tonight:") ? (lang === "he" ? "שעת הצ׳ק-אין לא צוינה" : lang === "es" ? "Hora de check-in no indicada" : "Check-in time not provided") : t.anytime)}{endClock && endClock !== item.time && (item.kind === "sight" || item.kind === "meal" || item.kind === "travel") ? ` – ${formatClock(endClock, lang)}` : ""}{item.time && item.timeZone && <span className="text-xs font-normal">{zoneName(item.timeZone, lang)}</span>}{status && <span className="rounded-full bg-[var(--accent-tint)] px-2 py-0.5 text-[var(--accent-tint-text)]">{status}</span>}</span>
-                <span dir="auto" className="mt-1 block text-[15px] font-bold leading-snug">{isolateLatin(localizeTitle(item.title, lang), lang)}</span>{item.kind === "travel" && item.arriveNote && !item.cancelled && leaveByClock(item.time, 0, leadHours * 60) && <span data-testid="time-to-leave" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="mt-1 block text-xs font-semibold text-slate-600">{travelMinutes > 0 ? leaveByLabel(lang) : (lang === "he" ? "להיות בשדה התעופה עד" : lang === "es" ? "Estar en el aeropuerto antes de" : "Be at the airport by")} {formatClock(leaveByClock(item.time, travelMinutes > 0 ? travelMinutes : 0, leadHours * 60)!, lang)}</span>}
+                <span dir="auto" className="mt-1 block text-[15px] font-bold leading-snug">{isolateLatin(localizeTitle(item.title, lang), lang)}</span>{item.kind === "travel" && item.arriveNote && !item.cancelled && leaveByClock(item.time, 0, leadMinutes) && <span data-testid="time-to-leave" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="mt-1 block text-xs font-semibold text-slate-600">{travelMinutes > 0 ? leaveByLabel(lang) : (lang === "he" ? "להיות בשדה התעופה עד" : lang === "es" ? "Estar en el aeropuerto antes de" : "Be at the airport by")} {formatClock(leaveByClock(item.time, travelMinutes > 0 ? travelMinutes : 0, leadMinutes)!, lang)}</span>}
                 {item.cancelled && <span data-flight-cancelled="true" lang={lang} dir="auto" className="mt-1 inline-block rounded-full border border-red-800 bg-red-50 px-2 py-0.5 text-xs font-bold text-red-800">{lang === "he" ? "בוטלה" : lang === "es" ? "Cancelado" : "Canceled"}</span>}{item.place && <span dir="auto" className="mt-1 block text-sm leading-snug text-slate-600">{isolateLatin(place(item.place), lang)}</span>}
               </span><span aria-hidden="true" className="self-center text-xl text-slate-500 rtl:-scale-x-100">›</span>
             </button>
@@ -307,12 +314,8 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
               <label className="block px-4 pb-2 text-xs text-slate-600">Travel time to the airport (minutes)
                 <input type="number" min={0} max={600} value={travelMinutes} onChange={(event) => { const next = Math.max(0, Math.min(600, Number(event.target.value) || 0)); setTravelMinutes(next); window.localStorage.setItem("wgi-travel-minutes", String(next)); }} className="ml-2 min-h-11 w-20 rounded border border-stone-300 px-2" />
               </label>
-              <label className="block px-4 pb-2 text-xs text-slate-600">Airport lead time
-                <select value={leadHours} onChange={(event) => { const next = Number(event.target.value); setLeadHours(next); window.localStorage.setItem("wgi-lead-hours", String(next)); }} className="ml-2 min-h-11 rounded border border-stone-300 px-2">
-                  <option value={2}>2 hours</option>
-                  <option value={3}>3 hours</option>
-                  <option value={4}>4 hours</option>
-                </select>
+              <label className="block px-4 pb-2 text-xs text-slate-600">Airport lead time (minutes)
+                <input type="number" min={30} max={600} value={leadMinutes} onChange={(event) => { const next = Math.max(30, Math.min(600, Math.round(Number(event.target.value) || 180))); setLeadMinutes(next); const code = quickAdd?.shareId; if (code) void fetch("/api/trip-group/airport-lead", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, leadMinutes: next }) }); }} className="ml-2 min-h-11 w-20 rounded border border-stone-300 px-2" />
               </label>
             </>)}
 

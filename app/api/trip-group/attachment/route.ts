@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
     const clientMessageId = readClientMessageId(request.headers.get("x-wgi-client-id") ?? request.headers.get("x-wgi-client-message-id"));
     if (clientMessageId) {
       const prior = await findClientMessage(group, access.member.id, clientMessageId);
-      if (prior) return reply({ id: prior.id, mediaId: "", name: fileName(request.headers.get("x-wgi-name")), bytes: length, contentType, duplicate: true }, 201);
+      if (prior) return reply({ id: prior.id, mediaId: (prior as { mediaId?: string }).mediaId ?? "", name: fileName(request.headers.get("x-wgi-name")), bytes: length, contentType, duplicate: true }, 201);
     }
     const mediaId = await putChatMediaStream(contentType, request.body, length, { kind: "trip-group", group });
     if (!mediaId) return reply({ error: "The file could not be saved. Nothing was sent; please try again.", code: "media_unavailable" }, 503);
