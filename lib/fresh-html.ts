@@ -396,10 +396,16 @@ export async function serveFreshHtml(
   // does not change share markup keeps the copy. Public pages still key on the
   // deploy and the UTC day, because the planner prints today's date.
   const shareMarkup = "share-markup-1";
+  let buildId = version;
+  if (deps.assets) {
+    const { loadPrerenderedManifest } = await import("./prerendered-front");
+    const manifest = await loadPrerenderedManifest(deps.assets, new URL(request.url).origin).catch(() => null);
+    if (manifest?.buildId) buildId = manifest.buildId;
+  }
   const entryKey = FRESH_HTML_PREFIX + (await sha256(
     target.kind === "share"
       ? [target.kind, target.path, target.search, target.shareId, target.locale, shareMarkup].join("\n")
-      : [target.kind, target.path, target.search, target.shareId, target.locale, version, day].join("\n"),
+      : [target.kind, target.path, target.search, target.shareId, target.locale, version, buildId, day].join("\n"),
   ));
 
   let keys = SITE_DEPENDENCIES;
@@ -431,7 +437,15 @@ export async function serveFreshHtml(
   const freshEnough = Boolean(entry) && (target.kind === "share" || (nowMs >= entry!.at && nowMs - entry!.at <= FRESH_HTML_TTL_S * 1000));
   if (entry && entry.fp === fp && entry.status === 200 && freshEnough) {
     const body = entry.body || await readCachedBody(entryKey);
-    if (body) {
+    let assetsGone = false;
+    if (body && deps.assets) {
+      const paths = [...new Set([...body.matchAll(/\/_next\/static\/[^"'\s>]+\.(?:css|js)/g)].map((match) => match[0].replace(/\\$/, "")))];
+      for (const path of paths) {
+        const asset = await deps.assets.fetch(new Request(new URL(path, request.url)));
+        if (!asset.ok) { assetsGone = true; break; }
+      }
+    }
+    if (body && !assetsGone) {
     if (entry.open && ownerEmail && request.method === "GET") {
       ctx.waitUntil(Promise.resolve().then(() => (deps.recordOpen ?? defaultRecordOpen)(target.shareId, ownerEmail)).catch(() => undefined));
     }
