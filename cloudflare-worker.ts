@@ -181,6 +181,7 @@ export const worker = {
     }
     // Sign-in, identity, native trip, claims and health, without Next (lib/front-layer.ts).
     try {
+      (globalThis as { __wgiWorkerEnv?: unknown }).__wgiWorkerEnv = env;
       const { serveFrontLayer } = await import("./lib/front-layer");
       const front = await serveFrontLayer(request);
       if (front) return front;

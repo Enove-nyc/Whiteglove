@@ -33,7 +33,7 @@ export class AccountPasswordDerivation {
     if (typeof input.password !== "string" || typeof input.salt !== "string" || !/^[a-f0-9]{32}$/.test(input.salt)) {
       return new Response(null, { status: 400 });
     }
-    return new Response(await deriveExistingPasswordHashWebCrypto(input.password, input.salt), {
+    return new Response(deriveExistingPasswordHash(input.password, input.salt), {
       headers: { "Cache-Control": "no-store" },
     });
   }
