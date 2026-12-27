@@ -41,7 +41,12 @@ export async function serveAccountHtml(
   if (request.headers.get("rsc") || request.headers.get("next-router-prefetch")) return null;
   const accept = request.headers.get("accept") ?? "";
   if (accept && !accept.includes("text/html") && !accept.includes("*/*")) return null;
-  const email = parseAccountSession(cookieValue(request.headers.get("cookie"), "white_glove_account"));
+  const rawCookie = cookieValue(request.headers.get("cookie"), "white_glove_account");
+  let cookie = rawCookie;
+  if (cookie && cookie.includes("%")) {
+    try { cookie = decodeURIComponent(cookie); } catch { /* keep the raw value */ }
+  }
+  const email = parseAccountSession(cookie) || (rawCookie ? parseAccountSession(rawCookie) : null);
   if (!email) return null;
   const id = normalizeId(email);
   const rows = await redisPipeline<string | null>([
