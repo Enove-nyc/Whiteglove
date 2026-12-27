@@ -45,6 +45,7 @@ export default function SaveBookingClient() {
       <label className="mt-4 block text-sm font-semibold" htmlFor="save-booking-trip">Trip link</label>
       <input id="save-booking-trip" value={trip} onChange={(e) => setTrip(e.target.value)} className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 px-3" />
       <button type="button" onClick={openTrip} className="mt-4 min-h-11 rounded-lg bg-[var(--navy)] px-4 text-sm font-semibold text-white">Open Quick add</button>
+      <p className="mt-6 text-sm"><a href="/save-booking/wgi-save-booking-mv3.zip" download className="font-semibold underline">Download the Save a booking extension</a></p>
     </main>
   );
 }

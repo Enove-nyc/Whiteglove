@@ -1,5 +1,6 @@
-import { SUMMARY_LABELS } from "@/lib/page-lang";
 "use client";
+
+import { SUMMARY_LABELS } from "@/lib/page-lang";
 
 import Image from "next/image";
 import type { PrintBrand } from "@/lib/business-brand";
