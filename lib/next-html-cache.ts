@@ -1,16 +1,14 @@
 /**
  * Short HTML cache for pages that still render through Next.
  *
- * Isolate memory plus the edge Cache API. The key includes the deploy version,
- * the path and query, a hash of the request cookies (so one visitor's private
- * HTML is never served to another), and, when an account cookie is present,
- * that account's data fingerprint (updatedAt). A write that changes the
- * account data changes the fingerprint, so the next read misses.
+ * Isolate memory plus the edge Cache API. Only signed-out document requests
+ * are cached: any white_glove_* cookie or an Authorization header skips the
+ * cache entirely, so signed-in HTML is never stored or served from it.
+ * The key includes the deploy version, the path and query, a hash of the
+ * remaining cookies, and Accept-Language.
  *
  * Only GET document requests, only 200 HTML without Set-Cookie.
  */
-import { accountCookieName } from "./account-session";
-import { dataKey, readJson, readSessionEmail } from "./account-core";
 
 type EdgeCache = { match(key: string): Promise<Response | undefined>; put(key: string, response: Response): Promise<void> };
 
@@ -18,21 +16,14 @@ const isolate = new Map<string, { body: ArrayBuffer; headers: [string, string][]
 const TTL_MS = 30_000;
 const MAX_ISOLATE = 40;
 
-function cookieMap(header: string | null): Map<string, string> {
-  const jar = new Map<string, string>();
-  for (const part of (header ?? "").split(";")) {
-    const i = part.indexOf("=");
-    if (i < 0) continue;
-    const name = part.slice(0, i).trim();
-    if (!name || jar.has(name)) continue;
-    jar.set(name, part.slice(i + 1).trim());
-  }
-  return jar;
-}
-
 async function sha(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export function hasSessionOrAuth(request: Request): boolean {
+  if (request.headers.get("authorization")) return true;
+  return /(^|;\s*)white_glove_/.test(request.headers.get("cookie") ?? "");
 }
 
 function isDocumentGet(request: Request): boolean {
@@ -45,22 +36,18 @@ function isDocumentGet(request: Request): boolean {
   return true;
 }
 
-async function cacheKey(request: Request, version: string): Promise<string | null> {
+async function cacheKey(request: Request, version: string): Promise<string> {
   const url = new URL(request.url);
   const cookies = request.headers.get("cookie") ?? "";
-  const jar = cookieMap(cookies);
-  const account = jar.get(accountCookieName());
-  let fingerprint = "anon";
-  if (account) {
-    const email = readSessionEmail(account);
-    if (!email) return null;
-    const data = await readJson<{ updatedAt?: string }>(dataKey(email)).catch(() => null);
-    if (!data?.updatedAt) return null;
-    fingerprint = email + ":" + data.updatedAt;
-  }
   const cookieHash = await sha(cookies);
-  const id = await sha([version, url.pathname, url.search, cookieHash, fingerprint, request.headers.get("accept-language") ?? ""].join("\n"));
+  const id = await sha([version, url.pathname, url.search, cookieHash, "signed-out", request.headers.get("accept-language") ?? ""].join("\n"));
   return "https://next-html-cache.internal/" + id;
+}
+
+function setsCookie(response: Response): boolean {
+  if (response.headers.has("set-cookie")) return true;
+  const listed = typeof response.headers.getSetCookie === "function" ? response.headers.getSetCookie() : [];
+  return listed.length > 0;
 }
 
 function restore(entry: { body: ArrayBuffer; headers: [string, string][]; status: number }): Response {
@@ -68,7 +55,7 @@ function restore(entry: { body: ArrayBuffer; headers: [string, string][]; status
 }
 
 export async function readNextHtmlCache(request: Request, version: string): Promise<Response | null> {
-  if (!isDocumentGet(request)) return null;
+  if (!isDocumentGet(request) || hasSessionOrAuth(request)) return null;
   const key = await cacheKey(request, version);
   if (!key) return null;
   const local = isolate.get(key);
@@ -84,9 +71,9 @@ export async function readNextHtmlCache(request: Request, version: string): Prom
 }
 
 export async function storeNextHtmlCache(request: Request, response: Response, version: string, waitUntil: (p: Promise<unknown>) => void): Promise<void> {
-  if (!isDocumentGet(request)) return;
+  if (!isDocumentGet(request) || hasSessionOrAuth(request)) return;
   if (response.status !== 200) return;
-  if (response.headers.has("set-cookie")) return;
+  if (setsCookie(response)) return;
   const type = response.headers.get("content-type") ?? "";
   if (!type.includes("text/html")) return;
   const key = await cacheKey(request, version);
