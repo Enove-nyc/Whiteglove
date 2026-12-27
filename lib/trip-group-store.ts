@@ -62,11 +62,21 @@ async function command<T>(args: (string | number)[]): Promise<T> {
 function conversationKey(group: string, channel: TripChatChannel): string {
   return `white-glove:trip-group:${group}${channel === "general" ? "" : ":" + channel}`;
 }
+const NEWEST_MESSAGES = 60;
+const parsedMessages = new Map<string, { raw: string; messages: TripGroupMessage[] }>();
+
 function messages(rows: string[], channel: TripChatChannel): TripGroupMessage[] {
-  return rows.map(row => ({ ...JSON.parse(row) as TripGroupMessage, channel }));
+  const raw = rows.join("\n");
+  const key = channel;
+  const cached = parsedMessages.get(key + "\n" + raw.length);
+  if (cached && cached.raw === raw) return cached.messages.map((message) => ({ ...message }));
+  const parsed = rows.map(row => ({ ...JSON.parse(row) as TripGroupMessage, channel }));
+  if (parsedMessages.size > 40) parsedMessages.clear();
+  parsedMessages.set(key + "\n" + raw.length, { raw, messages: parsed });
+  return parsed;
 }
 export async function readTripGroup(group: string, channel: TripChatChannel = "general"): Promise<TripGroupMessage[]> {
-  return messages(await command<string[]>(["LRANGE", conversationKey(group, channel), -500, -1]), channel);
+  return messages(await command<string[]>(["LRANGE", conversationKey(group, channel), -NEWEST_MESSAGES, -1]), channel);
 }
 /** The newest General message. With skipCalls, call-history entries (kind "call") are passed over, for clients that do not draw them. */
 export async function newestTripGroupMessage(group: string, skipCalls = false): Promise<TripGroupMessage | null> {
@@ -85,7 +95,7 @@ export async function newestTripGroupMessage(group: string, skipCalls = false): 
 /** A quiet conversation returns null without transferring the entire Redis list. */
 export async function pollTripGroup(group: string, channel: TripChatChannel, after: string): Promise<TripGroupMessage[] | null> {
   const rows = await command<string[] | null>(["EVAL",
-    "local last=redis.call('LINDEX',KEYS[1],-1); if last and cjson.decode(last).id==ARGV[1] then return false end; return redis.call('LRANGE',KEYS[1],-500,-1)",
+    "local last=redis.call('LINDEX',KEYS[1],-1); if last and cjson.decode(last).id==ARGV[1] then return false end; return redis.call('LRANGE',KEYS[1],-60,-1)",
     1, conversationKey(group, channel), after,
   ]);
   return rows === null ? null : messages(rows, channel);
@@ -135,7 +145,7 @@ export async function sendTripGroupMessage(
   };
   if (!clientMessageId) {
     const rows = await command<string[]>(["EVAL",
-      "redis.call('RPUSH',KEYS[1],ARGV[1]); redis.call('LTRIM',KEYS[1],-500,-1); return redis.call('LRANGE',KEYS[1],-500,-1)",
+      "redis.call('RPUSH',KEYS[1],ARGV[1]); redis.call('LTRIM',KEYS[1],-500,-1); return redis.call('LRANGE',KEYS[1],-60,-1)",
       1, conversationKey(member.group, channel), JSON.stringify(message),
     ]);
     return { messages: messages(rows, channel), message, duplicate: false, channel };

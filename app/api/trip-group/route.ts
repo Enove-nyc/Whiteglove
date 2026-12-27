@@ -4,7 +4,7 @@ import { decodedBase64Size, readClientMessageId, readDurationMs, splitChatDataUr
 import { postTripGroupMessage } from "@/lib/trip-group-post";
 import { resolveTripGroupAccess } from "@/lib/trip-group-access";
 import { sameOrigin } from "@/lib/secure-access";
-import { getAccountData } from "@/lib/account-store";
+import { getAccountData } from "@/lib/account-core";
 import { rateLimit } from "@/lib/rate-limit";
 import { familyChatMember, groupKey } from "@/lib/trip-group-identity";
 import { createTripChannel, findClientMessage, newestTripGroupMessage, pollTripGroup, readTripChannels, readTripGroup, removeTripChannel, renameTripChannel, reportFamilyChat, tripHasChannel, voteTripPoll, unreadCounts, markChannelRead, setMessagePin, pinnedMessageIds, linkMessageItem, type TripGroupContent } from "@/lib/trip-group-store";

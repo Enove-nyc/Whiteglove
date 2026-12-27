@@ -59,7 +59,7 @@ export async function GET(request: NextRequest) {
   const dataVersion = await accountCacheVersion(normalizeId(sessionEmail));
   const cookieKey = cookie + "\n" + new URL(request.url).search + "\n" + dataVersion;
   const early = cookie ? tripsByCookie.get(cookieKey) : undefined;
-  if (early && Date.now() - early.at < 20_000) {
+  if (early && Date.now() - early.at < 10 * 60_000) {
     return new NextResponse(early.body, { status: 200, headers: { "content-type": "application/json", "cache-control": "private, no-store", "x-wg-trips-cache": "hit" } });
   }
   const edge = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
@@ -77,7 +77,7 @@ export async function GET(request: NextRequest) {
     if (!email) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
   const hotKey = email + "\n" + new URL(request.url).search + "\n" + dataVersion;
   const hot = tripsHot.get(hotKey);
-  if (hot && Date.now() - hot.at < 20_000) {
+  if (hot && Date.now() - hot.at < 10 * 60_000) {
     return new NextResponse(hot.body, { status: 200, headers: { "content-type": "application/json", "cache-control": "private, no-store", "x-wg-trips-cache": "hit" } });
   }
   // withLinkOpens rather than getTrips: the trip list draws its "opened / not
@@ -138,7 +138,7 @@ export async function GET(request: NextRequest) {
     if (tripsByCookie.size > 40) tripsByCookie.clear();
     tripsByCookie.set(cookieKey, { at: Date.now(), body: payload });
     if (edge && edgeKey) {
-      await edge.put(edgeKey, new Response(payload, { headers: { "cache-control": "max-age=20", "content-type": "application/json" } }));
+      await edge.put(edgeKey, new Response(payload, { headers: { "cache-control": "max-age=600", "content-type": "application/json" } }));
     }
   }
   return new NextResponse(payload, { status: 200, headers: { "content-type": "application/json", "cache-control": "private, no-store", "x-wg-trips-cache": "miss" } });

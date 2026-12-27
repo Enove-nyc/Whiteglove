@@ -50,7 +50,7 @@ async function cachedAssetsPresent(body: string, origin: string, assets?: { fetc
 }
 
 const hotHtml = new Map<string, { at: number; response: { status: number; headers: [string, string][]; body: string } }>();
-const HOT_MS = 30_000;
+const HOT_MS = 10 * 60_000;
 
 export async function serveAccountHtml(
   request: Request,
@@ -122,7 +122,7 @@ export async function serveAccountHtml(
         headers.set("cache-control", "private, no-store");
         if (hotHtml.size > 40) hotHtml.clear();
         hotHtml.set(hotKey, { at: Date.now(), response: { status: 200, headers: entry.headers, body: entry.body } });
-        if (edge && edgeKey) ctx.waitUntil(edge.put(edgeKey, new Response(entry.body, { status: 200, headers: { "cache-control": "max-age=30", "content-type": "text/html; charset=utf-8" } })).catch(() => undefined));
+        if (edge && edgeKey) ctx.waitUntil(edge.put(edgeKey, new Response(entry.body, { status: 200, headers: { "cache-control": "max-age=600", "content-type": "text/html; charset=utf-8" } })).catch(() => undefined));
         return new Response(entry.body, { status: 200, headers });
       }
     } catch {
@@ -139,7 +139,7 @@ export async function serveAccountHtml(
   ctx.waitUntil(redisPipeline([["SET", key, JSON.stringify(stored), "EX", TTL_S]]).then(() => undefined).catch(() => undefined));
   const out = new Response(body, { status: 200, headers });
   out.headers.set("x-wg-account-html", "miss");
-  if (edge && edgeKey) ctx.waitUntil(edge.put(edgeKey, new Response(body, { status: 200, headers: { "cache-control": "max-age=30", "content-type": "text/html; charset=utf-8" } })).catch(() => undefined));
+  if (edge && edgeKey) ctx.waitUntil(edge.put(edgeKey, new Response(body, { status: 200, headers: { "cache-control": "max-age=600", "content-type": "text/html; charset=utf-8" } })).catch(() => undefined));
   if (hotHtml.size > 40) hotHtml.clear();
   hotHtml.set(hotKey, { at: Date.now(), response: { status: 200, headers, body } });
   return out;
