@@ -12,6 +12,8 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "whiteglove",
   "main": "cloudflare-entry.ts",
+  // Wrangler bundles the Worker entry itself. Next resolves "server-only" to this empty module on the server; keep that resolution so the deploy bundle can include lib/readiness-data.ts. The client/server check stays in the Next build.
+  "alias": { "server-only": "./node_modules/next/dist/compiled/server-only/empty.js" },
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "keep_vars": true,

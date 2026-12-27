@@ -60,13 +60,26 @@ function parseOrigin(raw?: string | null): URL | null {
  * set, Next.js falls back to localhost, which is right for local development
  * and is why nothing is hardcoded here.
  */
+function isLocalOrigin(origin: URL): boolean {
+  const host = origin.hostname.toLowerCase();
+  return host === "localhost" || host === "127.0.0.1" || host === "::1";
+}
+
 export function siteOrigin(): URL | undefined {
-  return canonicalise(
+  const configured = canonicalise(
     parseOrigin(process.env.NEXT_PUBLIC_SITE_URL) ??
       parseOrigin(process.env.VERCEL_PROJECT_PRODUCTION_URL) ??
       parseOrigin(process.env.VERCEL_URL) ??
       null,
   );
+  // A deployed build has no NEXT_PUBLIC_SITE_URL unless the dashboard sets it,
+  // and production is already at the variable limit. Without a fallback Next
+  // writes og:image and twitter:image as http://localhost:3000/...
+  // Local development (not a production build) still describes itself as localhost.
+  const deployed = process.env.NODE_ENV === "production";
+  if (configured && !(deployed && isLocalOrigin(configured))) return configured;
+  if (!deployed) return configured;
+  return new URL(CANONICAL_ORIGIN);
 }
 
 /**

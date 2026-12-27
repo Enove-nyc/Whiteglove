@@ -12,6 +12,18 @@ export function deriveExistingPasswordHash(password: string, salt: string): stri
   )).toString("hex");
 }
 
+// Same PBKDF2-HMAC-SHA256, 120,000 rounds, 64 bytes, UTF-8 salt, as the stored hashes.
+export async function deriveExistingPasswordHashWebCrypto(password: string, salt: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt: encoder.encode(salt), iterations: ACCOUNT_PASSWORD_ROUNDS },
+    key,
+    ACCOUNT_PASSWORD_BYTES * 8,
+  );
+  return Array.from(new Uint8Array(bits), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 // This object has no public route and never persists the credential or result.
 // Its CPU allowance lets us keep the existing hash on Workers Free.
 export class AccountPasswordDerivation {

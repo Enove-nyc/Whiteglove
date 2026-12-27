@@ -93,7 +93,11 @@ export function asNextRequest(request: Request): Request {
   // that ("Request with GET/HEAD method cannot have body"), and the Worker then
   // falls back to Next, which costs a few hundred ms of CPU. Drop the body.
   const method = request.method.toUpperCase();
-  const body = method === "GET" || method === "HEAD" ? undefined : request.body;
+  // Clone before taking the stream. Passing request.body into a new Request
+  // disturbs the original, and a later fallback to Next then throws
+  // "Body has already been used" (Cloudflare 1101).
+  const source = method === "GET" || method === "HEAD" ? request : request.clone();
+  const body = method === "GET" || method === "HEAD" ? undefined : source.body;
   const copy = new Request(url, body ? { method: request.method, headers, body, duplex: "half" } as RequestInit : { method: request.method, headers });
   Object.defineProperty(copy, "cookies", { value: cookieReader(headers.get("cookie")) });
   Object.defineProperty(copy, "nextUrl", { value: url });

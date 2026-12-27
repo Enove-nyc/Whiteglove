@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "crypto";
-import { NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 import { publicHealth } from "@/lib/readiness";
 import { readiness } from "@/lib/readiness-data";
 
@@ -36,7 +36,7 @@ function holdsTheSecret(request: NextRequest): boolean {
 
 export async function GET(request: NextRequest) {
   const state = await readiness();
-  return NextResponse.json(holdsTheSecret(request) ? state : publicHealth(state), {
+  return Response.json(holdsTheSecret(request) ? state : publicHealth(state), {
     status: state.ready ? 200 : 503,
     headers: { "cache-control": "no-store", "x-robots-tag": "noindex" },
   });

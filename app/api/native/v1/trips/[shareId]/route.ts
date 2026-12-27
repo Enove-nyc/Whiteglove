@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 import {
   accountCookieName,
   getShareKind,
@@ -44,7 +44,7 @@ const loaders: NativeShareLoaders = {
 };
 
 function fail(status: number, code: NativeErrorCode, extra: Record<string, unknown> = {}) {
-  return NextResponse.json({ error: code, code, ...extra }, { status, headers: NO_STORE });
+  return Response.json({ error: code, code, ...extra }, { status, headers: NO_STORE });
 }
 
 /**
@@ -86,7 +86,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     kind = result.share.kind;
     ownerEmail = result.share.ownerEmail;
     itinerary = { ...emptyItinerary(), ...result.share.itinerary };
-    await noteShareOpened(shareId, result.share.ownerEmail);
+    await noteShareOpened(shareId, result.share.ownerEmail, request.headers.get("cookie"));
   }
 
   const built = buildNativeTripResponse(itinerary, { shareId, kind, timeZone: tripTimeZone(itinerary), ownerEmail });
@@ -119,7 +119,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     }
   const etag = await etagFor({ ...body, syncedAt: undefined });
   if (etagMatches(request.headers.get("if-none-match"), etag)) {
-    return new NextResponse(null, { status: 304, headers: { ...NO_STORE, etag } });
+    return new Response(null, { status: 304, headers: { ...NO_STORE, etag } });
   }
-  return NextResponse.json(body, { headers: { ...NO_STORE, etag } });
+  return Response.json(body, { headers: { ...NO_STORE, etag } });
 }

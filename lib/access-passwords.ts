@@ -9,7 +9,7 @@
 // does not invalidate existing signed-in sessions, and does not depend on the
 // env password staying constant.
 
-import { pbkdf2Sync, randomBytes, timingSafeEqual } from "crypto";
+import { randomBytes, timingSafeEqual } from "crypto";
 
 /**
  * "preview" is the five-minute code — a second way into the closed site, for
@@ -47,8 +47,15 @@ function storageKey(scope: Scope) {
   return `white-glove:auth:${scope}-password`;
 }
 
-function hashPassword(password: string, salt: string) {
-  return pbkdf2Sync(password, salt, 120000, 64, "sha256").toString("hex");
+async function hashPassword(password: string, salt: string) {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt: encoder.encode(salt), iterations: 120000 },
+    key,
+    64 * 8,
+  );
+  return Array.from(new Uint8Array(bits), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 function envPassword(scope: Scope) {
@@ -84,7 +91,7 @@ export async function verifyAccessPassword(scope: Scope, password: string): Prom
   const env = envPassword(scope)?.trim();
   const stored = await readStored(scope);
   if (stored) {
-    const hashed = hashPassword(candidate, stored.salt);
+    const hashed = await hashPassword(candidate, stored.salt);
     const matchesStored =
       hashed.length === stored.hash.length &&
       timingSafeEqual(Buffer.from(hashed), Buffer.from(stored.hash));
@@ -134,7 +141,7 @@ export async function setAccessPassword(scope: Scope, newPassword: string) {
     return { ok: false as const, error: `Use a password of at least ${min} characters.` };
   }
   const salt = randomBytes(16).toString("hex");
-  const payload = encodeURIComponent(JSON.stringify({ salt, hash: hashPassword(newPassword.trim(), salt) }));
+  const payload = encodeURIComponent(JSON.stringify({ salt, hash: await hashPassword(newPassword.trim(), salt) }));
   const response = await redis(`set/${encodeURIComponent(storageKey(scope))}/${payload}`);
   if (!response) return { ok: false as const, error: "Could not save the new password." };
   return { ok: true as const };

@@ -6,7 +6,7 @@ import { identityKey } from "@/lib/identity";
 import { sameOrigin } from "@/lib/secure-access";
 
 /** The signed-in organizer of `tripId`, or an error response. Owner only: identity tools change who is on the trip. */
-export async function organizerOf(request: NextRequest, tripId: unknown): Promise<{ ok: true; ownerEmail: string; tripId: string } | { ok: false; response: NextResponse }> {
+export async function organizerOf(request: NextRequest, tripId: unknown): Promise<{ ok: true; ownerEmail: string; tripId: string } | { ok: false; response: Response }> {
   if (!sameOrigin(request)) return { ok: false, response: identityError(403, "forbidden", "Please open the trip again.") };
   if (typeof tripId !== "string" || !/^[A-Za-z0-9_-]{1,80}$/.test(tripId)) return { ok: false, response: identityError(400, "bad-request", "Which trip?") };
   const account = await getCurrentAccountSummary(request.cookies.get(accountCookieName())?.value);

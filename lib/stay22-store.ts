@@ -6,6 +6,7 @@
  * none — so Kayak flights and hotels can still earn.
  */
 
+import { noteStoreReadFailure } from "@/lib/store-read-health";
 import { revalidatePath, unstable_cache, updateTag } from "next/cache";
 import { AFFILIATE_CONFIG_TAG } from "@/lib/affiliate/config";
 import { aidProblem, mergeStay22, stay22FromEnv, type Stay22Settings } from "@/lib/stay22";
@@ -28,10 +29,14 @@ async function redis<T>(path: string, body?: string): Promise<T | null> {
       body,
       cache: "no-store",
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      noteStoreReadFailure();
+      return null;
+    }
     const payload = (await res.json()) as { result?: T };
     return payload.result ?? null;
   } catch {
+    noteStoreReadFailure();
     return null;
   }
 }

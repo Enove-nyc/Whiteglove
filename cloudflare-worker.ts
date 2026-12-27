@@ -43,6 +43,10 @@ type OpenNextWorker = { fetch(request: Request, env: unknown, ctx: ScheduledCont
  */
 let openNextModule: Promise<OpenNextWorker> | null = null;
 function loadOpenNext(): Promise<OpenNextWorker> {
+  // Tests set this so a route that falls through to Next does not import the
+  // built OpenNext worker. Node cannot load that bundle (middleware handler.mjs).
+  const stub = (globalThis as { __WG_TEST_NEXT__?: OpenNextWorker }).__WG_TEST_NEXT__;
+  if (stub) return Promise.resolve(stub);
   // Built by `opennextjs-cloudflare build` before Wrangler bundles this file.
   openNextModule ??= import("./.open-next/worker.js").then((module) => module.default as OpenNextWorker);
   return openNextModule;
@@ -151,6 +155,8 @@ export const worker = {
    */
   async fetch(incoming: Request, env: Env, ctx: ScheduledContext): Promise<Response> {
     copyEnvToProcess(env as unknown as Record<string, unknown>);
+    (globalThis as { __wgiWorkerEnv?: unknown }).__wgiWorkerEnv = env;
+    (globalThis as { __wgiRequestOrigin?: string }).__wgiRequestOrigin = new URL(incoming.url).origin;
     // Account session check (Tester #567 B1). The quick-add routes, the light
     // API and the trip app cache answer before Next and its middleware, so a
     // revoked account cookie is removed here, once, for every path.
@@ -175,6 +181,15 @@ export const worker = {
     if (QUICK_ADD_PATHS.has(new URL(request.url).pathname)) {
       return serveQuickAdd(request, (p) => ctx.waitUntil(p));
     }
+    // Sign-in, identity, native trip, claims and health, without Next (lib/front-layer.ts).
+    try {
+      (globalThis as { __wgiWorkerEnv?: unknown }).__wgiWorkerEnv = env;
+      const { serveFrontLayer } = await import("./lib/front-layer");
+      const front = await serveFrontLayer(request);
+      if (front) return front;
+    } catch {
+      /* the app answers instead */
+    }
     // The busiest small API routes, without Next (lib/light-api.ts).
     if (isLightApiRequest(request)) {
       try {
@@ -193,6 +208,16 @@ export const worker = {
         /* the app answers instead */
       }
     }
+    // Signed-out /itinerary, /follow-flight, /show-card, /book and shared trips,
+    // rendered by this deploy and reused only while everything they were
+    // rendered from is unchanged (lib/fresh-html.ts).
+    try {
+      const { serveFreshHtml } = await import("./lib/fresh-html");
+      const fresh = await serveFreshHtml(request, ctx, () => appFetch(request, env, ctx), env.CF_VERSION_METADATA?.id ?? "", { assets: env.ASSETS });
+      if (fresh) return fresh;
+    } catch {
+      /* the app answers instead */
+    }
     // A prerendered public page, straight from the static assets (lib/prerendered-front.ts).
     const prerendered = await servePrerendered(request, env);
     if (prerendered) return prerendered;
@@ -206,11 +231,25 @@ export const worker = {
     // Authenticated per-traveler trip app cache (/t/<door>/app, /i/<share>/app), before Next (lib/trip-app-cache.ts).
     const tripCached = await handleTripAppCache(request, env, ctx, () => appFetch(request, env, ctx));
     if (tripCached) return tripCached;
+    const htmlVersion = env.CF_VERSION_METADATA?.id ?? "";
+    try {
+      const { readNextHtmlCache } = await import("./lib/next-html-cache");
+      const cachedHtml = await readNextHtmlCache(request, htmlVersion);
+      if (cachedHtml) return cachedHtml;
+    } catch {
+      /* render instead */
+    }
     const decision = edgeCacheDecision(request, env.CF_VERSION_METADATA?.id ?? "");
     const key = decision.key;
     const cache = key ? (globalThis as unknown as { caches?: { default?: EdgeCache } }).caches?.default : undefined;
     if (!key || !cache) {
       const response: Response = await appFetch(request, env, ctx);
+      try {
+        const { storeNextHtmlCache } = await import("./lib/next-html-cache");
+        await storeNextHtmlCache(request, response, htmlVersion, (p) => ctx.waitUntil(p));
+      } catch {
+        /* cache is optional */
+      }
       const reason = key ? "no-cache-api" : decision.reason;
       return annotate(request, response, edgeCacheDebugHeaders("bypass", reason, decision.eligible));
     }
@@ -239,6 +278,12 @@ export const worker = {
       missReason = "cache-error";
     }
     const response: Response = await appFetch(request, env, ctx);
+    try {
+      const { storeNextHtmlCache } = await import("./lib/next-html-cache");
+      await storeNextHtmlCache(request, response, htmlVersion, (p) => ctx.waitUntil(p));
+    } catch {
+      /* cache is optional */
+    }
     if (edgeCacheable(response)) {
       ctx.waitUntil(cache.put(key, storedEdgeResponse(response, Date.now())).catch(() => undefined));
       return annotate(request, response, edgeCacheDebugHeaders("miss", missReason));

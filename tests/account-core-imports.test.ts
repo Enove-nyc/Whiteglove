@@ -100,9 +100,13 @@ describe("thin auth import graph", () => {
   });
 
   it("only the trip-identity password path loads the full store, lazily", () => {
-    const src = readFileSync("lib/traveler-identity.ts", "utf8");
-    assert.doesNotMatch(src, /^import \{[^}]*\} from "@\/lib\/account-store"/m);
-    assert.equal((src.match(/await import\("@\/lib\/account-store"\)/g) ?? []).length, 1);
+    const identity = readFileSync("lib/traveler-identity.ts", "utf8");
+    assert.doesNotMatch(identity, /^import \{[^}]*\} from "@\/lib\/account-store"/m);
+    assert.equal((identity.match(/import\("@\/lib\/account-store"\)/g) ?? []).length, 0);
+    assert.ok(!eagerGraph("app/api/native/v1/identity/login/route.ts").has("lib/account-store.ts"));
+    const google = readFileSync("app/api/native/v1/identity/google/route.ts", "utf8");
+    assert.match(google, /await import\("@\/lib\/account-store"\)/);
+    assert.ok(!eagerGraph("app/api/native/v1/identity/google/route.ts").has("lib/account-store.ts"));
   });
 
   it("kosher-zmanim is loaded only by modules that compute times", () => {
