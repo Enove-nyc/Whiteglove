@@ -153,6 +153,7 @@ export default function PersonalTravelWallet({ tripKey, share }: { tripKey: stri
     {error ? <p role="alert" dir="auto" className="mt-2 text-sm text-red-800">{error}</p> : null}
     {documents.length > 0 && <label className="mt-3 block text-sm font-semibold">{wc.find}<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={wc.findPh} className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-base"/></label>}
     {query.trim() && documents.length > 0 && !documents.some(document => (document.name + " " + document.kind).toLowerCase().includes(query.trim().toLowerCase())) && <p className="mt-2 text-sm text-slate-600">{wc.noMatch}</p>}
+    <h3 className="mt-4 text-sm font-bold">Trip documents</h3>
     <h3 className="mt-4 text-sm font-bold">My private files</h3>
     {documents.length ? <ul className="mt-3 divide-y divide-stone-200">{documents.filter(document => (document.name + " " + document.kind).toLowerCase().includes(query.trim().toLowerCase())).map((document) => <li key={document.id} className="py-3">
       <p dir="auto" className="text-xs font-semibold text-stone-600">{wc.kinds[document.kind] ?? document.kind} · {document.synced ? wc.savedAccount : wc.onDevice} · {wc.availableOffline}</p>

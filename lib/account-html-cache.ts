@@ -32,7 +32,7 @@ type Stored = { fp: string; status: number; headers: [string, string][]; body: s
 async function cachedAssetsPresent(body: string, origin: string, assets?: { fetch(request: Request): Promise<Response> }): Promise<boolean> {
   if (!assets) return true;
   const paths = [...new Set([...body.matchAll(/\/_next\/static\/[^"'\s>]+\.(?:css|js)/g)].map((match) => match[0]))];
-  for (const path of paths.slice(0, 12)) {
+  for (const path of paths.slice(0, 2)) {
     const res = await assets.fetch(new Request(new URL(path, origin)));
     if (!res.ok) return false;
   }
@@ -48,7 +48,8 @@ export async function serveAccountHtml(
 ): Promise<Response | null> {
   if (request.method !== "GET") return null;
   const url = new URL(request.url);
-  if (url.pathname !== "/account" || url.search) return null;
+  const appHome = url.pathname === "/app" && (!url.search || url.search === "?enter=1");
+  if ((url.pathname !== "/account" || url.search) && !appHome) return null;
   if (request.headers.get("rsc") || request.headers.get("next-router-prefetch")) return null;
   const accept = request.headers.get("accept") ?? "";
   if (accept && !accept.includes("text/html") && !accept.includes("*/*")) return null;
@@ -66,7 +67,7 @@ export async function serveAccountHtml(
   ]);
   if (!rows) return null;
   const fp = await sha256([version, id, rows[0] ?? "", rows[1] ?? ""].join("\n"));
-  const key = PREFIX + (await sha256(id + "\n" + version));
+  const key = PREFIX + (await sha256(id + "\n" + version + "\n" + url.pathname + url.search));
   const cached = await redisPipeline<string | null>([["GET", key]]);
   const raw = cached?.[0];
   if (typeof raw === "string" && raw) {

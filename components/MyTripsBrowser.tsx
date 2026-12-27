@@ -8,6 +8,8 @@ export type MyTripRow = {
   startDate: string;
   endDate: string;
   draft: boolean;
+  destination?: string;
+  sharedWithMe?: boolean;
   node: ReactNode;
 };
 
@@ -17,6 +19,7 @@ const FILTERS = [
   ["in_progress", "In progress"],
   ["past", "Past"],
   ["drafts", "Drafts"],
+  ["shared", "Shared with me"],
 ] as const;
 
 function statusOf(trip: MyTripRow, today: string) {
@@ -35,9 +38,10 @@ export default function MyTripsBrowser({ trips }: { trips: MyTripRow[] }) {
     const needle = q.trim().toLowerCase();
     return trips.filter((trip) => {
       if (filter === "drafts" && !trip.draft) return false;
+      if (filter === "shared" && !trip.sharedWithMe) return false;
       if (filter !== "all" && filter !== "drafts" && statusOf(trip, today) !== filter) return false;
       if (!needle) return true;
-      return [trip.name, trip.startDate, trip.endDate].some((value) => value.toLowerCase().includes(needle));
+      return [trip.name, trip.startDate, trip.endDate, trip.destination ?? ""].some((value) => value.toLowerCase().includes(needle));
     });
   }, [trips, filter, q, today]);
   return (

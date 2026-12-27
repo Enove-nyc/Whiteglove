@@ -203,7 +203,7 @@ export const ITINERARIES_CATEGORIES: readonly NavCategory[] = [
     links: [],
   },
   {
-    label: "My itineraries",
+    label: "My trips",
     links: [
       { label: "Build a trip", href: "/itinerary" },
       { label: "Open trip app", href: "/app" },

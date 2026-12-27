@@ -6,7 +6,7 @@
 // traveler already entered; nothing is invented, and an entry with no time
 // simply sorts after the ones that have one.
 
-import { displayedActivityTime, staySchedule } from "@/lib/schedule-times";
+import { displayedActivityTime, flightJourneyLabel, staySchedule } from "@/lib/schedule-times";
 import { flightRouteLabel, formatDuration, type ItineraryDay, type Itinerary } from "@/data/itinerary";
 
 export type PrintEntry = {
@@ -51,7 +51,7 @@ export function buildPrintTimeline(day: ItineraryDay, burials: Record<string, st
   // the journey and belongs on the schedule the traveler is reading.
   for (const f of day.flightsDeparting) {
     const label = [f.airline, f.flightNo].filter(Boolean).join(" ") || flightRouteLabel(f);
-    add(f.departTime, "Flight", label, `Depart ${f.from} for ${(f.stops ?? [])[0]?.airport ?? f.to}`);
+    add(f.departTime, "Flight", label, flightJourneyLabel(f));
     for (const stop of f.stops ?? []) {
       const wait = toMins(stop.arriveTime) !== null && toMins(stop.departTime) !== null
         ? formatDuration(((toMins(stop.departTime)! - toMins(stop.arriveTime)! + 1440) % 1440) || 1440)
@@ -61,7 +61,7 @@ export function buildPrintTimeline(day: ItineraryDay, burials: Record<string, st
   }
 
   for (const f of day.flightsArriving) {
-    add(f.arriveTime, "Arrival", f.to, [f.airline, f.flightNo].filter(Boolean).join(" ") || undefined);
+    add(f.arriveTime, "Arrival", f.to, flightJourneyLabel(f));
   }
 
   // A drive is timed by when you SET OFF, not when you arrive — that is the

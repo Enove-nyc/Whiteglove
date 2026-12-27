@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { activitySchedule, airportReminder, displayedActivityTime, flightSchedule, staySchedule } from "../lib/schedule-times";
+import { activitySchedule, airportReminder, displayedActivityTime, flightJourneyLabel, flightSchedule, staySchedule } from "../lib/schedule-times";
 
 describe("schedule time model", () => {
   it("keeps an entered 8:00 start when the route arrives at 9:00", () => {
@@ -42,5 +42,14 @@ describe("schedule time model", () => {
     assert.equal(leave?.label, "leave-by");
     assert.equal(leave?.leaveBy, "14:45");
     assert.equal(leave?.text, "Leave by 2:45 PM");
+  });
+
+  it("labels an overnight flight with each airport local date, zone, and next day", () => {
+    const label = flightJourneyLabel({ date: "2027-06-13", departTime: "18:30", arriveTime: "08:45", from: "JFK", to: "MXP" });
+    assert.match(label, /Departure 6:30 PM in New York on June 13/);
+    assert.match(label, /Eastern Time/);
+    assert.match(label, /Arrival 8:45 AM in Milan on June 14/);
+    assert.match(label, /Central European Time/);
+    assert.match(label, /next day/);
   });
 });

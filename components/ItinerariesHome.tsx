@@ -7,6 +7,7 @@ import TravelSearch, { type TravelSearchPrefill } from "@/components/TravelSearc
 import { TRAVEL_TABS, type TravelTab } from "@/lib/travel-tabs";
 import { SAMPLE_ITINERARIES } from "@/data/sample-itineraries";
 import { Icon, type IconName } from "@/components/icons/Icon";
+import ContinueDraft from "@/components/ContinueDraft";
 
 const starts: { title: string; body: string; href: string; icon: IconName; label: string }[] = [
   { title: "Import a booking", body: "Already booked something? Bring in the details from your confirmation.", href: "/itinerary?import=1", icon: "paperclip", label: "Import booking" },
@@ -29,13 +30,14 @@ export default function ItinerariesHome({ initialTab, prefill }: { initialTab?: 
           <Link href="/#search" className="inline-flex min-h-[50px] items-center justify-center rounded-xl border border-slate-300 bg-white px-3 text-center text-sm font-semibold sm:px-5 sm:text-base">Find travel</Link>
         </div>
         <p className="mt-3 flex items-center gap-2 text-sm text-slate-600"><Icon name="check" className="size-4 text-[var(--accent-text)]" /> No account needed to start</p>
+        <ContinueDraft />
       </div>
       <div className="relative hidden min-h-[365px] overflow-hidden rounded-[28px] bg-[#15204A] lg:block">
         <Image src="/photos/home-lake-como.webp" alt="Historic waterfront villas on Lake Como, Italy" fill priority sizes="(min-width:1024px) 50vw, 100vw" className="object-cover"/>
         <div className="absolute inset-0 bg-gradient-to-t from-[#102039]/65 via-transparent to-transparent"/>
         <Link href="/sample-itinerary" className="absolute bottom-7 right-7 w-[265px] rounded-2xl border border-white/40 bg-white p-4 shadow-2xl">
           <div className="flex items-center justify-between"><span className="text-xs font-bold text-[var(--accent-text)]">TRIP PREVIEW</span><Icon name="suitcase" className="size-5"/></div>
-          <p className="mt-2 text-xl font-bold">Lake Como</p><p className="mt-1 text-xs text-slate-600">8 days · Family trip</p>
+          <p className="mt-2 text-xl font-bold">Lake Como</p><p className="mt-1 text-xs text-slate-600">8 days / 7 nights</p>
           <div className="mt-3 space-y-2">{([{ icon: "plane", title: "Flight to Milan" }, { icon: "bed", title: "Stay in Bellagio" }, { icon: "map-pin", title: "Explore the lake" }] as {icon:IconName;title:string}[]).map(x=><div key={x.title} className="flex items-center gap-2 rounded-lg bg-[#f2f4f8] p-2.5 text-sm font-semibold"><Icon name={x.icon} className="size-4"/>{x.title}</div>)}</div>
           <p className="mt-3 text-xs font-semibold">Open the traveler app →</p>
         </Link>

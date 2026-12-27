@@ -1,3 +1,4 @@
+import { flightJourneyLabel } from "@/lib/schedule-times";
 /**
  * A real planner itinerary, shaped for the White Glove app.
  *
@@ -243,6 +244,7 @@ function itemsForDay(day: ItineraryDay, kosher: boolean, journeys: ItinJourney[]
         kind: "travel",
         note: leg.confirmation ? `Reference ${leg.confirmation}.` : "",
         ...(leg.arriveTime ? { arriveNote: `Lands ${leg.arriveTime}${arriveDay !== (leg.date || f.date) ? " next day" : ""}`, endTime: leg.arriveTime } : {}),
+        whenLabel: flightJourneyLabel(leg),
         ...(startLocal ? { startLocal } : {}),
         ...(endLocal ? { endLocal } : {}),
         ...(layoverMinutes ? { layoverMinutes } : {}),

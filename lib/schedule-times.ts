@@ -8,6 +8,8 @@
  */
 
 import { flightArrivalDate, type ItinActivity, type ItinFlight, type ItinLodging } from "@/data/itinerary";
+import { airportRecord, zoneForAirport } from "@/lib/native-trip-zones";
+import { zoneName } from "@/lib/trip-wallet-copy";
 
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -198,4 +200,37 @@ export function airportReminder(input: {
     dayOffset: leaveOffset,
     text: `Leave by ${format12(leave)}`,
   };
+}
+
+function monthDay(date: string): string {
+  if (!DATE.test(date)) return date;
+  return new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(date + "T00:00:00Z"));
+}
+
+function airportCity(raw?: string): string {
+  return airportRecord(raw)?.city || raw?.trim() || "";
+}
+
+/**
+ * Departure and arrival each in that airport's local date and zone.
+ * An overnight arrival is marked "next day".
+ */
+export function flightJourneyLabel(
+  flight: Pick<ItinFlight, "date" | "departTime" | "arriveTime" | "arriveDate" | "stops" | "from" | "to">,
+): string {
+  const schedule = flightSchedule(flight, { from: zoneForAirport(flight.from), to: zoneForAirport(flight.to) });
+  const fromCity = airportCity(flight.from);
+  const toCity = airportCity(flight.to);
+  const fromZone = schedule.start.timeZone ? zoneName(schedule.start.timeZone, "en") : "";
+  const depart = schedule.start.time ? format12(schedule.start.time) : "";
+  const parts = [
+    ["Departure", depart, fromCity ? "in " + fromCity : "", "on " + monthDay(schedule.start.date), fromZone ? "(" + fromZone + ")" : ""].filter(Boolean).join(" "),
+  ];
+  if (schedule.end) {
+    const toZone = schedule.end.timeZone ? zoneName(schedule.end.timeZone, "en") : "";
+    const arrive = schedule.end.time ? format12(schedule.end.time) : "";
+    parts.push(["Arrival", arrive, toCity ? "in " + toCity : "", "on " + monthDay(schedule.end.date), toZone ? "(" + toZone + ")" : ""].filter(Boolean).join(" "));
+    if (schedule.end.nextDay) parts.push("next day");
+  }
+  return parts.join(" · ");
 }

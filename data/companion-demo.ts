@@ -43,6 +43,8 @@ export type CompanionItem = {
   /** A departing flight's landing time — belongs with "When" it lands, not
    *  "Where" it is, so it is its own field rather than living in `place`. */
   arriveNote?: string;
+  /** Departure and arrival, each in its own local date and zone. */
+  whenLabel?: string;
   /** The organizer marked this flight canceled. */
   cancelled?: boolean;
   /** Optional end clock, HH:MM, when the stop has one. */
