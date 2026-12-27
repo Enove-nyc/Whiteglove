@@ -47,10 +47,21 @@ export async function rememberShareVariant(shareId: string, request: Request): P
   await redisPipeline([["SET", key, JSON.stringify(list)]]);
 }
 
-export async function refreshShareCopies(shareId: string): Promise<void> {
+async function fetchShare(url: string, headers: Headers): Promise<void> {
   const env = (globalThis as { __wgiWorkerEnv?: { WORKER_SELF_REFERENCE?: { fetch(input: string, init?: RequestInit): Promise<Response> } } }).__wgiWorkerEnv;
   const self = env?.WORKER_SELF_REFERENCE;
-  if (!self || !shareId) return;
+  if (self) {
+    await self.fetch(url, { method: "GET", headers });
+    return;
+  }
+  // Preview deployments do not bind WORKER_SELF_REFERENCE. A plain fetch to
+  // this same preview URL is a separate invocation, so the save stays cheap.
+  await fetch(url, { method: "GET", headers });
+}
+
+export async function refreshShareCopies(shareId: string): Promise<void> {
+  if (!shareId) return;
+  const origin = (globalThis as { __wgiRequestOrigin?: string }).__wgiRequestOrigin;
   const rows = await redisPipeline<string | null>([["GET", indexKey(shareId)]]);
   if (typeof rows?.[0] !== "string" || !rows[0]) return;
   let list: ShareVariant[] = [];
@@ -62,7 +73,15 @@ export async function refreshShareCopies(shareId: string): Promise<void> {
     if (variant.acceptLanguage) headers.set("accept-language", variant.acceptLanguage);
     if (variant.cookie) headers.set("cookie", variant.cookie);
     try {
-      await self.fetch(variant.url, { method: "GET", headers });
+      const target = new URL(variant.url);
+      if (origin && target.origin !== origin) {
+        const current = new URL(origin);
+        const previewHost = (host: string) => host.endsWith(".whitegloveitineraries.workers.dev");
+        if (!previewHost(current.host) || !previewHost(target.host)) continue;
+        target.protocol = current.protocol;
+        target.host = current.host;
+      }
+      await fetchShare(target.toString(), headers);
     } catch {
       /* the next view renders if this copy was not rebuilt */
     }
