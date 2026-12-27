@@ -1,3 +1,4 @@
+import AccountFold from "@/components/AccountFold";
 import AiLinkPanel from "@/components/AiLinkPanel";
 import DisplaySettings from "@/components/DisplaySettings";
 import TravelerProfileCard from "@/components/TravelerProfileCard";
@@ -182,6 +183,7 @@ export default async function AccountPage() {
             copied from. Absent entirely until inbound mail is actually wired. */}
         <ForwardingAddress />
 
+        <AccountFold id="account-trip-tools" title="Trip tools" icon="🧳">
         <section aria-labelledby="account-packing" className="mt-8">
           <h2 id="account-packing" className="font-[family-name:var(--font-display)] text-3xl text-[var(--navy)]">Packing list</h2>
           <p className="mt-2 text-sm leading-6 text-stone-600">
@@ -203,6 +205,9 @@ export default async function AccountPage() {
             somebody signs in to continue, and it is deliberately its own list
             with its own forget button — it never feeds the preferences and is
             never sent to an assistant. */}
+        </AccountFold>
+
+        <AccountFold id="account-preferences-group" title="Preferences" icon="⚙️">
         <RecentPlaces />
 
         <section aria-labelledby="account-preferences" className="mt-8">
@@ -212,6 +217,9 @@ export default async function AccountPage() {
           <TravelPreferencesPanel />
         </section>
 
+        </AccountFold>
+
+        <AccountFold id="account-details-group" title="Details" icon="👤">
         <section aria-labelledby="account-details" className="mt-8">
           <h2 id="account-details" className="font-[family-name:var(--font-display)] text-3xl text-[var(--navy)]">Details</h2>
           <div className="mt-4">
@@ -302,6 +310,9 @@ export default async function AccountPage() {
           )}
         </section>
 
+        </AccountFold>
+
+        <AccountFold id="account-more" title="More settings" icon="⋯">
         <section aria-labelledby="account-help" className="mt-10">
           <h2 id="account-help" className="font-[family-name:var(--font-display)] text-3xl text-[var(--navy)]">Need help?</h2>
           <p className="mt-4 max-w-2xl text-sm leading-7 text-stone-600">
@@ -333,7 +344,8 @@ export default async function AccountPage() {
           <h2 id="account-deletion-heading" className="font-[family-name:var(--font-display)] text-3xl text-[var(--navy)]">Delete account</h2>
           <Link href="/privacy#account-deletion" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Request deletion of your account and data</Link>
         </section>}
-        <section aria-labelledby="account-sign-out" className="mt-10">
+        </AccountFold>
+        <section aria-labelledby="account-sign-out" className="mt-8">
           <h2 id="account-sign-out" className="font-[family-name:var(--font-display)] text-3xl text-[var(--navy)]">Sign out</h2>
           <div className="mt-4">
             <LogoutButton />
