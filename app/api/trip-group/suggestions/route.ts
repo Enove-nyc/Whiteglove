@@ -6,9 +6,38 @@ import { groupKey } from "@/lib/trip-group-identity";
 import { addSuggestion, deleteSuggestion, readSuggestionDraft, readSuggestions, setSuggestionStatus, type TripSuggestion } from "@/lib/trip-parity-store";
 import { familyChatMember } from "@/lib/trip-group-identity";
 import { ensureRoster } from "@/lib/traveler-identity";
-import { normalizeId } from "@/lib/account-core";
+import { accountWithTrips, dataKey, getAccountData, normalizeId, redis, withTrips } from "@/lib/account-core";
+import type { ItinActivity } from "@/data/itinerary";
 
 export const dynamic = "force-dynamic";
+
+async function addApprovedSuggestionToDraft(ownerEmail: string, tripId: string, suggestion: { id: string; title: string; dayDate?: string; time?: string; place?: string; note?: string }) {
+  const key = dataKey(normalizeId(ownerEmail));
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const raw = (await redis<string>(`get/${encodeURIComponent(key)}`))?.result;
+    if (!raw) return false;
+    const data = JSON.parse(raw) as Awaited<ReturnType<typeof getAccountData>>;
+    const { trips, activeId } = withTrips(data);
+    const trip = trips.find((item) => item.id === tripId);
+    if (!trip) return false;
+    const activities = trip.itinerary.activities ?? [];
+    if (activities.some((item) => item.id === suggestion.id)) return true;
+    const activity: ItinActivity = {
+      id: suggestion.id,
+      name: suggestion.title,
+      date: suggestion.dayDate ?? "",
+      ...(suggestion.time ? { startTime: suggestion.time } : {}),
+      ...(suggestion.place ? { address: suggestion.place } : {}),
+      ...(suggestion.note ? { notes: suggestion.note } : {}),
+    };
+    const updated = { ...trip, itinerary: { ...trip.itinerary, activities: [...activities, activity] }, updatedAt: new Date().toISOString() };
+    const next = accountWithTrips(data, trips.map((item) => item.id === tripId ? updated : item), activeId);
+    const result = await redis<number>(["EVAL", "if redis.call('GET',KEYS[1]) ~= ARGV[1] then return 0 end redis.call('SET',KEYS[1],ARGV[2]); return 1", 1, key, raw, JSON.stringify(next)]);
+    if (result?.result === 1) return true;
+  }
+  return false;
+}
+
 
 function reply(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
@@ -43,6 +72,10 @@ export async function POST(request: TripRouteRequest) {
     if (!canReview) return reply({ error: "Only someone who can edit this trip can review a suggestion.", code: "forbidden" }, 403);
     const updated = await setSuggestionStatus(access.member.group, id, body.action === "approve" ? "approved" : "declined");
     if (!updated) return reply({ error: "That suggestion was not found.", code: "not_found" }, 404);
+    if (body.action === "approve") {
+      const saved = await addApprovedSuggestionToDraft(access.family.ownerEmail, access.family.tripId, updated);
+      if (!saved) return reply({ error: "The suggestion was approved, but it could not be added to the saved draft.", code: "store_unavailable" }, 503);
+    }
     return reply({ suggestion: updated });
   }
   const draft = readSuggestionDraft(body);
