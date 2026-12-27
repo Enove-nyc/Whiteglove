@@ -606,6 +606,15 @@ export async function handleTripAppCache(
         }
         if (!tagsStale) {
           const rawHtml = await readCachedTripHtml(plan.cacheKeyUrl, storedAt, hit);
+          const assetPaths = [...new Set([...rawHtml.matchAll(/\/_next\/static\/[^"'\s>]+\.(?:css|js)/g)].map((match) => match[0]))];
+          let assetsMissing = false;
+          if (env.ASSETS) {
+            for (const path of assetPaths) {
+              const asset = await env.ASSETS.fetch(new Request(new URL(path, request.url)));
+              if (!asset.ok) { assetsMissing = true; break; }
+            }
+          }
+          if (assetsMissing) throw new Error("stale trip assets");
           const patched = patchSyncedAt(rawHtml, cachedSyncedAt, nowIso, plan.route.lang);
           ctx.waitUntil(recordTripShareOpenThin(plan, nowIso).catch(() => undefined));
           return buildVisitorTripResponse(hit, patched);

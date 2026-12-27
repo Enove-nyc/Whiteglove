@@ -32,7 +32,7 @@ type Stored = { fp: string; status: number; headers: [string, string][]; body: s
 async function cachedAssetsPresent(body: string, origin: string, assets?: { fetch(request: Request): Promise<Response> }): Promise<boolean> {
   if (!assets) return true;
   const paths = [...new Set([...body.matchAll(/\/_next\/static\/[^"'\s>]+\.(?:css|js)/g)].map((match) => match[0]))];
-  for (const path of paths.slice(0, 2)) {
+  for (const path of paths) {
     const res = await assets.fetch(new Request(new URL(path, origin)));
     if (!res.ok) return false;
   }
@@ -66,12 +66,13 @@ export async function serveAccountHtml(
   const id = normalizeId(email);
   const hotKey = id + "\n" + url.pathname + url.search;
   const hot = hotHtml.get(hotKey);
-  if (hot && Date.now() - hot.at < HOT_MS) {
+  if (hot && Date.now() - hot.at < HOT_MS && await cachedAssetsPresent(hot.response.body, url.origin, assets)) {
     const headers = new Headers(hot.response.headers);
     headers.set("x-wg-account-html", "hit");
     headers.set("cache-control", "private, no-store");
     return new Response(hot.response.body, { status: 200, headers });
   }
+  if (hot) hotHtml.delete(hotKey);
   const rows = await redisPipeline<string | null>([
     ["GET", accountKey(id)],
     ["GET", dataKey(id)],
