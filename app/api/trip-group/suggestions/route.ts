@@ -37,7 +37,11 @@ async function addApprovedSuggestionToDraft(ownerEmail: string, tripId: string, 
     const updated = { ...trip, ...(publication ? { travelerPublication: publication } : {}), itinerary: { ...trip.itinerary, activities: [...activities, activity] }, updatedAt: new Date().toISOString() };
     const next = accountWithTrips(data, trips.map((item) => item.id === tripId ? updated : item), activeId);
     const result = await redis<number>(["EVAL", "if redis.call('GET',KEYS[1]) ~= ARGV[1] then return 0 end redis.call('SET',KEYS[1],ARGV[2]); return 1", 1, key, raw, JSON.stringify(next)]);
-    if (result?.result === 1) return true;
+    if (result?.result === 1) {
+      const { bumpAccountCacheVersion } = await import("@/lib/account-cache-version");
+      await bumpAccountCacheVersion(normalizeId(ownerEmail));
+      return true;
+    }
   }
   return false;
 }

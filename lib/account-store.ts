@@ -1093,6 +1093,8 @@ async function addAccountTrip(
     const next = accountWithTrips(data, nextTrips, nextId);
     const saved = await redis<number>(["EVAL", ADD_TRIP, 1, key, raw ?? "", JSON.stringify(next)]);
     if (saved?.result === 1) {
+      const { bumpAccountCacheVersion } = await import("./account-cache-version");
+      await bumpAccountCacheVersion(normalizeId(email));
       const { reindexAccountDepartures } = await import("@/lib/time-to-leave-index");
       await reindexAccountDepartures(normalizeId(email), next);
       return { ok: true as const, trips: summarize(nextTrips, nextId), activeId: nextId };
@@ -2382,6 +2384,8 @@ export async function changeTravelerShare(email: string, tripId: string, travele
     ]);
     if (!result) return null;
     if (result.result === 1) {
+      const { bumpAccountCacheVersion } = await import("./account-cache-version");
+      await bumpAccountCacheVersion(ownerEmail);
       if (revoked) await markShareRevoked(previous!);
       return { shareId };
     }
@@ -2496,6 +2500,10 @@ async function rememberTravelerInvite(email: string, shareId: string): Promise<b
     "table.insert(tokens,1,ARGV[1]); redis.call('SET',KEYS[1],cjson.encode(tokens)); return 1",
     1, travelerInviteInboxKey(email), shareId,
   ]);
+  if (result?.result === 1) {
+    const { bumpAccountCacheVersion } = await import("./account-cache-version");
+    await bumpAccountCacheVersion(email);
+  }
   return result?.result === 1;
 }
 
@@ -2564,6 +2572,7 @@ async function ensurePrivateTravelerShare(email: string, tripId: string, travele
     ]);
     if (!committed) return null;
     if (committed.result !== 1) continue;
+    { const { bumpAccountCacheVersion } = await import("./account-cache-version"); await bumpAccountCacheVersion(owner); }
     // This write can publish the trip to its travelers, so the departure index follows it.
     {
       const { reindexAccountDepartures } = await import("@/lib/time-to-leave-index");
@@ -3048,7 +3057,7 @@ export async function saveAssignedTravelerDetails(code:string,email:string,answe
     const updated={...trip,formResponses:[...(trip.formResponses??[]).filter(r=>!ids.has(r.travelerId)),...rows]};
     const next=accountWithTrips(data,trips.map(t=>t.id===trip.id?updated:t),activeId);
     const result=await redis<number>(["EVAL","if redis.call('GET',KEYS[1])~=ARGV[1] then return 0 end redis.call('SET',KEYS[1],ARGV[2]); return 1",1,key,raw,JSON.stringify(next)]);
-    if(result?.result===1)return true;
+    if(result?.result===1){ const { bumpAccountCacheVersion } = await import("./account-cache-version"); await bumpAccountCacheVersion(assigned.ownerEmail); return true; }
   }
   return false;
 }

@@ -137,6 +137,10 @@ export async function writeJson(key: string, value: unknown) {
   const response = await redis<string>(["SET", key, JSON.stringify(value)]);
   const ok = response?.result === "OK";
   // Keep the time-to-leave departure index in step with saved account data.
+  if (ok && (key.startsWith("white-glove:account-data:") || key.startsWith("white-glove:account:"))) {
+    const { bumpAccountCacheVersionForKey } = await import("./account-cache-version");
+    await bumpAccountCacheVersionForKey(key);
+  }
   if (ok && key.startsWith("white-glove:account-data:")) {
     const { afterJsonWrite } = await import("@/lib/time-to-leave-index");
     await afterJsonWrite(key, value);
@@ -279,7 +283,11 @@ export async function ensurePersonalTravelerShare(ownerEmail: string, tripId: st
       2, key, travelerShareKey(token), raw, JSON.stringify(next), JSON.stringify({ ownerEmail: owner, tripId, travelerId, personal: true, createdAt: now }),
     ]);
     if (!result) return null;
-    if (result.result === 1) return token;
+    if (result.result === 1) {
+      const { bumpAccountCacheVersion } = await import("./account-cache-version");
+      await bumpAccountCacheVersion(owner);
+      return token;
+    }
   }
   return null;
 }
@@ -302,7 +310,11 @@ export async function renameTripTraveler(ownerEmail: string, tripId: string, tra
     const next = accountWithTrips(data, trips.map((t) => t.id === tripId ? updated : t), activeId);
     const result = await redis<number>(["EVAL", "if redis.call('GET',KEYS[1]) ~= ARGV[1] then return 0 end redis.call('SET',KEYS[1],ARGV[2]); return 1", 1, key, raw, JSON.stringify(next)]);
     if (!result) return false;
-    if (result.result === 1) return true;
+    if (result.result === 1) {
+      const { bumpAccountCacheVersion } = await import("./account-cache-version");
+      await bumpAccountCacheVersion(owner);
+      return true;
+    }
   }
   return false;
 }
@@ -344,6 +356,10 @@ export async function getCurrentAccountSummary(cookieValue?: string): Promise<Ac
 
 export async function deleteKey(key: string) {
   const response = await redis(`del/${encodeURIComponent(key)}`);
+  if (key.startsWith("white-glove:account-data:") || key.startsWith("white-glove:account:")) {
+    const { bumpAccountCacheVersionForKey } = await import("./account-cache-version");
+    await bumpAccountCacheVersionForKey(key);
+  }
   if (key.startsWith("white-glove:account-data:")) {
     const { afterKeyDelete } = await import("@/lib/time-to-leave-index");
     await afterKeyDelete(key);

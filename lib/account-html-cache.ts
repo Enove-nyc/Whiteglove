@@ -9,6 +9,8 @@
 
 import { accountKey, dataKey, normalizeId, redisPipeline } from "./account-core";
 import { parseAccountSession } from "./account-session";
+import { accountCacheVersion } from "./account-cache-version";
+import { resolveBusinessOwner } from "./account-itinerary-core";
 
 const PREFIX = "white-glove:account-html:v1:";
 const TTL_S = 60 * 60 * 24;
@@ -70,8 +72,12 @@ export async function serveAccountHtml(
   if (cookie && cookie.includes("%")) {
     try { cookie = decodeURIComponent(cookie); } catch { /* keep the raw value */ }
   }
+  const email = parseAccountSession(cookie) || (rawCookie ? parseAccountSession(rawCookie) : null);
+  if (!email) return null;
+  const id = normalizeId(email);
+  const dataVersion = await accountCacheVersion(normalizeId(await resolveBusinessOwner(id)));
   const edge = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
-  const edgeKey = cookie ? "https://account-html.whiteglove.internal/" + (await sha256(cookie + "\n" + url.pathname + url.search + "\n" + version)) : "";
+  const edgeKey = cookie ? "https://account-html.whiteglove.internal/" + (await sha256(cookie + "\n" + url.pathname + url.search + "\n" + version + "\n" + dataVersion)) : "";
   if (edge && edgeKey) {
     const hit = await edge.match(edgeKey);
     if (hit && hit.status === 200) {
@@ -84,10 +90,7 @@ export async function serveAccountHtml(
       }
     }
   }
-  const email = parseAccountSession(cookie) || (rawCookie ? parseAccountSession(rawCookie) : null);
-  if (!email) return null;
-  const id = normalizeId(email);
-  const hotKey = id + "\n" + url.pathname + url.search;
+  const hotKey = id + "\n" + url.pathname + url.search + "\n" + dataVersion;
   const hot = hotHtml.get(hotKey);
   if (hot && Date.now() - hot.at < HOT_MS && await cachedAssetsPresent(hot.response.body, url.origin, assets)) {
     const headers = new Headers(hot.response.headers);

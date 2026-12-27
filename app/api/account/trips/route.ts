@@ -27,6 +27,9 @@ import { releaseDeletedTripPasses, spendTripPass } from "@/lib/trip-pass-store";
 import { PLAN_LABELS } from "@/lib/account-plans";
 import { getPlan } from "@/lib/account-plan-store";
 import { sameOrigin } from "@/lib/secure-access";
+import { parseAccountSession } from "@/lib/account-session";
+import { accountCacheVersion } from "@/lib/account-cache-version";
+import { normalizeId } from "@/lib/account-core";
 import type { Itinerary } from "@/data/itinerary";
 
 export const dynamic = "force-dynamic";
@@ -51,7 +54,10 @@ const tripsByCookie = new Map<string, { at: number; body: string }>();
 
 export async function GET(request: NextRequest) {
   const cookie = (await cookies()).get(accountCookieName())?.value ?? "";
-  const cookieKey = cookie + "\n" + new URL(request.url).search;
+  const sessionEmail = parseAccountSession(cookie);
+  if (!sessionEmail) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
+  const dataVersion = await accountCacheVersion(normalizeId(await resolveBusinessOwner(sessionEmail)));
+  const cookieKey = cookie + "\n" + new URL(request.url).search + "\n" + dataVersion;
   const early = cookie ? tripsByCookie.get(cookieKey) : undefined;
   if (early && Date.now() - early.at < 20_000) {
     return new NextResponse(early.body, { status: 200, headers: { "content-type": "application/json", "cache-control": "private, no-store", "x-wg-trips-cache": "hit" } });
@@ -68,8 +74,8 @@ export async function GET(request: NextRequest) {
     }
   }
   const email = await signedInEmail();
-  if (!email) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
-  const hotKey = email + "\n" + new URL(request.url).search;
+    if (!email) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
+  const hotKey = email + "\n" + new URL(request.url).search + "\n" + dataVersion;
   const hot = tripsHot.get(hotKey);
   if (hot && Date.now() - hot.at < 20_000) {
     return new NextResponse(hot.body, { status: 200, headers: { "content-type": "application/json", "cache-control": "private, no-store", "x-wg-trips-cache": "hit" } });

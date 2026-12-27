@@ -73,7 +73,11 @@ export async function applyGuestRoles(ownerEmail: string, tripId: string, change
     const next = accountWithTrips(data, trips.map((t) => (t.id === tripId ? updated : t)), activeId);
     const result = await redis<number>(["EVAL", "if redis.call('GET',KEYS[1]) ~= ARGV[1] then return 0 end redis.call('SET',KEYS[1],ARGV[2]); return 1", 1, key, raw, JSON.stringify(next)]);
     if (!result) return false;
-    if (result.result === 1) return true;
+    if (result.result === 1) {
+      const { bumpAccountCacheVersion } = await import("./account-cache-version");
+      await bumpAccountCacheVersion(owner);
+      return true;
+    }
   }
   return false;
 }
