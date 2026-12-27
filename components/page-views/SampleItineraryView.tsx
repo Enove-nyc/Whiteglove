@@ -22,7 +22,7 @@ export function sampleItineraryPageMetadata(brand: SiteBrand) {
   return pageMetadata({
     title:
       brand === "itineraries"
-        ? `7-Day Lake Como Family Itinerary | ${BRAND_NAME.itineraries}`
+        ? `Lake Como · 8 days / 7 nights | ${BRAND_NAME.itineraries}`
         : `A sample itinerary — a week on Lake Como | ${BRAND_NAME.kosher}`,
     description:
       brand === "itineraries"
