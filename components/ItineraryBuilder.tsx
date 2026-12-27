@@ -1,5 +1,6 @@
 "use client";
 
+import { addUnknownDay, applyKnownDates, startDatesUnknown } from "@/lib/dates-unknown";
 import { flightJourneyLabel, staySchedule } from "@/lib/schedule-times";
 
 import TripIdentityPanel from "@/components/identity/TripIdentityPanel";
@@ -422,7 +423,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
   }
 
   const days = useMemo(
-    () => (itin.startDate && itin.endDate ? buildDays(itin, borderCost, assume) : []),
+    () => (itin.startDate && itin.endDate ? buildDays(itin, borderCost, assume).map((day) => itin.datesUnknown ? { ...day, label: "" } : day) : []),
     [itin, borderCost, assume],
   );
   const summary = useMemo(() => summarize(days), [days]);
@@ -615,7 +616,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
         ← Back to all itineraries
       </button>}
       <div id="itinerary-save-status" role="status" aria-live="polite" className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--surface)] px-4 py-3 text-sm">
-        <span className="mr-auto font-semibold text-[var(--navy)]">{itin.title?.trim() || "Your trip"}{itin.startDate ? " · " + tripBarDates({ startDate: itin.startDate, endDate: itin.endDate }) : ""} · Editing</span>
+        <span className="mr-auto font-semibold text-[var(--navy)]">{itin.title?.trim() || "Your trip"}{itin.datesUnknown ? " · Dates unknown" : itin.startDate ? " · " + tripBarDates({ startDate: itin.startDate, endDate: itin.endDate }) : ""} · Editing</span>
         {guest && <Link href="/login?next=%2Fitinerary" className="font-semibold underline">Sign in to save this browser draft</Link>}
         {draftStatus && <span>{draftStatus}</span>}
         {saveState === "saving" && <span>Saving…</span>}
@@ -663,8 +664,12 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
         templates={templates}
         signedIn={guest ? false : viewer === null ? null : Boolean(viewer.signedIn)}
         onApply={(patch, template) => {
+          if (!patch.startDate && !patch.endDate && !itin.startDate && !itin.pendingSampleDates) {
+            persist(startDatesUnknown(itin, patch.title));
+            return;
+          }
           const scheduled = patch.startDate && itin.pendingSampleDates ? applySampleDates(itin, patch.startDate) : itin;
-          const base = { ...scheduled, ...patch };
+          const base = patch.startDate && scheduled.datesUnknown ? applyKnownDates(scheduled, patch.startDate, patch.endDate || "") : { ...scheduled, ...patch };
           persist(template ? applyTemplate(base, template, uid) : base);
         }}
       />
@@ -703,7 +708,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-1 marker:content-none">
             <span className="text-sm font-semibold text-[var(--navy)]">
               {itin.title?.trim() || "This trip"}
-              {itin.startDate && <span className="ml-2 font-normal text-stone-500">{tripBarDates({ startDate: itin.startDate, endDate: itin.endDate })}</span>}
+              {itin.datesUnknown ? <span className="ml-2 font-normal text-stone-500">Dates unknown</span> : itin.startDate && <span className="ml-2 font-normal text-stone-500">{tripBarDates({ startDate: itin.startDate, endDate: itin.endDate })}</span>}
             </span>
             <span className="text-xs font-semibold text-[var(--gold-ink)]">Trip details <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-180">⌄</span></span>
           </summary>
@@ -711,12 +716,13 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
             <label className="block"><span className={caption}>Trip name</span><input className={inputClass} value={itin.title} onChange={(e) => set({ title: e.target.value })} /></label>
             <div className="grid gap-3 sm:grid-cols-3">
-              <label className="block"><span className={caption}>Start date</span><DateField ariaLabel="Trip start date" className={inputClass} value={itin.startDate} onChange={(startDate) => {
+              <label className="block"><span className={caption}>Start date</span><DateField ariaLabel="Trip start date" className={inputClass} value={itin.datesUnknown ? "" : itin.startDate} onChange={(startDate) => {
                 // Moving the start past the end takes the end with it, rather
                 // than leaving a trip that finishes before it begins.
+                if (itin.datesUnknown) { set(applyKnownDates(itin, startDate, "")); return; }
                 set({ startDate, endDate: correctedEnd(startDate, itin.endDate) });
               }} /></label>
-              <label className="block"><span className={caption}>End date</span><DateField ariaLabel="Trip end date" className={inputClass} min={earliestEnd(itin.startDate)} value={itin.endDate} onChange={(endDate) => set({ endDate: correctedEnd(itin.startDate, endDate) })} /></label>
+              <label className="block"><span className={caption}>End date</span><DateField ariaLabel="Trip end date" className={inputClass} min={earliestEnd(itin.startDate)} value={itin.datesUnknown ? "" : itin.endDate} onChange={(endDate) => { if (itin.datesUnknown) return; set({ endDate: correctedEnd(itin.startDate, endDate) }); }} /></label>
               <label className="block"><span className={caption} title="What time you set off each morning. Arrival times are worked out from this.">Day starts</span><input type="time" className={inputClass} value={itin.dayStartTime ?? "08:00"} onChange={(e) => set({ dayStartTime: e.target.value })} /></label>
             </div>
           </div>
@@ -930,6 +936,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
             <CalendarView days={days} />
           ) : (
             <div className="space-y-4">
+              {itin.datesUnknown && <button type="button" onClick={() => set(addUnknownDay(itin))} className="min-h-11 rounded-lg border border-slate-300 px-4 text-sm font-semibold">Add day</button>}
               {days.map((day) => (
                 <DayCard
                   key={day.date}

@@ -263,6 +263,8 @@ export type Itinerary = {
   /** Superseded by `travelers`; kept so older saved trips still read. */
   travelerName?: string;
   travelers?: ItinTraveler[];
+  /** True while the trip is planned as Day 1, Day 2, before real dates are set. */
+  datesUnknown?: boolean;
   startDate: string; // YYYY-MM-DD
   endDate: string; // YYYY-MM-DD
   flights: ItinFlight[];
