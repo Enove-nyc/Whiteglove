@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 import { disabledResponse, gate, guarded, identityError, identityJson, readBody } from "@/lib/native-identity-http";
 import { requesterKey } from "@/lib/rate-limit";
 import { sameOrigin } from "@/lib/secure-access";

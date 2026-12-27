@@ -1,4 +1,3 @@
-import { cookies } from "next/headers";
 import { accountCookieName, readSessionEmail, recordShareOpen, resolveBusinessOwner } from "@/lib/account-store";
 import { identityKey } from "@/lib/identity";
 
@@ -24,11 +23,28 @@ import { identityKey } from "@/lib/identity";
  * itinerary on a train must never see an error because a status write failed,
  * so every path swallows its own failure and the page renders regardless.
  */
-export async function noteShareOpened(shareId: string, ownerEmail: string): Promise<void> {
+function cookieValue(header: string | null, name: string): string | undefined {
+  for (const part of (header ?? "").split(";")) {
+    const i = part.indexOf("=");
+    if (i < 0) continue;
+    if (part.slice(0, i).trim() !== name) continue;
+    const raw = part.slice(i + 1).trim();
+    try { return decodeURIComponent(raw); } catch { return raw; }
+  }
+  return undefined;
+}
+
+export async function noteShareOpened(shareId: string, ownerEmail: string, cookieHeader?: string | null): Promise<void> {
   if (!shareId || !ownerEmail) return;
   try {
-    const jar = await cookies();
-    const viewer = readSessionEmail(jar.get(accountCookieName())?.value);
+    let raw: string | undefined;
+    if (cookieHeader !== undefined) {
+      raw = cookieValue(cookieHeader, accountCookieName());
+    } else {
+      const { cookies } = await import("next/headers");
+      raw = (await cookies()).get(accountCookieName())?.value;
+    }
+    const viewer = readSessionEmail(raw);
     if (viewer) {
       if (identityKey(viewer) === identityKey(ownerEmail)) return;
       const worksFor = await resolveBusinessOwner(viewer).catch(() => "");

@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 import { disabledResponse, guarded, identityError, identityJson, readBody } from "@/lib/native-identity-http";
 import { issuePersonalCode, organizerRoster, renameParticipant, revokeTravelerAccess } from "@/lib/traveler-identity";
 import { organizerOf } from "@/lib/trip-identity-web";

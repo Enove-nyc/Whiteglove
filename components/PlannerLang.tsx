@@ -43,6 +43,8 @@ const ES: Record<string, string> = {
   Flights: "Vuelos",
   Lodging: "Alojamiento",
   Activities: "Actividades",
+  "Packing checklist": "Lista de equipaje",
+  "← Back to all itineraries": "← Volver a todos los itinerarios",
 };
 
 const HE: Record<string, string> = {
@@ -86,6 +88,8 @@ const HE: Record<string, string> = {
   Flights: "\u05d8\u05d9\u05e1\u05d5\u05ea",
   Lodging: "\u05dc\u05d9\u05e0\u05d4",
   Activities: "\u05e4\u05e2\u05d9\u05dc\u05d5\u05d9\u05d5\u05ea",
+  "Packing checklist": "\u05e8\u05e9\u05d9\u05de\u05ea \u05d0\u05e8\u05d9\u05d6\u05d4",
+  "← Back to all itineraries": "← \u05d7\u05d6\u05e8\u05d4 \u05dc\u05db\u05dc \u05d4\u05de\u05e1\u05dc\u05d5\u05dc\u05d9\u05dd",
 };
 
 function translateTree(root: ParentNode, dict: Record<string, string>) {

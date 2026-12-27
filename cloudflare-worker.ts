@@ -175,6 +175,14 @@ export const worker = {
     if (QUICK_ADD_PATHS.has(new URL(request.url).pathname)) {
       return serveQuickAdd(request, (p) => ctx.waitUntil(p));
     }
+    // Sign-in, identity, native trip, claims and health, without Next (lib/front-layer.ts).
+    try {
+      const { serveFrontLayer } = await import("./lib/front-layer");
+      const front = await serveFrontLayer(request);
+      if (front) return front;
+    } catch {
+      /* the app answers instead */
+    }
     // The busiest small API routes, without Next (lib/light-api.ts).
     if (isLightApiRequest(request)) {
       try {
@@ -206,11 +214,25 @@ export const worker = {
     // Authenticated per-traveler trip app cache (/t/<door>/app, /i/<share>/app), before Next (lib/trip-app-cache.ts).
     const tripCached = await handleTripAppCache(request, env, ctx, () => appFetch(request, env, ctx));
     if (tripCached) return tripCached;
+    const htmlVersion = env.CF_VERSION_METADATA?.id ?? "";
+    try {
+      const { readNextHtmlCache } = await import("./lib/next-html-cache");
+      const cachedHtml = await readNextHtmlCache(request, htmlVersion);
+      if (cachedHtml) return cachedHtml;
+    } catch {
+      /* render instead */
+    }
     const decision = edgeCacheDecision(request, env.CF_VERSION_METADATA?.id ?? "");
     const key = decision.key;
     const cache = key ? (globalThis as unknown as { caches?: { default?: EdgeCache } }).caches?.default : undefined;
     if (!key || !cache) {
       const response: Response = await appFetch(request, env, ctx);
+      try {
+        const { storeNextHtmlCache } = await import("./lib/next-html-cache");
+        await storeNextHtmlCache(request, response, htmlVersion, (p) => ctx.waitUntil(p));
+      } catch {
+        /* cache is optional */
+      }
       const reason = key ? "no-cache-api" : decision.reason;
       return annotate(request, response, edgeCacheDebugHeaders("bypass", reason, decision.eligible));
     }
@@ -239,6 +261,12 @@ export const worker = {
       missReason = "cache-error";
     }
     const response: Response = await appFetch(request, env, ctx);
+    try {
+      const { storeNextHtmlCache } = await import("./lib/next-html-cache");
+      await storeNextHtmlCache(request, response, htmlVersion, (p) => ctx.waitUntil(p));
+    } catch {
+      /* cache is optional */
+    }
     if (edgeCacheable(response)) {
       ctx.waitUntil(cache.put(key, storedEdgeResponse(response, Date.now())).catch(() => undefined));
       return annotate(request, response, edgeCacheDebugHeaders("miss", missReason));
