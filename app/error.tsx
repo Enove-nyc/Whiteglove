@@ -32,6 +32,20 @@ export default function Error({
   unstable_retry: () => void;
 }) {
   useEffect(() => {
+    // A deploy can leave a page asking for a script chunk that is no longer
+    // published. Reload once so the browser picks up the current page.
+    const message = `${error?.name ?? ""} ${error?.message ?? ""}`;
+    if (/ChunkLoadError|Loading chunk|Failed to fetch dynamically imported module/i.test(message)) {
+      try {
+        if (!sessionStorage.getItem("wg-chunk-reload")) {
+          sessionStorage.setItem("wg-chunk-reload", "1");
+          window.location.reload();
+          return;
+        }
+      } catch {
+        /* storage blocked */
+      }
+    }
     // The digest is what ties this screen to a line in the server log. Nothing
     // is sent anywhere from here; there is no error service wired up, and
     // pretending otherwise would be worse than the console.

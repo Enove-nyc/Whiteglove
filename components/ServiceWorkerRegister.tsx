@@ -5,6 +5,7 @@ import { useEffect } from "react";
 // Registers the service worker so the site is installable and works offline.
 export default function ServiceWorkerRegister() {
   useEffect(() => {
+    try { sessionStorage.removeItem("wg-chunk-reload"); } catch { /* storage blocked */ }
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
 
     // A replacement worker must reload an already-controlled page to replace
