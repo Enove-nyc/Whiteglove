@@ -233,7 +233,7 @@ export const worker = {
     // Signed-in /account, reused from the store while that account is unchanged.
     try {
       const { serveAccountHtml } = await import("./lib/account-html-cache");
-      const accountHtml = await serveAccountHtml(request, ctx, () => appFetch(request, env, ctx), env.CF_VERSION_METADATA?.id ?? "");
+      const accountHtml = await serveAccountHtml(request, ctx, () => appFetch(request, env, ctx), env.CF_VERSION_METADATA?.id ?? "", env.ASSETS);
       if (accountHtml) return accountHtml;
     } catch {
       /* the app answers instead */

@@ -22,6 +22,10 @@ async function addApprovedSuggestionToDraft(ownerEmail: string, tripId: string, 
     if (!trip) return false;
     const activities = trip.itinerary.activities ?? [];
     if (activities.some((item) => item.id === suggestion.id)) return true;
+    const shared = Object.keys(trip.travelerShares ?? {}).length > 0;
+    const publication = !trip.travelerPublication && shared
+      ? { itinerary: trip.itinerary, updatedAt: new Date().toISOString() }
+      : trip.travelerPublication;
     const activity: ItinActivity = {
       id: suggestion.id,
       name: suggestion.title,
@@ -30,7 +34,7 @@ async function addApprovedSuggestionToDraft(ownerEmail: string, tripId: string, 
       ...(suggestion.place ? { address: suggestion.place } : {}),
       ...(suggestion.note ? { notes: suggestion.note } : {}),
     };
-    const updated = { ...trip, itinerary: { ...trip.itinerary, activities: [...activities, activity] }, updatedAt: new Date().toISOString() };
+    const updated = { ...trip, ...(publication ? { travelerPublication: publication } : {}), itinerary: { ...trip.itinerary, activities: [...activities, activity] }, updatedAt: new Date().toISOString() };
     const next = accountWithTrips(data, trips.map((item) => item.id === tripId ? updated : item), activeId);
     const result = await redis<number>(["EVAL", "if redis.call('GET',KEYS[1]) ~= ARGV[1] then return 0 end redis.call('SET',KEYS[1],ARGV[2]); return 1", 1, key, raw, JSON.stringify(next)]);
     if (result?.result === 1) return true;

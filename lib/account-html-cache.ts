@@ -29,11 +29,22 @@ async function sha256(text: string): Promise<string> {
 
 type Stored = { fp: string; status: number; headers: [string, string][]; body: string };
 
+async function cachedAssetsPresent(body: string, origin: string, assets?: { fetch(request: Request): Promise<Response> }): Promise<boolean> {
+  if (!assets) return true;
+  const paths = [...new Set([...body.matchAll(/\/_next\/static\/[^"'\s>]+\.(?:css|js)/g)].map((match) => match[0]))];
+  for (const path of paths.slice(0, 12)) {
+    const res = await assets.fetch(new Request(new URL(path, origin)));
+    if (!res.ok) return false;
+  }
+  return true;
+}
+
 export async function serveAccountHtml(
   request: Request,
   ctx: { waitUntil(promise: Promise<unknown>): void },
   render: () => Promise<Response>,
   version: string,
+  assets?: { fetch(request: Request): Promise<Response> },
 ): Promise<Response | null> {
   if (request.method !== "GET") return null;
   const url = new URL(request.url);
@@ -61,7 +72,7 @@ export async function serveAccountHtml(
   if (typeof raw === "string" && raw) {
     try {
       const entry = JSON.parse(raw) as Stored;
-      if (entry.fp === fp && entry.status === 200 && typeof entry.body === "string" && entry.body) {
+      if (entry.fp === fp && entry.status === 200 && typeof entry.body === "string" && entry.body && await cachedAssetsPresent(entry.body, url.origin, assets)) {
         const headers = new Headers(entry.headers);
         headers.set("x-wg-account-html", "hit");
         headers.set("cache-control", "private, no-store");
