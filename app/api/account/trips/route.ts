@@ -8,6 +8,7 @@ import {
   ensureTripShare,
   getCurrentAccountData,
   getTrips,
+  listTravelerInvites,
   withLinkOpens,
   importTrip,
   renameTrip,
@@ -71,14 +72,30 @@ export async function GET(request: NextRequest) {
       openUrl: `/itinerary?trip=${encodeURIComponent(trip.id)}`,
       editUrl: `/itinerary?trip=${encodeURIComponent(trip.id)}`,
     };
-  }).filter((trip) => {
+  });
+  const inbox = await listTravelerInvites(email).catch(() => ({ invites: [] as { shareId: string; title: string }[], hasMore: false }));
+  const shared = inbox.invites.map((invite) => ({
+    id: invite.shareId,
+    name: invite.title || "Shared trip",
+    status: "undated",
+    draft: false,
+    sharedWithMe: true,
+    destination: invite.title || "Shared trip",
+    canEdit: false,
+    openUrl: `/t/${encodeURIComponent(invite.shareId)}/app`,
+    editUrl: `/t/${encodeURIComponent(invite.shareId)}/app`,
+    startDate: "",
+    endDate: "",
+  }));
+  const combined = filter === "shared" ? shared : filter ? listed : [...listed, ...shared];
+  const visible = combined.filter((trip) => {
     if (filter === "drafts" && !trip.draft) return false;
-    if (filter === "shared") return false;
+    if (filter === "shared" && !trip.sharedWithMe) return false;
     if ((filter === "upcoming" || filter === "in_progress" || filter === "past") && trip.status !== filter) return false;
     if (!q) return true;
     return [trip.name, trip.destination, trip.startDate, trip.endDate].some((value) => (value ?? "").toLowerCase().includes(q));
   });
-  return NextResponse.json({ trips: listed, activeId: trips.find((t) => t.active)?.id ?? null });
+  return NextResponse.json({ trips: visible, activeId: trips.find((t) => t.active)?.id ?? null });
 }
 
 export async function POST(request: NextRequest) {
