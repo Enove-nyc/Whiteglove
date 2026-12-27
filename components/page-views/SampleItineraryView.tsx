@@ -160,7 +160,7 @@ export default async function SampleItineraryView({ siteBrand }: { siteBrand: Si
               and every day's running head said White Glove Kosher Travel on
               the site that sells this. */}
           <div className={itineraries ? "" : "mt-8"}>
-            <SampleItineraryViews itin={SAMPLE_ITINERARY} companion={companion} siteBrand={brand} action={itineraries ? <SampleCopyButton itinerary={SAMPLE_ITINERARY} templatePath="/sample-itinerary" /> : undefined} />
+            <SampleItineraryViews itin={SAMPLE_ITINERARY} companion={companion} siteBrand={brand} action={itineraries ? <SampleCopyButton itinerary={SAMPLE_ITINERARY} templatePath="/sample-itinerary" besideViews /> : undefined} />
           </div>
         </div>
       </section>
