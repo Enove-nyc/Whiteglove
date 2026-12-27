@@ -39,6 +39,7 @@ export const PRODUCTION_BRANCH = "ccr-91e8849e-yfbij3";
  */
 export const PRERENDERED_ASSETS_STEP = ["tsx", ["scripts/prerendered-assets.ts"]];
 export const EXTENSION_ZIP_STEP = ["node", ["scripts/write-extension-zip.mjs"]];
+export const SNAPSHOT_SHELLS_STEP = ["node", ["scripts/snapshot-public-pages.mjs"]];
 
 /**
  * True only when Workers Builds itself says this is a non-production branch.
@@ -71,6 +72,7 @@ export function commandsFor(env = process.env) {
         ["tsx", ["scripts/sync-import-packs.ts"]],
         ["opennextjs-cloudflare", ["build"]],
         PRERENDERED_ASSETS_STEP,
+        SNAPSHOT_SHELLS_STEP,
       ],
     };
   }
@@ -82,7 +84,7 @@ export function commandsFor(env = process.env) {
   return {
     isolated: true,
     env: isolatedEnv,
-    commands: [["opennextjs-cloudflare", ["build"]], PRERENDERED_ASSETS_STEP],
+    commands: [["opennextjs-cloudflare", ["build"]], PRERENDERED_ASSETS_STEP, SNAPSHOT_SHELLS_STEP],
   };
 }
 

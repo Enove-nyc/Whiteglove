@@ -56,7 +56,7 @@ const manifest = {};
 try {
   await waitReady();
   for (const path of pages) {
-    const res = await fetch(origin + path, { headers: { host: "www.whitegloveitineraries.com", accept: "text/html" }, redirect: "manual" });
+    const res = await fetch(origin + path, { headers: { host: "www.whitegloveitineraries.com", accept: "text/html", "x-middleware-subrequest": "1" }, redirect: "manual" });
     const body = Buffer.from(await res.arrayBuffer());
     const headers = {};
     for (const [name, value] of res.headers) {

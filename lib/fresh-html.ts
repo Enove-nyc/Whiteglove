@@ -69,6 +69,7 @@ export type FreshHtmlDeps = {
   /** Whether a signed-out visitor sees the trip (Next records an open only then). Miss path only. */
   shareAvailable?: (shareId: string) => Promise<boolean>;
   recordOpen?: (shareId: string, ownerEmail: string) => Promise<unknown>;
+  assets?: { fetch(request: Request): Promise<Response> };
 };
 
 export type FreshHtmlTarget = {
@@ -421,6 +422,24 @@ export async function serveFreshHtml(
   }
   // A HEAD is never worth a render here; the app answers it as before.
   if (request.method === "HEAD") return null;
+
+  if (target.kind === "front" && target.path !== "/book" && deps.assets) {
+    try {
+      const { readShell, readShellHeaders, fillShell } = await import("./public-shell");
+      const origin = new URL(request.url).origin;
+      const shell = await readShell(deps.assets, origin, target.path, target.search);
+      const headers = shell ? await readShellHeaders(deps.assets, origin, target.path, target.search) : null;
+      const filled = shell ? await fillShell(shell, target.path, target.search, day) : null;
+      if (filled && headers) {
+        const kept = await writeCachedBody(entryKey, filled, headers);
+        const stored: Entry = { fp, at: nowMs, status: 200, headers, body: kept ? "" : filled, open: false };
+        ctx.waitUntil(pipeline([["SET", entryKey, JSON.stringify(stored), "EX", FRESH_HTML_TTL_S]]).then(() => undefined).catch(() => undefined));
+        return new Response(filled, { status: 200, headers: privateHeaders(headers, "miss") });
+      }
+    } catch {
+      /* Next renders instead */
+    }
+  }
 
   const flightKey = entryKey + ":" + fp;
   let work = inflight.get(flightKey);

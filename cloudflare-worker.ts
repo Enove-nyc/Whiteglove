@@ -206,7 +206,7 @@ export const worker = {
     // rendered from is unchanged (lib/fresh-html.ts).
     try {
       const { serveFreshHtml } = await import("./lib/fresh-html");
-      const fresh = await serveFreshHtml(request, ctx, () => appFetch(request, env, ctx), env.CF_VERSION_METADATA?.id ?? "");
+      const fresh = await serveFreshHtml(request, ctx, () => appFetch(request, env, ctx), env.CF_VERSION_METADATA?.id ?? "", { assets: env.ASSETS });
       if (fresh) return fresh;
     } catch {
       /* the app answers instead */
