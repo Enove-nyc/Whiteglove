@@ -6,6 +6,7 @@
 // traveler already entered; nothing is invented, and an entry with no time
 // simply sorts after the ones that have one.
 
+import { displayedActivityTime, staySchedule } from "@/lib/schedule-times";
 import { flightRouteLabel, formatDuration, type ItineraryDay, type Itinerary } from "@/data/itinerary";
 
 export type PrintEntry = {
@@ -80,11 +81,11 @@ export function buildPrintTimeline(day: ItineraryDay, burials: Record<string, st
     // navigate link either way.
     const who = a.keverSlug ? burials[a.keverSlug] : undefined;
     const detail = [who?.length ? who.join(" · ") : null, a.notes || a.address || null].filter(Boolean).join(" — ");
-    add(a.arrivalTime ?? a.startTime, "Visit", a.yiddishName || a.name, detail || undefined, a.yiddishName ? a.name : undefined);
+    add(displayedActivityTime(a) ?? undefined, "Visit", a.yiddishName || a.name, detail || undefined, a.yiddishName ? a.name : undefined);
   });
 
   if (day.lodging && day.lodging.type !== "overnight-transit") {
-    add(day.endTime, "Evening", day.lodging.name || "Overnight", "Overnight stay");
+    add(staySchedule(day.lodging).checkInTime ?? undefined, "Evening", staySchedule(day.lodging).stayingTonight, staySchedule(day.lodging).checkInLabel);
   } else if (day.overnightFlight) {
     add(day.overnightFlight.departTime, "Overnight", flightRouteLabel(day.overnightFlight), "Night spent in transit");
   }

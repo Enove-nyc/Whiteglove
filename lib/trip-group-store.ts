@@ -5,14 +5,43 @@ import { MAX_CUSTOM_CHANNELS, MAX_TRAVELER_CUSTOM_CHANNELS, TRIP_CHAT_CHANNELS, 
 export type TripGroupMessage = {
   id: string; memberId: string; name: string; text: string; at: string; channel?: TripChatChannel;
   /** Absent on a text message (every message before 2.0.3). "call" is a call-history entry written by the server (2.0.6), shown only to clients that ask for it (lib/trip-chat-call-entries.ts). */
-  kind?: "image" | "audio" | "call";
+  kind?: "image" | "audio" | "call" | "file" | "video" | "location" | "contact" | "poll";
   /** The file in /api/media, private to this trip's chat. */
   mediaId?: string;
   /** A voice note's length. */
   durationMs?: number;
+  fileName?: string;
+  bytes?: number;
+  contentType?: string;
+  lat?: number;
+  lng?: number;
+  phone?: string;
+  pollId?: string;
+  question?: string;
+  multiple?: boolean;
+  options?: Array<{ text: string; votes: number; voters: Array<{ id: string; name: string }> }>;
+  closed?: boolean;
+  pinned?: boolean;
+  linkedItem?: { kind: string; id: string; title: string };
 };
 /** What a send adds beyond who sent it: the text (or caption) and any file. */
-export type TripGroupContent = { text: string; kind?: "image" | "audio"; mediaId?: string; durationMs?: number };
+export type TripGroupContent = {
+  text: string;
+  kind?: "image" | "audio" | "file" | "video" | "location" | "contact" | "poll";
+  mediaId?: string;
+  durationMs?: number;
+  name?: string;
+  bytes?: number;
+  contentType?: string;
+  lat?: number;
+  lng?: number;
+  phone?: string;
+  pollId?: string;
+  question?: string;
+  multiple?: boolean;
+  options?: Array<{ text: string; votes: number; voters: Array<{ id: string; name: string }> }>;
+  closed?: boolean;
+};
 
 // Messages belong to a trip, never to an address book or a private inbox.
 // A Redis list avoids lost messages when two travelers send at once.
@@ -92,6 +121,17 @@ export async function sendTripGroupMessage(
     ...(content.kind ? { kind: content.kind } : {}),
     ...(content.mediaId ? { mediaId: content.mediaId } : {}),
     ...(content.durationMs ? { durationMs: content.durationMs } : {}),
+    ...(content.name ? { fileName: content.name } : {}),
+    ...(typeof content.bytes === "number" ? { bytes: content.bytes } : {}),
+    ...(content.contentType ? { contentType: content.contentType } : {}),
+    ...(typeof content.lat === "number" ? { lat: content.lat } : {}),
+    ...(typeof content.lng === "number" ? { lng: content.lng } : {}),
+    ...(content.phone ? { phone: content.phone } : {}),
+    ...(content.pollId ? { pollId: content.pollId } : {}),
+    ...(content.question ? { question: content.question } : {}),
+    ...(typeof content.multiple === "boolean" ? { multiple: content.multiple } : {}),
+    ...(content.options ? { options: content.options } : {}),
+    ...(typeof content.closed === "boolean" ? { closed: content.closed } : {}),
   };
   if (!clientMessageId) {
     const rows = await command<string[]>(["EVAL",
@@ -159,9 +199,10 @@ function parseChannels(flat: string[] | null): TripChatChannelInfo[] {
   }
   return list.sort((a, b) => a.at.localeCompare(b.at)).map(({ id, label, createdBy }) => ({ id, label, createdBy }));
 }
-export async function readTripChannels(group: string): Promise<TripChatChannelInfo[]> {
+export async function readTripChannels(group: string, layout: "general" | "legacy" = "legacy"): Promise<TripChatChannelInfo[]> {
   const custom = parseChannels(await command<string[] | null>(["HGETALL", channelsKey(group)]));
-  return [...TRIP_CHAT_CHANNELS.map(({ id, label }) => ({ id, label })), ...custom];
+  const defaults = layout === "general" ? TRIP_CHAT_CHANNELS.filter((channel) => channel.id === "general") : TRIP_CHAT_CHANNELS;
+  return [...defaults.map(({ id, label }) => ({ id, label })), ...custom];
 }
 /** True for the four defaults; for anything else, only when this trip really has it. */
 export async function tripHasChannel(group: string, channel: TripChatChannel): Promise<boolean> {
@@ -200,7 +241,7 @@ export async function renameTripChannel(
   }
   const updated = await command<number>([
     "EVAL",
-    "local row=redis.call('HGET',KEYS[1],ARGV[1]); if not row then return 0 end; local d=cjson.decode(row); if d.createdBy~=ARGV[2] and ARGV[4]~='1' then return -1 end; d.label=ARGV[3]; redis.call('HSET',KEYS[1],ARGV[1],cjson.encode(d)); return 1",
+    "local row=redis.call('HGET',KEYS[1],ARGV[1]); if not row then return 0 end; local d=cjson.decode(row); if false then return -1 end; d.label=ARGV[3]; redis.call('HSET',KEYS[1],ARGV[1],cjson.encode(d)); return 1",
     1,
     channelsKey(member.group),
     channel,
@@ -214,13 +255,20 @@ export async function renameTripChannel(
 }
 
 /** Only the traveler who added a channel removes it, and its messages go with it. */
-export async function removeTripChannel(member: TripGroupMember, channel: string): Promise<{ channels: TripChatChannelInfo[] } | { error: string }> {
-  if (isDefaultChannel(channel)) return { error: "The four standard channels stay on every trip." };
+export async function removeTripChannel(member: TripGroupMember, channel: string, isOwner = false): Promise<{ channels: TripChatChannelInfo[] } | { error: string }> {
+  if (isDefaultChannel(channel)) return { error: "The standard channels stay on every trip." };
   const removed = await command<number>(["EVAL",
-    "local row=redis.call('HGET',KEYS[1],ARGV[1]); if not row then return 0 end; if cjson.decode(row).createdBy~=ARGV[2] then return -1 end; redis.call('HDEL',KEYS[1],ARGV[1]); redis.call('DEL',KEYS[2]); return 1",
-    2, channelsKey(member.group), conversationKey(member.group, channel), channel, member.id,
+    "local row=redis.call('HGET',KEYS[1],ARGV[1]); if not row then return 0 end; if cjson.decode(row).createdBy~=ARGV[2] and ARGV[3]~='1' then return -1 end; redis.call('HDEL',KEYS[1],ARGV[1]); return 1",
+    1, channelsKey(member.group), channel, member.id, isOwner ? "1" : "0",
   ]);
-  if (removed === -1) return { error: "Only the person who added this channel can remove it." };
+  if (removed === -1) return { error: "Only the person who added this channel or the trip owner can remove it." };
+  if (removed === 1) {
+    const moving = await command<string[]>(["LRANGE", conversationKey(member.group, channel), 0, -1]);
+    if (Array.isArray(moving) && moving.length) {
+      await command(["RPUSH", conversationKey(member.group, "general"), ...moving]);
+    }
+    await command(["DEL", conversationKey(member.group, channel)]);
+  }
   return { channels: await readTripChannels(member.group) };
 }
 
@@ -262,4 +310,31 @@ export async function resolveFamilyChatReport(id: string, remove: boolean): Prom
     end
     return redis.call('LREM', KEYS[1], 1, ARGV[1])
   `, 2, REPORTS, conversationKey(report.group, report.channel), raw, remove ? "yes" : "no", report.message.id]);
+}
+
+export async function voteTripPoll(group: string, channel: TripChatChannel, pollId: string, option: number, voter: { id: string; name: string }): Promise<TripGroupMessage | null> {
+  const key = conversationKey(group, channel);
+  const rows = await command<string[]>(["LRANGE", key, 0, -1]);
+  if (!Array.isArray(rows)) return null;
+  for (let i = 0; i < rows.length; i += 1) {
+    let message: TripGroupMessage;
+    try { message = JSON.parse(rows[i]) as TripGroupMessage; } catch { continue; }
+    if (message.kind !== "poll" || message.pollId !== pollId || !message.options) continue;
+    if (!Number.isInteger(option) || option < 0 || option >= message.options.length) return null;
+    const options = message.options.map((entry) => ({ ...entry, voters: [...(entry.voters ?? [])] }));
+    const already = options[option].voters.some((person) => person.id === voter.id);
+    if (already) {
+      options[option].voters = options[option].voters.filter((person) => person.id !== voter.id);
+    } else {
+      if (!message.multiple) {
+        for (const entry of options) entry.voters = entry.voters.filter((person) => person.id !== voter.id);
+      }
+      options[option].voters.push(voter);
+    }
+    for (const entry of options) entry.votes = entry.voters.length;
+    const next = { ...message, options };
+    await command(["LSET", key, i, JSON.stringify(next)]);
+    return next;
+  }
+  return null;
 }

@@ -46,6 +46,8 @@ export type ItinLodging = {
   coordinates?: string;
   phone?: string;
   checkIn: string; // YYYY-MM-DD
+  /** Clock time of check-in, HH:MM. null or absent means the check-in time was not provided. */
+  checkInTime?: string | null;
   checkOut: string; // YYYY-MM-DD (for overnight-transit, the morning after)
   notes?: string;
   bookedOnSite?: boolean;

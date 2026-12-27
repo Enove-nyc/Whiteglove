@@ -28,7 +28,7 @@ export async function postTripGroupMessage(access: Granted, code: string, channe
     } catch { /* no push this time */ }
   }
   return {
-    messages: sent.messages, member: { id: member.id, name: member.name }, names: nameMap,
+    messages: sent.messages, messageId: sent.message.id, member: { id: member.id, name: member.name }, names: nameMap,
     ...(sent.duplicate ? { duplicate: true, messageId: sent.message.id } : {}),
   };
 }

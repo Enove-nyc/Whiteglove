@@ -1,3 +1,4 @@
+import { activitySchedule, airportReminder, flightSchedule, staySchedule } from "@/lib/schedule-times";
 /**
  * F-035 / F-039: per-item zones, per-day place + zone + tonight's stay +
  * tomorrow hint, and the trip's next item.
@@ -65,7 +66,31 @@ export function withItemZones(items: NativeItem[]): NativeItem[] {
       const start = wallToUtcMs(timeZone, item.date, item.startTime);
       endLocal = start === null ? undefined : localIsoAt(timeZone, start + item.durationMins * 60000)?.iso;
     }
-    return omit({ ...item, timeZone, endTimeZone, startLocal, endLocal });
+    const schedule = item.kind === "activity"
+      ? activitySchedule({ startTime: item.startTime })
+      : null;
+    const stay = item.kind === "stay" ? staySchedule({ name: item.title, checkInTime: item.checkInTime ?? null }) : null;
+    const flight = item.kind === "flight"
+      ? flightSchedule({ date: item.date, departTime: item.startTime, arriveTime: item.endTime, arriveDate: item.endDate }, { from: timeZone, to: endTimeZone })
+      : null;
+    const reminder = item.kind === "flight" && item.startTime
+      ? airportReminder({ departureDate: item.date, departureTime: item.startTime })
+      : null;
+    return omit({
+      ...item,
+      timeZone,
+      endTimeZone,
+      startLocal,
+      endLocal,
+      ...(schedule?.scheduledStart ? { scheduledStart: schedule.scheduledStart } : {}),
+      ...(schedule?.estimatedArrival ? { estimatedArrival: schedule.estimatedArrival } : {}),
+      ...(schedule?.travelMinutes ? { travelMinutes: schedule.travelMinutes } : {}),
+      ...(schedule?.isEstimate ? { isEstimate: true } : {}),
+      ...(schedule?.conflict ? { conflict: schedule.conflict } : {}),
+      ...(stay && stay.checkInTime ? { checkInTime: stay.checkInTime } : {}),
+      ...(flight ? { start: Object.fromEntries(Object.entries(flight.start).filter(([, value]) => value !== null && value !== undefined)) as typeof flight.start, ...(flight.end ? { end: Object.fromEntries(Object.entries(flight.end).filter(([, value]) => value !== null && value !== undefined)) as typeof flight.end } : {}) } : {}),
+      ...(reminder ? { airportReminder: Object.fromEntries(Object.entries(reminder).filter(([, value]) => value !== null && value !== undefined)) as typeof reminder } : {}),
+    });
   });
 }
 

@@ -338,6 +338,8 @@ export type SavedTrip = {
   pushSubscriptions?: PushSubscriptionRecord[];
   createdAt: string;
   updatedAt: string;
+  /** Chat channel layout. New trips are "general". Missing means an existing trip and reads as "legacy". */
+  channelLayout?: "general" | "legacy";
 };
 
 export type AccountData = {
@@ -1110,6 +1112,7 @@ export async function createTrip(email: string, name?: string) {
       collaborators: [],
       createdAt: now,
       updatedAt: now,
+      channelLayout: "general",
     };
     return { trip, activeId: trip.id };
   }, "Could not start the trip.");
@@ -1142,6 +1145,7 @@ export async function importTrip(email: string, itinerary: Itinerary, name?: str
       collaborators: [],
       createdAt: now,
       updatedAt: now,
+      channelLayout: "general",
     };
     return { trip, activeId: trip.id };
   }, "Could not add the trip.");

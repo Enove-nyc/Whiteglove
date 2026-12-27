@@ -1322,13 +1322,15 @@ function DayCard({ day, isToday, defaultOpen, adjustments, zmanim, onRecordAdjus
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
           <p className="min-w-0 font-[family-name:var(--font-display)] text-lg leading-snug text-[var(--navy)] sm:text-xl">
             <span className="mr-2 text-sm font-bold text-[var(--gold-ink)]">{i + 1}.</span>
-            {a.arrivalTime ? (
-              <span className={`mr-2 text-sm font-semibold ${a.arrivesLate ? "text-red-700" : "text-[var(--gold-ink)]"}`} title={a.arrivesLate ? `Scheduled for ${a.startTime}, but the driving does not allow it` : "Worked out from your start time and the driving"}>
-                {a.arrivalTime}
-                {a.departureTime ? <span className="font-normal text-stone-400">–{a.departureTime}</span> : null}
-              </span>
-            ) : a.startTime ? (
+            {a.startTime ? (
               <span className="mr-2 text-sm font-semibold text-[var(--gold-ink)]">{a.startTime}</span>
+            ) : a.arrivalTime ? (
+              <span className="mr-2 text-sm font-semibold text-[var(--gold-ink)]" title="Estimated arrival">{a.arrivalTime} <span className="font-normal">est.</span></span>
+            ) : null}
+            {a.startTime && a.arrivalTime && a.arrivalTime !== a.startTime ? (
+              <span className={`mr-2 text-xs font-semibold ${a.arrivesLate ? "text-red-700" : "text-stone-500"}`}>
+                Estimated arrival {a.arrivalTime}{a.arrivesLate ? ` — later than the ${a.startTime} start` : ""}
+              </span>
             ) : null}
             <span lang={a.yiddishName ? "yi" : undefined} dir={a.yiddishName ? "rtl" : undefined}>{a.yiddishName || a.name}</span>
             {a.yiddishName ? <span className="ml-2 font-sans text-xs font-medium text-stone-500" lang="en" dir="ltr">{a.name}</span> : null}

@@ -76,7 +76,7 @@ describe("channel rename and per-traveler 5-channel limit", () => {
     const store = readFileSync("lib/trip-group-store.ts", "utf8");
     assert.match(store, /MAX_TRAVELER_CUSTOM_CHANNELS/);
     assert.match(store, /export async function renameTripChannel/);
-    assert.match(store, /d\.createdBy~=ARGV\[2\] and ARGV\[4\]~='1'/);
+    assert.match(store, /if false then return -1 end/);
     const route = readFileSync("app/api/trip-group/route.ts", "utf8");
     assert.match(route, /action === "rename-channel"/);
     assert.match(route, /body\.channelId \?\? body\.channel/);

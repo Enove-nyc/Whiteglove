@@ -190,7 +190,7 @@ function itemsForDay(day: ItineraryDay, kosher: boolean, journeys: ItinJourney[]
   }
 
   for (const a of day.activities) {
-    const time = a.startTime || a.arrivalTime || "";
+    const time = a.startTime || "";
     const walk =
       a.travelMinutesFromPrev && a.travelMinutesFromPrev > 0
         ? `${a.travelIsMeasured ? "" : "≈"}${Math.round(a.travelMinutesFromPrev)} min from the last stop`
@@ -275,13 +275,13 @@ function itemsForDay(day: ItineraryDay, kosher: boolean, journeys: ItinJourney[]
   const stay = day.lodging;
   if (stay && stay.type !== "overnight-transit" && stay.checkIn === day.date) {
     items.push({
-      time: "",
-      title: `Check in · ${stay.name || "Where you are staying"}`,
+      time: stay.checkInTime && /^([01]\d|2[0-3]):[0-5]\d$/.test(stay.checkInTime) ? stay.checkInTime : "",
+      title: `Staying tonight: ${stay.name || "Where you are staying"}`,
       place: stay.address || "",
       coordinates: stay.coordinates,
       timeZone: zoneForCoordinates(stay.coordinates),
       kind: "rest",
-      note: stay.notes || "",
+      note: [stay.checkInTime ? "" : "Check-in time not provided", stay.notes || ""].filter(Boolean).join(" "),
       phone: stay.phone,
       event: { kind: "lodging", id: stay.id },
     });

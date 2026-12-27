@@ -40,7 +40,7 @@ async function signedInEmail() {
   return account?.email ? resolveBusinessOwner(account.email) : null;
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const email = await signedInEmail();
   if (!email) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
   // withLinkOpens rather than getTrips: the trip list draws its "opened / not
@@ -55,7 +55,30 @@ export async function GET() {
   // ids in hand, so it costs one lookup and writes only when something needs
   // handing back.
   await releaseDeletedTripPasses(email, trips.map((trip) => trip.id)).catch(() => {});
-  return NextResponse.json({ trips, activeId: trips.find((t) => t.active)?.id ?? null });
+  const today = new Date().toISOString().slice(0, 10);
+  const url = new URL(request.url);
+  const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
+  const filter = url.searchParams.get("filter") ?? "";
+  const listed = trips.map((trip) => {
+    const status = !trip.startDate || !trip.endDate ? "undated" : trip.endDate < today ? "past" : trip.startDate > today ? "upcoming" : "in_progress";
+    return {
+      ...trip,
+      status,
+      draft: !trip.shared,
+      sharedWithMe: false,
+      destination: trip.name,
+      canEdit: true,
+      openUrl: `/itinerary?trip=${encodeURIComponent(trip.id)}`,
+      editUrl: `/itinerary?trip=${encodeURIComponent(trip.id)}`,
+    };
+  }).filter((trip) => {
+    if (filter === "drafts" && !trip.draft) return false;
+    if (filter === "shared") return false;
+    if ((filter === "upcoming" || filter === "in_progress" || filter === "past") && trip.status !== filter) return false;
+    if (!q) return true;
+    return [trip.name, trip.destination, trip.startDate, trip.endDate].some((value) => (value ?? "").toLowerCase().includes(q));
+  });
+  return NextResponse.json({ trips: listed, activeId: trips.find((t) => t.active)?.id ?? null });
 }
 
 export async function POST(request: NextRequest) {

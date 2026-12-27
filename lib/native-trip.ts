@@ -19,7 +19,7 @@
 
 import { coordinatesToPoint } from "@/data/route-utils";
 import { budgetTotals, normalizeTripBudget } from "@/data/trip-budget";
-import { travelersOf, type Itinerary } from "@/data/itinerary";
+import { flightArrivalDate, travelersOf, type Itinerary } from "@/data/itinerary";
 import { buildTripMap } from "@/lib/native-trip-map";
 import { CANONICAL_ORIGIN } from "@/lib/canonical-origin";
 import { buildDays, buildNextItem, withItemZones } from "@/lib/native-trip-days";
@@ -106,7 +106,7 @@ export function nativeItems(itin: Itinerary, shareId?: string): NativeItem[] {
   for (const f of itin.flights ?? []) {
     const d = date(f.date);
     if (!d || !f.from || !f.to) continue;
-    const arrive = date(f.arriveDate);
+    const arrive = date(flightArrivalDate(f));
     const airline = text(f.airline, 80);
     const flightNo = text(f.flightNo, 12);
     items.push(compact({
@@ -137,6 +137,7 @@ export function nativeItems(itin: Itinerary, shareId?: string): NativeItem[] {
       title: l.name.trim().slice(0, 200),
       date: d,
       endDate: date(l.checkOut),
+      ...(l.checkInTime && /^\d{2}:\d{2}$/.test(l.checkInTime) ? { checkInTime: l.checkInTime } : {}),
       address: text(l.address),
       lat: point?.lat,
       lng: point?.lng,
