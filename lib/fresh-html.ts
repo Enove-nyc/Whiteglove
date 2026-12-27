@@ -288,6 +288,7 @@ async function serveFromEdgeCache(
   render: () => Promise<Response>,
   version: string,
   target: FreshHtmlTarget,
+  assets?: { fetch(request: Request): Promise<Response> },
 ): Promise<Response | null> {
   const cache = edgeCache();
   const day = new Date().toISOString().slice(0, 10);
@@ -296,10 +297,21 @@ async function serveFromEdgeCache(
     try {
       const hit = await cache.match(key);
       if (hit && hit.status === 200) {
-        const headers = new Headers(hit.headers);
-        headers.set(FRESH_HTML_HEADER, "hit");
-        headers.set("cache-control", "private, no-cache, no-store, max-age=0, must-revalidate");
-        return new Response(request.method === "HEAD" ? null : hit.body, { status: 200, headers });
+        const body = await hit.text();
+        let stale = false;
+        if (assets) {
+          const paths = [...new Set([...body.matchAll(/\/_next\/static\/[^"'\s>]+\.(?:css|js)/g)].map((match) => match[0]))];
+          for (const path of paths) {
+            const asset = await assets.fetch(new Request(new URL(path, request.url)));
+            if (!asset.ok) { stale = true; break; }
+          }
+        }
+        if (!stale) {
+          const headers = new Headers(hit.headers);
+          headers.set(FRESH_HTML_HEADER, "hit");
+          headers.set("cache-control", "private, no-cache, no-store, max-age=0, must-revalidate");
+          return new Response(request.method === "HEAD" ? null : body, { status: 200, headers });
+        }
       }
     } catch {
       /* render below */
@@ -368,7 +380,7 @@ export async function serveFreshHtml(
   // configured, reuse this deploy's own render from the Cache API instead of
   // falling through. A configured store that errors still fails closed.
   if (!deps.pipeline && !redisConfig()) {
-    return serveFromEdgeCache(request, ctx, render, version, target);
+    return serveFromEdgeCache(request, ctx, render, version, target, deps.assets);
   }
   const pipeline = deps.pipeline ?? (redisPipeline as Pipeline);
   const nowMs = deps.now ? deps.now() : Date.now();
