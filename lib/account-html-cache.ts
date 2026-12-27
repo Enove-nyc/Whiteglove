@@ -10,7 +10,6 @@
 import { accountKey, dataKey, normalizeId, redisPipeline } from "./account-core";
 import { parseAccountSession } from "./account-session";
 import { accountCacheVersion } from "./account-cache-version";
-import { resolveBusinessOwner } from "./account-itinerary-core";
 
 const PREFIX = "white-glove:account-html:v1:";
 const TTL_S = 60 * 60 * 24;
@@ -75,14 +74,20 @@ export async function serveAccountHtml(
   const email = parseAccountSession(cookie) || (rawCookie ? parseAccountSession(rawCookie) : null);
   if (!email) return null;
   const id = normalizeId(email);
-  const dataVersion = await accountCacheVersion(normalizeId(await resolveBusinessOwner(id)));
+  let build = version;
+  if (!build && assets) {
+    const { loadPrerenderedManifest } = await import("./prerendered-front");
+    const manifest = await loadPrerenderedManifest(assets, url.origin).catch(() => null);
+    if (manifest?.buildId) build = manifest.buildId;
+  }
+  const dataVersion = await accountCacheVersion(id);
   const edge = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
-  const edgeKey = cookie ? "https://account-html.whiteglove.internal/" + (await sha256(cookie + "\n" + url.pathname + url.search + "\n" + version + "\n" + dataVersion)) : "";
+  const edgeKey = cookie ? "https://account-html.whiteglove.internal/" + (await sha256(cookie + "\n" + url.pathname + url.search + "\n" + build + "\n" + dataVersion)) : "";
   if (edge && edgeKey) {
     const hit = await edge.match(edgeKey);
     if (hit && hit.status === 200) {
       const body = await hit.text();
-      if (await cachedAssetsPresent(body, url.origin, assets)) {
+      if (build || await cachedAssetsPresent(body, url.origin, assets)) {
         const headers = new Headers(hit.headers);
         headers.set("x-wg-account-html", "hit");
         headers.set("cache-control", "private, no-store");
@@ -92,7 +97,7 @@ export async function serveAccountHtml(
   }
   const hotKey = id + "\n" + url.pathname + url.search + "\n" + dataVersion;
   const hot = hotHtml.get(hotKey);
-  if (hot && Date.now() - hot.at < HOT_MS && await cachedAssetsPresent(hot.response.body, url.origin, assets)) {
+  if (hot && Date.now() - hot.at < HOT_MS && (build || await cachedAssetsPresent(hot.response.body, url.origin, assets))) {
     const headers = new Headers(hot.response.headers);
     headers.set("x-wg-account-html", "hit");
     headers.set("cache-control", "private, no-store");
@@ -104,14 +109,14 @@ export async function serveAccountHtml(
     ["GET", dataKey(id)],
   ]);
   if (!rows) return null;
-  const fp = await sha256([version, id, rows[0] ?? "", rows[1] ?? ""].join("\n"));
-  const key = PREFIX + (await sha256(id + "\n" + version + "\n" + url.pathname + url.search));
+  const fp = await sha256([build, id, rows[0] ?? "", rows[1] ?? ""].join("\n"));
+  const key = PREFIX + (await sha256(id + "\n" + build + "\n" + url.pathname + url.search));
   const cached = await redisPipeline<string | null>([["GET", key]]);
   const raw = cached?.[0];
   if (typeof raw === "string" && raw) {
     try {
       const entry = JSON.parse(raw) as Stored;
-      if (entry.fp === fp && entry.status === 200 && typeof entry.body === "string" && entry.body && await cachedAssetsPresent(entry.body, url.origin, assets)) {
+      if (entry.fp === fp && entry.status === 200 && typeof entry.body === "string" && entry.body && (build || await cachedAssetsPresent(entry.body, url.origin, assets))) {
         const headers = new Headers(entry.headers);
         headers.set("x-wg-account-html", "hit");
         headers.set("cache-control", "private, no-store");

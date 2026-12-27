@@ -12,7 +12,7 @@ test("signed-in HTML cache checks the session before a cached page and keys it b
   assert.ok(sessionAt > 0 && edgeAt > sessionAt);
   assert.match(html, /cookie \+ "\\n" \+ url\.pathname/);
   assert.match(html, /dataVersion/);
-  assert.match(html, /resolveBusinessOwner/);
+  assert.match(html, /accountCacheVersion\(id\)/);
 });
 
 test("trip list cache checks the session before a cached list and keys it by data version and cookie", () => {
@@ -24,4 +24,13 @@ test("trip list cache checks the session before a cached list and keys it by dat
 
 test("account writes bump the cache version", () => {
   assert.match(core, /bumpAccountCacheVersionForKey/);
+});
+
+test("a shared-trip write bumps every remembered trip member, not only the owner", () => {
+  const versions = readFileSync(new URL("../lib/account-cache-version.ts", import.meta.url), "utf8");
+  assert.match(versions, /sharedTripMembers/);
+  assert.match(versions, /travelers/);
+  assert.match(versions, /collaborators/);
+  assert.match(versions, /SMEMBERS/);
+  assert.match(versions, /INCR/);
 });

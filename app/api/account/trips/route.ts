@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
   const cookie = (await cookies()).get(accountCookieName())?.value ?? "";
   const sessionEmail = parseAccountSession(cookie);
   if (!sessionEmail) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
-  const dataVersion = await accountCacheVersion(normalizeId(await resolveBusinessOwner(sessionEmail)));
+  const dataVersion = await accountCacheVersion(normalizeId(sessionEmail));
   const cookieKey = cookie + "\n" + new URL(request.url).search + "\n" + dataVersion;
   const early = cookie ? tripsByCookie.get(cookieKey) : undefined;
   if (early && Date.now() - early.at < 20_000) {
