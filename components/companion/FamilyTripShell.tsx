@@ -199,6 +199,18 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
   const [myLocation, setMyLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [query, setQuery] = useState("");
   const [searchFilter, setSearchFilter] = useState<"all" | "schedule" | "documents" | "messages">("all");
+  const searchKey = "wg-trip-search:" + (quickAdd?.shareId ?? "trip");
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(searchKey) || "null") as { query?: string; filter?: "all" | "schedule" | "documents" | "messages" } | null;
+      if (!saved) return;
+      if (typeof saved.query === "string") setQuery(saved.query);
+      if (saved.filter === "all" || saved.filter === "schedule" || saved.filter === "documents" || saved.filter === "messages") setSearchFilter(saved.filter);
+    } catch { /* ignore */ }
+  }, [searchKey]);
+  useEffect(() => {
+    try { sessionStorage.setItem(searchKey, JSON.stringify({ query, filter: searchFilter })); } catch { /* ignore */ }
+  }, [query, searchFilter, searchKey]);
   const [remoteHits, setRemoteHits] = useState<Array<{ type: string; id: string; title: string }>>([]);
   useEffect(() => {
     const code = quickAdd?.shareId;

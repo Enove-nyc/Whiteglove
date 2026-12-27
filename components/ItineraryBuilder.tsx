@@ -622,11 +622,11 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
         {saveState === "saved" && <span className="text-emerald-800">{guest ? "Saved in this browser" : "Saved to your account"}</span>}
         {saveState === "error" && <><span className="text-red-800">Could not save. Your changes are still here.</span><button type="button" onClick={() => saveQueue.retry()} className="min-h-11 rounded-md border border-red-800 px-3 font-semibold text-red-800">Try again</button></>}
         {itineraries && !guest && <PublishReview tripId={tripId} onPublish={() => void publishChanges()} disabled={saveState === "saving" || saveState === "error" || draftStatus === "Publishing…"} />}
-        <PreviewDialog showLabel label="Preview the whole itinerary" title={itin.title?.trim() || "This trip"}>
+        {hasDates && <PreviewDialog showLabel label="Preview the whole itinerary" title={itin.title?.trim() || "This trip"}>
           <PrintableItinerary itin={itin} burials={burials} siteBrand={itineraries ? "itineraries" : "kosher"} embedded />
-        </PreviewDialog>
+        </PreviewDialog>}
       </div>
-      {itineraries && <TripBudget key={tripId ?? "guest"} rows={itin.budget ?? []} onChange={budget => set({budget})} />}
+      {itineraries && hasDates && <TripBudget key={tripId ?? "guest"} rows={itin.budget ?? []} onChange={budget => set({budget})} />}
       {openedSample && <p className="text-sm text-stone-700">{hasDates ? "Next, add a booking to make this trip your own." : "Next, set your trip dates or add a booking when you’re ready."}</p>}
       {/* How long until it, and once it starts, where in it you are. Above
           everything else, because on the third morning in Kraków it is the
@@ -675,7 +675,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <Link href="/sample-itineraries" className="inline-flex min-h-11 items-center font-semibold underline">Browse itinerary templates</Link>
           {guest ? (
-            <Link href="/login?next=%2Fitinerary%3Fimport%3D1" className="inline-flex min-h-11 items-center font-semibold underline">Sign in to import a booking</Link>
+            <><Link href="/login?next=%2Fitinerary%3Fimport%3D1" className="inline-flex min-h-11 items-center font-semibold underline">Sign in to import</Link><span className="inline-flex min-h-11 items-center font-semibold">Enter manually</span></>
           ) : tab === "import" ? (
             <SmartImportPanel onImport={importSmartImportItems} onCancel={() => setTab(null)} />
           ) : (

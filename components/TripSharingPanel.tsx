@@ -41,6 +41,12 @@ export default function TripSharingPanel({ tripId, travelers }: { tripId: string
   return (
     <section aria-labelledby="sharing-panel" className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
       <h3 id="sharing-panel" className="text-base font-semibold text-[var(--navy)]">Sharing</h3>
+      <ul className="mt-2 list-disc space-y-1 ps-5 text-sm text-slate-700">
+        <li>Invite a traveler — trip access, chat and assigned documents.</li>
+        <li>Invite a co-organizer — editing access.</li>
+        <li>Invite to comment — comment-only access.</li>
+        <li>Copy view-only link — the published itinerary without private tickets or chat.</li>
+      </ul>
       <ul className="mt-2 space-y-2">
         {rows.map((row) => (
           <li key={row.id} className="flex flex-wrap items-center gap-2 text-sm">
@@ -52,7 +58,7 @@ export default function TripSharingPanel({ tripId, travelers }: { tripId: string
           </li>
         ))}
       </ul>
-      {viewOnlyUrl && <p className="mt-3 text-sm"><a className="font-semibold underline" href={viewOnlyUrl}>View-only link</a></p>}
+      {viewOnlyUrl && <p className="mt-3 text-sm"><a className="font-semibold underline" href={viewOnlyUrl}>Copy view-only link</a></p>}
       {note && <p role="status" className="mt-2 text-sm">{note}</p>}
     </section>
   );
