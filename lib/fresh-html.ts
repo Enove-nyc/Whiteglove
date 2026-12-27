@@ -32,7 +32,8 @@
  * locked path all skip this file, before anything is read. A private ("self")
  * share is never cached. Only a 200 HTML answer without Set-Cookie is stored.
  */
-import { accountKey, dataKey, normalizeId, redisPipeline, shareKey, travelerShareKey } from "./account-core";
+import { accountKey, dataKey, normalizeId, redisConfig, redisPipeline, shareKey, travelerShareKey } from "./account-core";
+import { storeReadFailed, withStoreReadHealth } from "./store-read-health";
 import { hostMayUsePrerendered, lockCovers } from "./prerendered-front";
 import { brandFromRequestHeaders } from "./site-brand-core";
 
@@ -228,7 +229,7 @@ function privateHeaders(source: Iterable<[string, string]>, status: string): Hea
 }
 
 type Rendered = { response: Response; body: string | null; cacheable: boolean };
-const inflight = new Map<string, Promise<Rendered>>();
+const inflight = new Map<string, Promise<{ rendered: Rendered; failed: boolean }>>();
 
 async function renderOnce(render: () => Promise<Response>): Promise<Rendered> {
   const response = await render();
@@ -250,6 +251,75 @@ async function defaultRecordOpen(shareId: string, ownerEmail: string): Promise<u
   return recordTripShareOpenThin({ route: { shareId }, ownerEmail, viewerEmail: null, viewerRecord: null, ownerRecord: null } as never);
 }
 
+
+type EdgeCache = {
+  match(request: Request | string): Promise<Response | undefined>;
+  put(request: Request | string, response: Response): Promise<void>;
+};
+
+function edgeCache(): EdgeCache | undefined {
+  return (globalThis as unknown as { caches?: { default?: EdgeCache } }).caches?.default;
+}
+
+async function renderTracked(render: () => Promise<Response>): Promise<{ rendered: Rendered; failed: boolean }> {
+  let failed = false;
+  const rendered = await withStoreReadHealth(async () => {
+    const out = await renderOnce(render);
+    failed = storeReadFailed();
+    return out;
+  });
+  return { rendered, failed };
+}
+
+/** Store error: answer from the app, do not keep the page, and do not fall through to the old cache. */
+async function renderWithoutKeeping(request: Request, render: () => Promise<Response>): Promise<Response> {
+  if (request.method === "HEAD") return render();
+  const response = await render();
+  const out = new Response(response.body, response);
+  out.headers.set(FRESH_HTML_HEADER, "bypass");
+  return out;
+}
+
+async function serveFromEdgeCache(
+  request: Request,
+  ctx: { waitUntil(promise: Promise<unknown>): void },
+  render: () => Promise<Response>,
+  version: string,
+  target: FreshHtmlTarget,
+): Promise<Response | null> {
+  const cache = edgeCache();
+  const day = new Date().toISOString().slice(0, 10);
+  const key = "https://fresh-html.whiteglove.internal/" + (await sha256(["nostore", target.kind, target.path, target.search, target.shareId, target.locale, version, day].join("\n")));
+  if (cache) {
+    try {
+      const hit = await cache.match(key);
+      if (hit && hit.status === 200) {
+        const headers = new Headers(hit.headers);
+        headers.set(FRESH_HTML_HEADER, "hit");
+        headers.set("cache-control", "private, no-cache, no-store, max-age=0, must-revalidate");
+        return new Response(request.method === "HEAD" ? null : hit.body, { status: 200, headers });
+      }
+    } catch {
+      /* render below */
+    }
+  }
+  if (request.method === "HEAD") return null;
+  const { rendered, failed } = await renderTracked(render);
+  if (!rendered.cacheable || rendered.body === null || failed) {
+    const out = new Response(rendered.body ?? rendered.response.body, rendered.response);
+    out.headers.set(FRESH_HTML_HEADER, "bypass");
+    return out;
+  }
+  const headers = privateHeaders(rendered.response.headers.entries(), "miss");
+  if (cache) {
+    const storedHeaders = new Headers(headers);
+    storedHeaders.set("cache-control", "public, max-age=" + FRESH_HTML_TTL_S);
+    const stored = new Response(rendered.body, { status: 200, headers: storedHeaders });
+    ctx.waitUntil(cache.put(key, stored).catch(() => undefined));
+  }
+  return new Response(rendered.body, { status: 200, headers });
+}
+
 /**
  * Serve the page from the shared store when it is provably current, render
  * it through the app otherwise. Null: not handled here (the caller goes on).
@@ -263,8 +333,16 @@ export async function serveFreshHtml(
 ): Promise<Response | null> {
   const target = freshHtmlTarget(request);
   if (!target) return null;
-  const pipeline = deps.pipeline ?? (redisPipeline as Pipeline);
   if (await (deps.lockCovers ?? lockCovers)(target.path).catch(() => true)) return null;
+  // Preview deployments have no Upstash secrets. The old signed-out cache still
+  // answers from the Cache API, which is why those pages kept
+  // x-wg-signed-out-cache and never x-wg-fresh-html. When no store is
+  // configured, reuse this deploy's own render from the Cache API instead of
+  // falling through. A configured store that errors still fails closed.
+  if (!deps.pipeline && !redisConfig()) {
+    return serveFromEdgeCache(request, ctx, render, version, target);
+  }
+  const pipeline = deps.pipeline ?? (redisPipeline as Pipeline);
   const nowMs = deps.now ? deps.now() : Date.now();
   const day = new Date(nowMs).toISOString().slice(0, 10);
   const entryKey = FRESH_HTML_PREFIX + (await sha256([target.kind, target.path, target.search, target.shareId, target.locale, version, day].join("\n")));
@@ -273,7 +351,7 @@ export async function serveFreshHtml(
   let ownerEmail = "";
   if (target.kind === "share") {
     const first = await pipeline([["GET", shareKey(target.shareId)]]);
-    if (!first) return null;
+    if (!first) return renderWithoutKeeping(request, render);
     const raw = first[0];
     if (raw !== null && typeof raw !== "string") return null;
     if (typeof raw === "string") {
@@ -292,7 +370,7 @@ export async function serveFreshHtml(
   }
 
   const read = await readFingerprint(pipeline, keys, [["GET", entryKey]]);
-  if (!read) return null;
+  if (!read) return renderWithoutKeeping(request, render);
   const fp = await sha256([version, day, target.kind, read.fingerprint].join("\n"));
   const entry = parseEntry(read.extra[0]);
   if (entry && entry.fp === fp && entry.status === 200 && nowMs >= entry.at && nowMs - entry.at <= FRESH_HTML_TTL_S * 1000) {
@@ -308,11 +386,13 @@ export async function serveFreshHtml(
   let work = inflight.get(flightKey);
   const shared = Boolean(work);
   if (!work) {
-    work = renderOnce(render).finally(() => inflight.delete(flightKey));
+    work = renderTracked(render).finally(() => inflight.delete(flightKey));
     inflight.set(flightKey, work);
   }
-  const rendered = await work;
-  if (!rendered.cacheable || rendered.body === null) {
+  const tracked = await work;
+  const rendered = tracked.rendered;
+  const storeFailed = tracked.failed;
+  if (!rendered.cacheable || rendered.body === null || storeFailed) {
     if (shared) return render();
     const out = new Response(rendered.body ?? rendered.response.body, rendered.response);
     out.headers.set(FRESH_HTML_HEADER, "bypass");

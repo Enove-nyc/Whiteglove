@@ -5,6 +5,7 @@
  * public section stays empty — never broken placeholders.
  */
 
+import { noteStoreReadFailure } from "@/lib/store-read-health";
 import { revalidatePath, unstable_cache, updateTag } from "next/cache";
 import {
   defaultTravelEssentials,
@@ -33,10 +34,14 @@ async function redis<T>(path: string, body?: string): Promise<T | null> {
       body,
       cache: "no-store",
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      noteStoreReadFailure();
+      return null;
+    }
     const payload = (await res.json()) as { result?: T };
     return payload.result ?? null;
   } catch {
+    noteStoreReadFailure();
     return null;
   }
 }

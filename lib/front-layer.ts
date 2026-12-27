@@ -9,6 +9,7 @@
 import { hostMayUsePrerendered, lockCovers } from "./prerendered-front";
 import { applySiteResponseHeaders, NEXT_ROUTER_VARY } from "./response-headers";
 import { asNextRequest } from "./light-trip-api";
+import { searchHref, tabFromType, SEARCH_LINK_KEYS } from "./travel-tabs";
 
 const NATIVE_TRIP = /^\/api\/native\/v1\/trips\/([A-Za-z0-9_-]{1,128})(\/export)?$/;
 
@@ -96,7 +97,33 @@ async function dispatch(request: Request): Promise<Response | null> {
   return null;
 }
 
+function firstParam(params: URLSearchParams, key: string): string | undefined {
+  const value = params.get(key);
+  return value || undefined;
+}
+
+/** Same 308 as app/book/page.tsx, without loading Next. */
+export function bookRedirect(request: Request): Response | null {
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  let url: URL;
+  try { url = new URL(request.url); } catch { return null; }
+  if (url.pathname !== "/book") return null;
+  if (!hostMayUsePrerendered(request.headers.get("host") ?? url.host)) return null;
+  if (request.headers.get("rsc") || request.headers.get("next-router-prefetch")) return null;
+  const first = (key: string) => firstParam(url.searchParams, key);
+  const tab = tabFromType(first("type") ?? (first("kind") === "cars" ? "cars" : undefined));
+  const location = tab
+    ? searchHref(tab, Object.fromEntries(SEARCH_LINK_KEYS.map((k) => [k, first(k)])))
+    : "/?type=flights#search";
+  return new Response(null, { status: 308, headers: { location } });
+}
+
 export async function serveFrontLayer(request: Request): Promise<Response | null> {
+  const book = bookRedirect(request);
+  if (book) {
+    if (await lockCovers("/book")) return null;
+    return withSiteHeaders(book);
+  }
   if (!frontLayerOwns(request)) return null;
   const path = new URL(request.url).pathname;
   // Health stays reachable while the site is locked, as in the middleware.

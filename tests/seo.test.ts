@@ -155,3 +155,28 @@ describe("the canonical host", () => {
   });
 
 });
+
+
+describe("deployed site origin", () => {
+  it("falls back to the public site when no address is set, and never keeps localhost in a production build", () => {
+    const saved = process.env.NEXT_PUBLIC_SITE_URL;
+    const env = process.env as Record<string, string | undefined>;
+    const savedNode = env.NODE_ENV;
+    const savedProd = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    const savedUrl = process.env.VERCEL_URL;
+    delete process.env.NEXT_PUBLIC_SITE_URL;
+    delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    delete process.env.VERCEL_URL;
+    env.NODE_ENV = "production";
+    try {
+      assert.equal(siteOrigin()?.origin, CANONICAL_ORIGIN);
+      process.env.NEXT_PUBLIC_SITE_URL = "http://localhost:3000";
+      assert.equal(siteOrigin()?.origin, CANONICAL_ORIGIN);
+    } finally {
+      if (saved === undefined) delete process.env.NEXT_PUBLIC_SITE_URL; else process.env.NEXT_PUBLIC_SITE_URL = saved;
+      if (savedNode === undefined) delete env.NODE_ENV; else env.NODE_ENV = savedNode;
+      if (savedProd === undefined) delete process.env.VERCEL_PROJECT_PRODUCTION_URL; else process.env.VERCEL_PROJECT_PRODUCTION_URL = savedProd;
+      if (savedUrl === undefined) delete process.env.VERCEL_URL; else process.env.VERCEL_URL = savedUrl;
+    }
+  });
+});

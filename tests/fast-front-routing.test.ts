@@ -49,3 +49,17 @@ describe("password hash compatibility", () => {
     assert.equal(await deriveAccountPassword(password, salt), stored);
   });
 });
+
+import { bookRedirect } from "../lib/front-layer";
+
+describe("/book redirect in the front layer", () => {
+  it("answers the same 308 destinations as the page, without Next", () => {
+    const plain = bookRedirect(new Request("https://web-fast-front-whiteglove.whitegloveitineraries.workers.dev/book"));
+    assert.equal(plain?.status, 308);
+    assert.equal(plain?.headers.get("location"), "/?type=flights#search");
+    const cars = bookRedirect(new Request("https://www.whitegloveitineraries.com/book?type=cars&from=JFK"));
+    assert.equal(cars?.status, 308);
+    assert.equal(cars?.headers.get("location"), "/find/car-rentals?from=JFK");
+    assert.equal(bookRedirect(new Request("https://www.whitegloveitineraries.com/itinerary")), null);
+  });
+});

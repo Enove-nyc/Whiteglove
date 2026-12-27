@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, it } from "node:test";
 import { FRESH_HTML_HEADER, FRESH_HTML_TTL_S, forgetFreshHtmlMode, freshHtmlTarget, serveFreshHtml, shareExpiryKey, type FreshHtmlDeps } from "../lib/fresh-html";
 import { PRIVATE_DATA_PATH, readNextHtmlCache, storeNextHtmlCache } from "../lib/next-html-cache";
@@ -171,7 +172,8 @@ describe("fresh signed-out HTML: public pages", () => {
     await settle();
     assert.equal([...store.data.keys()].some((k) => k.startsWith("white-glove:fresh-html:")), false);
     const broken = setup({ fail: true });
-    assert.equal(await serveFreshHtml(visit("/itinerary"), ctx, renderer(["x"]).fn, "v1", broken.deps), null);
+    const brokenAnswer = await serveFreshHtml(visit("/itinerary"), ctx, renderer(["x"]).fn, "v1", broken.deps);
+    assert.equal(brokenAnswer?.headers.get(FRESH_HTML_HEADER), "bypass");
   });
 
   it("answers HEAD only from a stored copy", async () => {
@@ -257,5 +259,70 @@ describe("next html cache skips trip and account pages", () => {
     const request = new Request(ORIGIN + "/i/" + SHARE + "?x=1", { headers: { accept: "text/html" } });
     await storeNextHtmlCache(request, page("<html>trip</html>"), "v1", () => undefined);
     assert.equal(await readNextHtmlCache(request, "v1"), null);
+  });
+});
+
+describe("fresh html without a configured store, and the deployed entry", () => {
+  it("reuses a signed-out page from the Cache API and marks x-wg-fresh-html", async () => {
+    const savedUrl = process.env.UPSTASH_REDIS_REST_URL;
+    const savedToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+    delete process.env.UPSTASH_REDIS_REST_URL;
+    delete process.env.UPSTASH_REDIS_REST_TOKEN;
+    const savedCaches = (globalThis as { caches?: unknown }).caches;
+    const stored = new Map<string, Response>();
+    (globalThis as { caches?: unknown }).caches = {
+      default: {
+        async match(key: Request | string) {
+          const hit = stored.get(String(key));
+          return hit ? hit.clone() : undefined;
+        },
+        async put(key: Request | string, response: Response) {
+          stored.set(String(key), response);
+        },
+      },
+    };
+    try {
+      let renders = 0;
+      const render = async () => {
+        renders++;
+        return page("<html>itinerary</html>");
+      };
+      const first = await serveFreshHtml(visit("/itinerary"), ctx, render, "v-nostore");
+      assert.equal(first?.headers.get(FRESH_HTML_HEADER), "miss");
+      await settle();
+      const second = await serveFreshHtml(visit("/itinerary"), ctx, render, "v-nostore");
+      assert.equal(second?.headers.get(FRESH_HTML_HEADER), "hit");
+      assert.equal(await second?.text(), "<html>itinerary</html>");
+      assert.equal(renders, 1);
+    } finally {
+      if (savedUrl === undefined) delete process.env.UPSTASH_REDIS_REST_URL; else process.env.UPSTASH_REDIS_REST_URL = savedUrl;
+      if (savedToken === undefined) delete process.env.UPSTASH_REDIS_REST_TOKEN; else process.env.UPSTASH_REDIS_REST_TOKEN = savedToken;
+      (globalThis as { caches?: unknown }).caches = savedCaches;
+    }
+  });
+
+  it("does not keep a page when a configured store read fails", async () => {
+    const store = fakeStore({ fail: true });
+    let renders = 0;
+    const response = await serveFreshHtml(visit("/itinerary"), ctx, async () => {
+      renders++;
+      return page("<html>no essentials</html>");
+    }, "v1", { pipeline: store.pipeline, lockCovers: async () => false });
+    assert.equal(response?.headers.get(FRESH_HTML_HEADER), "bypass");
+    assert.equal(renders, 1);
+    await settle();
+    assert.equal(store.data.size, 0);
+  });
+
+  it("the deployed entry reaches fresh HTML before the old signed-out cache", () => {
+    const entry = readFileSync("cloudflare-entry.ts", "utf8");
+    const worker = readFileSync("cloudflare-worker.ts", "utf8");
+    const wrangler = readFileSync("wrangler.jsonc", "utf8");
+    assert.match(wrangler, /"main":\s*"cloudflare-entry\.ts"/);
+    assert.match(entry, /import\("\.\/cloudflare-worker"\)/);
+    const fresh = worker.indexOf("await serveFreshHtml(");
+    const old = worker.indexOf("await handleSignedOutPageCache(");
+    const front = worker.indexOf("await serveFrontLayer(");
+    assert.ok(front >= 0 && fresh > front && old > fresh);
   });
 });
