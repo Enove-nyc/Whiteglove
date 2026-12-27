@@ -116,9 +116,10 @@ export function injectEssentials(html: string, cards: Card[], lang: "en" | "es" 
   let out = html.slice(0, at) + essentialsHtml(cards, lang) + html.slice(at);
   const slot = /\\n(\d+):null\\n/.exec(out) || /\n(\d+):null\n/.exec(out);
   // The flight payload stores the missing essentials slot as `<id>:null`.
-  const nullSlot = /(?:\\n|\n)([0-9a-f]+):null(?:\\n|\n)/.exec(out);
-  if (!nullSlot) return null;
-  const id = nullSlot[1];
+  const pair = /\\"\$L([0-9a-f]+)\\",\\"\$L([0-9a-f]+)\\"/.exec(out);
+  const id = pair ? pair[1] : "";
+  const nullSlot = id ? new RegExp("(?:\\\\n|\\n)" + id + ":null(?:\\\\n|\\n)").exec(out) : null;
+  if (!nullSlot || !id) return null;
   const ids = [...out.matchAll(/(?:\\n|\n)([0-9a-f]+):/g)].map((m) => parseInt(m[1], 16));
   const srId = (Math.max(0, ...ids) + 1).toString(16);
   let flight = essentialsFlight(cards, lang, id, srId).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/&/g, "\\u0026");
