@@ -1,0 +1,80 @@
+/**
+ * Signed-in /account HTML, kept in the shared store and reused while the
+ * account record and account data are unchanged.
+ *
+ * The page is private, so it is never shared across accounts. The key is the
+ * signed-in identity plus a digest of that account's stored record and data,
+ * and the deploy version. A miss renders through Next and stores the body.
+ */
+
+import { accountKey, dataKey, normalizeId, redisPipeline } from "./account-core";
+import { parseAccountSession } from "./account-session";
+
+const PREFIX = "white-glove:account-html:v1:";
+const TTL_S = 60 * 60 * 24;
+
+function cookieValue(header: string | null, name: string): string | undefined {
+  for (const part of (header ?? "").split(";")) {
+    const i = part.indexOf("=");
+    if (i < 0) continue;
+    if (part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
+  }
+  return undefined;
+}
+
+async function sha256(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+type Stored = { fp: string; status: number; headers: [string, string][]; body: string };
+
+export async function serveAccountHtml(
+  request: Request,
+  ctx: { waitUntil(promise: Promise<unknown>): void },
+  render: () => Promise<Response>,
+  version: string,
+): Promise<Response | null> {
+  if (request.method !== "GET") return null;
+  const url = new URL(request.url);
+  if (url.pathname !== "/account" || url.search) return null;
+  if (request.headers.get("rsc") || request.headers.get("next-router-prefetch")) return null;
+  const accept = request.headers.get("accept") ?? "";
+  if (accept && !accept.includes("text/html") && !accept.includes("*/*")) return null;
+  const email = parseAccountSession(cookieValue(request.headers.get("cookie"), "white_glove_account"));
+  if (!email) return null;
+  const id = normalizeId(email);
+  const rows = await redisPipeline<string | null>([
+    ["GET", accountKey(id)],
+    ["GET", dataKey(id)],
+  ]);
+  if (!rows) return null;
+  const fp = await sha256([version, id, rows[0] ?? "", rows[1] ?? ""].join("\n"));
+  const key = PREFIX + (await sha256(id + "\n" + version));
+  const cached = await redisPipeline<string | null>([["GET", key]]);
+  const raw = cached?.[0];
+  if (typeof raw === "string" && raw) {
+    try {
+      const entry = JSON.parse(raw) as Stored;
+      if (entry.fp === fp && entry.status === 200 && typeof entry.body === "string" && entry.body) {
+        const headers = new Headers(entry.headers);
+        headers.set("x-wg-account-html", "hit");
+        headers.set("cache-control", "private, no-store");
+        return new Response(entry.body, { status: 200, headers });
+      }
+    } catch {
+      /* render */
+    }
+  }
+  const response = await render();
+  if (response.status !== 200) return response;
+  const type = response.headers.get("content-type") ?? "";
+  if (!type.includes("text/html") || response.headers.has("set-cookie")) return response;
+  const body = await response.text();
+  const headers = [...response.headers.entries()].filter(([name]) => name.toLowerCase() !== "set-cookie" && name.toLowerCase() !== "content-length");
+  const stored: Stored = { fp, status: 200, headers, body };
+  ctx.waitUntil(redisPipeline([["SET", key, JSON.stringify(stored), "EX", TTL_S]]).then(() => undefined).catch(() => undefined));
+  const out = new Response(body, { status: 200, headers });
+  out.headers.set("x-wg-account-html", "miss");
+  return out;
+}

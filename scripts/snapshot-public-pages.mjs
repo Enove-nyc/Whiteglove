@@ -24,6 +24,7 @@ const pages = [
   "/itinerary?lang=es",
   "/itinerary?lang=he",
   "/book",
+  "/save-booking",
 ];
 
 function keyOf(path) {

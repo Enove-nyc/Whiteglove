@@ -53,7 +53,7 @@ export const SITE_DEPENDENCIES = [
   "white-glove:content",
 ];
 
-export const FRONT_PATHS = new Set(["/itinerary", "/follow-flight", "/show-card", "/book"]);
+export const FRONT_PATHS = new Set(["/itinerary", "/follow-flight", "/show-card", "/book", "/save-booking"]);
 const LANGS = new Set(["en", "es", "he"]);
 const PRIVATE_COOKIE = /(^|;\s*)(white_glove_|__Host-wg-)/;
 
@@ -435,6 +435,13 @@ export async function serveFreshHtml(
       if (shell && target.path === "/itinerary") {
         const { fillShell } = await import("./public-shell");
         filled = await fillShell(shell, target.path, target.search, day);
+      }
+      if (filled && target.path === "/save-booking") {
+        // The build snapshot splits the flight payload across script tags.
+        // The deployed Next render writes one payload, and ends with a newline
+        // before </body>. Join the snapshot the same way so the bytes match.
+        filled = filled.replace(/"\]\)<\/script><script>self\.__next_f\.push\(\[1,"/g, "");
+        filled = filled.replace("</script></body>", "</script>\n</body>");
       }
       if (filled && headers) {
         // Keep the shell body in the store so a repeat hit does not wait on the Cache API.
