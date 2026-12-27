@@ -71,6 +71,7 @@ export function commandsFor(env = process.env) {
         ["tsx", ["scripts/sync-import-packs.ts"]],
         ["opennextjs-cloudflare", ["build"]],
         PRERENDERED_ASSETS_STEP,
+        ["node", ["scripts/snapshot-public-pages.mjs"]],
       ],
     };
   }
@@ -82,7 +83,7 @@ export function commandsFor(env = process.env) {
   return {
     isolated: true,
     env: isolatedEnv,
-    commands: [["opennextjs-cloudflare", ["build"]], PRERENDERED_ASSETS_STEP],
+    commands: [["opennextjs-cloudflare", ["build"]], PRERENDERED_ASSETS_STEP, ["node", ["scripts/snapshot-public-pages.mjs"]]],
   };
 }
 

@@ -201,6 +201,14 @@ export const worker = {
         /* the app answers instead */
       }
     }
+    // Signed-out snapshots of public pages, from static assets (lib/front-html.ts).
+    try {
+      const { serveFrontHtml } = await import("./lib/front-html");
+      const snap = await serveFrontHtml(request, env);
+      if (snap) return snap;
+    } catch {
+      /* the app answers instead */
+    }
     // A prerendered public page, straight from the static assets (lib/prerendered-front.ts).
     const prerendered = await servePrerendered(request, env);
     if (prerendered) return prerendered;
