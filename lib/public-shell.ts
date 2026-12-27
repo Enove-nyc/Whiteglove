@@ -8,14 +8,6 @@
 import { redisPipeline } from "./account-core";
 import { defaultTravelEssentials, mergeTravelEssentials, landingUrlProblem, type EssentialServiceId, type TravelEssentialsSettings } from "./travel-essentials";
 
-type AssetsLike = { fetch(request: Request): Promise<Response> };
-
-const SHELL_PATHS = new Set(["/itinerary", "/follow-flight", "/show-card"]);
-
-function keyOf(path: string): string {
-  return path.replace(/^\//, "").replace(/[/?=&]/g, "_") || "root";
-}
-
 function escapeHtml(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
@@ -136,13 +128,7 @@ export function injectEssentials(html: string, cards: Card[], lang: "en" | "es" 
   return replaced;
 }
 
-export async function readShell(assets: AssetsLike | undefined, origin: string, path: string, search: string): Promise<string | null> {
-  if (!assets || !SHELL_PATHS.has(path)) return null;
-  const key = path + search;
-  const res = await assets.fetch(new Request(new URL("/_wg-front-html/" + keyOf(key) + ".bin", origin)));
-  if (!res.ok) return null;
-  return await res.text();
-}
+export { readShell, readShellHeaders } from "./shell-assets";
 
 function storedChangesMarkup(raw: unknown): boolean {
   if (raw === null || raw === undefined || raw === "") return false;
@@ -176,14 +162,4 @@ export async function fillShell(html: string, path: string, search: string, day 
   const cards = landingCards(settings);
   if (!cards) return null;
   return injectEssentials(html, cards, langOf(search));
-}
-
-export async function readShellHeaders(assets: AssetsLike | undefined, origin: string, path: string, search: string): Promise<[string, string][] | null> {
-  if (!assets) return null;
-  const res = await assets.fetch(new Request(new URL("/_wg-front-html/manifest.json", origin)));
-  if (!res.ok) return null;
-  const manifest = await res.json() as Record<string, { status: number; headers: Record<string, string> }>;
-  const row = manifest[path + search];
-  if (!row || row.status !== 200) return null;
-  return Object.entries(row.headers);
 }

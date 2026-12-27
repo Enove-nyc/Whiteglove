@@ -34,6 +34,7 @@
  */
 import { accountKey, dataKey, normalizeId, redisConfig, redisPipeline, shareKey, travelerShareKey } from "./account-core";
 import { storeReadFailed, withStoreReadHealth } from "./store-read-health";
+import { rememberShareVariant, SHARE_REFRESH_HEADER } from "./share-refresh";
 import { hostMayUsePrerendered, lockCovers } from "./prerendered-front";
 import { brandFromRequestHeaders } from "./site-brand-core";
 
@@ -426,11 +427,15 @@ export async function serveFreshHtml(
   const serveBuildShells = true;
   if (serveBuildShells && target.kind === "front" && target.path !== "/book" && deps.assets) {
     try {
-      const { readShell, readShellHeaders, fillShell } = await import("./public-shell");
+      const { readShell, readShellHeaders } = await import("./shell-assets");
       const origin = new URL(request.url).origin;
       const shell = await readShell(deps.assets, origin, target.path, target.search);
       const headers = shell ? await readShellHeaders(deps.assets, origin, target.path, target.search) : null;
-      const filled = shell ? await fillShell(shell, target.path, target.search, day) : null;
+      let filled = shell;
+      if (shell && target.path === "/itinerary") {
+        const { fillShell } = await import("./public-shell");
+        filled = await fillShell(shell, target.path, target.search, day);
+      }
       if (filled && headers) {
         // Keep the shell body in the store so a repeat hit does not wait on the Cache API.
         const stored: Entry = { fp, at: nowMs, status: 200, headers, body: filled, open: false };
@@ -461,15 +466,16 @@ export async function serveFreshHtml(
   if (!shared) {
     const body = rendered.body;
     const headers = [...rendered.response.headers.entries()].filter(([name]) => name.toLowerCase() !== "set-cookie");
-    ctx.waitUntil(
-      (async () => {
+    const keep = (async () => {
         const open = target.kind === "share" && ownerEmail ? await (deps.shareAvailable ?? defaultShareAvailable)(target.shareId).catch(() => false) : false;
         const kept = await writeCachedBody(entryKey, body, headers);
         const stored: Entry = { fp, at: nowMs, status: 200, headers, body: kept ? "" : body, open };
         const ttl = target.kind === "share" ? [] : ["EX", FRESH_HTML_TTL_S];
         await pipeline([["SET", entryKey, JSON.stringify(stored), ...ttl]]);
-      })().catch(() => undefined),
-    );
+        if (target.kind === "share") await rememberShareVariant(target.shareId, request).catch(() => undefined);
+      })().catch(() => undefined);
+    if (request.headers.get(SHARE_REFRESH_HEADER) === "1") await keep;
+    else ctx.waitUntil(keep);
   }
   return new Response(rendered.body, { status: 200, headers: privateHeaders(rendered.response.headers.entries(), shared ? "coalesced" : "miss") });
 }

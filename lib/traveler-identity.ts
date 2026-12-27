@@ -32,7 +32,7 @@
 // the whole product on a cold request (see lib/account-core.ts).
 import {
   ensurePersonalTravelerShare, getAccountData, getAccountRecord, getTripForIdentity,
-  renameTripTraveler, resolveTripShare, verifyAccountStatus,
+  normalizeId, readJson, renameTripTraveler, resolveTripShare, travelerShareKey, verifyAccountStatus, withTrips,
 } from "@/lib/account-core";
 import type { SavedTrip, TravelerGrant } from "@/lib/account-store";
 import { identityKey } from "@/lib/identity";
@@ -424,14 +424,33 @@ export async function loginForNativeAccount(email: string, shareId?: string | nu
   return { ok: true, value: await tokenResponse({ group: roster.group, member, ownerEmail: roster.ownerEmail, tripId: roster.tripId, travelerShareId, share: target.share, via: "email", client: "native", accountEmail: account }, roster.trip) };
 }
 
+
+/** Same inbox filter as listTravelerInvites, without loading lib/account-store. */
+async function listTravelerInvitesThin(email: string): Promise<{ invites: { shareId: string; title: string }[] }> {
+  const viewer = normalizeId(email);
+  const tokens = await readJson<string[]>(`white-glove:traveler-invites:${viewer}`) ?? [];
+  const invites = await Promise.all(tokens.slice(0, 10).map(async (shareId) => {
+    const rec = await readJson<{ ownerEmail: string; tripId: string; travelerId: string; invitedEmail?: string; personal?: boolean }>(travelerShareKey(shareId));
+    if (!rec) return null;
+    if (!viewer || (rec.invitedEmail && viewer !== rec.ownerEmail && viewer !== rec.invitedEmail)) return null;
+    const data = await getAccountData(rec.ownerEmail);
+    const trip = withTrips(data).trips.find((t) => t.id === rec.tripId);
+    const traveler = trip?.itinerary.travelers?.find((p) => p.id === rec.travelerId);
+    if (!trip || !traveler || trip.travelerShares?.[traveler.id] !== shareId) return null;
+    if (rec.invitedEmail && normalizeId(traveler.email ?? "") !== rec.invitedEmail) return null;
+    if (!rec.invitedEmail && viewer !== rec.ownerEmail && viewer !== normalizeId(traveler.email ?? "")) return null;
+    const personal = Boolean(rec.invitedEmail || rec.personal);
+    return personal ? { shareId, title: trip.itinerary.title } : null;
+  }));
+  return { invites: invites.filter((invite) => invite !== null) };
+}
+
 async function tripsForAccount(account: string): Promise<{ ownerEmail: string; tripId: string; travelerId?: string; share: string; title: string }[]> {
   const owned = (await getAccountData(account)).trips ?? [];
   const out = owned.filter((t) => t.shareId).map((t) => ({ ownerEmail: account, tripId: t.id, share: t.shareId!, title: t.itinerary?.title || t.name }));
   // Loaded only here, after a password has matched: private invites need the
   // full store's share redaction, which the thin core leaves out.
-  const invites = await import("@/lib/account-store")
-    .then((store) => store.listTravelerInvites(account))
-    .catch(() => ({ invites: [] as { shareId: string; title: string }[] }));
+  const invites = await listTravelerInvitesThin(account).catch(() => ({ invites: [] as { shareId: string; title: string }[] }));
   for (const invite of invites.invites) {
     const share = await resolveTripShare(invite.shareId);
     if (share) out.push({ ...share, share: invite.shareId, title: invite.title });

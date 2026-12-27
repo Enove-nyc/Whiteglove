@@ -9,17 +9,24 @@ export type CookieOptions = {
 };
 
 export function serializeCookie(name: string, value: string, options: CookieOptions = {}): string {
-  let out = name + "=" + encodeURIComponent(value);
-  if (options.maxAge !== undefined) out += "; Max-Age=" + Math.floor(options.maxAge);
-  if (options.domain) out += "; Domain=" + options.domain;
-  if (options.path) out += "; Path=" + options.path;
-  if (options.httpOnly) out += "; HttpOnly";
-  if (options.secure) out += "; Secure";
+  // Match NextResponse.cookies.set: Path, Expires derived from maxAge, Max-Age,
+  // then Secure, HttpOnly, SameSite in the same case Next writes.
+  const attrs: string[] = [];
+  const path = options.path ?? "/";
+  if (path) attrs.push("Path=" + path);
+  if (options.maxAge) {
+    attrs.push("Expires=" + new Date(Date.now() + options.maxAge * 1000).toUTCString());
+  }
+  if (typeof options.maxAge === "number") attrs.push("Max-Age=" + options.maxAge);
+  if (options.domain) attrs.push("Domain=" + options.domain);
+  if (options.secure) attrs.push("Secure");
+  if (options.httpOnly) attrs.push("HttpOnly");
   if (options.sameSite) {
     const same = options.sameSite === true ? "strict" : options.sameSite;
-    out += "; SameSite=" + same.charAt(0).toUpperCase() + same.slice(1);
+    attrs.push("SameSite=" + same);
   }
-  return out;
+  const out = name + "=" + encodeURIComponent(value);
+  return attrs.length ? out + "; " + attrs.join("; ") : out;
 }
 
 type CookieResponse = Response & { cookies: {

@@ -155,6 +155,7 @@ export const worker = {
    */
   async fetch(incoming: Request, env: Env, ctx: ScheduledContext): Promise<Response> {
     copyEnvToProcess(env as unknown as Record<string, unknown>);
+    (globalThis as { __wgiWorkerEnv?: unknown }).__wgiWorkerEnv = env;
     // Account session check (Tester #567 B1). The quick-add routes, the light
     // API and the trip app cache answer before Next and its middleware, so a
     // revoked account cookie is removed here, once, for every path.

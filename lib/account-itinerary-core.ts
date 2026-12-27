@@ -115,6 +115,10 @@ export async function saveAccountItinerary(email: string, itinerary: Itinerary, 
   });
   const saved = Boolean(await writeTrips(normalized, next, activeId));
   if (saved && change && target?.shareId) await (pushImpl ?? queueTripUpdatePushLight)(normalized, targetId, target.shareId, stamped.title?.trim() || target.name, change);
+  if (saved && target?.shareId) {
+    const { refreshShareCopies } = await import("./share-refresh");
+    await refreshShareCopies(target.shareId).catch(() => undefined);
+  }
   return saved;
 }
 
