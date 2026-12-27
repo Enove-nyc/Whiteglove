@@ -8,7 +8,6 @@ import {
   getAccountData,
   getAccountRecord,
   tripAccessByCode,
-  publishTravelerItinerary,
   pushToAccountSubscribers,
   readSessionEmail,
   saveAccountItinerary,
@@ -144,7 +143,6 @@ export async function POST(request: NextRequest) {
   // change somebody else's trip at all; the moment they could, the owner
   // needed telling. Awaited so the notification is attempted before the
   // response, but it can never fail the save — see tellTheOwner.
-  if(found.personal) await publishTravelerItinerary(found.owner,found.tripId);
   await tellTheOwner(found.owner, found.asker, summary, request);
   return NextResponse.json({ ok: true });
 }

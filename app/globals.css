@@ -1154,4 +1154,6 @@ html[data-theme="dark"] .wg-show-card p {
 html[dir="rtl"] body { overflow-x: hidden; }
 html[dir="rtl"] main { max-width: 100%; overflow-x: clip; }
 
-[data-testid="trip-tab-bar"][data-large-text="true"] button > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+[data-testid="trip-tab-bar"][data-large-text="true"] button > span:last-child { white-space: normal; overflow: visible; text-align: center; line-height: 1.15; }
+
+[data-testid="trip-tab-bar"] button > span:last-child { white-space: normal; overflow-wrap: anywhere; text-align: center; line-height: 1.15; }

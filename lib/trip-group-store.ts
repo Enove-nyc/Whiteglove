@@ -219,8 +219,9 @@ export async function tripHasChannel(group: string, channel: TripChatChannel): P
   if (isDefaultChannel(channel)) return true;
   return (await command<number>(["HEXISTS", channelsKey(group), channel])) === 1;
 }
-export async function createTripChannel(member: TripGroupMember, label: string): Promise<{ channels: TripChatChannelInfo[] } | { error: string }> {
-  const existing = await readTripChannels(member.group);
+export async function createTripChannel(member: TripGroupMember, label: string, layout: "general" | "legacy" = "legacy"): Promise<{ channels: TripChatChannelInfo[] } | { error: string }> {
+  const existing = await readTripChannels(member.group, layout);
+  if (layout === "general" && existing.length >= 5) return { error: "This trip already has 5 channels. Remove one before adding another." };
   if (existing.some(channel => channel.label.toLowerCase() === label.toLowerCase())) return { error: "This trip already has a channel with that name." };
   if (existing.filter(channel => channel.createdBy === member.id).length >= MAX_TRAVELER_CUSTOM_CHANNELS) {
     return { error: `You can add up to ${MAX_TRAVELER_CUSTOM_CHANNELS} channels of your own.` };
@@ -233,7 +234,7 @@ export async function createTripChannel(member: TripGroupMember, label: string):
     1, channelsKey(member.group), id, JSON.stringify(row), MAX_CUSTOM_CHANNELS,
   ]);
   if (added !== 1) return { error: `A trip can have up to ${MAX_CUSTOM_CHANNELS} channels of its own.` };
-  return { channels: await readTripChannels(member.group) };
+  return { channels: await readTripChannels(member.group, layout) };
 }
 /** Rename a custom channel (creator or trip organizer only). Default channels cannot be renamed. */
 export async function renameTripChannel(

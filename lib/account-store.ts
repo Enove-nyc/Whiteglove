@@ -2442,8 +2442,8 @@ export async function getSharedTraveler(shareId: string, viewerEmail?: string | 
     walletKey: `traveler:${trip.travelerWalletKeys?.[traveler.id] ?? shareId}`,
     itinerary: personal
       ? travelerAttachments(markOrganizerTraveler(trip.travelerPublication?.itinerary ?? trip.itinerary, rec.ownerEmail), traveler.id)
-      : withoutAttachments(markOrganizerTraveler(trip.itinerary, rec.ownerEmail)),
-    pictures: sharedTripPictures(redactForTraveler(personal ? trip.travelerPublication?.itinerary ?? trip.itinerary : trip.itinerary, traveler.id, { individual: true })),
+      : withoutAttachments(markOrganizerTraveler(trip.travelerPublication?.itinerary ?? trip.itinerary, rec.ownerEmail)),
+    pictures: sharedTripPictures(redactForTraveler(trip.travelerPublication?.itinerary ?? trip.itinerary, traveler.id, { individual: true })),
     currentItinerary: trip.itinerary,
     publishedAt: trip.travelerPublication?.updatedAt,
     alerts: trip.travelerPublication?.alerts ?? [],
@@ -3297,7 +3297,7 @@ export async function getSharedItineraryByShareId(shareId: string, viewerEmail?:
   const [data, record] = await Promise.all([getAccountData(ownerEmail), getAccountRecord(ownerEmail)]);
   const trip = withTrips(data).trips.find((t) => t.shareId === shareId);
   if (share.kind === "self" && !trip) return null;
-  const itinerary = trip?.itinerary ?? data.itinerary; // legacy: the account-level share is the open trip
+  const itinerary = trip?.travelerPublication?.itinerary ?? trip?.itinerary ?? data.itinerary; // published snapshot when one exists
   if (!itinerary) return null;
   // Who the trip was planned for, and by whom — the two names the client reads
   // to know the itinerary is theirs.

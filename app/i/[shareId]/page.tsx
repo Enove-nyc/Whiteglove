@@ -20,6 +20,7 @@ const HEBREW_BOOK = {
   hebrew: { book: "הזמנת טיסות ומלונות" } };
 import { Icon } from "@/components/icons/Icon";
 import { buildDays, emptyItinerary, formatKm, travelerSummary } from "@/data/itinerary";
+import { flightJourneyLabel, staySchedule } from "@/lib/schedule-times";
 import { accountCookieName, readSessionEmail, getSharedItineraryByShareId } from "@/lib/account-store";
 import { noteShareOpened } from "@/lib/share-open-recorder";
 import { sharedDisplayName, viewerIsOwner, withoutTravelerContact } from "@/lib/public-share-identity";
@@ -191,7 +192,7 @@ export default async function SharedItineraryPage({ params, searchParams }: { pa
                   {day.flightsArriving.map((f) => (
                     <p key={`a${f.id}`} className="flex items-start gap-1.5 text-[var(--navy)]">
                       <Icon name="plane" className="mt-0.5 h-4 w-4 shrink-0" />
-                      <span>Arrive {f.to}{f.arriveTime ? ` at ${f.arriveTime}` : ""} <span className="text-stone-500">({f.from} → {f.to}{f.airline ? `, ${f.airline}` : ""})</span></span>
+                      <span>{flightJourneyLabel(f)}</span>
                     </p>
                   ))}
                   {day.activities.map((a) => (
@@ -215,12 +216,12 @@ export default async function SharedItineraryPage({ params, searchParams }: { pa
                   {day.flightsDeparting.map((f) => (
                     <p key={`d${f.id}`} className="flex items-start gap-1.5 text-[var(--navy)]">
                       <Icon name="plane" className="mt-0.5 h-4 w-4 shrink-0" />
-                      <span>Depart {f.from}{f.departTime ? ` at ${f.departTime}` : ""} <span className="text-stone-500">({f.from} → {f.to}{f.airline ? `, ${f.airline}` : ""})</span></span>
+                      <span>{flightJourneyLabel(f)}</span>
                     </p>
                   ))}
                   <p className="flex items-start gap-1.5 pt-1 text-stone-600">
                     <Icon name="bed" className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span><strong>Tonight:</strong> {day.lodging ? (day.lodging.type === "overnight-transit" ? `Overnight ${day.lodging.name || "bus/flight"}` : day.lodging.name) : "— to be arranged —"}{day.lodging?.address ? ` — ${day.lodging.address}` : ""}{day.lodging?.phone ? ` · ${day.lodging.phone}` : ""}</span>
+                    <span>{day.lodging ? (day.lodging.type === "overnight-transit" ? `Overnight ${day.lodging.name || "bus/flight"}` : <>{staySchedule(day.lodging).stayingTonight}{day.lodging.address ? ` — ${day.lodging.address}` : ""}{" · "}{staySchedule(day.lodging).checkInLabel}</>) : "— to be arranged —"}{day.lodging?.phone ? ` · ${day.lodging.phone}` : ""}</span>
                   </p>
                 </div>
               </Card>

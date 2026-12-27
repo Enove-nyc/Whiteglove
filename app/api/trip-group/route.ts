@@ -125,7 +125,8 @@ export async function POST(request: TripRouteRequest) {
     if (action === "add-channel") {
       const label = cleanChannelLabel(body.label);
       if (!label) return reply({ error: "Name the channel in up to 40 characters." }, 400);
-      const result = await createTripChannel(member, label);
+      const layout = await channelLayoutFor(access.family.ownerEmail, access.family.tripId);
+      const result = await createTripChannel(member, label, layout);
       return "error" in result ? reply({ error: result.error }, 409) : reply({ ...result, member: who });
     }
     if (action === "rename-channel") {
