@@ -1,4 +1,8 @@
 /**
+ * NOT USED. Replaced by lib/fresh-html.ts: a build-time copy is rendered without
+ * the deployed settings and store, so it dropped the Travel essentials block
+ * on /itinerary and pointed og:image at localhost. Kept only for reference.
+ *
  * Signed-out HTML saved at build time for public pages that otherwise render
  * through Next. Served from static assets. Any white_glove_* cookie or
  * Authorization header skips this, so signed-in HTML is never replaced.

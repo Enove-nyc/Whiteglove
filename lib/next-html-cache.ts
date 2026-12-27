@@ -16,6 +16,8 @@ const isolate = new Map<string, { body: ArrayBuffer; headers: [string, string][]
 const TTL_MS = 30_000;
 const MAX_ISOLATE = 40;
 
+export const PRIVATE_DATA_PATH = /^\/(i|t|a|f|p|form|forms|proposal|addons|group|unsubscribe|verification|access|account|embed|private-booking|save-booking|my-route|clients|advisor|agency|team|payments|pipeline|command-center|commissions|suppliers|history|activity|alerts|login|app)(\/|$)/;
+
 async function sha(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -33,6 +35,9 @@ function isDocumentGet(request: Request): boolean {
   if (!accept.includes("text/html")) return false;
   const path = new URL(request.url).pathname;
   if (path.startsWith("/api/") || path.startsWith("/_next/") || path.startsWith("/admin")) return false;
+  // Trip, token and account pages: their HTML follows stored trip data, which
+  // this short cache cannot check, so a revoked or edited trip must render fresh.
+  if (PRIVATE_DATA_PATH.test(path)) return false;
   return true;
 }
 

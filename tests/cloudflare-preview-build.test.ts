@@ -30,7 +30,7 @@ describe("Cloudflare preview builds do not touch a database", () => {
       NEXT_PUBLIC_SITE_URL: "https://www.whitegloveitineraries.com",
     }));
     assert.equal(plan.isolated, true);
-    assert.deepEqual(plan.commands, [["opennextjs-cloudflare", ["build"]], ["tsx", ["scripts/prerendered-assets.ts"]], ["node", ["scripts/snapshot-public-pages.mjs"]]]);
+    assert.deepEqual(plan.commands, [["opennextjs-cloudflare", ["build"]], ["tsx", ["scripts/prerendered-assets.ts"]]]);
     const isolated = plan.env as Record<string, string | undefined>;
     assert.equal(isolated.WG_ISOLATED_PREVIEW, "1");
     assert.equal("DATABASE_URL" in isolated, false);
@@ -49,7 +49,6 @@ describe("Cloudflare preview builds do not touch a database", () => {
       ["tsx", ["scripts/sync-import-packs.ts"]],
       ["opennextjs-cloudflare", ["build"]],
       ["tsx", ["scripts/prerendered-assets.ts"]],
-      ["node", ["scripts/snapshot-public-pages.mjs"]],
     ]);
   });
 

@@ -169,8 +169,28 @@ export async function readShareState(shareId: string, kind: "share" | "print"): 
   const rows = await redisPipeline<string | null>([
     ["GET", accountKey(normalized)],
     ["GET", dataKey(normalized)],
+    ["GET", "white-glove:share-expiry:" + shareId],
   ]);
   if (!rows || !rows[0] || !rows[1]) return null;
+  // An expired link shows "not available" to everyone but the owner (getSharedItineraryByShareId).
+  let expiry = "";
+  if (rows[2]) {
+    try {
+      const until = (JSON.parse(rows[2]) as { until?: unknown }).until;
+      if (typeof until === "string" && /^\d{4}-\d{2}-\d{2}$/.test(until)) expiry = until;
+    } catch {
+      return null;
+    }
+  }
+  if (expiry && expiry < new Date().toISOString().slice(0, 10)) return null;
+  // The owner's name is on the page ("Shared by").
+  let ownerName = "";
+  try {
+    const name = (JSON.parse(rows[0]) as { name?: unknown }).name;
+    ownerName = typeof name === "string" ? name : "";
+  } catch {
+    return null;
+  }
 
   let data: AccountData;
   try {
@@ -194,7 +214,7 @@ export async function readShareState(shareId: string, kind: "share" | "print"): 
   }
 
   return {
-    version: [trip?.updatedAt ?? "", data.updatedAt ?? "", brandAt].join("|"),
+    version: [trip?.updatedAt ?? "", data.updatedAt ?? "", brandAt, expiry, encodeURIComponent(ownerName)].join("|"),
     ownerEmail: share.ownerEmail,
   };
 }

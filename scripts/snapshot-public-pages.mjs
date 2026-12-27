@@ -1,4 +1,8 @@
 /**
+ * NOT RUN by the build any more (scripts/cloudflare-build.mjs). Signed-out pages
+ * are now rendered by the deployed Worker and checked for freshness
+ * (lib/fresh-html.ts); a build-time copy lacks the deployed settings and store.
+ *
  * After the OpenNext build, save signed-out HTML for a few public pages so the
  * Worker can answer them from static assets without starting Next.
  * Only the default address and ?lang=es|he are saved. Other query strings stay on Next.

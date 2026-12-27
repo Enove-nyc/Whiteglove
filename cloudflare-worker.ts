@@ -201,11 +201,13 @@ export const worker = {
         /* the app answers instead */
       }
     }
-    // Signed-out snapshots of public pages, from static assets (lib/front-html.ts).
+    // Signed-out /itinerary, /follow-flight, /show-card, /book and shared trips,
+    // rendered by this deploy and reused only while everything they were
+    // rendered from is unchanged (lib/fresh-html.ts).
     try {
-      const { serveFrontHtml } = await import("./lib/front-html");
-      const snap = await serveFrontHtml(request, env);
-      if (snap) return snap;
+      const { serveFreshHtml } = await import("./lib/fresh-html");
+      const fresh = await serveFreshHtml(request, ctx, () => appFetch(request, env, ctx), env.CF_VERSION_METADATA?.id ?? "");
+      if (fresh) return fresh;
     } catch {
       /* the app answers instead */
     }
