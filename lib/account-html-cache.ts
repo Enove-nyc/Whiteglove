@@ -70,6 +70,20 @@ export async function serveAccountHtml(
   if (cookie && cookie.includes("%")) {
     try { cookie = decodeURIComponent(cookie); } catch { /* keep the raw value */ }
   }
+  const edge = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
+  const edgeKey = cookie ? "https://account-html.whiteglove.internal/" + (await sha256(cookie + "\n" + url.pathname + url.search + "\n" + version)) : "";
+  if (edge && edgeKey) {
+    const hit = await edge.match(edgeKey);
+    if (hit && hit.status === 200) {
+      const body = await hit.text();
+      if (await cachedAssetsPresent(body, url.origin, assets)) {
+        const headers = new Headers(hit.headers);
+        headers.set("x-wg-account-html", "hit");
+        headers.set("cache-control", "private, no-store");
+        return new Response(body, { status: 200, headers });
+      }
+    }
+  }
   const email = parseAccountSession(cookie) || (rawCookie ? parseAccountSession(rawCookie) : null);
   if (!email) return null;
   const id = normalizeId(email);
@@ -100,6 +114,7 @@ export async function serveAccountHtml(
         headers.set("cache-control", "private, no-store");
         if (hotHtml.size > 40) hotHtml.clear();
         hotHtml.set(hotKey, { at: Date.now(), response: { status: 200, headers: entry.headers, body: entry.body } });
+        if (edge && edgeKey) ctx.waitUntil(edge.put(edgeKey, new Response(entry.body, { status: 200, headers: { "cache-control": "max-age=30", "content-type": "text/html; charset=utf-8" } })).catch(() => undefined));
         return new Response(entry.body, { status: 200, headers });
       }
     } catch {
@@ -116,6 +131,7 @@ export async function serveAccountHtml(
   ctx.waitUntil(redisPipeline([["SET", key, JSON.stringify(stored), "EX", TTL_S]]).then(() => undefined).catch(() => undefined));
   const out = new Response(body, { status: 200, headers });
   out.headers.set("x-wg-account-html", "miss");
+  if (edge && edgeKey) ctx.waitUntil(edge.put(edgeKey, new Response(body, { status: 200, headers: { "cache-control": "max-age=30", "content-type": "text/html; charset=utf-8" } })).catch(() => undefined));
   if (hotHtml.size > 40) hotHtml.clear();
   hotHtml.set(hotKey, { at: Date.now(), response: { status: 200, headers, body } });
   return out;

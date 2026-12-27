@@ -42,7 +42,31 @@ async function signedInEmail() {
   return account?.email ? resolveBusinessOwner(account.email) : null;
 }
 
+async function sha256Cookie(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+const tripsByCookie = new Map<string, { at: number; body: string }>();
+
 export async function GET(request: NextRequest) {
+  const cookie = (await cookies()).get(accountCookieName())?.value ?? "";
+  const cookieKey = cookie + "\n" + new URL(request.url).search;
+  const early = cookie ? tripsByCookie.get(cookieKey) : undefined;
+  if (early && Date.now() - early.at < 20_000) {
+    return new NextResponse(early.body, { status: 200, headers: { "content-type": "application/json", "cache-control": "private, no-store", "x-wg-trips-cache": "hit" } });
+  }
+  const edge = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
+  const edgeKey = cookie ? "https://trips-cache.whiteglove.internal/" + await sha256Cookie(cookieKey) : "";
+  if (edge && edgeKey) {
+    const hit = await edge.match(edgeKey);
+    if (hit) {
+      const body = await hit.text();
+      if (tripsByCookie.size > 40) tripsByCookie.clear();
+      tripsByCookie.set(cookieKey, { at: Date.now(), body });
+      return new NextResponse(body, { status: 200, headers: { "content-type": "application/json", "cache-control": "private, no-store", "x-wg-trips-cache": "hit" } });
+    }
+  }
   const email = await signedInEmail();
   if (!email) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
   const hotKey = email + "\n" + new URL(request.url).search;
@@ -104,6 +128,13 @@ export async function GET(request: NextRequest) {
   const payload = JSON.stringify({ trips: visible, activeId: trips.find((t) => t.active)?.id ?? null });
   if (tripsHot.size > 40) tripsHot.clear();
   tripsHot.set(hotKey, { at: Date.now(), body: payload });
+  if (cookie) {
+    if (tripsByCookie.size > 40) tripsByCookie.clear();
+    tripsByCookie.set(cookieKey, { at: Date.now(), body: payload });
+    if (edge && edgeKey) {
+      await edge.put(edgeKey, new Response(payload, { headers: { "cache-control": "max-age=20", "content-type": "application/json" } }));
+    }
+  }
   return new NextResponse(payload, { status: 200, headers: { "content-type": "application/json", "cache-control": "private, no-store", "x-wg-trips-cache": "miss" } });
 }
 

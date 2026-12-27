@@ -1,3 +1,4 @@
+const markedReads = new Map<string, string>();
 import type { TripRouteRequest } from "@/lib/trip-route-request";
 import { decodedBase64Size, readClientMessageId, readDurationMs, splitChatDataUrl, TRIP_CHAT_IMAGE_BYTES, TRIP_CHAT_CAPTION_CHARS, TRIP_CHAT_MEDIA_PER_HOUR, tripChatMediaKind } from "@/lib/chat-media";
 import { postTripGroupMessage } from "@/lib/trip-group-post";
@@ -239,7 +240,14 @@ export async function POST(request: TripRouteRequest) {
       const pins = await pinnedMessageIds(group, channel);
       messages = messages.map((message) => pins.has(message.id) ? { ...message, pinned: true } : message);
       const newest = messages[messages.length - 1]?.id;
-      if (newest) await markChannelRead(group, member.id, channel, newest);
+      if (newest) {
+        const markKey = group + "\n" + member.id + "\n" + channel;
+        if (markedReads.get(markKey) !== newest) {
+          await markChannelRead(group, member.id, channel, newest);
+          if (markedReads.size > 200) markedReads.clear();
+          markedReads.set(markKey, newest);
+        }
+      }
     }
     if (messages && !showCalls) {
       messages = visible(messages);

@@ -638,7 +638,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
       {/* How long until it, and once it starts, where in it you are. Above
           everything else, because on the third morning in Kraków it is the
           only part of this page anybody needs. */}
-      {hasDates && (
+      {hasDates && !itin.datesUnknown && (
       <TripProgressStrip
         startDate={itin.startDate}
         endDate={itin.endDate}
