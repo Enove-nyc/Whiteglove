@@ -187,7 +187,14 @@ export async function serveAccountSharedGet(request: Request): Promise<Response>
   }
   const shareId = new URL(request.url).searchParams.get("share")?.trim();
   if (!shareId) return json({ error: "Name the trip." }, 400);
-  if (!sessionEmail) return json({ error: "Please sign in first." }, 401);
+  if (!sessionEmail) {
+    const cookie = request.headers.get("cookie") || "";
+    if (!cookie.includes("white_glove_tm_")) return json({ error: "Please sign in first." }, 401);
+    // A code-only co-organizer has a door cookie and no account session.
+    // The Next route already accepts that door; the light path cannot.
+    const { GET } = await import("@/app/api/account/itinerary/shared/route");
+    return (await GET(request as never)) as Response;
+  }
 
   const found = await tripAccessByCodeLight(shareId, sessionEmail);
   if (!found) return json({ error: "That trip is not here." }, 404);

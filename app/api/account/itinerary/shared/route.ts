@@ -12,6 +12,7 @@ import {
   pushToAccountSubscribers,
   readSessionEmail,
   saveAccountItinerary,
+  withTrips,
 } from "@/lib/account-store";
 import { withoutAttachments } from "@/lib/attachments";
 import { sendTripChangedForCollaboratorEmail, sendTripEditedEmail } from "@/lib/email";
@@ -142,8 +143,13 @@ export async function POST(request: NextRequest) {
   });
   if(found.personal && previous.activities.some(a=>!a.unitKey&&a.attachments?.length&&!proposed.some(p=>p.id===a.id)))return NextResponse.json({error:"Ask the trip owner to remove an activity with attached documents."},{status:400});
   const merged = mergeKeepingAttachments(previous,{...previous,activities:[...proposed,...previous.activities.filter(a=>a.unitKey)]});
-  const still=await tripAccessByCode(found.shareId,found.asker);
-  if(!still?.access.canEdit || still.itinerary.updatedAt!==previous.updatedAt)return NextResponse.json({error:"The trip or your access changed. Reload and try again."},{status:409});
+  if (found.personal) {
+    const latest = withTrips(await getAccountData(found.owner)).trips.find((trip) => trip.id === found.tripId);
+    if (!latest || latest.itinerary.updatedAt !== previous.updatedAt) return NextResponse.json({ error: "The trip or your access changed. Reload and try again." }, { status: 409 });
+  } else {
+    const still=await tripAccessByCode(found.shareId,found.asker);
+    if(!still?.access.canEdit || still.itinerary.updatedAt!==previous.updatedAt)return NextResponse.json({error:"The trip or your access changed. Reload and try again."},{status:409});
+  }
   const summary = describeEdits(kept.itinerary ?? merged, merged);
   const saved = await saveAccountItinerary(found.owner, merged, found.tripId);
   if (!saved) return NextResponse.json({ error: "Could not save the trip." }, { status: 503 });
