@@ -28,6 +28,8 @@ import { createItinerarySaveQueue, type SaveState } from "@/lib/itinerary-save-q
 import { applySampleDates } from "@/data/sample-itineraries";
 import TravelerDetailsPanel from "@/components/TravelerDetailsPanel";
 import TripCompanionCode from "@/components/companion/TripCompanionCode";
+import TripSharingPanel from "@/components/TripSharingPanel";
+import PublishReview from "@/components/PublishReview";
 import TripBudget from "@/components/TripBudget";
 import TripPlacesMap from "@/components/TripPlacesMap";
 import TripSetupPanel from "@/components/TripSetupPanel";
@@ -594,7 +596,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
     <div className={itineraries && hasDates ? "grid items-start gap-5 lg:grid-cols-[200px_minmax(0,1fr)]" : ""}>
     {itineraries && hasDates && <nav aria-label="Trip workspace" className="flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 lg:sticky lg:top-24 lg:flex-col lg:overflow-visible lg:p-3">
       <p className="hidden px-3 pb-2 pt-2 text-xs font-bold uppercase tracking-wide text-slate-500 lg:block">Trip workspace</p>
-      {([{ id: "trip-details", label: "Trip details", icon: "pencil" }, { id: "trip-bookings", label: "Add bookings", icon: "plane" }, { id: "trip-schedule", label: "Daily schedule", icon: "list" }, { id: "trip-budget", label: "Trip budget", icon: "wallet" }, { id: "trip-travelers", label: "Travelers & sharing", icon: "users" }] as { id:string; label:string; icon:IconName }[]).map(item => <button key={item.id} type="button" onClick={() => { const el = document.getElementById(item.id); if (el instanceof HTMLDetailsElement) el.open = true; el?.scrollIntoView({behavior:"smooth",block:"start"}); }} className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-left text-sm font-semibold text-[var(--navy)] hover:bg-slate-100"><Icon name={item.icon} className="size-5 shrink-0"/>{item.label}</button>)}
+      {([{ id: "trip-schedule", label: "Schedule", icon: "list" }, { id: "trip-bookings", label: "Bookings", icon: "plane" }, { id: "trip-bookings", label: "Documents", icon: "paperclip" }, { id: "trip-travelers", label: "People", icon: "users" }, { id: "trip-details", label: "More", icon: "pencil" }] as { id:string; label:string; icon:IconName }[]).map(item => <button key={item.label} type="button" onClick={() => { const el = document.getElementById(item.id); if (el instanceof HTMLDetailsElement) el.open = true; el?.scrollIntoView({behavior:"smooth",block:"start"}); }} className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-left text-sm font-semibold text-[var(--navy)] hover:bg-slate-100"><Icon name={item.icon} className="size-5 shrink-0"/>{item.label}</button>)}
       <Link href="/packing" className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold hover:bg-slate-100"><Icon name="list" className="size-5"/>Packing checklist</Link>
       <Link href="/itinerary/print" target="_blank" className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold hover:bg-slate-100"><Icon name="paperclip" className="size-5"/>Print / PDF</Link>
     </nav>}
@@ -617,6 +619,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
         {saveState === "saving" && <span>Saving…</span>}
         {saveState === "saved" && <span className="text-emerald-800">{guest ? "Saved in this browser" : "Saved to your account"}</span>}
         {saveState === "error" && <><span className="text-red-800">Could not save. Your changes are still here.</span><button type="button" onClick={() => saveQueue.retry()} className="min-h-11 rounded-md border border-red-800 px-3 font-semibold text-red-800">Try again</button></>}
+        {itineraries && !guest && <PublishReview tripId={tripId} onPublish={() => void publishChanges()} disabled={saveState === "saving" || saveState === "error" || draftStatus === "Publishing…"} />}
         <PreviewDialog showLabel label="Preview the whole itinerary" title={itin.title?.trim() || "This trip"}>
           <PrintableItinerary itin={itin} burials={burials} siteBrand={itineraries ? "itineraries" : "kosher"} embedded />
         </PreviewDialog>
@@ -976,6 +979,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
               <p>Enter a different email for each traveler and send an individual invitation. New travelers choose their own password. They stay the same person in the chat on every device. The first invite publishes your itinerary. Use Publish changes after editing. Everyone invited can chat together. Each traveler can open their own assigned documents.</p>
               <TripCompanionCode tripId={tripId} openDirectly openChat />
               <button type="button" disabled={saveState === "saving" || saveState === "error" || draftStatus === "Publishing…"} onClick={() => void publishChanges()} className={toolbarButton(false)}>Publish changes to travelers</button>
+              {itineraries && tripId && !guest && <TripSharingPanel tripId={tripId} travelers={travelersOf(itin)} />}
             </div>}
             <TravelersPanel
               travelers={participantsOf(itin)}

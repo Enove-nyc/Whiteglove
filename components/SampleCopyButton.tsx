@@ -8,7 +8,7 @@ import DateField from "@/components/DateField";
 import { GUEST_TRIP_KEY } from "@/lib/guest-trip";
 
 /**
- * "Customize this itinerary" on a sample itinerary.
+ * "Use this itinerary" on a sample itinerary.
  *
  * Signed in: the sample becomes a NEW trip on the account and opens — nothing
  * already there is touched (the trips route's "import"). Not signed in: it
@@ -85,7 +85,7 @@ export default function SampleCopyButton({ itinerary, templatePath }: { itinerar
         disabled={busy}
         className="inline-flex min-h-12 items-center rounded-lg bg-[var(--navy)] px-5 text-[15px] font-semibold text-white transition hover:bg-[var(--navy-deep)] disabled:opacity-60"
       >
-        {busy ? "Copying…" : "Customize this itinerary"}
+        {busy ? "Copying…" : "Use this itinerary"}
       </button>
       {error ? <p role="alert" className="mt-2 text-sm text-red-700">{error}</p> : null}
     </div>

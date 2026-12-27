@@ -169,11 +169,6 @@ export default async function AccountPage() {
         <TripUpdates email={who} today={new Date().toISOString().slice(0, 10)} />
 
         {/* Itineraries, Route, Favorites. */}
-        {/* WHAT HAS CHANGED SINCE THEY PLANNED IT — above the trips rather
-            than below, because a delayed flight or a level-4 advisory is the
-            one thing on this page that will not wait. Draws nothing at all
-            when nothing has changed, which is most visits. */}
-        <TripUpdates email={who} today={new Date().toISOString().slice(0, 10)} />
 
         <AccountRoutePanel />
 

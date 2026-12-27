@@ -198,6 +198,19 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
   const [showEarlier, setShowEarlier] = useState(false);
   const [myLocation, setMyLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [query, setQuery] = useState("");
+  const [searchFilter, setSearchFilter] = useState<"all" | "schedule" | "documents" | "messages">("all");
+  const [remoteHits, setRemoteHits] = useState<Array<{ type: string; id: string; title: string }>>([]);
+  useEffect(() => {
+    const code = quickAdd?.shareId;
+    if (!code || !query.trim() || (searchFilter !== "messages" && searchFilter !== "documents" && searchFilter !== "all")) { setRemoteHits([]); return; }
+    const handle = window.setTimeout(() => {
+      fetch(`/api/trip-group/search?code=${encodeURIComponent(code)}&q=${encodeURIComponent(query.trim())}&filter=${searchFilter}`, { cache: "no-store" })
+        .then((res) => res.ok ? res.json() : { results: [] })
+        .then((body: { results?: Array<{ type: string; id: string; title: string }> }) => setRemoteHits((body.results ?? []).filter((hit) => hit.type === "messages" || hit.type === "documents")))
+        .catch(() => setRemoteHits([]));
+    }, 250);
+    return () => window.clearTimeout(handle);
+  }, [query, searchFilter, quickAdd?.shareId]);
   const [mapOpen, setMapOpen] = useState(false);
   const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const matches = (values: (string | undefined)[]) => terms.every(term => values.join(" ").toLocaleLowerCase().includes(term));
@@ -249,7 +262,9 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
     <section className="rounded-xl border border-slate-200 bg-white p-3">
       <label className="sr-only" htmlFor="family-trip-search">{parityCopy(lang).searchPh}</label>
       <div className="flex items-center gap-2"><Icon name="search" className="size-5 shrink-0 text-slate-500" /><input id="family-trip-search" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={parityCopy(lang).searchPh} aria-label={parityCopy(lang).searchPh} className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-base" /></div>
+      <div className="mt-2 flex flex-wrap gap-2" role="tablist" aria-label="Search filters">{([["all","All"],["schedule","Schedule"],["documents","Documents"],["messages","Messages"]] as const).map(([id,label]) => <button key={id} type="button" role="tab" aria-selected={searchFilter===id} onClick={() => setSearchFilter(id)} className={`min-h-11 rounded-full px-3 text-sm font-semibold ${searchFilter===id ? "bg-[#1F5C3C] text-white" : "border border-slate-300"}`}>{label}</button>)}</div>
       {terms.length > 0 && <div className="mt-3 space-y-2" aria-live="polite">
+        {remoteHits.map((hit) => <p key={hit.type + hit.id} className="rounded-lg bg-slate-50 p-3 text-sm"><strong className="block">{hit.title}</strong><span className="text-xs text-slate-600">{hit.type === "documents" ? "Document" : "Message"}</span></p>)}
         <p className="text-sm text-slate-600">{results.length + files.length + mineHits.length + walletHits.length ? fill(t.results, { n: results.length + files.length + mineHits.length + walletHits.length }) : parityCopy(lang).none}</p>
         {results.map(({item, di, i, day}) => <button key={di + ":" + i} type="button" onClick={() => open(di,i)} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-start"><strong className="block text-sm">{isolateLatin(localizeTitle(item.title, lang), lang)}</strong><span className="text-xs text-slate-600">{[day, formatClock(item.time, lang), item.place].filter(Boolean).join(" · ")}</span></button>)}
         {mineHits.map((m) => <p key={m.id} className="rounded-lg bg-slate-50 p-3 text-sm"><strong className="block">{m.title}</strong><span className="text-xs text-slate-600">{[m.place, m.start].filter(Boolean).join(" · ")}</span></p>)}
