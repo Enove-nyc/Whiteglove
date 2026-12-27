@@ -320,6 +320,32 @@ async function serveFromEdgeCache(
   return new Response(rendered.body, { status: 200, headers });
 }
 
+
+async function readCachedBody(entryKey: string): Promise<string | null> {
+  const cache = edgeCache();
+  if (!cache) return null;
+  try {
+    const hit = await cache.match("https://fresh-html.whiteglove.internal/body/" + entryKey);
+    if (!hit) return null;
+    return await hit.text();
+  } catch {
+    return null;
+  }
+}
+
+async function writeCachedBody(entryKey: string, body: string, headers: [string, string][]): Promise<boolean> {
+  const cache = edgeCache();
+  if (!cache) return false;
+  try {
+    const storedHeaders = new Headers(headers);
+    storedHeaders.set("cache-control", "public, max-age=31536000");
+    await cache.put("https://fresh-html.whiteglove.internal/body/" + entryKey, new Response(body, { status: 200, headers: storedHeaders }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Serve the page from the shared store when it is provably current, render
  * it through the app otherwise. Null: not handled here (the caller goes on).
@@ -345,7 +371,16 @@ export async function serveFreshHtml(
   const pipeline = deps.pipeline ?? (redisPipeline as Pipeline);
   const nowMs = deps.now ? deps.now() : Date.now();
   const day = new Date(nowMs).toISOString().slice(0, 10);
-  const entryKey = FRESH_HTML_PREFIX + (await sha256([target.kind, target.path, target.search, target.shareId, target.locale, version, day].join("\n")));
+  // Shares stay reusable while their fingerprint is unchanged. No 15-minute or
+  // daily expiry. The deploy id is not part of the share key: a deploy that
+  // does not change share markup keeps the copy. Public pages still key on the
+  // deploy and the UTC day, because the planner prints today's date.
+  const shareMarkup = "share-markup-1";
+  const entryKey = FRESH_HTML_PREFIX + (await sha256(
+    target.kind === "share"
+      ? [target.kind, target.path, target.search, target.shareId, target.locale, shareMarkup].join("\n")
+      : [target.kind, target.path, target.search, target.shareId, target.locale, version, day].join("\n"),
+  ));
 
   let keys = SITE_DEPENDENCIES;
   let ownerEmail = "";
@@ -371,13 +406,18 @@ export async function serveFreshHtml(
 
   const read = await readFingerprint(pipeline, keys, [["GET", entryKey]]);
   if (!read) return renderWithoutKeeping(request, render);
-  const fp = await sha256([version, day, target.kind, read.fingerprint].join("\n"));
+  const fp = await sha256([(target.kind === "share" ? shareMarkup : version), (target.kind === "share" ? "" : day), target.kind, read.fingerprint].join("\n"));
   const entry = parseEntry(read.extra[0]);
-  if (entry && entry.fp === fp && entry.status === 200 && nowMs >= entry.at && nowMs - entry.at <= FRESH_HTML_TTL_S * 1000) {
+  const freshEnough = Boolean(entry) && (target.kind === "share" || (nowMs >= entry!.at && nowMs - entry!.at <= FRESH_HTML_TTL_S * 1000));
+  if (entry && entry.fp === fp && entry.status === 200 && freshEnough) {
+    const cachedBody = await readCachedBody(entryKey);
+    const body = cachedBody ?? entry.body;
+    if (body) {
     if (entry.open && ownerEmail && request.method === "GET") {
       ctx.waitUntil(Promise.resolve().then(() => (deps.recordOpen ?? defaultRecordOpen)(target.shareId, ownerEmail)).catch(() => undefined));
     }
-    return new Response(request.method === "HEAD" ? null : entry.body, { status: 200, headers: privateHeaders(entry.headers, "hit") });
+      return new Response(request.method === "HEAD" ? null : body, { status: 200, headers: privateHeaders(entry.headers, "hit") });
+    }
   }
   // A HEAD is never worth a render here; the app answers it as before.
   if (request.method === "HEAD") return null;
@@ -404,8 +444,10 @@ export async function serveFreshHtml(
     ctx.waitUntil(
       (async () => {
         const open = target.kind === "share" && ownerEmail ? await (deps.shareAvailable ?? defaultShareAvailable)(target.shareId).catch(() => false) : false;
-        const stored: Entry = { fp, at: nowMs, status: 200, headers, body, open };
-        await pipeline([["SET", entryKey, JSON.stringify(stored), "EX", FRESH_HTML_TTL_S]]);
+        const kept = await writeCachedBody(entryKey, body, headers);
+        const stored: Entry = { fp, at: nowMs, status: 200, headers, body: kept ? "" : body, open };
+        const ttl = target.kind === "share" ? [] : ["EX", FRESH_HTML_TTL_S];
+        await pipeline([["SET", entryKey, JSON.stringify(stored), ...ttl]]);
       })().catch(() => undefined),
     );
   }
