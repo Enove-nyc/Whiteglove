@@ -58,7 +58,8 @@ describe("the builder waits for the dates before showing the rest", () => {
   const at = (needle: string) => { const i = src.indexOf(needle); assert.ok(i >= 0, `missing: ${needle}`); return i; };
 
   it("gates the countdown strip, the toolbar section, the side panels and the booking pitch on hasDates", () => {
-    assert.match(src.slice(at("<TripProgressStrip") - 40, at("<TripProgressStrip")), /\{hasDates && \(/);
+    assert.match(src, /\{hasDates && !itin\.datesUnknown && \(/);
+    assert.match(src.slice(at("<TripProgressStrip") - 80, at("<TripProgressStrip")), /\{hasDates && !itin\.datesUnknown && \(/);
     assert.match(src.slice(at("<section className=") - 80, at("<section className=")), /\{hasDates && \(/, "trip header + toolbar");
     assert.match(src.slice(at('<div className="grid gap-3 md:grid-cols-2">') - 40, at('<div className="grid gap-3 md:grid-cols-2">')), /\{hasDates && \(/, "travelers/share/rooms");
     assert.match(src, /\{hasDates && <BookFlightsPanel itin=\{itin\} \/>\}/);

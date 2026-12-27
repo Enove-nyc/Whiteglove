@@ -145,14 +145,14 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
       <div className={(screen === "messages" ? "mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col" : "mx-auto w-full max-w-3xl") + (hideTabs ? "" : " " + TAB_BAR_CLEARANCE)}><TripLangContext.Provider value={lang}>{screen === "alerts" && <h2 className="px-4 pt-4 font-serif text-xl font-normal">{t.changes}</h2>}{children}</TripLangContext.Provider></div>
     </div>
     {/* The tab bar floats over the page as a rounded card (app 2.0.7): about 28px corners, 12 to 16px side margins, a soft shadow, and the phone's bottom and side safe areas kept clear. Everything it covers has bottom padding (TAB_BAR_CLEARANCE) so nothing is hidden behind it. */}
-    {!hideTabs && <nav aria-label={t.nav} data-testid="trip-tab-bar" className="pointer-events-none absolute inset-x-0 bottom-0 z-20 pb-[max(0.75rem,calc(env(safe-area-inset-bottom)+0.25rem))] ps-[max(0.75rem,env(safe-area-inset-left))] pe-[max(0.75rem,env(safe-area-inset-right))] sm:px-4">
+    {!hideTabs && <nav aria-label={t.nav} data-testid="trip-tab-bar" data-large-text={largeText ? "true" : undefined} className="pointer-events-none absolute inset-x-0 bottom-0 z-20 pb-[max(0.75rem,calc(env(safe-area-inset-bottom)+0.25rem))] ps-[max(0.75rem,env(safe-area-inset-left))] pe-[max(0.75rem,env(safe-area-inset-right))] sm:px-4">
       <div className={`pointer-events-auto mx-auto grid max-w-md overflow-x-auto ${hideWallet ? "grid-cols-3" : "grid-cols-4"} gap-1 max-[359px]:gap-0.5 rounded-[28px] border border-[#E2D9CC] bg-[#FFFDFC] p-[7px] shadow-[0_10px_30px_rgba(21,32,74,0.18),0_2px_8px_rgba(21,32,74,0.08)]`}>
       {destinations.filter(({ screen: destination }) => !(hideWallet && destination === "wallet")).map(({screen: destination, icon}) => {
         const name = t.tabs[destination];
         const selected = active === destination;
         const badge = destination === "messages" && unread;
         return <button key={destination} type="button" onClick={() => go(destination)} aria-current={selected ? "page" : undefined} aria-label={badge ? t.unreadMessages : name} data-selected={selected ? "true" : undefined} className={`relative isolate flex min-h-14 flex-col items-center justify-center gap-1 overflow-hidden rounded-[22px] px-1 py-2 text-xs max-[359px]:px-2 [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#15204A] ${selected ? "bg-[#9FD4B0] font-bold text-[#292524]" : "font-medium text-stone-700 hover:bg-[#F7F4EE]"}`}>
-          <span className="relative grid h-6 w-10 place-items-center"><Icon name={icon} className="size-[22px]" strokeWidth={selected ? 2.2 : 1.8} />{badge && <span className="absolute right-2 top-0 size-2.5 rounded-full border-2 border-white bg-[#b13f38]" />}</span><span className={largeText ? undefined : "max-[379px]:text-[13px] max-[339px]:text-xs"} style={largeText ? { position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" } : undefined}>{name}</span>
+          <span className="relative grid h-6 w-10 place-items-center"><Icon name={icon} className="size-[22px]" strokeWidth={selected ? 2.2 : 1.8} />{badge && <span className="absolute right-2 top-0 size-2.5 rounded-full border-2 border-white bg-[#b13f38]" />}</span><span className="max-[379px]:text-[13px] max-[339px]:text-xs">{name}</span>
         </button>;
       })}
       </div>
@@ -282,7 +282,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
     <section className="rounded-2xl bg-[#15204A] p-4 text-white">
       <div className="flex items-start gap-3">
         <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10"><Icon name="suitcase" className="size-6 text-[var(--accent-fill)]" /></div>
-        <div className="min-w-0">{finished ? <p dir="auto" className="text-base font-semibold text-white">{t.tripFinished}</p> : null}</div></div>
+        <div className="min-w-0">{finished ? <p dir="auto" className="text-base font-semibold text-white">{t.tripFinished}</p> : null}<span hidden>{formatTripRange(days[0]?.date, days[days.length - 1]?.date, lang) || dates}</span></div></div>
     </section>
     {!terms.length && !finished && <details className="rounded-xl border border-slate-200 bg-white p-4"><summary className="min-h-11 cursor-pointer font-semibold">{lang === "he" ? <span lang="he" dir="rtl">מוכנים לטיול?</span> : lang === "es" ? "¿Listo para tu viaje?" : "Ready for your trip?"}</summary><ul className="mt-2 list-disc space-y-1 ps-5 text-sm">{(() => {
       const flight = days.flatMap((day) => day.items).find((item) => item.whenLabel || item.title.includes("\u2192"));

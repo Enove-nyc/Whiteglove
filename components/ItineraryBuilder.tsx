@@ -157,7 +157,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
     const load = window.setTimeout(() => {
       try {
         const raw = localStorage.getItem(GUEST_TRIP_KEY);
-        if (raw && localStorage.getItem("wg-guest-itinerary-imported") === raw) {
+        if (raw && sessionStorage.getItem("wg-guest-itinerary-imported") === raw) {
           localStorage.removeItem(GUEST_TRIP_KEY);
         } else if (raw) setBrowserDraft({ ...emptyItinerary(), ...JSON.parse(raw) });
       } catch {
@@ -346,7 +346,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
       if (!response.ok || !result.activeId) throw new Error(result.error || "Could not save the browser draft.");
       try {
         const raw = localStorage.getItem(GUEST_TRIP_KEY);
-        if (raw) localStorage.setItem("wg-guest-itinerary-imported", raw);
+        if (raw) sessionStorage.setItem("wg-guest-itinerary-imported", raw);
         localStorage.removeItem(GUEST_TRIP_KEY);
       } catch { /* The account copy was saved. */ }
       setBrowserDraft(null);
