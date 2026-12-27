@@ -29,13 +29,22 @@ async function sha256(text: string): Promise<string> {
 
 type Stored = { fp: string; status: number; headers: [string, string][]; body: string };
 
+const assetPresence = new Map<string, { ok: boolean; at: number }>();
+
 async function cachedAssetsPresent(body: string, origin: string, assets?: { fetch(request: Request): Promise<Response> }): Promise<boolean> {
   if (!assets) return true;
   const paths = [...new Set([...body.matchAll(/\/_next\/static\/[^"'\s>]+\.(?:css|js)/g)].map((match) => match[0]))];
+  const memo = paths.join("|");
+  const remembered = assetPresence.get(memo);
+  if (remembered && Date.now() - remembered.at < 30_000) return remembered.ok;
   for (const path of paths) {
     const res = await assets.fetch(new Request(new URL(path, origin)));
-    if (!res.ok) return false;
+    if (!res.ok) {
+      assetPresence.set(memo, { ok: false, at: Date.now() });
+      return false;
+    }
   }
+  assetPresence.set(memo, { ok: true, at: Date.now() });
   return true;
 }
 
