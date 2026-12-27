@@ -95,7 +95,10 @@ export function normalizeId(identifier: string) {
 export async function passwordMatches(password: string, record: AccountRecord) {
   if (!/^[a-f0-9]{128}$/.test(record.passwordHash)) return false;
   const actual = await deriveAccountPassword(password, record.salt);
-  return timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(record.passwordHash, "hex"));
+  const left = Buffer.from(actual, "hex");
+  const right = Buffer.from(record.passwordHash, "hex");
+  if (left.length !== right.length) return false;
+  return timingSafeEqual(left, right);
 }
 
 export function hasAccountStorage() {

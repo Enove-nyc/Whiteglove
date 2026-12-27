@@ -411,8 +411,7 @@ export async function serveFreshHtml(
   const entry = parseEntry(read.extra[0]);
   const freshEnough = Boolean(entry) && (target.kind === "share" || (nowMs >= entry!.at && nowMs - entry!.at <= FRESH_HTML_TTL_S * 1000));
   if (entry && entry.fp === fp && entry.status === 200 && freshEnough) {
-    const cachedBody = await readCachedBody(entryKey);
-    const body = cachedBody ?? entry.body;
+    const body = entry.body || await readCachedBody(entryKey);
     if (body) {
     if (entry.open && ownerEmail && request.method === "GET") {
       ctx.waitUntil(Promise.resolve().then(() => (deps.recordOpen ?? defaultRecordOpen)(target.shareId, ownerEmail)).catch(() => undefined));
@@ -433,8 +432,8 @@ export async function serveFreshHtml(
       const headers = shell ? await readShellHeaders(deps.assets, origin, target.path, target.search) : null;
       const filled = shell ? await fillShell(shell, target.path, target.search, day) : null;
       if (filled && headers) {
-        const kept = await writeCachedBody(entryKey, filled, headers);
-        const stored: Entry = { fp, at: nowMs, status: 200, headers, body: kept ? "" : filled, open: false };
+        // Keep the shell body in the store so a repeat hit does not wait on the Cache API.
+        const stored: Entry = { fp, at: nowMs, status: 200, headers, body: filled, open: false };
         ctx.waitUntil(pipeline([["SET", entryKey, JSON.stringify(stored), "EX", FRESH_HTML_TTL_S]]).then(() => undefined).catch(() => undefined));
         return new Response(filled, { status: 200, headers: privateHeaders(headers, "miss") });
       }
