@@ -1109,6 +1109,10 @@ export default function CompanionApp({
   // keyboard — the composer stays put on top of the keyboard, the tabs come
   // back the moment the field is dismissed (WhatsApp's own behavior).
   const [composerUp, setComposerUp] = useState(false);
+  useEffect(() => {
+    if (!hideWallet) return;
+    setSt((s) => (s.screen === "wallet" ? { ...s, screen: "home", prev: null } : s));
+  }, [hideWallet, st.screen]);
   // On a computer a real (non-showcase) trip is not a phone in a frame but a
   // web app: a side rail of tabs and a wide content column. A phone, the
   // marketing demo, and the advisor-embedded view all keep the phone layout.
@@ -1120,7 +1124,8 @@ export default function CompanionApp({
   useEffect(() => {
     if (embedded || typeof window === "undefined") return;
     const onPop = (e: PopStateEvent) => {
-      const target = ((e.state as { wgScreen?: Screen } | null)?.wgScreen) ?? "home";
+      const raw = ((e.state as { wgScreen?: Screen } | null)?.wgScreen) ?? "home";
+      const target = hideWallet && raw === "wallet" ? "home" : raw;
       setSt((s) => (s.screen === target ? s : { ...s, screen: target, prev: null }));
     };
     // An app update can reload the page after its service worker activates.
@@ -1129,7 +1134,8 @@ export default function CompanionApp({
     const restore = window.setTimeout(() => {
       const screen = window.history.state?.wgScreen;
       if (["home", "day", "activity", "chat", "messages", "alerts", "wallet", "profile", "pay"].includes(screen)) {
-        setSt((state) => ({ ...state, screen, prev: null }));
+        const next = hideWallet && screen === "wallet" ? "home" : screen;
+        setSt((state) => ({ ...state, screen: next, prev: null }));
       }
     }, 0);
     window.addEventListener("popstate", onPop);
@@ -1300,6 +1306,7 @@ export default function CompanionApp({
   }, [st.screen, st.selDay, st.actDay, st.actIdx]);
 
   function go(screen: Screen) {
+    if (hideWallet && screen === "wallet") screen = "home";
     if (st.screen === screen) return;
     if (screen !== "messages") setPlansChannel(false);
     setSt((s) => ({ ...s, screen, prev: s.screen, selDay: screen === "home" && familyNavigation ? -1 : s.selDay }));
@@ -2765,7 +2772,7 @@ export default function CompanionApp({
     };
     const schedule = <FamilySchedule title={trip.tripTitle} dates={trip.tripDates} days={days} selected={curDay} today={todayIdx}
       isToday={selIsToday} items={items} next={nextIdx} current={nowIdx} timeZone={tripTimeZone} finished={trip.tripFinished}
-      preview={travelerPreview} select={selectDay} open={openActivity} actions={eventActions} pictures={pictures} walletGroups={walletGroups} quickAdd={groupCode ? { shareId: groupCode, tripKey: groupCode, walletScope: personalWalletKey ?? walletScope } : undefined} onWallet={() => go("wallet")} openDocument={file => {
+      preview={travelerPreview} select={selectDay} open={openActivity} actions={eventActions} pictures={pictures} walletGroups={walletGroups} quickAdd={groupCode ? { shareId: groupCode, tripKey: groupCode, walletScope: personalWalletKey ?? walletScope } : undefined} hideWallet={hideWallet} onWallet={() => go(hideWallet ? "home" : "wallet")} openDocument={file => {
         const share = groupCode ?? liveChat?.shareId;
         const url = file.sampleUrl || (isClientViewer ? share && `/api/trip-file/${encodeURIComponent(share)}?id=${encodeURIComponent(file.id)}` : `/api/account/attachments?id=${encodeURIComponent(file.id)}`);
         return url ? <WalletDocLink url={url} fileId={walletScope ? `${walletScope}:${file.id}` : file.id} name={file.name} explicitDownload offlineCapable={!file.sampleUrl} /> : null;
@@ -2773,12 +2780,12 @@ export default function CompanionApp({
       extras={<>{coOrganizerEditHref&&<Link href={coOrganizerEditHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">{wc.editShared}</Link>}{detailsHref&&<Link href={detailsHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">{wc.completeDetails}</Link>}{(accountFamilyChat || travelerPreview) && <button type="button" onClick={() => {setPlansChannel(true);go("messages");}} aria-label={wc.suggestPlans} title={wc.suggestPlans} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white"><Icon name="lightbulb" className="size-5" /></button>}{trip.budget?.length ? <TripBudget rows={trip.budget} /> : null}{trip.payment && trip.payment.remainingCents > 0 ? <button type="button" onClick={() => go("pay")} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white font-semibold">{wc.viewBalance}</button> : null}</>} />;
     const headerDates = formatTripRange(days[0]?.date, days[days.length - 1]?.date, tripLang) || (tripLang === "en" ? trip.tripDates : "");
     const account = <FamilyAccount name={travelerName} profileHref={accountSignedIn && !travelerPreview ? "/app/settings" : undefined} preview={travelerPreview} signedIn={travelerInvite || accountSignedIn}
-      onWallet={() => go("wallet")} onUpdates={() => go("alerts")} calendarHref={calendarHref} packingScope={accountFamilyChat ? personalWalletKey : undefined} packingCode={groupCode} personalCode={travelerInvite && liveChat?.side === "client" ? groupCode : undefined} />;
+      hideWallet={hideWallet} onWallet={() => go(hideWallet ? "home" : "wallet")} onUpdates={() => go("alerts")} calendarHref={calendarHref} packingScope={accountFamilyChat ? personalWalletKey : undefined} packingCode={groupCode} personalCode={travelerInvite && liveChat?.side === "client" ? groupCode : undefined} />;
     const familyBody = st.screen === "home" || st.screen === "day" ? schedule : st.screen === "profile" ? account : body;
     return <><style>{COMPANION_CSS}</style><FamilyTripShell screen={st.screen} tripTitle={trip.tripTitle} dates={headerDates}
       callCode={(accountFamilyChat || travelerInvite) && groupCode ? groupCode : undefined} callLang={callLang} shareId={groupCode ?? liveChat?.shareId}
       preview={travelerPreview} offline={offline} unread={unread} updates={unreadAlerts.length > 0} go={go} back={back}
-      scrollRef={screenScroll} hideTabs={composerUp && st.screen === "messages"} notice={topNotice}> {familyBody}</FamilyTripShell></>;
+      scrollRef={screenScroll} hideTabs={composerUp && st.screen === "messages"} hideWallet={hideWallet} notice={topNotice}> {familyBody}</FamilyTripShell></>;
   }
 
   // The advisor's Messages tab is a root tab, reached from the bottom pill, and
