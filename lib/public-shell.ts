@@ -128,8 +128,10 @@ export function injectEssentials(html: string, cards: Card[], lang: "en" | "es" 
   if (cards.length > 1) {
     const close = replaced.lastIndexOf('\"])</script>');
     if (close < 0) return null;
-    const extra = `\\n${srId}:[\\"$\\",\\"span\\",null,{\\"className\\":\\"sr-only\\",\\"children\\":\\" — opens in a new tab\\"}]`;
-    return replaced.slice(0, close) + extra + replaced.slice(close);
+    const before = replaced.slice(0, close);
+    const sep = before.endsWith("\\n") ? "" : "\\n";
+    const extra = `${sep}${srId}:[\\"$\\",\\"span\\",null,{\\"className\\":\\"sr-only\\",\\"children\\":\\" — opens in a new tab\\"}]\\n`;
+    return before + extra + replaced.slice(close);
   }
   return replaced;
 }

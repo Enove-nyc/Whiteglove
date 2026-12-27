@@ -423,9 +423,8 @@ export async function serveFreshHtml(
   // A HEAD is never worth a render here; the app answers it as before.
   if (request.method === "HEAD") return null;
 
-  // Shells stay in the build, but itinerary shells failed hydration (React #412).
-  // Keep the path off until the shell bytes match the store-backed Next render.
-  const serveBuildShells = false;
+  // Build-time shells for signed-out itinerary, follow-flight and show-card.
+  const serveBuildShells = true;
   if (serveBuildShells && target.kind === "front" && target.path !== "/book" && deps.assets) {
     try {
       const { readShell, readShellHeaders, fillShell } = await import("./public-shell");
