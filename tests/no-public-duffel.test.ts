@@ -320,7 +320,8 @@ describe("public copy does not promise in-site flight checkout", () => {
   it("llms.txt says bookings happen with the partners, and does not mention Duffel", () => {
     const guide = readFileSync("public/llms.txt", "utf8");
     assert.match(guide, /does not sell flight tickets or take payment for flights/);
-    assert.match(guide, /Kayak, Stay22 and Travelpayouts/);
+    assert.match(guide, /including Kayak and Booking\.com/);
+    assert.doesNotMatch(guide, /Stay22/);
     assert.match(guide, /complete the reservation and payment on their own sites/);
     assert.doesNotMatch(guide, /duffel/i);
   });
