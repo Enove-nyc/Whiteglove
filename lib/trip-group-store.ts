@@ -221,7 +221,7 @@ export async function tripHasChannel(group: string, channel: TripChatChannel): P
 }
 export async function createTripChannel(member: TripGroupMember, label: string, layout: "general" | "legacy" = "legacy"): Promise<{ channels: TripChatChannelInfo[] } | { error: string }> {
   const existing = await readTripChannels(member.group, layout);
-  if (layout === "general" && existing.length >= 5) return { error: "This trip already has 5 channels. Remove one before adding another." };
+  if (layout === "general" && existing.filter((channel) => channel.id !== "general").length >= 5) return { error: "This trip already has 5 channels. Remove one before adding another." };
   if (existing.some(channel => channel.label.toLowerCase() === label.toLowerCase())) return { error: "This trip already has a channel with that name." };
   if (existing.filter(channel => channel.createdBy === member.id).length >= MAX_TRAVELER_CUSTOM_CHANNELS) {
     return { error: `You can add up to ${MAX_TRAVELER_CUSTOM_CHANNELS} channels of your own.` };

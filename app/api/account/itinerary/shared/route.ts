@@ -8,6 +8,7 @@ import {
   getAccountData,
   getAccountRecord,
   tripAccessByCode,
+  getSharedTraveler,
   pushToAccountSubscribers,
   readSessionEmail,
   saveAccountItinerary,
@@ -17,6 +18,7 @@ import { sendTripChangedForCollaboratorEmail, sendTripEditedEmail } from "@/lib/
 import { isPhoneIdentity } from "@/lib/identity";
 import { othersToTell, readCollaborators } from "@/lib/trip-roles";
 import { describeEdits } from "@/lib/shared-trip-edit";
+import { grantOf, webTravelerForDoor } from "@/lib/traveler-identity";
 
 /**
  * Reading and changing a trip that belongs to somebody else.
@@ -42,11 +44,18 @@ async function whoAndWhat(request: NextRequest) {
 
   const cookieStore = await cookies();
   const asker = readSessionEmail(cookieStore.get(accountCookieName())?.value);
-  if (!asker) return { error: NextResponse.json({ error: "Please sign in first." }, { status: 401 }) };
-
-  const found=await tripAccessByCode(shareId,asker);
-  if(!found)return {error:NextResponse.json({error:"That trip is not here."},{status:404})};
-  return {...found,asker,shareId};
+  if (asker) {
+    const found=await tripAccessByCode(shareId,asker);
+    if(!found)return {error:NextResponse.json({error:"That trip is not here."},{status:404})};
+    return {...found,asker,shareId};
+  }
+  const door = await webTravelerForDoor(cookieStore, shareId);
+  const grant = door ? grantOf(door) : null;
+  const personal = grant ? await getSharedTraveler(shareId, undefined, grant) : null;
+  if (personal?.privateInvite && (personal.traveler.participantRole === "co-organizer" || door?.role === "co-organizer")) {
+    return { owner: personal.ownerEmail, tripId: personal.tripId, itinerary: personal.currentItinerary, personal: true, access: { role: "editor" as const, canView: true, canComment: true, canEdit: true }, asker: personal.traveler.email || door?.name || "co-organizer", shareId };
+  }
+  return { error: NextResponse.json({ error: "Please sign in first." }, { status: 401 }) };
 }
 
 export async function GET(request: NextRequest) {

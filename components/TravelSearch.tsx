@@ -279,7 +279,7 @@ export default function TravelSearch({
       {tab === "flights" || tab === "hotels" ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {tab === "flights" ? (
-            <div role="radiogroup" aria-label="Trip type" className="inline-flex rounded-lg border border-[#D9D2C4] p-0.5">
+            <div role="radiogroup" aria-label="Trip type" className="inline-flex max-w-full flex-wrap rounded-lg border border-[#D9D2C4] p-0.5">
               {[
                 { t: "Return", on: !multi && !oneWay, pick: () => { setMulti(false); setOneWay(false); } },
                 { t: "One way", on: !multi && oneWay, pick: () => { setMulti(false); setOneWay(true); } },

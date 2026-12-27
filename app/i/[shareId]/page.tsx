@@ -189,7 +189,7 @@ export default async function SharedItineraryPage({ params, searchParams }: { pa
                   <p className="text-sm font-semibold text-stone-500">{day.label}</p>
                 </div>
                 <div className="mt-3 space-y-2 text-sm">
-                  {day.flightsArriving.map((f) => (
+                  {day.flightsArriving.filter((f) => !day.flightsDeparting.some((d) => d.id === f.id)).map((f) => (
                     <p key={`a${f.id}`} className="flex items-start gap-1.5 text-[var(--navy)]">
                       <Icon name="plane" className="mt-0.5 h-4 w-4 shrink-0" />
                       <span>{flightJourneyLabel(f)}</span>
@@ -212,6 +212,12 @@ export default async function SharedItineraryPage({ params, searchParams }: { pa
                       {a.href ? <p><a href={a.href} className="font-semibold text-[var(--navy)] underline decoration-[var(--gold)] underline-offset-2" target="_blank" rel="noreferrer">Details →</a></p> : null}
                       {a.notes ? <p className="text-stone-500">{a.notes}</p> : null}
                     </div>
+                  ))}
+                  {itin.lodging.filter((stay) => stay.checkOut === day.date && stay.type !== "overnight-transit").map((stay) => (
+                    <p key={`out${stay.id}`} className="flex items-start gap-1.5 text-[var(--navy)]">
+                      <Icon name="bed" className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>Check out · {stay.name}</span>
+                    </p>
                   ))}
                   {day.flightsDeparting.map((f) => (
                     <p key={`d${f.id}`} className="flex items-start gap-1.5 text-[var(--navy)]">

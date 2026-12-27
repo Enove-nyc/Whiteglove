@@ -139,6 +139,8 @@ async function resolveStandardShareAccess(
   }
   if (!owner) return { error: json({ error: "That trip is not here." }, 404) };
 
+  const tripAccess = await tripAccessByCodeLight(shareId, sessionEmail);
+  if (tripAccess) return { owner: tripAccess.owner, asker: sessionEmail, canComment: tripAccess.access.canComment };
   const access = await tripAccessForLight(owner, sessionEmail);
   if (!access.canView) return { error: json({ error: "That trip is not here." }, 404) };
   return { owner, asker: sessionEmail, canComment: access.canComment };

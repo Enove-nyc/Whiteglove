@@ -32,6 +32,7 @@ import {
   flightArrivalDate,
   type ItinJourney,
   type ItinFlight,
+  type ItinLodging,
 } from "@/data/itinerary";
 import { normalizeTripBudget } from "@/data/trip-budget";
 import { AIRPORTS } from "@/data/airports";
@@ -175,7 +176,7 @@ function zoneForAirport(name: string) {
   const airport = AIRPORTS.find(a => a.code === code);
   return airport ? timeZoneAt(airport.lat, airport.lng) ?? undefined : undefined;
 }
-function itemsForDay(day: ItineraryDay, kosher: boolean, journeys: ItinJourney[] = []): CompanionItem[] {
+function itemsForDay(day: ItineraryDay, kosher: boolean, journeys: ItinJourney[] = [], stays: ItinLodging[] = []): CompanionItem[] {
   const items: CompanionItem[] = [];
 
   for (const f of day.flightsArriving) {
@@ -283,8 +284,19 @@ function itemsForDay(day: ItineraryDay, kosher: boolean, journeys: ItinJourney[]
       coordinates: stay.coordinates,
       timeZone: zoneForCoordinates(stay.coordinates),
       kind: "rest",
-      note: [stay.checkInTime ? "" : "Check-in time not provided", stay.notes || ""].filter(Boolean).join(" "),
+      note: [staySchedule(stay).checkInLabel, stay.notes || ""].filter(Boolean).join(" "),
       phone: stay.phone,
+      event: { kind: "lodging", id: stay.id },
+    });
+  }
+
+  for (const stay of stays.filter((stay) => stay.checkOut === day.date && stay.type !== "overnight-transit")) {
+    items.push({
+      time: "",
+      title: "Check out · " + (stay.name?.trim() || "your stay"),
+      place: stay.address || "",
+      kind: "rest",
+      note: "",
       event: { kind: "lodging", id: stay.id },
     });
   }
@@ -299,12 +311,19 @@ function itemsForDay(day: ItineraryDay, kosher: boolean, journeys: ItinJourney[]
     }
   }
 
-  return items.sort((x, y) => {
+  const sorted = items.sort((x, y) => {
     const ax = x.startLocal ? Date.parse(x.startLocal) : NaN;
     const ay = y.startLocal ? Date.parse(y.startLocal) : NaN;
     if (Number.isFinite(ax) && Number.isFinite(ay) && ax !== ay) return ax - ay;
     return minutesOf(x.time) - minutesOf(y.time);
   });
+  const checkoutAt = sorted.findIndex((item) => item.title.startsWith("Check out") && !item.time);
+  const flightAt = sorted.findIndex((item) => item.event?.kind === "flight");
+  if (checkoutAt >= 0 && flightAt >= 0 && checkoutAt > flightAt) {
+    const [row] = sorted.splice(checkoutAt, 1);
+    sorted.splice(flightAt, 0, row!);
+  }
+  return sorted;
 }
 
 function dayFor(
@@ -316,6 +335,7 @@ function dayFor(
   guideNote?: string,
   zday?: ZmanimDay,
   kosher = false,
+  stays: ItinLodging[] = [],
 ): CompanionDay {
   const dt = atNoon(day.date);
   const wd = dt?.getUTCDay();
@@ -338,7 +358,7 @@ function dayFor(
     walk: travelChip,
     today: day.date === today || undefined,
     ...(guideNote?.trim() ? { guideNote: guideNote.trim() } : {}),
-    items: itemsForDay(day, kosher, journeys),
+    items: itemsForDay(day, kosher, journeys, stays),
   };
 
   // The Shabbos side of a day is part of the kosher-and-Shabbos layer, off
@@ -495,7 +515,7 @@ export function itineraryToCompanionTrip(
   const zmanimByDate = kosherOn ? opts.layer?.zmanimByDate : undefined;
   const kosherNearby = kosherOn ? (opts.layer?.kosher ?? []) : [];
   const lastIndex = days.length - 1;
-  const compDays = days.map((d, i) => dayFor(days.flatMap((day) => [...day.flightsDeparting, ...day.flightsArriving]).filter((j, i, all) => all.findIndex((x) => x.id === j.id) === i), d, i, lastIndex, opts.today, itin.guideNotes?.[d.date], zmanimByDate?.[d.date], kosherOn));
+  const compDays = days.map((d, i) => dayFor(days.flatMap((day) => [...day.flightsDeparting, ...day.flightsArriving]).filter((j, i, all) => all.findIndex((x) => x.id === j.id) === i), d, i, lastIndex, opts.today, itin.guideNotes?.[d.date], zmanimByDate?.[d.date], kosherOn, itin.lodging ?? []));
 
   // Which day the app opens on: today when the trip is on now, else the
   // first — a reasonable page to land a browser on, whether the trip hasn't

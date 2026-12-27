@@ -1,277 +1,4 @@
-@import "tailwindcss";
-@import "leaflet/dist/leaflet.css";
-
-:root {
-  /* ---- Type and layers. The PALETTE is not here ------------------------
-   *
-   * It used to be, and that was the bug: nine color tokens were declared in
-   * this block and then declared again, with DIFFERENT values, in the :root
-   * further down this file. The later block wins, so every color written
-   * here was dead — including a --gold-ink chosen against measured contrast
-   * ratios that the site was not actually using. Two palettes, one of them
-   * invisible, and no way to tell from the code which one you were reading.
-   *
-   * The colors now live in exactly one place: the :root below, beside the
-   * body background that uses them. This block keeps only what is declared
-   * once — the type stack and the stacking order — so nothing here is
-   * overridden by anything.
-   *
-   * Deleting this block wholesale, which is the obvious reading of "duplicate
-   * palette", would have taken --font-display, --font-sans and all six
-   * --wg-z-* tokens with it. They are defined nowhere else.
-   */
-  --font-sans: Arial, Helvetica, sans-serif;
-  --font-display: Georgia, "Times New Roman", serif;
-
-  /* ---- What is in front of what ----------------------------------------
-   *
-   * One place that says it, because the alternative is what happened here:
-   * the map's controls painted over the sponsored banner and the sticky
-   * header. Leaflet numbers its own panes from 200 to 1000 — markers at 600,
-   * popups at 700, its controls at 1000 — and those numbers land in the
-   * page's stacking context unless something stops them.
-   *
-   * Use these, not a bare number. Anything that needs a new layer belongs on
-   * this list rather than being guessed one higher than whatever it lost to.
-   */
-  --wg-z-map: 0;      /* the map, boxed in — see .leaflet-container below */
-  --wg-z-header: 40;  /* the sticky site header */
-  /* The search-and-filter bar on a directory page, which sticks under the
-   * header rather than over it — see components/ListToolbar.tsx. Below the
-   * header on purpose: the site's own navigation wins when they meet. */
-  --wg-z-list-toolbar: 35;
-  /* The account page is a route-owned overlay. It covers the navigation, but
-   * stays below the site-wide notice and the under-production banner. */
-  --wg-z-auth: 45;
-  --wg-z-ad: 50;      /* sponsored banners — in front of the page and the header */
-  /* A panel hanging off a field: the calendar, the city list, the airport
-   * list. Above the advertisement, because somebody mid-way through typing a
-   * search should not have a banner land on top of the month they are
-   * choosing; below a dialog, which is modal and owns the screen.
-   *
-   * These panels are `position: fixed` (lib/anchored-panel.ts) — the booking
-   * card hides its overflow and used to clip 181px off the calendar. */
-  --wg-z-popover: 55;
-  --wg-z-modal: 60;   /* dialogs, including the sponsored popup */
-}
-
-/* Boxing Leaflet in. `isolation` plus a z-index makes the map its own
- * stacking context, so every pane and control it numbers is scoped inside the
- * map and can never compete with the page around it. */
-.leaflet-container {
-  position: relative;
-  z-index: var(--wg-z-map);
-  isolation: isolate;
-}
-
-/* The public map box (Google or Leaflet). Isolation keeps engine chrome from
- * competing with the site header; a little inset on Google's controls stops the
- * compass / zoom / map-type buttons sitting flush against the border and being
- * clipped. */
-.wg-map-box {
-  position: relative;
-  z-index: var(--wg-z-map);
-  isolation: isolate;
-  overflow: hidden;
-}
-.wg-map-box .gm-bundled-control,
-.wg-map-box .gmnoprint,
-.wg-map-box .gm-fullscreen-control {
-  margin: 10px !important;
-}
-
-/* The glove mark, ready to be painted in a kind's color: the legend chips
- * (components/CompassMark.tsx) and the markers on the Leaflet map both mask
- * this artwork and set their own background-color from MAP_STYLE, so the map
- * and its legend cannot drift apart. No disc behind the mark — that backing was
- * tile contrast only, and it read as a badge. */
-.wg-glove-mark {
-  -webkit-mask-image: url(/map-glove-pin.png);
-  mask-image: url(/map-glove-pin.png);
-  -webkit-mask-size: contain;
-  mask-size: contain;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-position: center;
-  mask-position: center;
-}
-
-/* A marker on the Leaflet map. It is a div because Leaflet cannot tint an
- * <img>, and the wrapper — not the masked mark inside it — carries the shadow
- * and the hover growth: a filter on the masked element would be clipped away
- * with everything outside the mask, and a transform on the wrapper would
- * overwrite the transform Leaflet positions the marker with. */
-.wg-map-pin {
-  /* Bare line art on pale tiles needs an edge of its own now the disc is gone. */
-  filter: drop-shadow(0 1px 1px rgba(21,32,74, 0.5));
-}
-.wg-map-pin > span {
-  transform-origin: 50% 100%;
-  transition: transform 120ms ease-out;
-}
-.wg-map-pin:hover > span,
-.wg-map-pin:focus > span {
-  transform: scale(1.14);
-}
-/* Leaflet makes every marker tabbable with role=button; keep a ring that tells
- * a keyboard visitor which pin they are on. Plain :focus as well as
- * :focus-visible — the mark is line art with no fill to darken instead, and a
- * pin nobody can see the focus on is a pin nobody can reach. */
-.wg-map-pin:focus,
-.wg-map-pin:focus-visible {
-  outline: 2px solid var(--navy);
-  outline-offset: 2px;
-}
-
-@theme inline {
-  /* Repointed from dead Geist template vars (--background/--foreground were
-   * never defined) to the palette, so the few bg-background/text-foreground
-   * utilities in the tree adopt warm ivory ground and teal ink like everything else. */
-  --color-background: var(--cream);
-  --color-foreground: var(--ink);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-/* NOTHING ON html, AND THAT IS THE FIX, NOT AN OMISSION.
- *
- * This carried `overflow-x: hidden`, to stop a stray wide element scrolling
- * the page sideways. It also made the root element a scroll container, and a
- * scroll container between a `position: sticky` element and the viewport is
- * what that element sticks to — so every sticky thing on this site resolved
- * against a box that never scrolls, and not one of them has ever stuck. The
- * site header included: `sticky top-0` on Navbar has been decorative since it
- * was written, and the directory search bar shipped in the same state.
- *
- * Measured in a browser on /tzaddikim, scrolled to 6,000px: with any
- * non-visible overflow-x on html the header sat at -3,729 and the search bar
- * at -3,292; with html left alone they sit at 0 and 64, which is where they
- * were always meant to be. `clip` behaves exactly like `hidden` here — the
- * trap is the root element, not the keyword.
- *
- * The guard against sideways scroll stays on body, where it costs nothing:
- * body is not the scrollport, so a sticky descendant is unaffected by it.
- * Twenty pages were swept at 390 and 768 afterwards and none scrolls
- * sideways — the only thing the root rule had been hiding is fixed in
- * app/about/page.tsx in the same commit. */
-html { scroll-behavior: smooth; }
-body {
-  background: var(--cream);
-  color: var(--ink);
-  font-family: var(--font-sans);
-  line-height: 1.6;
-  overflow-x: clip;
-  text-rendering: optimizeLegibility;
-}
-
-/* Installed as an app, the document must not rubber-band. A TWA/PWA sits at
- * the top of the screen with no browser chrome, so a vertical overscroll bounces
- * the whole page — the fixed header visibly springs up and down. Stopping the
- * bounce at the document only in standalone keeps the browser's normal
- * pull-to-refresh and elastic scroll for ordinary web visitors. */
-@media (display-mode: standalone) {
-  html,
-  body {
-    overscroll-behavior-y: none;
-  }
-}
-
-/* The marketing footer is website chrome — the mark, the name of the other
- * product's brand, the sales/legal links. Inside the installed app it is a
- * website surface bleeding into an app that has its own navigation, so hide it
- * everywhere in the app. The media query covers the common case (every TWA and
- * installed PWA runs standalone) with no flash; [data-app-shell] on <html>,
- * set by AppShellFlag, covers the iOS navigator.standalone and android-app://
- * referrer cases the media query alone misses. */
-@media (display-mode: standalone) {
-  footer#contact {
-    display: none !important;
-  }
-}
-html[data-app-shell] footer#contact {
-  display: none !important;
-}
-
-/* The site header is for the WEB: on the website every page — the app pages
- * (/app, /advisor) included — sits inside the ordinary header and footer like
- * any other page. Inside the installed app there is no website around it, so
- * the header is hidden there the same way the footer is above. Navbar wraps
- * itself in .wg-web-chrome on every page it renders (components/Navbar.tsx) —
- * this used to be a wrapper each app page had to remember to add, and pages
- * reached from inside the app that never got the wrapper (account, agency,
- * payments, the pipeline, and others) kept showing the website's header
- * inside the installed app. */
-@media (display-mode: standalone) {
-  .wg-web-chrome {
-    display: none !important;
-  }
-}
-html[data-app-shell] .wg-web-chrome {
-  display: none !important;
-}
-
-main,
-section,
-article,
-header,
-footer,
-nav,
-div {
-  min-width: 0;
-}
-
-img,
-svg,
-video,
-canvas {
-  max-width: 100%;
-}
-
-h1,
-h2,
-h3,
-h4,
-p,
-li,
-a {
-  overflow-wrap: break-word;
-}
-
-::selection { background: var(--gold-light); color: var(--navy-deep); }
-/* A focus ring that survives both backgrounds the site uses. Gold reads
-   against cream and against the navy footer; the dark halo separates it from
-   cream, where a gold-on-cream outline was close to invisible. 3px because a
-   2px hairline at the edge of a pale control is not something you can find at
-   a glance while tabbing. */
-/* NOT WRAPPED IN :where(), AND THAT IS THE POINT.
-   :where() has zero specificity, so `outline-none` on a single input — which
-   Tailwind emits as a class, specificity 0-1-0 — silently beat this rule and
-   that field had no focus ring at all. A dozen of them across the search box,
-   the booking fields, the map filters and the planner did. Written plainly the
-   selector is 0-1-1 and wins, so a utility can no longer take the ring away by
-   accident. Anything that genuinely needs no ring says so with
-   `focus-visible:outline-none` and provides its own. */
-a:focus-visible,
-button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible,
-summary:focus-visible,
-[tabindex]:focus-visible {
-  outline: 3px solid var(--gold);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 5px rgba(21,32,74, 0.55);
-}
-
-/* Skip to content. Off-screen until it is focused, which is the first Tab on
-   every page — otherwise a keyboard or screen-reader user walks the whole
-   header, on every page, before reaching what they came for. */
-.wg-skip-link {
-  position: absolute;
-  left: 1rem;
-  top: -100px;
-  z-index: 100;
-  display: inline-flex;
+[... earlier output omitted: 274 lines, 11090 characters dropped from the start ...]
   min-height: 44px;
   align-items: center;
   border-radius: 0.5rem;
@@ -1156,4 +883,118 @@ html[dir="rtl"] main { max-width: 100%; overflow-x: clip; }
 
 [data-testid="trip-tab-bar"][data-large-text="true"] button > span:last-child { white-space: normal; overflow: visible; text-align: center; line-height: 1.15; }
 
-[data-testid="trip-tab-bar"] button > span:last-child { white-space: normal; overflow-wrap: anywhere; text-align: center; line-height: 1.15; }
+[data-testid="trip-tab-bar"] button > span:last-child { white-space: normal; overflow-wrap: normal; word-break: normal; text-align: center; line-height: 1.15; }
+
+[data-testid="trip-tab-bar"][data-large-text="true"] > div { display: flex; flex-wrap: wrap; }
+[data-testid="trip-tab-bar"][data-large-text="true"] button { flex: 1 1 40%; overflow: visible; }
+[data-testid="trip-tab-bar"] button > span:last-child { white-space: nowrap; }
+
+
+/* Larger text and 200% text: keep meaningful labels whole and on screen. */
+html[data-wg-text="larger"] [data-testid="trip-tab-bar"] > div,
+html[data-wg-big-text="true"] [data-testid="trip-tab-bar"] > div {
+  display: flex;
+  flex-wrap: wrap;
+}
+html[data-wg-text="larger"] [data-testid="trip-tab-bar"] button,
+html[data-wg-big-text="true"] [data-testid="trip-tab-bar"] button {
+  flex: 1 1 40%;
+  overflow: visible;
+}
+html[data-wg-text="larger"] [data-testid="trip-tab-bar"] button > span:last-child,
+html[data-wg-big-text="true"] [data-testid="trip-tab-bar"] button > span:last-child {
+  white-space: nowrap;
+  overflow: visible;
+}
+html[data-wg-big-text="true"] .wg-family-shell header > div {
+  flex-wrap: wrap;
+}
+html[data-wg-big-text="true"] .wg-family-shell [data-testid="header-trip"] {
+  flex: 1 1 100%;
+  min-width: 100%;
+}
+html[data-wg-big-text="true"] .wg-family-shell [data-testid="header-trip-name"],
+html[data-wg-big-text="true"] .wg-family-shell [data-testid="header-trip-dates"] {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+html[data-wg-big-text="true"] h1,
+html[data-wg-big-text="true"] h2,
+html[data-wg-big-text="true"] h3 {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+html[data-wg-big-text="true"] section:has(> div > #account-itineraries) a,
+html[data-wg-big-text="true"] section:has(> div > #account-itineraries) button,
+html[data-wg-big-text="true"] .wg-account button.shrink-0,
+html[data-wg-big-text="true"] .wg-account a.shrink-0 {
+  max-width: 100%;
+  flex-shrink: 1;
+  white-space: normal;
+  letter-spacing: 0.04em;
+}
+
+html[data-wg-text="larger"] .wg-family-shell header > div,
+html[data-wg-text="large"] .wg-family-shell header > div {
+  flex-wrap: wrap;
+}
+html[data-wg-text="larger"] .wg-family-shell [data-testid="header-trip"],
+html[data-wg-text="large"] .wg-family-shell [data-testid="header-trip"] {
+  flex: 1 1 100%;
+  min-width: 100%;
+}
+html[data-wg-text="larger"] .wg-family-shell [data-testid="header-trip-name"],
+html[data-wg-text="larger"] .wg-family-shell [data-testid="header-trip-dates"],
+html[data-wg-text="large"] .wg-family-shell [data-testid="header-trip-name"],
+html[data-wg-text="large"] .wg-family-shell [data-testid="header-trip-dates"] {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+html[data-wg-big-text="true"] .wg-account p,
+html[data-wg-big-text="true"] .wg-account {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+html[data-wg-big-text="true"] .wg-account a.shrink-0,
+html[data-wg-big-text="true"] .wg-account button.shrink-0 {
+  width: max-content;
+  max-width: 100%;
+  white-space: nowrap !important;
+  overflow-wrap: normal;
+  word-break: keep-all;
+}
+html[data-wg-big-text="true"] select[aria-label="Jump to day"] {
+  max-width: calc(100vw - 4rem);
+  width: auto;
+}
+
+html[data-wg-big-text="true"] .wg-account select {
+  max-width: 100%;
+  min-width: 0;
+}
+html[data-wg-big-text="true"] nav[aria-label] a,
+html[data-wg-big-text="true"] .wg-bottom-nav a,
+html[data-wg-big-text="true"] .wg-bottom-nav span {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+html[data-wg-big-text="true"] .wg-account section.rounded-lg {
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+}
+html[data-wg-big-text="true"] .wg-account .flex.flex-wrap.items-center.justify-between {
+  flex-direction: column;
+  align-items: stretch;
+}
+html[data-wg-big-text="true"] .wg-account .flex.flex-wrap.items-center.justify-between > div {
+  width: 100%;
+}
+html[data-wg-big-text="true"] .wg-account a.shrink-0,
+html[data-wg-big-text="true"] .wg-account button.shrink-0 {
+  padding-left: 0.6rem;
+  padding-right: 0.6rem;
+  letter-spacing: 0.02em;
+}

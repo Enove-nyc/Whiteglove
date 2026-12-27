@@ -236,8 +236,9 @@ export function flightJourneyLabel(
   const fromZone = schedule.start.timeZone ? zoneName(schedule.start.timeZone, "en") : "";
   const depart = schedule.start.time ? format12(schedule.start.time) : "";
   const parts = [
-    ["Departure", depart, fromCity ? "in " + fromCity : "", "on " + monthDay(schedule.start.date), fromZone ? "(" + fromZone + ")" : ""].filter(Boolean).join(" "),
-  ];
+    fromZone ? "Departs " + fromZone : "",
+    ["Departure", depart, fromCity ? "in " + fromCity : "", "on " + monthDay(schedule.start.date)].filter(Boolean).join(" "),
+  ].filter(Boolean);
   if (schedule.end) {
     const toZone = schedule.end.timeZone ? zoneName(schedule.end.timeZone, "en") : "";
     const arrive = schedule.end.time ? format12(schedule.end.time) : "";
