@@ -157,7 +157,9 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
     const load = window.setTimeout(() => {
       try {
         const raw = localStorage.getItem(GUEST_TRIP_KEY);
-        if (raw) setBrowserDraft({ ...emptyItinerary(), ...JSON.parse(raw) });
+        if (raw && localStorage.getItem("wg-guest-itinerary-imported") === raw) {
+          localStorage.removeItem(GUEST_TRIP_KEY);
+        } else if (raw) setBrowserDraft({ ...emptyItinerary(), ...JSON.parse(raw) });
       } catch {
         // Blocked or malformed storage leaves the saved account trips available.
       }
@@ -342,7 +344,11 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
       });
       const result = await response.json();
       if (!response.ok || !result.activeId) throw new Error(result.error || "Could not save the browser draft.");
-      try { localStorage.removeItem(GUEST_TRIP_KEY); } catch { /* The account copy was saved. */ }
+      try {
+        const raw = localStorage.getItem(GUEST_TRIP_KEY);
+        if (raw) localStorage.setItem("wg-guest-itinerary-imported", raw);
+        localStorage.removeItem(GUEST_TRIP_KEY);
+      } catch { /* The account copy was saved. */ }
       setBrowserDraft(null);
       setMode("edit");
       setReloadKey((key) => key + 1);
@@ -680,9 +686,9 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <Link href="/sample-itineraries" className="inline-flex min-h-11 items-center font-semibold underline">Browse itinerary templates</Link>
           {guest ? (
-            <><Link href="/login?next=%2Fitinerary%3Fimport%3D1" className="inline-flex min-h-11 items-center font-semibold underline">Sign in to import</Link><span className="inline-flex min-h-11 items-center font-semibold">Enter manually</span></>
+            <><Link href="/login?next=%2Fitinerary%3Fimport%3D1" className="inline-flex min-h-11 items-center font-semibold underline">Sign in to import</Link><button type="button" onClick={() => persist(startDatesUnknown(itin, itin.title))} className="inline-flex min-h-11 items-center font-semibold underline">Enter manually</button></>
           ) : tab === "import" ? (
-            <SmartImportPanel onImport={importSmartImportItems} onCancel={() => setTab(null)} />
+            <SmartImportPanel tripTitle={itin.title} onImport={importSmartImportItems} onCancel={() => setTab(null)} />
           ) : (
             <button type="button" className={toolbarButton(false)} onClick={() => setTab("import")}>Import a booking</button>
           )}
@@ -811,7 +817,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
           />
         )}
         {tab === "activity" && <ActivityForm startDate={itin.startDate} units={units} onAdd={async (a) => { if (!await addActivity(a)) return false; setTab(null); }} itineraries={itineraries} />}
-        {!guest && tab === "import" && <SmartImportPanel onImport={importSmartImportItems} onCancel={() => setTab(null)} />}
+        {!guest && tab === "import" && <SmartImportPanel tripTitle={itin.title} onImport={importSmartImportItems} onCancel={() => setTab(null)} />}
         </div>
       </section>
       )}
