@@ -1,3 +1,4 @@
+import { SUMMARY_LABELS } from "@/lib/page-lang";
 "use client";
 
 import Image from "next/image";
@@ -144,6 +145,8 @@ export default function PrintableItinerary({
   // the title, which is what a summary is.
 
   const he = lang === "he"; // Hebrew labels below are lang="he" dir="rtl"
+  const translated = lang === "he" || lang === "es";
+  const S = SUMMARY_LABELS[lang === "es" || lang === "he" ? lang : "en"];
   const L = he ? {
     hebrew: "labels",
     prepared: "\u05d4\u05d5\u05db\u05df \u05e2\u05d1\u05d5\u05e8",
@@ -180,14 +183,14 @@ export default function PrintableItinerary({
 
       <div className="wg-toolbar">
         <p>
-          {he ? L.hint : <>Use your browser&apos;s <strong>Print → Save as PDF</strong>. Choose <strong>Letter</strong>, margins{" "}
+          {translated ? (he ? L.hint : "Usa la impresión del navegador y luego Guardar como PDF.") : <>Use your browser&apos;s <strong>Print → Save as PDF</strong>. Choose <strong>Letter</strong>, margins{" "}
           <strong>None</strong>, and tick <strong>Background graphics</strong>.</>}
         </p>
         {/* 44px, like every other control on this site. It was 40 — invisible
             while this document only ever existed to be printed, and a finding
             at every phone width the moment it appeared on a public page. */}
         <button type="button" className="wg-print-button" onClick={() => window.print()}>
-          {L.button}
+          {translated ? (he ? L.button : "Imprimir / Guardar como PDF") : L.button}
         </button>
       </div>
 
@@ -230,8 +233,8 @@ export default function PrintableItinerary({
             <ul className="wg-cover-summary">
               {summary.map((item) => (
                 <li key={item.label}>
-                  <span className="wg-sum-label">{he ? ({"Prepared for": L.prepared, When: L.when, Where: L.where, Traveling: L.traveling, Days: L.days, Flights: L.flights, "Where you sleep": L.sleep, "Shared by": L.shared}[item.label] ?? item.label) : item.label}</span>
-                  <span className="wg-sum-value">{he && item.value.endsWith(" booked") ? item.value.replace(/ booked$/, " " + L.booked) : item.value}</span>
+                  <span className="wg-sum-label">{translated ? ({"Prepared for": S.prepared, When: S.when, Where: S.where, Traveling: S.traveling, Days: S.days, Flights: S.flights, "Where you sleep": S.sleep, "Shared by": S.shared}[item.label] ?? item.label) : item.label}</span>
+                  <span className="wg-sum-value">{translated && item.value.endsWith(" booked") ? item.value.replace(/ booked$/, " " + S.booked) : item.value}</span>
                 </li>
               ))}
             </ul>

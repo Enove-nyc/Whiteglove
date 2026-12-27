@@ -16,6 +16,7 @@ import TripContextBar from "@/components/TripContextBar";
 import DocumentLang from "@/components/DocumentLang";
 import { pageLang, SHARE_COPY } from "@/lib/page-lang";
 import RememberLang from "@/components/RememberLang";
+import PlannerLang from "@/components/PlannerLang";
 
 // Brand-aware: /itinerary is one of the itineraries domain's own pages too.
 export async function generateMetadata() {
@@ -64,7 +65,7 @@ export default async function ItineraryPage({ searchParams }: { searchParams?: P
 
   return (
     <main lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="min-h-screen bg-[var(--cream)]">
-      <RememberLang /><DocumentLang lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />
+      <RememberLang /><PlannerLang lang={lang} /><DocumentLang lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />
       <Navbar />
       {/* Which trip this is, and the trip's other screens. Renders nothing
           for a plan that can only reach one of them. */}

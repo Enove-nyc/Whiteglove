@@ -17,12 +17,16 @@ describe("PR 592 fixes", () => {
     assert.match(cache, /trip-shell-v2/);
   });
 
-  test("traveler profile merge keeps stored passport and loyalty when the form sends blanks", () => {
+  test("traveler profile merge keeps a missing field and clears an explicit empty field", () => {
     const stored = { name: "[TEST] QA Profile", passportExpiry: "2031-04-02", loyalty: [{ id: "1", program: "El Al", number: "123" }] };
-    const merged = mergeTravelerProfile(stored, { name: "[TEST] QA Profile UI", passportExpiry: "", loyalty: [] });
-    assert.equal(merged.name, "[TEST] QA Profile UI");
-    assert.equal(merged.passportExpiry, "2031-04-02");
-    assert.equal(merged.loyalty[0]?.number, "123");
+    const kept = mergeTravelerProfile(stored, { name: "[TEST] QA Profile UI" });
+    assert.equal(kept.name, "[TEST] QA Profile UI");
+    assert.equal(kept.passportExpiry, "2031-04-02");
+    assert.equal(kept.loyalty[0]?.number, "123");
+    const cleared = mergeTravelerProfile(stored, { name: "", passportExpiry: "", loyalty: [] });
+    assert.equal(cleared.name, "");
+    assert.equal(cleared.passportExpiry, "");
+    assert.equal(cleared.loyalty.length, 0);
     const card = readFileSync("components/TravelerProfileCard.tsx", "utf8");
     assert.match(card, /traveler-profile/);
     assert.match(card, /disabled=\{!ready\}/);

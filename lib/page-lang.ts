@@ -72,3 +72,9 @@ export const SHARE_COPY = {
     printUnavailableDetail: "ייתכן שהקישור כובה. בקשו קישור חדש ממי ששיתף אותו.",
   },
 } as const;
+
+export const SUMMARY_LABELS = {
+  en: { when: "When", days: "Days", traveling: "Traveling", flights: "Flights", stops: "Stops", prepared: "Prepared for", where: "Where", sleep: "Where you sleep", shared: "Shared by", booked: "booked" },
+  es: { when: "Cuándo", days: "Días", traveling: "Viajan", flights: "Vuelos", stops: "Paradas", prepared: "Preparado para", where: "Dónde", sleep: "Dónde duermen", shared: "Compartido por", booked: "reservado" },
+  he: { when: "מתי", days: "ימים", traveling: "נוסעים", flights: "טיסות", stops: "עצירות", prepared: "הוכן עבור", where: "איפה", sleep: "איפה ישנים", shared: "שותף על ידי", booked: "הוזמן" },
+} as const;

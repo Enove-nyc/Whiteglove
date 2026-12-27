@@ -107,8 +107,10 @@ export default async function TravelerAppPage({ params, searchParams }: { params
   const walletHidden = !organizer && viewer?.email !== shared.ownerEmail && shared.tripId
     ? await walletHiddenFor(shared.ownerEmail, shared.tripId, {
         participantId: codeHolder?.participantId ?? null,
+        // The door belongs to this traveler, so a hidden guest stays hidden
+        // whether they arrived by the door cookie or by signing in.
         travelerId: shared.traveler.id,
-        email: byCode ? codeHolder?.accountEmail ?? null : viewer?.email ?? null,
+        email: byCode ? codeHolder?.accountEmail ?? viewer?.email ?? null : viewer?.email ?? codeHolder?.accountEmail ?? null,
       }).catch(() => false)
     : false;
   if (walletHidden) Object.assign(trip, hideCompanionWallet(trip));

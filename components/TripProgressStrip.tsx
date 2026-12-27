@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { ItinAttachment, ItineraryDay } from "@/data/itinerary";
 import { KIND_LABELS, type AttachmentKind } from "@/lib/attachments";
 import { followAlong, minutesOfClock, tripProgress, type FollowStop } from "@/lib/trip-progress";
@@ -104,6 +104,24 @@ function Stop({ label, stop, tone }: { label: string; stop: FollowStop; tone: "n
   );
 }
 
+
+function localizeProgress(text: string, lang: "en" | "es" | "he"): string {
+  if (lang === "en" || !text) return text;
+  const es = lang === "es";
+  let m = /^(\d+) days to go$/.exec(text);
+  if (m) return es ? `${m[1]} días restantes` : `\u05e2\u05d5\u05d3 ${m[1]} \u05d9\u05de\u05d9\u05dd`;
+  m = /^(\d+) day to go$/.exec(text);
+  if (m) return es ? "1 día restante" : "\u05e2\u05d5\u05d3 \u05d9\u05d5\u05dd \u05d0\u05d7\u05d3";
+  if (text === "Tomorrow") return es ? "Mañana" : "\u05de\u05d7\u05e8";
+  if (text === "No dates yet") return es ? "Aún no hay fechas" : "\u05e2\u05d3\u05d9\u05d9\u05df \u05d0\u05d9\u05df \u05ea\u05d0\u05e8\u05d9\u05db\u05d9\u05dd";
+  if (text === "This trip has finished") return es ? "Este viaje ya terminó" : "\u05d4\u05d8\u05d9\u05d5\u05dc \u05d4\u05d6\u05d4 \u05d4\u05e1\u05ea\u05d9\u05d9\u05dd";
+  m = /^Day (\d+) of (\d+)$/.exec(text);
+  if (m) return es ? `Día ${m[1]} de ${m[2]}` : `\u05d9\u05d5\u05dd ${m[1]} \u05de\u05ea\u05d5\u05da ${m[2]}`;
+  m = /^(\d+) days?$/.exec(text);
+  if (m) return es ? `${m[1]} ${m[1] === "1" ? "día" : "días"}` : `${m[1]} \u05d9\u05de\u05d9\u05dd`;
+  return text;
+}
+
 export default function TripProgressStrip({
   startDate,
   endDate,
@@ -127,6 +145,12 @@ export default function TripProgressStrip({
   /** Scroll the day open, when today is one of the days on screen. */
   onGoToToday?: (date: string) => void;
 }) {
+  const [pageLang, setPageLang] = useState<"en" | "es" | "he">("en");
+  useEffect(() => {
+    const asked = new URLSearchParams(window.location.search).get("lang");
+    if (asked === "es" || asked === "he") setPageLang(asked);
+  }, []);
+  const lang = pageLang;
   const { today, nowMinutes } = useDeviceClock();
   const progress = tripProgress({ startDate, endDate, today });
 
@@ -161,10 +185,10 @@ export default function TripProgressStrip({
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
         <div className="min-w-0">
           <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--gold-ink)]">
-            {during ? "You are on this trip" : progress.phase === "after" ? "Been and gone" : "Counting down"}
+            {during ? (lang === "es" ? "Estás en este viaje" : lang === "he" ? "\u05d0\u05ea\u05dd \u05d1\u05d8\u05d9\u05d5\u05dc \u05d4\u05d6\u05d4" : "You are on this trip") : progress.phase === "after" ? (lang === "es" ? "Ya pasó" : lang === "he" ? "\u05db\u05d1\u05e8 \u05e2\u05d1\u05e8" : "Been and gone") : (lang === "es" ? "Cuenta regresiva" : lang === "he" ? "\u05e1\u05e4\u05d9\u05e8\u05d4 \u05dc\u05d0\u05d7\u05d5\u05e8" : "Counting down")}
           </p>
           <p className="mt-1 font-[family-name:var(--font-display)] text-3xl leading-tight text-[var(--navy)] sm:text-4xl">
-            {progress.headline}
+            {localizeProgress(progress.headline, lang)}
           </p>
           {progress.detail && <p className="mt-1 text-sm leading-6 text-stone-600">{progress.detail}</p>}
         </div>

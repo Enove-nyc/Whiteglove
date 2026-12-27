@@ -25,14 +25,15 @@ export async function readTravelerProfile(email: string): Promise<TravelerProfil
   return stored ? clean(stored) : { ...EMPTY };
 }
 
-/** Keep stored values when the incoming field is blank, so an empty form cannot wipe the profile. */
+/** A field missing from the request keeps its stored value. A field sent as an explicit empty value clears it. */
 export function mergeTravelerProfile(stored: TravelerProfile, incoming: Partial<TravelerProfile>): TravelerProfile {
   const next = clean(incoming);
+  const has = (key: keyof TravelerProfile) => Object.prototype.hasOwnProperty.call(incoming, key);
   const loyalty = next.loyalty.filter((row) => row.program || row.number);
   return {
-    name: next.name || stored.name,
-    passportExpiry: next.passportExpiry || stored.passportExpiry,
-    loyalty: loyalty.length ? loyalty : stored.loyalty,
+    name: has("name") ? next.name : stored.name,
+    passportExpiry: has("passportExpiry") ? next.passportExpiry : stored.passportExpiry,
+    loyalty: has("loyalty") ? loyalty : stored.loyalty,
   };
 }
 

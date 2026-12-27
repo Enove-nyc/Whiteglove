@@ -34,7 +34,7 @@ export function wantsDocumentLang(request: { method: string; url: string }): boo
   try { url = new URL(request.url); } catch { return false; }
   const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : url.pathname;
   const shareOrPrint = /^\/i\/[^/]+(\/print)?$/.test(path) || path === "/itinerary" || path === "/itinerary/print";
-  if (path !== "/privacy" && path !== "/delete-account" && !shareOrPrint) return false;
+  if (path !== "/privacy" && path !== "/delete-account" && path !== "/follow-flight" && path !== "/show-card" && !shareOrPrint) return false;
   const lang = url.searchParams.get("lang");
   return lang === "es" || lang === "he";
 }

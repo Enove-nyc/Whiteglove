@@ -2,7 +2,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { SAMPLE_TRIP_CODE } from "@/data/sample-itinerary";
 import DocumentLang from "@/components/DocumentLang";
-import { pageLang, SHARE_COPY } from "@/lib/page-lang";
+import { pageLang, SHARE_COPY, SUMMARY_LABELS } from "@/lib/page-lang";
 import RememberLang from "@/components/RememberLang";
 import Footer from "@/components/Footer";
 import TripComments from "@/components/TripComments";
@@ -94,11 +94,11 @@ export default async function SharedItineraryPage({ params, searchParams }: { pa
   // The same short list the printed cover carries.
   const summary = [
     { label: copy.sharedBy, value: sharedByName },
-    itin.startDate && itin.endDate ? { label: "When", value: `${itin.startDate} → ${itin.endDate}` } : null,
-    days.length ? { label: "Days", value: String(days.length) } : null,
-    travelerSummary(itin) ? { label: "Traveling", value: travelerSummary(itin) } : null,
-    itin.flights.length ? { label: "Flights", value: String(itin.flights.length) } : null,
-    itin.activities.length ? { label: "Stops", value: String(itin.activities.length) } : null,
+    itin.startDate && itin.endDate ? { label: SUMMARY_LABELS[lang].when, value: `${itin.startDate} → ${itin.endDate}` } : null,
+    days.length ? { label: SUMMARY_LABELS[lang].days, value: String(days.length) } : null,
+    travelerSummary(itin) ? { label: SUMMARY_LABELS[lang].traveling, value: travelerSummary(itin) } : null,
+    itin.flights.length ? { label: SUMMARY_LABELS[lang].flights, value: String(itin.flights.length) } : null,
+    itin.activities.length ? { label: SUMMARY_LABELS[lang].stops, value: String(itin.activities.length) } : null,
   ].filter(Boolean) as Array<{ label: string; value: string }>;
 
   // Read straight from the data here — this page renders on the server, so it
