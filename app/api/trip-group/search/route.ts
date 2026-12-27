@@ -3,7 +3,9 @@ import { getAccountData } from "@/lib/account-store";
 import { resolveTripGroupAccess } from "@/lib/trip-group-access";
 import { readTripChannels, readTripGroup } from "@/lib/trip-group-store";
 import { rateLimit } from "@/lib/rate-limit";
-import { groupKey } from "@/lib/trip-group-identity";
+import { familyChatMember, groupKey } from "@/lib/trip-group-identity";
+import { ensureRoster } from "@/lib/traveler-identity";
+import { realGuestRole, walletHiddenFor } from "@/lib/trip-sharing";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +52,31 @@ export async function GET(request: NextRequest) {
       for (const message of messages) {
         if (!(message.text ?? "").toLowerCase().includes(q)) continue;
         results.push({ type: "messages", id: message.id, title: message.text, date: message.at.slice(0, 10), time: null, traveler: message.name, conversation: channel.label });
+      }
+    }
+  }
+
+  if (itinerary && (filter === "all" || filter === "documents")) {
+    const ownerId = familyChatMember(access.family.ownerEmail, access.family.tripId, access.family.ownerEmail, "").id;
+    const isOwner = access.member.id === ownerId || (access.senderEmail !== "" && access.senderEmail.trim().toLowerCase() === access.family.ownerEmail.trim().toLowerCase());
+    const roster = await ensureRoster(access.family.ownerEmail, access.family.tripId).catch(() => null);
+    const member = roster?.members.get(access.member.id);
+    const editor = isOwner || member?.role === "co-organizer" || member?.role === "organizer" || (trip ? realGuestRole(trip, member?.travelerId ?? null) === "edit" : false);
+    const hidden = !isOwner && await walletHiddenFor(access.family.ownerEmail, access.family.tripId, { participantId: access.member.id, travelerId: member?.travelerId ?? null, email: access.senderEmail || null }).catch(() => false);
+    const bags = [
+      ...(itinerary.activities ?? []),
+      ...(itinerary.lodging ?? []),
+      ...(itinerary.flights ?? []),
+    ];
+    for (const item of bags) {
+      for (const file of item.attachments ?? []) {
+        if (hidden) continue;
+        const mine = Boolean(member?.travelerId && file.travelerId === member.travelerId);
+        if (!editor && file.shared !== true && !mine) continue;
+        if (!editor && file.travelerId && file.travelerId !== member?.travelerId) continue;
+        const title = file.name || "Document";
+        if (!title.toLowerCase().includes(q) && !(file.note ?? "").toLowerCase().includes(q)) continue;
+        results.push({ type: "documents", id: file.id, title, date: (file.addedAt ?? "").slice(0, 10) || null, time: null, traveler: null, conversation: null });
       }
     }
   }

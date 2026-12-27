@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
     const revoked = await revokeTravelerShare(account.email, tripId, travelerId);
     return NextResponse.json({ ok: revoked }, { status: revoked ? 200 : 503 });
   }
-  if (body?.action !== "email" && body?.action !== "link") return NextResponse.json({ error: "Choose email invitation, personal code or revoke." }, { status: 400 });
+  if (body?.action !== "email" && body?.action !== "link" && body?.action !== "resend") return NextResponse.json({ error: "Choose email invitation, personal code or revoke." }, { status: 400 });
   if (body.action === "link") {
     const allowed = await rateLimit(`family-invite:code:${account.email}`, { limit: 30, windowSeconds: 60 });
     if (!allowed.ok) return NextResponse.json({error:"Please wait before requesting another code."}, {status:429});
@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
   }
   const shareId = await ensureTravelerShare(account.email, tripId, travelerId, privateInvite);
   if (!shareId) return NextResponse.json({ error: "Could not create the invite. Save trip dates and a unique email address for this traveler. Each traveler needs their own email." }, { status: 503 });
-  if (body?.action === "email" && privateInvite) {
+  if ((body?.action === "email" || body?.action === "resend") && privateInvite) {
     const shared = await getSharedTraveler(shareId, account.email);
     const recipient = normalizeIdentity(shared?.traveler.email ?? "");
     if (!shared?.privateInvite || recipient?.kind !== "email") return NextResponse.json({ error: "Save a valid email address for this traveler." }, { status: 400 });

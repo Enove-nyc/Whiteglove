@@ -5,6 +5,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { groupKey } from "@/lib/trip-group-identity";
 import { addSuggestion, deleteSuggestion, readSuggestionDraft, readSuggestions, setSuggestionStatus, type TripSuggestion } from "@/lib/trip-parity-store";
 import { familyChatMember } from "@/lib/trip-group-identity";
+import { ensureRoster } from "@/lib/traveler-identity";
 import { normalizeId } from "@/lib/account-core";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +37,10 @@ export async function POST(request: TripRouteRequest) {
     const access = await resolveTripGroupAccess(request, code, { names: false });
     if (!access.ok) return reply({ error: access.error, ...(access.code ? { code: access.code } : {}) }, access.status);
     const ownerId = familyChatMember(access.family.ownerEmail, access.family.tripId, access.family.ownerEmail, "").id;
-    if (access.member.id !== ownerId) return reply({ error: "Only someone who can edit this trip can review a suggestion.", code: "forbidden" }, 403);
+    const roster = await ensureRoster(access.family.ownerEmail, access.family.tripId);
+    const role = roster?.members.get(access.member.id)?.role;
+    const canReview = access.member.id === ownerId || role === "organizer" || role === "co-organizer";
+    if (!canReview) return reply({ error: "Only someone who can edit this trip can review a suggestion.", code: "forbidden" }, 403);
     const updated = await setSuggestionStatus(access.member.group, id, body.action === "approve" ? "approved" : "declined");
     if (!updated) return reply({ error: "That suggestion was not found.", code: "not_found" }, 404);
     return reply({ suggestion: updated });
