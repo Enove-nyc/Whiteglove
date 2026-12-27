@@ -265,7 +265,18 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
         <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10"><Icon name="suitcase" className="size-6 text-[var(--accent-fill)]" /></div>
         <div className="min-w-0"><p dir="auto" className="text-base font-semibold text-white">{formatTripRange(days[0]?.date, days[days.length - 1]?.date, lang) || dates}{finished ? " · " + t.tripFinished : ""}</p></div></div>
     </section>
-    {!terms.length && <details className="rounded-xl border border-slate-200 bg-white p-4"><summary className="min-h-11 cursor-pointer font-semibold">Ready for your trip?</summary><ul className="mt-2 list-disc space-y-1 ps-5 text-sm"><li>First departure and airport arrival reminder</li><li>Missing tickets or confirmations</li><li>Files that aren’t available offline</li><li><a href="#packing" className="font-semibold underline">Packing checklist</a></li></ul></details>}
+    {!terms.length && !finished && <details className="rounded-xl border border-slate-200 bg-white p-4"><summary className="min-h-11 cursor-pointer font-semibold">Ready for your trip?</summary><ul className="mt-2 list-disc space-y-1 ps-5 text-sm">{(() => {
+      const flight = days.flatMap((day) => day.items).find((item) => item.whenLabel || item.title.includes("\u2192"));
+      const rows = walletGroups.flatMap((group) => group.rows);
+      const missing = rows.filter((row) => (row.stopKind === "flight" || row.stopKind === "lodging" || row.stopKind === "activity") && !(row.attachments && row.attachments.length));
+      const files = rows.flatMap((row) => row.attachments ?? []);
+      return <>
+        <li>{flight ? (flight.whenLabel || flight.title) : "No departure entered yet."}</li>
+        <li>{missing.length ? "Missing tickets or confirmations: " + missing.map((row) => row.title).join(", ") : "Tickets and confirmations are on this trip."} <button type="button" onClick={onWallet} className="font-semibold underline">Wallet</button></li>
+        <li>{files.length ? String(files.length) + " trip file" + (files.length === 1 ? "" : "s") + " listed in Wallet." : "No trip files to save offline yet."} <button type="button" onClick={onWallet} className="font-semibold underline">Save this trip offline</button></li>
+        <li>Packing checklist is under You.</li>
+      </>;
+    })()}</ul></details>}
     {!terms.length && upcoming && <section className="rounded-xl border border-[#9FD4B0] bg-white p-4"><p className="text-sm font-bold text-[#1F5C3C]">{current !== null ? t.happeningNow : t.nextUp}</p><button type="button" onClick={() => open(selected,current ?? next!)} className="mt-2 block min-h-11 w-full text-start"><strong dir="auto" className="block text-lg">{isolateLatin(localizeTitle(upcoming.title, lang), lang)}</strong><span dir="auto" className="text-sm text-slate-600">{formatClock(upcoming.time, lang)}{upcoming.timeZone ? " · " + zoneName(upcoming.timeZone, lang) : ""} · {isolateLatin(place(upcoming.place), lang)}</span></button>{actions(upcoming)}</section>}
     <section className="rounded-xl border border-slate-200 bg-white p-3">
       <label className="sr-only" htmlFor="family-trip-search">{parityCopy(lang).searchPh}</label>

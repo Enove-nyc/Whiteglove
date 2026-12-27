@@ -1,4 +1,4 @@
-import { flightJourneyLabel } from "@/lib/schedule-times";
+import { flightJourneyLabel, staySchedule } from "@/lib/schedule-times";
 /**
  * A real planner itinerary, shaped for the White Glove app.
  *
@@ -278,7 +278,7 @@ function itemsForDay(day: ItineraryDay, kosher: boolean, journeys: ItinJourney[]
   if (stay && stay.type !== "overnight-transit" && stay.checkIn === day.date) {
     items.push({
       time: stay.checkInTime && /^([01]\d|2[0-3]):[0-5]\d$/.test(stay.checkInTime) ? stay.checkInTime : "",
-      title: `Staying tonight: ${stay.name || "Where you are staying"}`,
+      title: staySchedule(stay).stayingTonight,
       place: stay.address || "",
       coordinates: stay.coordinates,
       timeZone: zoneForCoordinates(stay.coordinates),

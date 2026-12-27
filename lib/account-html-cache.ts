@@ -39,6 +39,9 @@ async function cachedAssetsPresent(body: string, origin: string, assets?: { fetc
   return true;
 }
 
+const hotHtml = new Map<string, { at: number; response: { status: number; headers: [string, string][]; body: string } }>();
+const HOT_MS = 30_000;
+
 export async function serveAccountHtml(
   request: Request,
   ctx: { waitUntil(promise: Promise<unknown>): void },
@@ -61,6 +64,14 @@ export async function serveAccountHtml(
   const email = parseAccountSession(cookie) || (rawCookie ? parseAccountSession(rawCookie) : null);
   if (!email) return null;
   const id = normalizeId(email);
+  const hotKey = id + "\n" + url.pathname + url.search;
+  const hot = hotHtml.get(hotKey);
+  if (hot && Date.now() - hot.at < HOT_MS) {
+    const headers = new Headers(hot.response.headers);
+    headers.set("x-wg-account-html", "hit");
+    headers.set("cache-control", "private, no-store");
+    return new Response(hot.response.body, { status: 200, headers });
+  }
   const rows = await redisPipeline<string | null>([
     ["GET", accountKey(id)],
     ["GET", dataKey(id)],
@@ -77,6 +88,8 @@ export async function serveAccountHtml(
         const headers = new Headers(entry.headers);
         headers.set("x-wg-account-html", "hit");
         headers.set("cache-control", "private, no-store");
+        if (hotHtml.size > 40) hotHtml.clear();
+        hotHtml.set(hotKey, { at: Date.now(), response: { status: 200, headers: entry.headers, body: entry.body } });
         return new Response(entry.body, { status: 200, headers });
       }
     } catch {
@@ -93,5 +106,7 @@ export async function serveAccountHtml(
   ctx.waitUntil(redisPipeline([["SET", key, JSON.stringify(stored), "EX", TTL_S]]).then(() => undefined).catch(() => undefined));
   const out = new Response(body, { status: 200, headers });
   out.headers.set("x-wg-account-html", "miss");
+  if (hotHtml.size > 40) hotHtml.clear();
+  hotHtml.set(hotKey, { at: Date.now(), response: { status: 200, headers, body } });
   return out;
 }

@@ -113,14 +113,26 @@ export function displayedActivityTime(activity: Pick<ItinActivity, "startTime"> 
   return schedule.scheduledStart ?? schedule.estimatedArrival;
 }
 
-export function staySchedule(stay: Pick<ItinLodging, "name"> & { checkInTime?: string | null }, estimatedArrival?: string | null): StaySchedule {
+/** A placeholder stay name such as "A hotel on the lakefront in Bellagio" names the town, not a property. */
+function stayPlaceLabel(stay: { name?: string; address?: string }): string {
+  const name = stay.name?.trim() || "";
+  const address = stay.address?.trim() || "";
+  if (/^(a|an)\s/i.test(name) && address) {
+    const parts = address.split(",").map((part) => part.trim()).filter(Boolean);
+    const locality = parts.find((part) => !/\d/.test(part));
+    if (locality && name.toLowerCase().includes(locality.toLowerCase())) return locality;
+  }
+  return name || "your stay";
+}
+
+export function staySchedule(stay: Pick<ItinLodging, "name"> & { address?: string; checkInTime?: string | null }, estimatedArrival?: string | null): StaySchedule {
   const checkInTime = clock(stay.checkInTime ?? null);
-  const name = stay.name?.trim() || "your stay";
+  const name = stayPlaceLabel(stay);
   return {
     checkInTime,
     estimatedArrival: clock(estimatedArrival ?? null),
-    stayingTonight: `Staying tonight: ${name}`,
-    checkInLabel: checkInTime ? `Check-in ${checkInTime}` : "Check-in time not provided",
+    stayingTonight: "Staying tonight: " + name,
+    checkInLabel: checkInTime ? "Check-in " + checkInTime : "Check-in time not provided",
   };
 }
 

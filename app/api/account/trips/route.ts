@@ -1,3 +1,4 @@
+const tripsHot = new Map<string, { at: number; body: string }>();
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import {
@@ -44,6 +45,11 @@ async function signedInEmail() {
 export async function GET(request: NextRequest) {
   const email = await signedInEmail();
   if (!email) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
+  const hotKey = email + "\n" + new URL(request.url).search;
+  const hot = tripsHot.get(hotKey);
+  if (hot && Date.now() - hot.at < 20_000) {
+    return new NextResponse(hot.body, { status: 200, headers: { "content-type": "application/json", "cache-control": "private, no-store", "x-wg-trips-cache": "hit" } });
+  }
   // withLinkOpens rather than getTrips: the trip list draws its "opened / not
   // opened yet" line from this, worked out on the server in the trip's own
   // timezone.
@@ -95,7 +101,10 @@ export async function GET(request: NextRequest) {
     if (!q) return true;
     return [trip.name, trip.destination, trip.startDate, trip.endDate].some((value) => (value ?? "").toLowerCase().includes(q));
   });
-  return NextResponse.json({ trips: visible, activeId: trips.find((t) => t.active)?.id ?? null });
+  const payload = JSON.stringify({ trips: visible, activeId: trips.find((t) => t.active)?.id ?? null });
+  if (tripsHot.size > 40) tripsHot.clear();
+  tripsHot.set(hotKey, { at: Date.now(), body: payload });
+  return new NextResponse(payload, { status: 200, headers: { "content-type": "application/json", "cache-control": "private, no-store", "x-wg-trips-cache": "miss" } });
 }
 
 export async function POST(request: NextRequest) {
