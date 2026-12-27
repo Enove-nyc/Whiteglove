@@ -109,7 +109,7 @@ export default async function RootLayout({
             (WGI Website Tester G-01): its config request was refused by
             emrldco with a CORS error and "config is not valid" on every
             page, so it did nothing but load scripts and log errors.
-            The Stay22, Kayak and Travelpayouts
+            The hotel, Kayak and Travelpayouts
             widgets do not use it. */}
         <RequiredFields />
         <ServiceWorkerRegister />
