@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { keptLang, withKeptLang } from "@/lib/keep-trip-lang";
+import { PUBLIC_LANG_COPY } from "@/lib/public-lang-copy";
 
 /**
  * Keeps ?lang=es or ?lang=he when a visitor moves between public pages.
@@ -15,6 +16,25 @@ import { keptLang, withKeptLang } from "@/lib/keep-trip-lang";
  * nothing is rendered and no link is changed. Each same-site link gets the language added to
  * its address, so a plain click, a new tab and a copied link all keep it.
  */
+
+function translatePublicTree(root: ParentNode, dict: Record<string, string>) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes: Text[] = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+  for (const node of nodes) {
+    const raw = node.nodeValue ?? "";
+    const trimmed = raw.trim();
+    const hit = dict[trimmed];
+    if (hit) node.nodeValue = raw.replace(trimmed, hit);
+  }
+  for (const el of Array.from(root.querySelectorAll("[placeholder],[aria-label],[title]"))) {
+    for (const attr of ["placeholder", "aria-label", "title"]) {
+      const value = el.getAttribute(attr);
+      if (value && dict[value]) el.setAttribute(attr, dict[value]);
+    }
+  }
+}
+
 function keepLangOnLinks(lang: "es" | "he") {
   const fix = (a: HTMLAnchorElement) => {
     const raw = a.getAttribute("href");
@@ -71,7 +91,13 @@ export default function KeepPublicLang() {
       document.documentElement.lang = lang;
       document.documentElement.dir = "ltr";
     }
-    return keepLangOnLinks(lang);
+    const dict = PUBLIC_LANG_COPY[lang];
+    const run = () => translatePublicTree(document.body, dict);
+    run();
+    const translator = new MutationObserver(run);
+    translator.observe(document.body, { childList: true, subtree: true, characterData: true });
+    const stopLinks = keepLangOnLinks(lang);
+    return () => { translator.disconnect(); stopLinks?.(); };
   }, []);
   return null;
 }

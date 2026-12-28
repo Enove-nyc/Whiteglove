@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useSiteBrand } from "@/components/useSiteBrand";
 import GooglePlayBadge, { PROBLEM_LINK, problemContactHref, useSiteLang } from "@/components/GooglePlayBadge";
+import { FOOTER_COPY } from "@/lib/public-lang-copy";
 
 /**
  * The bottom of every page — kept extremely small at the owner's word.
@@ -24,6 +25,9 @@ import GooglePlayBadge, { PROBLEM_LINK, problemContactHref, useSiteLang } from "
  * reaches the admin at its own subdomain, and a link to it on three hundred
  * customer pages is furniture for one person put in front of everybody else.
  */
+
+
+
 const KOSHER_LINKS = [
   // About and Verification came off the front page, where they sat in an
   // "Explore" list whose other six links were an exact copy of the Featured
@@ -82,7 +86,7 @@ export default function Footer({ brand: brandProp, minimal = false, inApp = fals
       <footer className="border-t border-stone-200 bg-white px-5 py-3 text-sm text-[#15204A]">
         <p className="mt-1 font-semibold">White Glove {isItineraries ? "Itineraries" : "Kosher Travel"}</p>
         <nav aria-label="Trip app footer" className="flex flex-wrap gap-x-5">
-          {supportLinks.map(({ href, label }) => <Link key={href} href={href} prefetch={false} className="inline-flex min-h-11 items-center underline">{label}</Link>)}
+          {supportLinks.map(({ href, label }) => <Link key={href} href={href} prefetch={false} className="inline-flex min-h-11 items-center underline">{FOOTER_COPY[locale][label as keyof typeof FOOTER_COPY.en] ?? label}</Link>)}
         </nav>
       </footer>
     );
@@ -112,7 +116,7 @@ export default function Footer({ brand: brandProp, minimal = false, inApp = fals
         <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-6 gap-y-3">
           {links.map((link) => (
             <Link key={link.href} href={link.href} prefetch={false} className="inline-flex min-h-11 items-center text-sm font-semibold text-slate-300 transition hover:text-white">
-              {link.label}
+              {FOOTER_COPY[locale][link.label as keyof typeof FOOTER_COPY.en] ?? link.label}
             </Link>
           ))}
         </nav>

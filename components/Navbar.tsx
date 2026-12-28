@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useSiteLang } from "@/components/GooglePlayBadge";
+import { NAV_CHROME } from "@/lib/public-lang-copy";
 import { useRouter } from "next/navigation";
 import { usePublicPathname as usePathname } from "@/lib/use-public-pathname";
 import { useEffect, useRef, useState } from "react";
@@ -39,7 +41,11 @@ import { useBookingLink } from "@/components/BookingLinkProvider";
  * tools) and sign-out in place and drops only the four public categories.
  */
 
+
+
 export default function Navbar({ brand: brandProp, minimal = false, homeHref, bottomBar = true }: { brand?: "kosher" | "itineraries"; minimal?: boolean; homeHref?: string; /** Off on an app page: the app has its own bottom tabs, and a second fixed bar would sit on top of them. */ bottomBar?: boolean } = {}) {
+  const siteLang = useSiteLang();
+  const chrome = NAV_CHROME[siteLang];
   /**
    * WHICH BRAND THIS IS, DECIDED AS EARLY AS IT CAN BE.
    *
@@ -438,10 +444,10 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
                   className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--gold)] px-3.5 text-sm font-semibold text-[var(--navy)] transition hover:bg-[var(--navy)] hover:text-white"
                 >
                   <Icon name="sparkle" className="h-4 w-4" />
-                  Ask AI
+                  {chrome.ask}
                 </Link>
               )}
-              {isItineraries && !minimal ? <Link href="/app?enter=1" prefetch={false} className="inline-flex min-h-10 items-center whitespace-nowrap rounded-full px-3 text-sm font-semibold text-[var(--navy)] hover:bg-[var(--cream-deep)]">My trips</Link> : <IconLink icon="suitcase" label="Itinerary" href="/itinerary" />}
+              {isItineraries && !minimal ? <Link href="/app?enter=1" prefetch={false} className="inline-flex min-h-10 items-center whitespace-nowrap rounded-full px-3 text-sm font-semibold text-[var(--navy)] hover:bg-[var(--cream-deep)]">{chrome.trips}</Link> : <IconLink icon="suitcase" label={chrome.itinerary} href="/itinerary" />}
               {/* Signed in, the icon opens the four places an account has —
                   /account is a page holding all four, and somebody who wanted
                   their trips used to land on their own name and scroll. Signed
@@ -449,7 +455,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
               {signedIn ? (
                 <AccountMenu plan={plan} />
               ) : (
-                <IconLink icon="account" label="Sign in" href={signInHref()} onClick={() => openSignIn()} />
+                <IconLink icon="account" label={chrome.signIn} href={signInHref()} onClick={() => openSignIn()} />
               )}
             </div>
 
@@ -461,7 +467,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
               onClick={() => setMobileOpen((v) => !v)}
               aria-expanded={mobileOpen}
               aria-controls="mobile-menu"
-              aria-label={mobileOpen ? "Close menu" : "Open menu"}
+              aria-label={mobileOpen ? chrome.close : chrome.open}
               className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-[var(--gold-light)] text-[var(--navy)] transition hover:border-[var(--gold)] hover:bg-[var(--cream-deep)] lg:hidden"
             >
               <Icon name={mobileOpen ? "close" : "menu"} className="h-5 w-5" />
