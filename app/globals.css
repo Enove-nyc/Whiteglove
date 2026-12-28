@@ -1372,3 +1372,21 @@ html[data-wg-text="larger"] [aria-labelledby="travel-stats-heading"] dt {
   overflow-wrap: normal;
   word-break: normal;
 }
+
+/* At 200% text the composer buttons leave the message box a few pixels wide. */
+html[style*="200%"] .wg-chat-composer,
+html[data-wg-text="larger"] .wg-chat-composer {
+  flex-wrap: wrap;
+}
+html[style*="200%"] .wg-chat-composer textarea,
+html[data-wg-text="larger"] .wg-chat-composer textarea {
+  flex: 1 1 100%;
+  width: 100%;
+  order: -1;
+}
+
+/* Two rows of tabs cover the composer unless the trip screen leaves room. */
+html[style*="200%"] .wg-family-shell [class*="pb-[calc(6.5rem"] ,
+html[data-wg-text="larger"] .wg-family-shell [class*="pb-[calc(6.5rem"] {
+  padding-bottom: calc(16rem + env(safe-area-inset-bottom)) !important;
+}

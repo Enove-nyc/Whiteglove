@@ -291,7 +291,7 @@ export function TripChatMediaComposer({ code, channel, disabled, onSent, draft, 
     </div> : null}
     <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/*" className="sr-only" tabIndex={-1} onChange={(e) => { void pickImage(e.target.files?.[0]); e.target.value = ""; setMenu(false); }} />
     <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} onChange={(e) => { void pickImage(e.target.files?.[0]); e.target.value = ""; setMenu(false); }} />
-    <form onSubmit={(event) => { event.preventDefault(); if (hasText && !busy) onSendText(); }} className="relative flex shrink-0 items-end gap-2 rounded-2xl border border-slate-200 bg-white p-2">
+    <form onSubmit={(event) => { event.preventDefault(); if (hasText && !busy) onSendText(); }} className="wg-chat-composer relative flex shrink-0 items-end gap-2 rounded-2xl border border-slate-200 bg-white p-2">
       {recording ? <div data-testid="chat-recording" className="flex min-h-11 w-full items-center gap-2">
         {/* The recording bar (app 2.0.6, NAT-049): a red dot and the time on one side, a trash can (throw it away), a stop square (listen first) and a send arrow (send now) on the other. */}
         <span aria-hidden="true" className="ms-2 size-3 shrink-0 animate-pulse rounded-full bg-red-700" />
