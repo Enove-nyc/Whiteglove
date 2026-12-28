@@ -194,13 +194,16 @@ function itemsForDay(day: ItineraryDay, kosher: boolean, journeys: ItinJourney[]
     });
   }
 
-  for (const a of day.activities) {
+  for (const [index, a] of day.activities.entries()) {
     const freeDay = /unplanned|free day|open time/i.test(a.name);
     const time = freeDay ? "" : (a.startTime || "");
+    const opening = index === 0 ? day.travelLegs.find((leg) => leg.kind === "arrive-airport" || leg.kind === "from-lodging") : undefined;
     const walk =
       a.travelMinutesFromPrev && a.travelMinutesFromPrev > 0
         ? `${a.travelIsMeasured ? "" : "≈"}${Math.round(a.travelMinutesFromPrev)} min ${travelMethodPhrase(travelMethodOf(a))} from the last stop`
-        : undefined;
+        : opening && opening.minutes > 0
+          ? `≈${Math.round(opening.minutes)} min ${travelMethodPhrase(travelMethodOf(a))} from ${day.startsFrom || "the last stop"}`
+          : undefined;
     items.push({
       time,
       title: freeDay ? "Free day" : a.name,
