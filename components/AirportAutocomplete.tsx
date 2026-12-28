@@ -63,6 +63,7 @@ export default function AirportAutocomplete({
 }) {
   const [query, setQuery] = useState(value);
   const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const [extras, setExtras] = useState<{ airports: AddedAirport[]; metros: AddedMetro[] }>({ airports: [], metros: [] });
   const boxRef = useRef<HTMLDivElement>(null);
   // Drawn against the viewport rather than inside the field, because the
@@ -139,7 +140,20 @@ export default function AirportAutocomplete({
         // happened.
         onFocus={(e) => openAndSelect(e.currentTarget)}
         onClick={(e) => openAndSelect(e.currentTarget)}
-        onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}
+        onKeyDown={(e) => {
+          const options = [
+            ...cities.map((c) => `${c.label.replace(/\s*[—-]\s*all airports\s*$/i, "")} (${c.code})`),
+            ...matches.map((a) => `${a.city} (${a.code})`),
+          ];
+          if (e.key === "Escape") { setOpen(false); return; }
+          if (e.key === "ArrowDown" && options.length) { e.preventDefault(); setOpen(true); setActiveIndex((i) => (i + 1) % options.length); return; }
+          if (e.key === "ArrowUp" && options.length) { e.preventDefault(); setOpen(true); setActiveIndex((i) => (i - 1 + options.length) % options.length); return; }
+          if (e.key === "Enter" && open && options.length) {
+            e.preventDefault();
+            const label = options[activeIndex < 0 ? 0 : Math.min(activeIndex, options.length - 1)];
+            setQuery(label); onChange(label); setOpen(false);
+          }
+        }}
         placeholder={placeholder || "City or airport"}
         autoComplete="off"
         aria-label={ariaLabel}
@@ -157,7 +171,8 @@ export default function AirportAutocomplete({
                 // searched and reads back as the same place.
                 onMouseDown={(e) => { e.preventDefault(); const label = `${c.label.replace(/\s*[—-]\s*all airports\s*$/i, "")} (${c.code})`; setQuery(label); onChange(label); setOpen(false); }}
                 onClick={() => { const label = `${c.label.replace(/\s*[—-]\s*all airports\s*$/i, "")} (${c.code})`; setQuery(label); onChange(label); setOpen(false); }}
-                className="block w-full border-b border-[var(--gold-light)] bg-[var(--cream)] px-3 py-2 text-left text-sm font-normal normal-case tracking-normal text-stone-700 transition hover:bg-[var(--cream-deep)] hover:text-[var(--navy)]"
+                aria-selected={activeIndex === cities.indexOf(c)}
+                className={`block w-full border-b border-[var(--gold-light)] px-3 py-2 text-left text-sm font-normal normal-case tracking-normal text-stone-700 transition hover:bg-[var(--cream-deep)] hover:text-[var(--navy)] ${activeIndex === cities.indexOf(c) ? "bg-[var(--cream-deep)]" : "bg-[var(--cream)]"}`}
               >
                 {c.label} <strong className="text-[var(--navy)]">({c.code})</strong>
                 <span className="block text-xs text-stone-500">Searches {c.airports.join(", ")} together</span>
