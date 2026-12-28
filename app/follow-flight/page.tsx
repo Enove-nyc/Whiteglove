@@ -10,11 +10,23 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata() {
   const name = BRAND_NAME[await currentBrand()];
   return pageMetadata({
-    title: `Follow a flight | ${name}`,
+    title: `Scheduled flight details | ${name}`,
     description: "A shared view of a flight's scheduled times.",
     path: "/follow-flight",
     noIndex: true,
   });
+}
+
+function showWhen(value: string) {
+  const m = value.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
+  if (!m) return value;
+  const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12));
+  const day = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" }).format(date);
+  if (!m[4]) return day;
+  const hour = Number(m[4]);
+  const suffix = hour >= 12 ? "PM" : "AM";
+  const h12 = hour % 12 || 12;
+  return day + ", " + h12 + ":" + m[5] + " " + suffix;
 }
 
 function clean(value: string | string[] | undefined, max = 80) {
@@ -23,8 +35,8 @@ function clean(value: string | string[] | undefined, max = 80) {
 }
 
 const COPY = {
-  en: { eyebrow: "Follow a flight", flight: "Flight", note: "This page shows the scheduled times that were shared. It does not use a live flight-status service.", from: "From", to: "To", depart: "Scheduled departure", arrive: "Scheduled arrival", empty: "No flight schedule was included in this link." },
-  es: { eyebrow: "Seguir un vuelo", flight: "Vuelo", note: "Esta página muestra los horarios programados que se compartieron. No usa un servicio de estado de vuelos en vivo.", from: "Desde", to: "Hasta", depart: "Salida programada", arrive: "Llegada programada", empty: "Este enlace no incluye un horario de vuelo." },
+  en: { eyebrow: "Scheduled flight details", flight: "Flight", note: "This page shows the scheduled times that were shared. It does not use a live flight-status service.", from: "From", to: "To", depart: "Scheduled departure", arrive: "Scheduled arrival", empty: "No flight schedule was included in this link." },
+  es: { eyebrow: "Detalles del vuelo programado", flight: "Vuelo", note: "Esta página muestra los horarios programados que se compartieron. No usa un servicio de estado de vuelos en vivo.", from: "Desde", to: "Hasta", depart: "Salida programada", arrive: "Llegada programada", empty: "Este enlace no incluye un horario de vuelo." },
   he: { eyebrow: "\u05de\u05e2\u05e7\u05d1 \u05d0\u05d7\u05e8 \u05d8\u05d9\u05e1\u05d4", flight: "\u05d8\u05d9\u05e1\u05d4", note: "\u05d4\u05d3\u05e3 \u05d4\u05d6\u05d4 \u05de\u05e6\u05d9\u05d2 \u05d0\u05ea \u05d6\u05de\u05e0\u05d9 \u05d4\u05d8\u05d9\u05e1\u05d4 \u05d4\u05de\u05ea\u05d5\u05db\u05e0\u05e0\u05d9\u05dd \u05e9\u05e9\u05d5\u05ea\u05e4\u05d5. \u05d4\u05d5\u05d0 \u05dc\u05d0 \u05de\u05e9\u05ea\u05de\u05e9 \u05d1\u05e9\u05d9\u05e8\u05d5\u05ea \u05e1\u05d8\u05d8\u05d5\u05e1 \u05d8\u05d9\u05e1\u05d5\u05ea \u05d7\u05d9.", from: "\u05de", to: "\u05d0\u05dc", depart: "\u05d4\u05de\u05e8\u05d0\u05d4 \u05de\u05ea\u05d5\u05db\u05e0\u05e0\u05ea", arrive: "\u05e0\u05d7\u05d9\u05ea\u05d4 \u05de\u05ea\u05d5\u05db\u05e0\u05e0\u05ea", empty: "\u05dc\u05d0 \u05e0\u05db\u05dc\u05dc \u05dc\u05d5\u05d7 \u05d6\u05de\u05e0\u05d9\u05dd \u05e9\u05dc \u05d8\u05d9\u05e1\u05d4 \u05d1\u05e7\u05d9\u05e9\u05d5\u05e8 \u05d4\u05d6\u05d4." },
 } as const;
 
@@ -47,11 +59,11 @@ export default async function FollowFlightPage({ searchParams }: { searchParams:
       <dl className="mt-5 space-y-3 rounded-xl border border-[var(--gold-light)] bg-white p-4 text-sm">
         {from && <div><dt className="text-xs uppercase tracking-wide text-stone-500">{copy.from}</dt><dd className="font-semibold">{from}</dd></div>}
         {to && <div><dt className="text-xs uppercase tracking-wide text-stone-500">{copy.to}</dt><dd className="font-semibold">{to}</dd></div>}
-        {depart && <div><dt className="text-xs uppercase tracking-wide text-stone-500">{copy.depart}</dt><dd className="font-semibold">{depart}</dd></div>}
-        {arrive && <div><dt className="text-xs uppercase tracking-wide text-stone-500">{copy.arrive}</dt><dd className="font-semibold">{arrive}</dd></div>}
+        {depart && <div><dt className="text-xs uppercase tracking-wide text-stone-500">{copy.depart}</dt><dd className="font-semibold">{showWhen(depart)}</dd></div>}
+        {arrive && <div><dt className="text-xs uppercase tracking-wide text-stone-500">{copy.arrive}</dt><dd className="font-semibold">{showWhen(arrive)}</dd></div>}
         {!flight && !depart && <p>{copy.empty}</p>}
       </dl>
-      <p className="mt-6 text-sm"><Link href="/" className="font-semibold underline">White Glove Itineraries</Link></p>
+      <p className="mt-6 text-sm"><Link href="/sample-itinerary" className="font-semibold underline">Back to the trip</Link></p>
     </main>
   );
 }
