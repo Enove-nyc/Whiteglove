@@ -53,7 +53,7 @@ export function methodFromText(text: string | undefined): TravelMethod {
 const PHRASE: Record<TravelLang, Record<string, string>> = {
   en: {},
   es: {
-    "by ferry": "en ferry",
+    "by ferry": "en ferri",
     "by train": "en tren",
     walking: "a pie",
     "by transfer": "en traslado",

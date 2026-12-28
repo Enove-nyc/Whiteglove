@@ -18,7 +18,7 @@ describe("travel leg labels match the method", () => {
 
   it("translates the ferry wording in the leg text", () => {
     const text = "≈43 min by ferry from A hotel on the lakefront in Bellagio";
-    assert.match(localizeTravelLeg(text, "es"), /en ferry/);
+    assert.match(localizeTravelLeg(text, "es"), /en ferri/);
     assert.match(localizeTravelLeg(text, "he"), /במעבורת/);
     assert.equal(localizeTravelLeg(text, "en"), "about 43 min by ferry from A hotel on the lakefront in Bellagio");
     assert.match(localizeTravelLeg(text, "es"), /unos 43 min/);
