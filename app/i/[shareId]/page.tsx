@@ -210,7 +210,7 @@ export default async function SharedItineraryPage({ params, searchParams }: { pa
                   {day.activities.map((a) => (
                     <div key={a.id} className="border-t border-[var(--gold-light)] pt-2 first:border-t-0 first:pt-0">
                       {a.distanceFromPrev !== null && <p className="text-[11px] uppercase tracking-wide text-stone-400">↓ {formatKm(a.distanceFromPrev)} from previous stop</p>}
-                      <p className="text-base"><strong className="inline-flex flex-wrap items-baseline gap-x-1.5 text-[var(--navy)]">{a.startTime ? <><bdi dir="ltr">{a.startTime}</bdi><span aria-hidden="true">·</span></> : null}<span>{a.name}</span></strong>{a.yiddishName ? <span className="text-stone-500"> · {a.yiddishName}</span> : null}</p>
+                      <p className="text-base"><strong className="text-[var(--navy)]">{a.startTime ? <><bdi dir="ltr">{a.startTime}</bdi>{" · "}</> : null}<bdi>{a.name}</bdi></strong>{a.yiddishName ? <span className="text-stone-500"> · {a.yiddishName}</span> : null}</p>
                       {a.address ? <p className="text-stone-600">{a.address}</p> : null}
                       {a.keverSlug && burials[a.keverSlug]?.length ? (
                         <p className="text-stone-700"><span className="font-semibold text-[var(--gold-ink)]">Buried here: </span>{burials[a.keverSlug].join(" · ")}</p>
