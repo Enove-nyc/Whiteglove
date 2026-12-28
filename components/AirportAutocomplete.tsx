@@ -44,6 +44,7 @@ export default function AirportAutocomplete({
   className,
   required = false,
   allowGroups = true,
+  ariaLabel,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -58,6 +59,7 @@ export default function AirportAutocomplete({
    * one specific airport. Off in the itinerary builder; on everywhere else.
    */
   allowGroups?: boolean;
+  ariaLabel?: string;
 }) {
   const [query, setQuery] = useState(value);
   const [open, setOpen] = useState(false);
@@ -137,8 +139,10 @@ export default function AirportAutocomplete({
         // happened.
         onFocus={(e) => openAndSelect(e.currentTarget)}
         onClick={(e) => openAndSelect(e.currentTarget)}
+        onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}
         placeholder={placeholder || "City or airport"}
         autoComplete="off"
+        aria-label={ariaLabel}
         required={required}
         className={className}
       />
@@ -152,6 +156,7 @@ export default function AirportAutocomplete({
                 // pick, so the value in the box says plainly what will be
                 // searched and reads back as the same place.
                 onMouseDown={(e) => { e.preventDefault(); const label = `${c.label} (${c.code})`; setQuery(label); onChange(label); setOpen(false); }}
+                onClick={() => { const label = `${c.label} (${c.code})`; setQuery(label); onChange(label); setOpen(false); }}
                 className="block w-full border-b border-[var(--gold-light)] bg-[var(--cream)] px-3 py-2 text-left text-sm font-normal normal-case tracking-normal text-stone-700 transition hover:bg-[var(--cream-deep)] hover:text-[var(--navy)]"
               >
                 {c.label} <strong className="text-[var(--navy)]">({c.code})</strong>
@@ -164,6 +169,7 @@ export default function AirportAutocomplete({
               <button
                 type="button"
                 onMouseDown={(e) => { e.preventDefault(); const label = `${a.city} (${a.code})`; setQuery(label); onChange(label); setOpen(false); }}
+                onClick={() => { const label = `${a.city} (${a.code})`; setQuery(label); onChange(label); setOpen(false); }}
                 className="block w-full px-3 py-2 text-left text-sm font-normal normal-case tracking-normal text-stone-700 transition hover:bg-[var(--cream-deep)] hover:text-[var(--navy)]"
               >
                 {a.city} — {a.name} <strong className="text-[var(--navy)]">({a.code})</strong>

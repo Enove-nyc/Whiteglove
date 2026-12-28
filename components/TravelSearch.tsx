@@ -283,7 +283,7 @@ export default function TravelSearch({
               {[
                 { t: "Return", on: !multi && !oneWay, pick: () => { setMulti(false); setOneWay(false); } },
                 { t: "One way", on: !multi && oneWay, pick: () => { setMulti(false); setOneWay(true); } },
-                { t: "Multi-city", on: multi, pick: () => { setMulti(true); setError(""); } },
+                { t: "Multi-city", on: multi, pick: () => { setMulti(true); setError(""); setLegs((rows) => { if (rows[0]?.from || rows[0]?.to || rows[0]?.date) return rows; const next = rows.map((row) => ({ ...row })); next[0] = { from, to, date: start }; if (next[1] && !next[1].from) next[1] = { ...next[1], from: to }; return next; }); } },
               ].map((option) => (
                 <button
                   key={option.t}
@@ -324,14 +324,14 @@ export default function TravelSearch({
                 <span className={label}>Flight {index + 1} · From</span>
                 <div className="relative mt-1">
                   <Icon name="map-pin" className={pin} />
-                  <AirportAutocomplete value={leg.from} onChange={(value) => setLeg(index, { from: value })} placeholder="Where from?" className={withPin} />
+                  <AirportAutocomplete ariaLabel={`Flight ${index + 1} From`} value={leg.from} onChange={(value) => setLeg(index, { from: value })} placeholder="Where from?" className={withPin} />
                 </div>
               </div>
               <div className="min-w-0 md:col-span-4">
                 <span className={label}>To</span>
                 <div className="relative mt-1">
                   <Icon name="map-pin" className={pin} />
-                  <AirportAutocomplete value={leg.to} onChange={(value) => setLeg(index, { to: value })} placeholder="Where to?" className={withPin} />
+                  <AirportAutocomplete ariaLabel={`Flight ${index + 1} To`} value={leg.to} onChange={(value) => setLeg(index, { to: value })} placeholder="Where to?" className={withPin} />
                 </div>
               </div>
               <div className="min-w-0 md:col-span-3">
@@ -370,14 +370,14 @@ export default function TravelSearch({
               <span className={label}>From</span>
               <div className="relative mt-1">
                 <Icon name="map-pin" className={pin} />
-                <AirportAutocomplete value={from} onChange={setFrom} placeholder="Where from?" className={withPin} />
+                <AirportAutocomplete ariaLabel="From" value={from} onChange={setFrom} placeholder="Where from?" className={withPin} />
               </div>
             </div>
             <div className="min-w-0 md:col-span-3">
               <span className={label}>To</span>
               <div className="relative mt-1">
                 <Icon name="map-pin" className={pin} />
-                <AirportAutocomplete value={to} onChange={setTo} placeholder="Where to?" className={withPin} />
+                <AirportAutocomplete ariaLabel="To" value={to} onChange={setTo} placeholder="Where to?" className={withPin} />
               </div>
             </div>
           </>
