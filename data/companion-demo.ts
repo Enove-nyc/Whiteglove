@@ -38,8 +38,16 @@ export type CompanionItem = {
   timeZone?: string;
   kind: CompanionKind;
   note: string;
-  /** How far on foot, when it is worth saying. */
+  /** Travel time into this stop, worded with the method (ferry, walk, train, car). */
   walk?: string;
+  /** Same method as the native item.travelMethod, used for the detail label. */
+  travelMethod?: "walk" | "ferry" | "train" | "car" | "transfer" | "flight" | "unknown";
+  /** Nights at this stay, for the hotel card. */
+  stayNights?: number;
+  /** Shared hotel photo attachment id, shown only when the trip link can open it. */
+  photoId?: string;
+  arrivalTerminal?: string;
+  baggageBelt?: string;
   /** Shown when this stop falls on a day the place is closed. */
   closedDayWarning?: { text: string; day: string; reason: string };
   /** A departing flight's landing time — belongs with "When" it lands, not

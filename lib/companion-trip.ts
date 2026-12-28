@@ -192,6 +192,8 @@ function itemsForDay(day: ItineraryDay, kosher: boolean, journeys: ItinJourney[]
       kind: "travel",
       ...(f.cancelled === true ? { cancelled: true } : {}),
       note: f.confirmation ? `Reference ${f.confirmation}.` : "",
+      ...(f.arrivalTerminal?.trim() ? { arrivalTerminal: f.arrivalTerminal.trim() } : {}),
+      ...(f.baggageBelt?.trim() ? { baggageBelt: f.baggageBelt.trim() } : {}),
     });
   }
 
@@ -199,11 +201,13 @@ function itemsForDay(day: ItineraryDay, kosher: boolean, journeys: ItinJourney[]
     const freeDay = /unplanned|free day|open time/i.test(a.name);
     const time = freeDay ? "" : (a.startTime || "");
     const opening = index === 0 ? day.travelLegs.find((leg) => leg.kind === "arrive-airport" || leg.kind === "from-lodging") : undefined;
+    const hasLeg = Boolean((a.travelMinutesFromPrev && a.travelMinutesFromPrev > 0) || (opening && opening.minutes > 0));
+    const method = travelMethodOf(a);
     const walk =
       a.travelMinutesFromPrev && a.travelMinutesFromPrev > 0
-        ? `${a.travelIsMeasured ? "" : "≈"}${Math.round(a.travelMinutesFromPrev)} min ${travelMethodPhrase(travelMethodOf(a))} from the last stop`
+        ? `${a.travelIsMeasured ? "" : "≈"}${Math.round(a.travelMinutesFromPrev)} min ${travelMethodPhrase(method)} from the last stop`
         : opening && opening.minutes > 0
-          ? `≈${Math.round(opening.minutes)} min ${travelMethodPhrase(travelMethodOf(a))} from ${day.startsFrom || "the last stop"}`
+          ? `≈${Math.round(opening.minutes)} min ${travelMethodPhrase(method)} from ${day.startsFrom || "the last stop"}`
           : undefined;
     items.push({
       time,
@@ -216,6 +220,7 @@ function itemsForDay(day: ItineraryDay, kosher: boolean, journeys: ItinJourney[]
       note: [a.arrivesLate && a.arrivalTime ? `Timing conflict: estimated arrival ${a.arrivalTime}, later than the ${a.startTime} start.` : "", a.notes || ""].filter(Boolean).join(" "),
       ...((a as { endTime?: string }).endTime ? { endTime: (a as { endTime?: string }).endTime } : {}),
       ...(walk ? { walk } : {}),
+      ...(hasLeg ? { travelMethod: method } : {}),
       ...(closedDayWarningFor(a.name, a.date || day.date) ? { closedDayWarning: closedDayWarningFor(a.name, a.date || day.date) } : {}),
       ...(a.phone ? { phone: a.phone } : {}),
       ...(a.href ? { href: a.href } : {}),
@@ -258,6 +263,8 @@ function itemsForDay(day: ItineraryDay, kosher: boolean, journeys: ItinJourney[]
         ...(startLocal ? { startLocal } : {}),
         ...(endLocal ? { endLocal } : {}),
         ...(layoverMinutes ? { layoverMinutes } : {}),
+        ...((leg.arrivalTerminal || f.arrivalTerminal)?.trim() ? { arrivalTerminal: (leg.arrivalTerminal || f.arrivalTerminal)!.trim() } : {}),
+        ...((leg.baggageBelt || f.baggageBelt)?.trim() ? { baggageBelt: (leg.baggageBelt || f.baggageBelt)!.trim() } : {}),
       });
     });
     // A later leg that leaves on a different local day than the leg before it
@@ -296,6 +303,16 @@ function itemsForDay(day: ItineraryDay, kosher: boolean, journeys: ItinJourney[]
       note: [staySchedule(stay).checkInLabel, stay.notes || ""].filter(Boolean).join(" "),
       phone: stay.phone,
       event: { kind: "lodging", id: stay.id },
+      ...(() => {
+        const a = Date.parse(stay.checkIn + "T00:00:00Z");
+        const b = Date.parse(stay.checkOut + "T00:00:00Z");
+        const n = Math.round((b - a) / 86400000);
+        return n > 0 ? { stayNights: n } : {};
+      })(),
+      ...(() => {
+        const photo = (stay.attachments ?? []).find((file) => file.kind === "photo" && file.shared === true && file.id);
+        return photo ? { photoId: photo.id } : {};
+      })(),
     });
   }
 

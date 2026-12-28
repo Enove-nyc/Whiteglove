@@ -23,3 +23,65 @@ export function travelMethodPhrase(method: TravelMethod): string {
   if (method === "unknown") return "travel";
   return "driving estimate";
 }
+
+export type TravelLang = "en" | "es" | "he";
+
+const LEG_LABEL: Record<TravelLang, Record<TravelMethod, string>> = {
+  en: { walk: "On foot", ferry: "Ferry", train: "Train", car: "Drive", transfer: "Transfer", flight: "Flight", unknown: "Travel" },
+  es: { walk: "A pie", ferry: "Ferry", train: "Tren", car: "En coche", transfer: "Traslado", flight: "Vuelo", unknown: "Viaje" },
+  he: { walk: "ברגל", ferry: "מעבורת", train: "רכבת", car: "נסיעה", transfer: "הסעה", flight: "טיסה", unknown: "נסיעה" },
+};
+
+/** Label for the leg into a stop. Matches item.travelMethod, and the words in the leg text. */
+export function travelLegLabel(method: TravelMethod | undefined, text: string | undefined, lang: TravelLang = "en"): string {
+  const inferred = method && method !== "unknown" ? method : methodFromText(text);
+  return LEG_LABEL[lang][inferred];
+}
+
+export function methodFromText(text: string | undefined): TravelMethod {
+  const value = text ?? "";
+  if (/ferry|boat|water taxi|מעבורת/i.test(value)) return "ferry";
+  if (/train|funicular|רכבת/i.test(value)) return "train";
+  if (/walk|on foot|walking|a pie|ברגל/i.test(value)) return "walk";
+  if (/transfer|traslado/i.test(value)) return "transfer";
+  if (/flight|טיסה|vuelo/i.test(value)) return "flight";
+  if (/driv|car|coche/i.test(value)) return "car";
+  return "unknown";
+}
+
+const PHRASE: Record<TravelLang, Record<string, string>> = {
+  en: {},
+  es: {
+    "by ferry": "en ferry",
+    "by train": "en tren",
+    walking: "a pie",
+    "by transfer": "en traslado",
+    "by flight": "en vuelo",
+    "driving estimate": "en coche (estimado)",
+    travel: "de viaje",
+    "from the last stop": "desde la última parada",
+  },
+  he: {
+    "by ferry": "במעבורת",
+    "by train": "ברכבת",
+    walking: "ברגל",
+    "by transfer": "בהסעה",
+    "by flight": "בטיסה",
+    "driving estimate": "בנסיעה (הערכה)",
+    travel: "בדרך",
+    "from the last stop": "מהעצירה הקודמת",
+  },
+};
+
+/** Translate the method words in a leg line such as "≈43 min by ferry from ...". */
+export function localizeTravelLeg(text: string | undefined, lang: TravelLang): string {
+  if (!text || lang === "en") return text ?? "";
+  let out = text;
+  const phrases = PHRASE[lang];
+  for (const [en, translated] of Object.entries(phrases)) out = out.split(en).join(translated);
+  if (lang === "he") out = out.replace(/\bmin\b/g, "דק׳");
+  const from = /^(.+?) from (.+)$/.exec(out);
+  if (from && lang === "es") out = `${from[1]} desde ${from[2]}`;
+  if (from && lang === "he") out = `${from[1]} מ${from[2]}`;
+  return out;
+}

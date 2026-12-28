@@ -134,6 +134,10 @@ export type ItinFlight = {
    * Absent: never marked. Only a real boolean is ever stored.
    */
   cancelled?: boolean;
+  /** Arrival terminal, when the organizer knows it. */
+  arrivalTerminal?: string;
+  /** Baggage belt, when it is known. */
+  baggageBelt?: string;
   /**
    * Boarding passes, tickets, booking confirmations.
    *

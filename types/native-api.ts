@@ -241,6 +241,10 @@ export type NativeItem = {
    * Absent: never marked, which says nothing either way.
    */
   cancelled?: boolean;
+  /** F-030: arrival terminal, when known. */
+  arrivalTerminal?: string;
+  /** F-030: baggage belt, when known. */
+  baggageBelt?: string;
   /**
    * F-039. IANA zone of the place the item STARTS: the departure airport for a
    * flight, the property for a stay, the stop for an activity. Taken only from

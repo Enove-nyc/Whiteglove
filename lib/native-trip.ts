@@ -128,6 +128,8 @@ export function nativeItems(itin: Itinerary, shareId?: string): NativeItem[] {
       flightNo,
       bookedOnSite: f.bookedOnSite ? true : undefined,
       cancelled: typeof f.cancelled === "boolean" ? f.cancelled : undefined,
+      arrivalTerminal: text(f.arrivalTerminal, 40),
+      baggageBelt: text(f.baggageBelt, 40),
       freeCancelUntil: freeCancel((f as { freeCancelUntil?: string }).freeCancelUntil),
     }));
   }

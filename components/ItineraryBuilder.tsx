@@ -2094,6 +2094,8 @@ function FlightForm({ startDate, initial, units, onAdd, onRemove, onCancel }: {
       <Field label="Arrives"><input type="time" className={inputClass} value={f.arriveTime ?? ""} onChange={(e) => setF({ ...f, arriveTime: e.target.value })} /></Field>
       <Field label="Landing date"><DateField ariaLabel="Landing date" className={inputClass} min={f.date} value={f.arriveDate ?? ""} onChange={(arriveDate) => setF({ ...f, arriveDate })} /></Field>
       <Field label="Booking reference"><input className={inputClass} value={f.confirmation ?? ""} onChange={(e) => setF({ ...f, confirmation: e.target.value })} placeholder="e.g. XR4K9T" /></Field>
+      <Field label="Arrival terminal"><input className={inputClass} value={f.arrivalTerminal ?? ""} onChange={(e) => setF({ ...f, arrivalTerminal: e.target.value })} placeholder="e.g. 1" /></Field>
+      <Field label="Baggage belt"><input className={inputClass} value={f.baggageBelt ?? ""} onChange={(e) => setF({ ...f, baggageBelt: e.target.value })} placeholder="When known" /></Field>
       <label className="sm:col-span-2 lg:col-span-3 flex items-center gap-2 text-sm text-[var(--navy)]">
         <input type="checkbox" checked={f.cancelled === true} onChange={(e) => setF({ ...f, cancelled: e.target.checked })} className="h-4 w-4 accent-[var(--navy)]" />
         This flight is canceled

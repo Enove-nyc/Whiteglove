@@ -70,6 +70,7 @@ import DayForecast from "@/components/companion/DayForecast";
 import HomeCurrencyTotal from "@/components/companion/HomeCurrencyTotal";
 import { bookingGapLabel, findBookingGaps } from "@/lib/still-to-book";
 import { sanityFlags } from "@/lib/sanity-flags";
+import { travelLegLabel, localizeTravelLeg } from "@/lib/travel-method";
 import { WALLET_COPY, localizeNote, localizeTitle, detailKindLabel, subtitleRepeatsRow, isolateLatin, localizeWalk, formatArriveNote, formatClock, formatClockAt, formatStamp, formatTripRange, walletRef, walletSub } from "@/lib/trip-wallet-copy";
 import { warmTripForOffline } from "@/lib/offline-trip-warm";
 import { removeDocumentOffline, readDocumentOffline, saveDocumentOffline, readMessagesOffline, saveMessagesOffline } from "@/lib/offline-trip-store";
@@ -1649,7 +1650,7 @@ export default function CompanionApp({
   const actRows = [
     act.time ? { label: familyNavigation ? WALLET_COPY[callLang ?? "en"].when : "When", value: act.arriveNote ? `${formatClock(act.time, callLang ?? "en")} · ${formatArriveNote(act.arriveNote, callLang ?? "en")}` : formatClock(act.time, callLang ?? "en") } : null,
     act.place ? { label: familyNavigation ? WALLET_COPY[callLang ?? "en"].where : "Where", value: familyNavigation && act.place === "By air" ? TRIP_COPY[callLang ?? "en"].byAir : act.place, raw: act.place } : null,
-    act.walk ? { label: familyNavigation ? WALLET_COPY[callLang ?? "en"].onFoot : "On foot", value: familyNavigation ? localizeWalk(act.walk, callLang ?? "en") : act.walk } : null,
+    act.walk ? { label: travelLegLabel(act.travelMethod, act.walk, callLang ?? "en"), value: familyNavigation ? localizeTravelLeg(localizeWalk(act.walk, callLang ?? "en"), callLang ?? "en") : localizeTravelLeg(act.walk, callLang ?? "en") } : null,
   ].filter(Boolean) as { label: string; value: string; raw?: string }[];
   // Directions means walking to a real place — a flight's airline reference
   // or an open/Shabbos day's empty place is not one.
@@ -2139,6 +2140,26 @@ export default function CompanionApp({
             </div>
           ))}
         </div>
+        {(act.arrivalTerminal || act.baggageBelt) && (
+          <div data-testid="landing-details" className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm">
+            {act.arrivalTerminal && <p>{callLang === "es" ? "Terminal de llegada" : callLang === "he" ? "טרמינל נחיתה" : "Arrival terminal"}: {act.arrivalTerminal}</p>}
+            {act.baggageBelt && <p>{callLang === "es" ? "Cinta de equipaje" : callLang === "he" ? "מסוע כבודה" : "Baggage belt"}: {act.baggageBelt}</p>}
+          </div>
+        )}
+        {act.event?.kind === "lodging" && (act.stayNights || act.photoId) && (
+          <div data-testid="hotel-card" className="flex flex-col gap-2">
+            {act.stayNights ? (
+              <span data-testid="hotel-nights-pill" className="self-start rounded-full bg-[#F1E6CF] px-3 py-1 text-xs font-bold text-[#15204A]">
+                {act.stayNights === 1
+                  ? (callLang === "es" ? "1 noche" : callLang === "he" ? "לילה אחד" : "1 night")
+                  : callLang === "es" ? `${act.stayNights} noches` : callLang === "he" ? `${act.stayNights} לילות` : `${act.stayNights} nights`}
+              </span>
+            ) : null}
+            {act.photoId && groupCode ? (
+              <img data-testid="hotel-photo" src={`/api/trip-file/${encodeURIComponent(groupCode)}?id=${encodeURIComponent(act.photoId)}`} alt="" className="mt-1 max-h-44 w-full rounded-2xl object-cover" />
+            ) : null}
+          </div>
+        )}
         {/\b(delayed|delay|late)\b/i.test(act.title + " " + act.note) && (
           <div className="mb-3 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
             <p className="font-semibold">This delay can push later plans</p>
