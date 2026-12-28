@@ -1920,6 +1920,15 @@ export default function CompanionApp({
           its own — see the file note at the top. It disappears the moment
           nothing is owed, so a paid-up traveler never sees it dominate the
           app again. */}
+      {trip.payment && (
+        <div data-testid="booking-facts" style={{ margin: "14px 14px 0", padding: "17px 18px", borderRadius: 20, background: "#FAF8F3", border: "1px solid rgba(159, 212, 176,.28)", display: "flex", flexDirection: "column", gap: 6 }}>
+          <span style={kicker("var(--accent-text)")}>Booking facts</span>
+          <p style={{ margin: 0, fontSize: 14 }}>Paid {currencyFmt(trip.payment.currency).format(trip.payment.paidCents / 100)}</p>
+          <p style={{ margin: 0, fontSize: 14 }}>Due {currencyFmt(trip.payment.currency).format(trip.payment.remainingCents / 100)}{trip.payment.nextDue?.dueDate ? ` · ${trip.payment.nextDue.dueDate}` : ""}</p>
+          {trip.payment.nextDue?.label && <p style={{ margin: 0, fontSize: 14 }}>{/deposit/i.test(trip.payment.nextDue.label) ? "Deposit" : trip.payment.nextDue.label}: {currencyFmt(trip.payment.currency).format(trip.payment.nextDue.amountCents / 100)}</p>}
+        </div>
+      )}
+
       {trip.payment && trip.payment.remainingCents > 0 && (
         <div style={{ margin: "14px 14px 0", padding: "17px 18px", borderRadius: 20, background: "#FAF8F3", border: "1px solid rgba(159, 212, 176,.28)", display: "flex", flexDirection: "column", gap: 8 }}>
           <span style={kicker("var(--accent-text)")}>Balance due</span>

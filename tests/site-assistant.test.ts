@@ -288,7 +288,8 @@ describe("the hand-off carries the question", () => {
 
   it("reads it on the server, so the panel does not flicker open", () => {
     const page = pageSource("app/assistant/page.tsx");
-    assert.match(page, /searchParams: Promise<\{ ask\?: string \| string\[\] \}>/);
+    // context is the route, dates, or day handed to Ask AI. ask is still read on the server.
+    assert.match(page, /searchParams: Promise<\{ ask\?: string \| string\[\]; context\?: string \| string\[\] \}>/);
     assert.match(page, /<TravelAssistantBox initialAsk=\{initialAsk\}/);
     // A repeated ?ask= arrives as an array, which would render as one string.
     assert.match(page, /Array\.isArray\(asked\.ask\)/);
