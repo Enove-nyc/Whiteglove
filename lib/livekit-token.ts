@@ -39,14 +39,14 @@ function b64url(bytes: Uint8Array | string): string {
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** A short-lived token for one room: audio only (microphone), no data, no video, no screen share. */
+/** A short-lived token for one room: microphone and camera, no data, no screen share. Camera stays off until the person turns it on. */
 export async function mintLiveKitToken(config: LiveKitConfig, input: { room: string; identity: string; name: string; ttlSeconds?: number; nowSeconds?: number }): Promise<{ token: string; expiresAt: string }> {
   const now = input.nowSeconds ?? Math.floor(Date.now() / 1000);
   const exp = now + (input.ttlSeconds ?? 600);
   const header = b64url(JSON.stringify({ alg: "HS256", typ: "JWT" }));
   const payload = b64url(JSON.stringify({
     iss: config.apiKey, sub: input.identity, name: input.name.slice(0, 80), nbf: now - 5, exp,
-    video: { room: input.room, roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: false, canPublishSources: ["microphone"] },
+    video: { room: input.room, roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: false, canPublishSources: ["microphone", "camera"] },
   }));
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(config.apiSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(header + "." + payload)));

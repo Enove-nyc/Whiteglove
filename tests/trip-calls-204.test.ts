@@ -36,7 +36,7 @@ describe("config comes only from env", () => {
 });
 
 describe("token", () => {
-  test("HS256, signed with the secret, one room, microphone only", async () => {
+  test("HS256, signed with the secret, one room, microphone and camera", async () => {
     const cfg = liveKitConfig(CFG)!;
     const { token, expiresAt } = await mintLiveKitToken(cfg, { room: "wgi-g-1", identity: "m1", name: "Ana", nowSeconds: 1_800_000_000, ttlSeconds: 600 });
     const [h, p, s] = token.split(".");
@@ -46,7 +46,7 @@ describe("token", () => {
     assert.equal(claims.iss, "APIkey123");
     assert.equal(claims.sub, "m1");
     assert.equal(claims.video.room, "wgi-g-1");
-    assert.deepEqual(claims.video.canPublishSources, ["microphone"]);
+    assert.deepEqual(claims.video.canPublishSources, ["microphone", "camera"]);
     assert.equal(claims.video.canPublishData, false);
     assert.equal(expiresAt, new Date((1_800_000_000 + 600) * 1000).toISOString());
   });
