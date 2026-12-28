@@ -94,6 +94,25 @@ async function queueTripUpdatePushLight(owner: string, tripId: string, shareId: 
   await run().catch(() => undefined);
 }
 
+
+const COMPUTED_ACTIVITY_FIELDS = ["arrivalTime", "departureTime", "arrivesLate", "distanceFromPrev", "travelMinutesFromPrev", "travelIsMeasured", "travelSource"] as const;
+
+/** Keep only entered activity fields. Arrival, departure and distance are computed on read. */
+export function stripComputedActivityFields(itinerary: Itinerary): Itinerary {
+  const base = { ...itinerary } as Itinerary & { travelerName?: string };
+  if (typeof base.travelerName === "string" && !base.travelerName.trim()) delete base.travelerName;
+  if (!Array.isArray(base.activities)) return base;
+  return {
+    ...base,
+    activities: base.activities.map((activity) => {
+      const next = { ...activity } as Record<string, unknown>;
+      for (const field of COMPUTED_ACTIVITY_FIELDS) delete next[field];
+      if (typeof next.travelerName === "string" && !next.travelerName.trim()) delete next.travelerName;
+      return next as typeof activity;
+    }),
+  };
+}
+
 export async function saveAccountItinerary(email: string, itinerary: Itinerary, id?: string) {
   if (!hasAccountStorage()) return false;
   const normalized = normalizeId(email);
@@ -103,13 +122,18 @@ export async function saveAccountItinerary(email: string, itinerary: Itinerary, 
   const targetId = id ?? activeId;
   const target = trips.find((t) => t.id === targetId);
   const now = new Date().toISOString();
-  const stamped = { ...itinerary, updatedAt: now };
+  const stamped = { ...stripComputedActivityFields(itinerary), updatedAt: now };
 
   const change = target?.shareId ? summarizeItineraryChange(target.itinerary, stamped) : null;
 
   const next = trips.map((t) => {
     if (t.id !== targetId) return t;
     const withPlan = { ...t, itinerary: stamped, name: stamped.title?.trim() || t.name, updatedAt: now };
+    // Existing trips with no published snapshot treat the state before this
+    // save as published, so travelers keep seeing it until Review & publish.
+    if (!t.travelerPublication) {
+      withPlan.travelerPublication = { itinerary: t.itinerary, updatedAt: t.updatedAt || t.itinerary.updatedAt || now };
+    }
     if (change) withPlan.alerts = coalesceItineraryChange(t.alerts ?? [], change, now, tripAlertId);
     return withPlan;
   });

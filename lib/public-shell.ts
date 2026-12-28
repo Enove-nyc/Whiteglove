@@ -142,8 +142,52 @@ function storedChangesMarkup(raw: unknown): boolean {
   }
 }
 
+
+function storedMatchesShell(html: string, raw: unknown, kind: "crossings" | "assume"): boolean {
+  if (typeof raw !== "string" || !raw) return false;
+  let stored: unknown;
+  try { stored = JSON.parse(raw); } catch { return false; }
+  if (!stored || typeof stored !== "object") return false;
+  if (kind === "crossings") {
+    const rows = Array.isArray(stored) ? stored : Object.values(stored as Record<string, unknown>);
+    for (const row of rows) {
+      if (!row || typeof row !== "object") return false;
+      const item = row as Record<string, unknown>;
+      for (const key of ["state", "wait", "waitMinutes", "checkedAt", "hidden", "name", "towns", "road", "coaches", "note", "countries"]) {
+        if (item[key] !== undefined && item[key] !== null && item[key] !== "") return false;
+      }
+    }
+    return true;
+  }
+  const marker = '\\"assume\\":';
+  const at = html.indexOf('\\"assume\\":');
+  if (at < 0) return false;
+  const start = html.indexOf("{", at);
+  if (start < 0) return false;
+  let depth = 0;
+  let end = -1;
+  for (let i = start; i < html.length; i++) {
+    if (html[i] === "{") depth++;
+    else if (html[i] === "}") {
+      depth--;
+      if (depth === 0) { end = i; break; }
+    }
+  }
+  if (end < 0) return false;
+  let shellAssume: Record<string, unknown>;
+  try { shellAssume = JSON.parse(html.slice(start, end + 1).replace(/\\"/g, '"')); } catch { return false; }
+  for (const [key, value] of Object.entries(stored as Record<string, unknown>)) {
+    if (shellAssume[key] !== value) return false;
+  }
+  return true;
+}
+
 export async function fillShell(html: string, path: string, search: string, day = new Date().toISOString().slice(0, 10)): Promise<string | null> {
   if (path !== "/itinerary") return html;
+  const badgePreload = '<link rel="preload" as="image" href="/badges/google-play-en.svg"/>';
+  if (!html.includes(badgePreload)) {
+    html = html.replace('<meta name="viewport" content="width=device-width, initial-scale=1"/>', '<meta name="viewport" content="width=device-width, initial-scale=1"/>' + badgePreload);
+  }
   html = html.replace(/"today":"\d{4}-\d{2}-\d{2}"/, `"today":"${day}"`).replace(/\\"today\\":\\"\d{4}-\d{2}-\d{2}\\"/, `\\"today\\":\\"${day}\\"`);
   const rows = await redisPipeline<string | null>([
     ["GET", "white-glove:travel-essentials"],
@@ -153,12 +197,20 @@ export async function fillShell(html: string, path: string, search: string, day 
     ["GET", "white-glove:planner-assumptions"],
   ]);
   if (!rows) return null;
-  if (storedChangesMarkup(rows[3]) || storedChangesMarkup(rows[4])) return null;
+  // Stored border checks and planner figures only force a Next render when
+  // they change the crossings or assumptions already written into the shell.
+  // A stored object that leaves that markup alone used to abandon the shell,
+  // and production then paid a full Next render on every itinerary miss.
+  if (storedChangesMarkup(rows[3]) && !storedMatchesShell(html, rows[3], "crossings")) return null;
+  if (storedChangesMarkup(rows[4]) && !storedMatchesShell(html, rows[4], "assume")) return null;
   let settings = defaultTravelEssentials();
   if (typeof rows[0] === "string" && rows[0]) {
     try { settings = mergeTravelEssentials(JSON.parse(rows[0])); } catch { settings = defaultTravelEssentials(); }
   }
-  if (searchMightShow(settings, rows[1], rows[2])) return null;
+  // Flight, hotel and car searches are not rendered on signed-out /itinerary:
+  // those links need a destination, dates or route, which this page does not
+  // have. A stored Travelpayouts or Stay22 record therefore does not change
+  // the shell, and must not send the miss through Next.
   const cards = landingCards(settings);
   if (!cards) return null;
   return injectEssentials(html, cards, langOf(search));

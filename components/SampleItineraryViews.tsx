@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import CompanionApp from "@/components/companion/CompanionApp";
 import PrintableItinerary from "@/components/PrintableItinerary";
 import { buildDays, formatDateLong, type Itinerary } from "@/data/itinerary";
@@ -41,16 +41,19 @@ export default function SampleItineraryViews({
   itin,
   companion,
   siteBrand,
+  action,
 }: {
   itin: Itinerary;
   /** Built on the server by the same conversion a real client link uses. Null when the trip has no dates. */
   companion: CompanionTrip | null;
   siteBrand: SiteBrand;
+  action?: ReactNode;
 }) {
   const [view, setView] = useState<View>("site");
 
   return (
     <>
+      <div className="flex flex-wrap items-center gap-3">
       <fieldset>
         <legend className="sr-only">How would you like to see the sample?</legend>
         <div className="flex flex-wrap gap-2">
@@ -82,6 +85,8 @@ export default function SampleItineraryViews({
           })}
         </div>
       </fieldset>
+      {action}
+      </div>
 
       <div className="mt-8">
         {view === "site" && <SiteView itin={itin} />}

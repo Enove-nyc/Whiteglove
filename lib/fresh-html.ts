@@ -53,7 +53,7 @@ export const SITE_DEPENDENCIES = [
   "white-glove:content",
 ];
 
-export const FRONT_PATHS = new Set(["/itinerary", "/follow-flight", "/show-card", "/book"]);
+export const FRONT_PATHS = new Set(["/itinerary", "/follow-flight", "/show-card", "/book", "/save-booking"]);
 const LANGS = new Set(["en", "es", "he"]);
 const PRIVATE_COOKIE = /(^|;\s*)(white_glove_|__Host-wg-)/;
 
@@ -288,18 +288,36 @@ async function serveFromEdgeCache(
   render: () => Promise<Response>,
   version: string,
   target: FreshHtmlTarget,
+  assets?: { fetch(request: Request): Promise<Response> },
 ): Promise<Response | null> {
   const cache = edgeCache();
   const day = new Date().toISOString().slice(0, 10);
-  const key = "https://fresh-html.whiteglove.internal/" + (await sha256(["nostore", target.kind, target.path, target.search, target.shareId, target.locale, version, day].join("\n")));
+  let buildId = version;
+  if (assets) {
+    const { loadPrerenderedManifest } = await import("./prerendered-front");
+    const manifest = await loadPrerenderedManifest(assets, new URL(request.url).origin).catch(() => null);
+    if (manifest?.buildId) buildId = manifest.buildId;
+  }
+  const key = "https://fresh-html.whiteglove.internal/" + (await sha256(["nostore", target.kind, target.path, target.search, target.shareId, target.locale, buildId, day].join("\n")));
   if (cache) {
     try {
       const hit = await cache.match(key);
       if (hit && hit.status === 200) {
-        const headers = new Headers(hit.headers);
-        headers.set(FRESH_HTML_HEADER, "hit");
-        headers.set("cache-control", "private, no-cache, no-store, max-age=0, must-revalidate");
-        return new Response(request.method === "HEAD" ? null : hit.body, { status: 200, headers });
+        const body = await hit.text();
+        let stale = false;
+        if (assets) {
+          const paths = [...new Set([...body.matchAll(/\/_next\/static\/[^"'\s>]+\.(?:css|js)/g)].map((match) => match[0]))];
+          for (const path of paths) {
+            const asset = await assets.fetch(new Request(new URL(path, request.url)));
+            if (!asset.ok) { stale = true; break; }
+          }
+        }
+        if (!stale) {
+          const headers = new Headers(hit.headers);
+          headers.set(FRESH_HTML_HEADER, "hit");
+          headers.set("cache-control", "private, no-cache, no-store, max-age=0, must-revalidate");
+          return new Response(request.method === "HEAD" ? null : body, { status: 200, headers });
+        }
       }
     } catch {
       /* render below */
@@ -368,7 +386,7 @@ export async function serveFreshHtml(
   // configured, reuse this deploy's own render from the Cache API instead of
   // falling through. A configured store that errors still fails closed.
   if (!deps.pipeline && !redisConfig()) {
-    return serveFromEdgeCache(request, ctx, render, version, target);
+    return serveFromEdgeCache(request, ctx, render, version, target, deps.assets);
   }
   const pipeline = deps.pipeline ?? (redisPipeline as Pipeline);
   const nowMs = deps.now ? deps.now() : Date.now();
@@ -378,10 +396,16 @@ export async function serveFreshHtml(
   // does not change share markup keeps the copy. Public pages still key on the
   // deploy and the UTC day, because the planner prints today's date.
   const shareMarkup = "share-markup-1";
+  let buildId = version;
+  if (deps.assets) {
+    const { loadPrerenderedManifest } = await import("./prerendered-front");
+    const manifest = await loadPrerenderedManifest(deps.assets, new URL(request.url).origin).catch(() => null);
+    if (manifest?.buildId) buildId = manifest.buildId;
+  }
   const entryKey = FRESH_HTML_PREFIX + (await sha256(
     target.kind === "share"
       ? [target.kind, target.path, target.search, target.shareId, target.locale, shareMarkup].join("\n")
-      : [target.kind, target.path, target.search, target.shareId, target.locale, version, day].join("\n"),
+      : [target.kind, target.path, target.search, target.shareId, target.locale, version, buildId, day].join("\n"),
   ));
 
   let keys = SITE_DEPENDENCIES;
@@ -413,7 +437,15 @@ export async function serveFreshHtml(
   const freshEnough = Boolean(entry) && (target.kind === "share" || (nowMs >= entry!.at && nowMs - entry!.at <= FRESH_HTML_TTL_S * 1000));
   if (entry && entry.fp === fp && entry.status === 200 && freshEnough) {
     const body = entry.body || await readCachedBody(entryKey);
-    if (body) {
+    let assetsGone = false;
+    if (body && deps.assets) {
+      const paths = [...new Set([...body.matchAll(/\/_next\/static\/[^"'\s>]+\.(?:css|js)/g)].map((match) => match[0].replace(/\\$/, "")))];
+      for (const path of paths) {
+        const asset = await deps.assets.fetch(new Request(new URL(path, request.url)));
+        if (!asset.ok) { assetsGone = true; break; }
+      }
+    }
+    if (body && !assetsGone) {
     if (entry.open && ownerEmail && request.method === "GET") {
       ctx.waitUntil(Promise.resolve().then(() => (deps.recordOpen ?? defaultRecordOpen)(target.shareId, ownerEmail)).catch(() => undefined));
     }
@@ -435,6 +467,13 @@ export async function serveFreshHtml(
       if (shell && target.path === "/itinerary") {
         const { fillShell } = await import("./public-shell");
         filled = await fillShell(shell, target.path, target.search, day);
+      }
+      if (filled && target.path === "/save-booking") {
+        // The build snapshot splits the flight payload across script tags.
+        // The deployed Next render writes one payload, and ends with a newline
+        // before </body>. Join the snapshot the same way so the bytes match.
+        filled = filled.replace(/"\]\)<\/script><script>self\.__next_f\.push\(\[1,"/g, "");
+        filled = filled.replace("</script></body>", "</script>\n</body>");
       }
       if (filled && headers) {
         // Keep the shell body in the store so a repeat hit does not wait on the Cache API.

@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { sameOrigin } from "@/lib/secure-access";
-import { accountRecordGone, accountCookieName, getAccountData, getAccountRecord, getShareOwnerEmail, getShareKind, readSessionEmail, tripAccessFor } from "@/lib/account-store";
+import { accountRecordGone, accountCookieName, getAccountData, getAccountRecord, getShareOwnerEmail, getShareKind, readSessionEmail, tripAccessFor, tripAccessByCode } from "@/lib/account-store";
 import { sendTripChangedForCollaboratorEmail, sendTripNoteEmail } from "@/lib/email";
 import { othersToTell, readCollaborators } from "@/lib/trip-roles";
 import { isPhoneIdentity } from "@/lib/identity";
@@ -38,6 +38,8 @@ async function whoAndWhat(request: NextRequest): Promise<Ok | { error: NextRespo
   const nowhere = NextResponse.json({ error: "That trip is not here." }, { status: 404 });
   if (!owner) return { error: nowhere };
 
+  const tripAccess = await tripAccessByCode(shareId, asker);
+  if (tripAccess) return { owner: tripAccess.owner, asker, canComment: tripAccess.access.canComment };
   const access = await tripAccessFor(owner, asker);
   if (!access.canView) return { error: nowhere };
   return { owner, asker, canComment: access.canComment };

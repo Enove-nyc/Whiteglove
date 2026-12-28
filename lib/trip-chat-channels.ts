@@ -12,7 +12,7 @@ export type TripChatChannel = string;
 export type TripChatChannelInfo = { id: string; label: string; createdBy?: string };
 
 /** A trip may hold this many channels of its own, on top of the four. */
-export const MAX_CUSTOM_CHANNELS = 12;
+export const MAX_CUSTOM_CHANNELS = 5;
 /** Each traveler may add up to this many channels of their own. */
 export const MAX_TRAVELER_CUSTOM_CHANNELS = 5;
 export const MAX_CHANNEL_LABEL = 40;

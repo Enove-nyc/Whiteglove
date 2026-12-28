@@ -7,7 +7,7 @@ import {
   getCurrentAccountData,
   getFormResponses,
   getFormTemplate,
-  getTripItinerary, tripAccessByCode,
+  getTripItinerary, tripAccessByCode, getSharedTraveler,
   saveFormTemplate,
 } from "@/lib/account-store";
 import { mayServeCompanionClients } from "@/lib/account-limits";
@@ -19,6 +19,7 @@ import { sendTravelerDetailsRequest } from "@/lib/email";
 import { rateLimit } from "@/lib/rate-limit";
 import type { ClientFormTemplate } from "@/data/client-form";
 import { EMPTY_TRIP_ID_ERROR, resolveTripParam, tripParamIsEmpty } from "@/lib/trip-id-param";
+import { grantOf, webTravelerForDoor } from "@/lib/traveler-identity";
 
 export const dynamic = "force-dynamic";
 
@@ -35,16 +36,32 @@ async function signedInEmail() {
   return account?.email ?? null;
 }
 
+
+/** Code-only co-organizer: same door check as the shared editor. Travelers stay refused. */
+async function doorCoOrganizer(share: string | null) {
+  if (!share) return null;
+  const cookieStore = await cookies();
+  const door = await webTravelerForDoor(cookieStore, share);
+  const grant = door ? grantOf(door) : null;
+  const personal = grant ? await getSharedTraveler(share, undefined, grant) : null;
+  if (personal?.privateInvite && (personal.traveler.participantRole === "co-organizer" || door?.role === "co-organizer")) {
+    return { owner: personal.ownerEmail, tripId: personal.tripId, personal: true, access: { canEdit: true } };
+  }
+  return null;
+}
+
 export async function GET(request: NextRequest) {
   const actor = await signedInEmail();
-  if (!actor) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
+  const share=request.nextUrl.searchParams.get("share");
+  const doorPermission = actor ? null : await doorCoOrganizer(share);
+  if (!actor && !doorPermission) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
   // ?trip= sent but empty is a caller mistake, not "the open trip".
   if (tripParamIsEmpty(request.nextUrl.searchParams)) return NextResponse.json({ error: EMPTY_TRIP_ID_ERROR }, { status: 400 });
   const wanted = resolveTripParam(request.nextUrl.searchParams.get("trip"));
-  const share=request.nextUrl.searchParams.get("share");
-  const permission=share?await tripAccessByCode(share,actor):null;
+  const permission=doorPermission ?? (share && actor ? await tripAccessByCode(share,actor) : null);
   if(share&&(!permission?.personal||!permission.access.canEdit||permission.tripId!==wanted||request.nextUrl.searchParams.get("details")!=="1"))return NextResponse.json({error:"Trip unavailable"},{status:404});
   const email=permission?.owner??actor;
+  if (!email) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
   const trip = await getTripItinerary(email, wanted);
   if (!trip || (wanted && trip.tripId !== wanted)) return NextResponse.json({ error: "No trip to build a form for yet." }, { status: 404 });
   if (request.nextUrl.searchParams.get("details")==="1") { if(!wanted || trip.tripId!==wanted) return NextResponse.json({error:"Trip unavailable"},{status:404}); return NextResponse.json(await getTravelerDetailsProgress(email,wanted),{headers:{"Cache-Control":"private, no-store"}}); }
@@ -57,13 +74,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "That request did not come from this site." }, { status: 403 });
   }
   const actor = await signedInEmail();
-  if (!actor) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
   const body = (await request.json().catch(() => null)) as {action?:string;tripId?:string;template?:ClientFormTemplate;mode?:"individual"|"household";representativeId?:string;travelerId?:string;emailLink?:boolean;share?:string}|null;
+  const doorPermission = actor ? null : await doorCoOrganizer(body?.share ?? null);
+  if (!actor && !doorPermission) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
   const tripId=body?.tripId;
   if(!tripId)return NextResponse.json({error:"Which trip?"},{status:400});
-  const permission=body.share?await tripAccessByCode(body.share,actor):null;
+  const permission=doorPermission ?? (body.share && actor ? await tripAccessByCode(body.share,actor) : null);
   if(body.share&&(!permission?.personal||!permission.access.canEdit||permission.tripId!==tripId||!["collect","details-link"].includes(body.action??"")))return NextResponse.json({error:"Trip unavailable"},{status:404});
   const email=permission?.owner??actor;
+  if (!email) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
   const target=await getTripItinerary(email,tripId);
   if(!target||target.tripId!==tripId)return NextResponse.json({error:"Trip unavailable"},{status:404});
   if(body.action==="collect"){

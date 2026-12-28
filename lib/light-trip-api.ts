@@ -47,6 +47,8 @@ const ROUTES: Record<string, string> = {
   "/api/account/itinerary/shared": "GET",
   "/api/account/itinerary/votes": "GET",
   "/api/account/itinerary/favorites": "GET",
+  "/api/account/shared-with-me": "GET",
+  "/api/account/branding": "GET",
 };
 
 export function isLightTripRequest(request: { method: string; url: string; headers: { get(name: string): string | null } }): boolean {
@@ -200,6 +202,14 @@ export async function serveLightTripApi(request: Request, waitUntil: (promise: P
     if (path === "/api/account/itinerary/favorites") {
       const { serveAccountFavoritesGet } = await import("./light-itinerary-social");
       return serveAccountFavoritesGet(nextRequest);
+    }
+    if (path === "/api/account/shared-with-me") {
+      const { serveSharedWithMeGet } = await import("./light-account-lists");
+      return serveSharedWithMeGet(nextRequest);
+    }
+    if (path === "/api/account/branding") {
+      const { serveBrandingGet } = await import("./light-account-lists");
+      return serveBrandingGet(nextRequest);
     }
     if (path === "/api/trip-identity/who" && process.env.WGI_TRAVELER_CODES === "1") {
       // A share this isolate already answered 404 for: same 404, no heavy imports, no store reads.

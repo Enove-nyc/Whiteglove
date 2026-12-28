@@ -49,7 +49,7 @@ test("no trip open: the header says White Glove, with no dates", () => {
 
 test("the bell and the trip switcher stay at the top right with their ids", () => {
   const html = shell({ callLang: "es", updates: true });
-  assert.match(html, /id="open-switcher"[^>]*aria-label="Todos los viajes"/);
+  assert.match(html, /id="open-switcher"[^>]*aria-label="Mis viajes"/);
   assert.match(html, /id="open-trip-notifications"/);
   assert.ok(html.indexOf('id="open-switcher"') > html.indexOf("header-trip-name"));
   assert.ok(html.indexOf('id="open-trip-notifications"') > html.indexOf('id="open-switcher"'));

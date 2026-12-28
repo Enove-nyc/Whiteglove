@@ -260,7 +260,29 @@ export type NativeItem = {
    * input is missing. Stays never have one (no check-in/out clock time held).
    */
   endLocal?: string;
+  /** Entered start, HH:MM. Null when none was entered. Never filled from a route estimate. */
+  scheduledStart?: string | null;
+  /** Computed arrival, HH:MM. Null when the route did not compute one. */
+  estimatedArrival?: string | null;
+  travelMinutes?: number | null;
+  /** Stays: entered check-in clock, or null when not provided. */
+  checkInTime?: string | null;
+  isEstimate?: boolean;
+  conflict?: { late: boolean; scheduledStart: string; estimatedArrival: string } | null;
+  start?: { date: string; time: string | null; timeZone?: string; dayOffset: number; nextDay: boolean };
+  end?: { date: string; time: string | null; timeZone?: string; dayOffset: number; nextDay: boolean } | null;
+  airportReminder?: {
+    beAtAirportBy: string;
+    travelMinutes: number | null;
+    leaveBy: string | null;
+    label: "be-at-airport" | "leave-by";
+    leadMinutes: number;
+    date: string;
+    dayOffset: number;
+    text: string;
+  };
 };
+
 
 export type NativeBudgetTotal = { currency: string; estimated: number; actual: number };
 

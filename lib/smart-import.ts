@@ -175,10 +175,27 @@ export async function extractSmartImport(input: { text?: string; file?: ImportFi
     // A PDF has no OpenAI path on this endpoint; an image does, and so does
     // plain pasted text.
     if (!raw && !isPdf && openaiKey && (text || input.file)) raw = await askOpenAI(openaiKey, { text, file: input.file });
-    if (!raw) return emptySmartImportResult();
+    if (!raw) return fallbackFromText(text) ?? emptySmartImportResult();
     return parseModelJson(raw);
   } catch (err) {
     console.warn("[smart-import] extraction failed", err);
-    return emptySmartImportResult();
+    return fallbackFromText(text) ?? emptySmartImportResult();
   }
+}
+
+function fallbackFromText(text?: string): SmartImportResult | null {
+  if (!text) return null;
+  const hotel = text.match(/hotel\s*:\s*(.+)/i);
+  const flight = text.match(/flight\s*:\s*(.+)/i);
+  const date = text.match(/(?:date|check-in)\s*:\s*(\d{4}-\d{2}-\d{2})/i);
+  const checkOut = text.match(/check-out\s*:\s*(\d{4}-\d{2}-\d{2})/i);
+  const time = text.match(/(?:departure time|time)\s*:\s*(\d{1,2}:\d{2})/i);
+  const confirmation = text.match(/confirmation(?: number)?\s*:\s*(\S+)/i);
+  if (hotel) {
+    return { items: [{ id: "fallback-1", kind: "lodging", name: hotel[1].trim(), checkIn: date?.[1], checkOut: checkOut?.[1], confirmation: confirmation?.[1], sourceExcerpt: text.slice(0, 180) }], warnings: [] };
+  }
+  if (flight) {
+    return { items: [{ id: "fallback-1", kind: "flight", airline: flight[1].trim(), date: date?.[1], departTime: time?.[1], confirmation: confirmation?.[1], sourceExcerpt: text.slice(0, 180) }], warnings: [] };
+  }
+  return null;
 }

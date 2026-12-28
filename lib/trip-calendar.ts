@@ -1,10 +1,11 @@
+import { flightJourneyLabel, staySchedule } from "@/lib/schedule-times";
 import { DateTime } from "luxon";
 import { AIRPORTS } from "@/data/airports";
-import { type Itinerary } from "@/data/itinerary";
+import { flightArrivalDate, type Itinerary } from "@/data/itinerary";
 import { coordinatesToPoint } from "@/data/route-utils";
 import { timeZoneAt } from "@/lib/place-lookup";
 
-type CalendarEvent = { id: string; summary: string; start: string; end?: string; location?: string };
+type CalendarEvent = { id: string; summary: string; start: string; end?: string; location?: string; description?: string };
 const encoder = new TextEncoder();
 
 function dateValue(value?: string) {
@@ -52,16 +53,16 @@ export function tripCalendar(itinerary: Itinerary, scope: string, generatedAt = 
     const fromZone = airportZone(flight.from);
     const toZone = airportZone(flight.to);
     const start = fromZone ? timeValue(flight.date, flight.departTime, fromZone) : null;
-    const end = start && toZone ? timeValue(flight.arriveDate || flight.date, flight.arriveTime, toZone) : null;
+    const end = start && toZone ? timeValue(flightArrivalDate(flight), flight.arriveTime, toZone) : null;
     const route = [flight.from, flight.to].filter(Boolean).join(" → ");
-    events.push({ id: `flight-${flight.id}`, summary: [flight.airline || "Flight", flight.flightNo, route].filter(Boolean).join(" "),
+    events.push({ description: flightJourneyLabel(flight), id: `flight-${flight.id}`, summary: [flight.airline || "Flight", flight.flightNo, route].filter(Boolean).join(" "),
       start: start ?? day, end: end && start && end > start ? end : undefined, location: flight.from });
   }
   for (const stay of (itinerary.lodging ?? [])) {
     const day = dateValue(stay.checkIn);
     if (!day) continue;
     const checkOut = dateValue(stay.checkOut);
-    events.push({ id: `stay-${stay.id}`, summary: `Check in: ${stay.name || "Lodging"}`, start: day,
+    events.push({ id: `stay-${stay.id}`, description: stay.checkInTime ? undefined : staySchedule(stay).checkInLabel, summary: stay.checkInTime ? "Check in " + stay.checkInTime + ": " + (stay.name || "Lodging") : staySchedule(stay).stayingTonight, start: day,
       end: checkOut && checkOut > day ? checkOut : undefined, location: stay.address });
   }
   for (const activity of (itinerary.activities ?? [])) {
@@ -91,6 +92,7 @@ export function tripCalendar(itinerary: Itinerary, scope: string, generatedAt = 
         ...(event.end ? [`DTEND${type}:${event.end}`] : []),
         `SUMMARY:${escapeText(event.summary)}`,
         ...(event.location ? [`LOCATION:${escapeText(event.location)}`] : []),
+        ...(event.description ? ["DESCRIPTION:" + escapeText(event.description)] : []),
         "END:VEVENT",
       ];
     }),

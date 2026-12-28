@@ -113,7 +113,7 @@ export default function TripSetupPanel({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <h2 id="trip-setup-heading" className="font-[family-name:var(--font-display)] text-2xl leading-tight text-[var(--navy)]">
-            {progress.next ? "Plan your trip" : "Ready to preview"}
+            {progress.next ? "New trip" : "Ready to preview"}
           </h2>
           {/* No "N of 5 basics done" counter: the checklist below already says
               what is done and what is next, one card at a time. */}
@@ -155,7 +155,7 @@ export default function TripSetupPanel({
           >
             {itin.pendingSampleDates ? "Set trip dates" : "Create trip"}
           </button>
-          {!itin.pendingSampleDates && !draft.startDate && !draft.endDate && draft.title.trim() && <button type="button" onClick={() => onApply({ title: draft.title.trim() })} className="ml-3 min-h-11 text-sm font-semibold underline">Save name for now</button>}
+          {!itin.pendingSampleDates && <button type="button" onClick={() => onApply({ title: draft.title.trim() || itin.title })} className="ml-3 min-h-11 text-sm font-semibold underline">Dates unknown</button>}
         </div>
       )}
 

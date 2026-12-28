@@ -57,3 +57,6 @@ scratch-*.mjs
 .open-next/
 .wrangler/
 .dev.vars
+
+# Untracked browser-extension zip, not part of the site build.
+public/save-booking/

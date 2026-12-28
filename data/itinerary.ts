@@ -46,6 +46,8 @@ export type ItinLodging = {
   coordinates?: string;
   phone?: string;
   checkIn: string; // YYYY-MM-DD
+  /** Clock time of check-in, HH:MM. null or absent means the check-in time was not provided. */
+  checkInTime?: string | null;
   checkOut: string; // YYYY-MM-DD (for overnight-transit, the morning after)
   notes?: string;
   bookedOnSite?: boolean;
@@ -261,6 +263,8 @@ export type Itinerary = {
   /** Superseded by `travelers`; kept so older saved trips still read. */
   travelerName?: string;
   travelers?: ItinTraveler[];
+  /** True while the trip is planned as Day 1, Day 2, before real dates are set. */
+  datesUnknown?: boolean;
   startDate: string; // YYYY-MM-DD
   endDate: string; // YYYY-MM-DD
   flights: ItinFlight[];

@@ -43,6 +43,15 @@ export function TripChatMessageBody({ message, code, mine }: { message: TripGrou
   const [failed, setFailed] = useState(false);
   const t = CHAT_COPY[useTripLang()];
   const caption = message.text ? <p dir="auto" className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 [unicode-bidi:plaintext]">{message.text}</p> : null;
+  if (message.kind === "poll") {
+    return <div className="mt-1 space-y-1">
+      <p className="text-sm font-semibold">{message.question || message.text}</p>
+      {(message.options ?? []).map((option, index) => <button key={option.text + index} type="button" className="flex min-h-11 w-full items-center justify-between rounded-lg border border-slate-200 px-3 text-start text-sm" onClick={() => { if (!message.pollId) return; void fetch("/api/trip-group", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, channel: message.channel || "general", action: "poll-vote", pollId: message.pollId, option: index }) }); }}><span>{option.text}</span><span>{option.votes}</span></button>)}
+    </div>;
+  }
+  if (message.kind === "location") return <p className="mt-1 text-sm"><a className="underline" href={`https://www.google.com/maps?q=${message.lat},${message.lng}`} target="_blank" rel="noreferrer">Location</a></p>;
+  if (message.kind === "contact") return <p className="mt-1 text-sm">{message.text}{message.phone ? " · " + message.phone : ""}</p>;
+  if (message.kind === "file" && message.mediaId) return <p className="mt-1 text-sm"><a className="underline" href={`${chatMediaUrl(message.mediaId, code)}`} target="_blank" rel="noreferrer">{message.fileName || message.text || "Document"}</a></p>;
   if (!message.kind || !message.mediaId) return <p dir="auto" className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 [unicode-bidi:plaintext]">{message.text}</p>;
   const url = `${chatMediaUrl(message.mediaId, code)}${attempt ? `&r=${attempt}` : ""}`;
   const retry = <button type="button" onClick={() => { setFailed(false); setAttempt((n) => n + 1); }} className={`mt-1 min-h-11 text-start text-sm underline ${mine ? "text-white" : "text-red-800"}`}>{t.loadFail}</button>;
@@ -117,6 +126,11 @@ export function TripChatMediaComposer({ code, channel, disabled, onSent, draft, 
   const id = useId();
   const t = CHAT_COPY[useTripLang()];
   const [menu, setMenu] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const [pollOpen, setPollOpen] = useState(false);
+  const [question, setQuestion] = useState("");
+  const [options, setOptions] = useState("Yes\nNo");
+  const docRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const cameraButtonRef = useRef<HTMLButtonElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -287,10 +301,25 @@ export function TripChatMediaComposer({ code, channel, disabled, onSent, draft, 
         <button type="button" data-testid="chat-stop" onClick={() => finishRecording("review")} aria-label={t.stopRecording} title={t.stopRecording} className={round + " bg-red-700 text-white"}><Icon name="stop" className="size-5" /></button>
         <button type="button" data-testid="chat-voice-send" onClick={() => finishRecording("send")} aria-label={t.sendVoice} title={t.sendVoice} className={round + " bg-[#9FD4B0] text-[#292524]"}><Icon name="send" className="size-5 rtl:-scale-x-100" strokeWidth={2} /></button>
       </div> : <>
+      {sheet && <div role="menu" aria-label="Attach" className="absolute bottom-full start-2 z-10 mb-2 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
+        <button type="button" role="menuitem" className="flex min-h-11 w-full items-center px-4 text-start text-sm font-semibold" onClick={() => { docRef.current?.click(); setSheet(false); }}>Document</button>
+        <button type="button" role="menuitem" className="flex min-h-11 w-full items-center border-t border-slate-100 px-4 text-start text-sm font-semibold" onClick={() => { fileRef.current?.click(); setSheet(false); }}>Gallery</button>
+        <button type="button" role="menuitem" className="flex min-h-11 w-full items-center border-t border-slate-100 px-4 text-start text-sm font-semibold" onClick={() => { cameraRef.current?.click(); setSheet(false); }}>Camera</button>
+        <button type="button" role="menuitem" className="flex min-h-11 w-full items-center border-t border-slate-100 px-4 text-start text-sm font-semibold" onClick={() => { setSheet(false); if (!navigator.geolocation) return; navigator.geolocation.getCurrentPosition((pos) => { void fetch("/api/trip-group", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, channel, action: "send", kind: "location", lat: pos.coords.latitude, lng: pos.coords.longitude }) }).then(async (res) => { if (res.ok) onSent(await res.json()); }); }); }}>Location</button>
+        <button type="button" role="menuitem" className="flex min-h-11 w-full items-center border-t border-slate-100 px-4 text-start text-sm font-semibold" onClick={() => { const name = window.prompt("Name"); if (!name) return; const phone = window.prompt("Phone") || undefined; setSheet(false); void fetch("/api/trip-group", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, channel, action: "send", kind: "contact", name, phone }) }).then(async (res) => { if (res.ok) onSent(await res.json()); }); }}>Contact</button>
+        <button type="button" role="menuitem" className="flex min-h-11 w-full items-center border-t border-slate-100 px-4 text-start text-sm font-semibold" onClick={() => { setSheet(false); setPollOpen(true); }}>Poll</button>
+      </div>}
+      {pollOpen && <div className="absolute bottom-full start-2 z-10 mb-2 w-64 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
+        <label className="block text-sm font-semibold">Question<input value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={200} className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-2" /></label>
+        <label className="mt-2 block text-sm font-semibold">Options<textarea value={options} onChange={(e) => setOptions(e.target.value)} className="mt-1 min-h-16 w-full rounded-lg border border-slate-300 px-2" /></label>
+        <button type="button" className="mt-2 min-h-11 rounded-lg bg-[#15204A] px-3 text-sm font-semibold text-white" onClick={() => { const list = options.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, 6); if (!question.trim() || list.length < 2) return; void fetch("/api/trip-group", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, channel, action: "poll-create", question: question.trim(), options: list, multiple: false }) }).then(async (res) => { if (res.ok) { onSent(await res.json()); setPollOpen(false); } }); }}>Create poll</button>
+      </div>}
+      <input ref={docRef} type="file" accept="application/pdf,text/plain,image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (!file) return; void fetch("/api/trip-group/attachment", { method: "POST", headers: { "Content-Type": file.type || "application/pdf", "X-WGI-Share": code, "X-WGI-Channel": channel, "X-WGI-Name": encodeURIComponent(file.name) }, body: file }).then(async (res) => { if (res.ok) onSent(await res.json()); }); }} />
       {menu && <div ref={menuRef} role="menu" aria-label={t.camera} className="absolute bottom-full start-2 z-10 mb-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
         <button type="button" role="menuitem" onClick={() => cameraRef.current?.click()} className="flex min-h-11 w-full items-center px-4 text-start text-sm font-semibold">{t.takePhoto}</button>
         <button type="button" role="menuitem" onClick={() => fileRef.current?.click()} className="flex min-h-11 w-full items-center border-t border-slate-100 px-4 text-start text-sm font-semibold">{t.choosePhoto}</button>
       </div>}
+      <button type="button" data-testid="chat-attach" disabled={busy || recording} onClick={() => setSheet(v => !v)} aria-label="Attach" title="Attach" aria-expanded={sheet} className={round + " text-[#15204A] hover:bg-slate-100"}><Icon name="paperclip" className="size-[22px]" /></button>
       <button ref={cameraButtonRef} type="button" data-testid="chat-camera" disabled={busy || recording} onClick={() => setMenu(v => !v)} aria-label={t.camera} title={t.camera} aria-haspopup="menu" aria-expanded={menu} className={round + " text-[#15204A] hover:bg-slate-100"}><Icon name="camera" className="size-[22px]" /></button>
       <label htmlFor={id + "-message"} className="sr-only">{t.messageLabel}</label>
       <textarea id={id + "-message"} dir="auto" value={draft} onChange={(event) => onDraftChange(event.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (hasText && !busy) onSendText(); } }} maxLength={2000} rows={1} disabled={textBusy} placeholder={t.placeholder} className="min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-slate-200 p-2.5 text-base [unicode-bidi:plaintext]" />

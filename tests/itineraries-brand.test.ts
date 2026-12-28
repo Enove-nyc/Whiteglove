@@ -32,10 +32,10 @@ const guideHref = (href: string) =>
     .some((p) => href === p || href.startsWith(`${p}?`) || href.startsWith(`${p}/`));
 
 describe("the itineraries bar is a planner, not a guide", () => {
-  it("carries only Find travel and My itineraries (the owner's design)", () => {
+  it("carries only Find travel and My trips (the owner's design)", () => {
     assert.deepEqual(
       ITINERARIES_CATEGORIES.map((c) => c.label),
-      ["Find travel", "My itineraries"],
+      ["Find travel", "My trips"],
     );
   });
 

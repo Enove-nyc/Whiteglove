@@ -8,7 +8,7 @@ import DateField from "@/components/DateField";
 import { GUEST_TRIP_KEY } from "@/lib/guest-trip";
 
 /**
- * "Customize this itinerary" on a sample itinerary.
+ * "Use this itinerary" on a sample itinerary.
  *
  * Signed in: the sample becomes a NEW trip on the account and opens — nothing
  * already there is touched (the trips route's "import"). Not signed in: it
@@ -17,7 +17,7 @@ import { GUEST_TRIP_KEY } from "@/lib/guest-trip";
  *
  * A start date shifts the whole sample. An empty date keeps its day order until dates are chosen.
  */
-export default function SampleCopyButton({ itinerary, templatePath }: { itinerary: Itinerary; templatePath: string }) {
+export default function SampleCopyButton({ itinerary, templatePath, besideViews = false }: { itinerary: Itinerary; templatePath: string; besideViews?: boolean }) {
   const router = useRouter();
   const [start, setStart] = useState("");
   const [busy, setBusy] = useState(false);
@@ -73,21 +73,21 @@ export default function SampleCopyButton({ itinerary, templatePath }: { itinerar
   }
 
   return (
-    <div className="space-y-3">
-      <label className="block max-w-xs text-sm font-semibold text-[var(--navy)]">
+    <div className={besideViews ? "space-y-3 max-sm:contents" : "space-y-3"}>
+      <label className={`block max-w-xs text-sm font-semibold text-[var(--navy)]${besideViews ? " max-sm:order-3 max-sm:basis-full" : ""}`}>
         Trip start date (optional)
         <DateField ariaLabel="Sample trip start date" value={start} onChange={setStart} className="mt-1 block min-h-11 w-full rounded-md border border-[var(--gold-light)] bg-white px-3" />
       </label>
-      <p className="text-sm text-stone-600">Leave the date blank if you’re still deciding.</p>
+      <p className={`text-sm text-stone-600${besideViews ? " max-sm:order-4 max-sm:basis-full" : ""}`}>Leave the date blank if you’re still deciding.</p>
       <button
         type="button"
         onClick={() => void copy()}
         disabled={busy}
-        className="inline-flex min-h-12 items-center rounded-lg bg-[var(--navy)] px-5 text-[15px] font-semibold text-white transition hover:bg-[var(--navy-deep)] disabled:opacity-60"
+        className={`inline-flex min-h-12 items-center rounded-lg bg-[var(--navy)] px-5 text-[15px] font-semibold text-white transition hover:bg-[var(--navy-deep)] disabled:opacity-60${besideViews ? " max-sm:order-2" : ""}`}
       >
-        {busy ? "Copying…" : "Customize this itinerary"}
+        {busy ? "Copying…" : "Use this itinerary"}
       </button>
-      {error ? <p role="alert" className="mt-2 text-sm text-red-700">{error}</p> : null}
+      {error ? <p role="alert" className={`mt-2 text-sm text-red-700${besideViews ? " max-sm:order-5 max-sm:basis-full" : ""}`}>{error}</p> : null}
     </div>
   );
 }

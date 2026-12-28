@@ -7,11 +7,12 @@ import TravelSearch, { type TravelSearchPrefill } from "@/components/TravelSearc
 import { TRAVEL_TABS, type TravelTab } from "@/lib/travel-tabs";
 import { SAMPLE_ITINERARIES } from "@/data/sample-itineraries";
 import { Icon, type IconName } from "@/components/icons/Icon";
+import ContinueDraft from "@/components/ContinueDraft";
 
 const starts: { title: string; body: string; href: string; icon: IconName; label: string }[] = [
-  { title: "Build from scratch", body: "Name your trip, choose dates and add your plans as you go.", href: "/itinerary", icon: "list", label: "Create itinerary" },
   { title: "Import a booking", body: "Already booked something? Bring in the details from your confirmation.", href: "/itinerary?import=1", icon: "paperclip", label: "Import booking" },
   { title: "Use a template", body: "Start with a day-by-day plan and customize it for your own trip.", href: "/sample-itineraries", icon: "map-pin", label: "Explore templates" },
+  { title: "Join a trip", body: "Open a trip someone shared with you.", href: "/join", icon: "suitcase", label: "Join a trip" },
 ];
 
 export default function ItinerariesHome({ initialTab, prefill }: { initialTab?: TravelTab; prefill?: TravelSearchPrefill } = {}) {
@@ -26,16 +27,17 @@ export default function ItinerariesHome({ initialTab, prefill }: { initialTab?: 
         <p className="mt-4 max-w-lg text-base leading-relaxed text-slate-600 sm:text-lg">Book flights, hotels and more with our travel partners, then keep every booking, daily plan, document and trip conversation in one itinerary. Share it with everyone traveling and take it along on your phone.</p>
         <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
           <Link href="/itinerary" className="inline-flex min-h-[50px] items-center justify-center rounded-xl bg-[#15204A] px-3 text-center text-sm font-semibold text-white sm:px-5 sm:text-base">Start an itinerary <span aria-hidden="true" className="ml-2 hidden sm:inline">→</span></Link>
-          <Link href="/sample-itinerary" className="inline-flex min-h-[50px] items-center rounded-xl border border-slate-300 bg-white px-3 text-center text-sm font-semibold sm:px-5 sm:text-base">See a finished trip</Link>
+          <Link href="/#search" className="inline-flex min-h-[50px] items-center justify-center rounded-xl border border-slate-300 bg-white px-3 text-center text-sm font-semibold sm:px-5 sm:text-base">Find travel</Link>
         </div>
         <p className="mt-3 flex items-center gap-2 text-sm text-slate-600"><Icon name="check" className="size-4 text-[var(--accent-text)]" /> No account needed to start</p>
+        <ContinueDraft />
       </div>
       <div className="relative hidden min-h-[365px] overflow-hidden rounded-[28px] bg-[#15204A] lg:block">
         <Image src="/photos/home-lake-como.webp" alt="Historic waterfront villas on Lake Como, Italy" fill priority sizes="(min-width:1024px) 50vw, 100vw" className="object-cover"/>
         <div className="absolute inset-0 bg-gradient-to-t from-[#102039]/65 via-transparent to-transparent"/>
-        <Link href="/i/12345678/app" className="absolute bottom-7 right-7 w-[265px] rounded-2xl border border-white/40 bg-white p-4 shadow-2xl">
+        <Link href="/sample-itinerary" className="absolute bottom-7 right-7 w-[265px] rounded-2xl border border-white/40 bg-white p-4 shadow-2xl">
           <div className="flex items-center justify-between"><span className="text-xs font-bold text-[var(--accent-text)]">TRIP PREVIEW</span><Icon name="suitcase" className="size-5"/></div>
-          <p className="mt-2 text-xl font-bold">Lake Como</p><p className="mt-1 text-xs text-slate-600">8 days · Family trip</p>
+          <p className="mt-2 text-xl font-bold">Lake Como</p><p className="mt-1 text-xs text-slate-600">8 days / 7 nights</p>
           <div className="mt-3 space-y-2">{([{ icon: "plane", title: "Flight to Milan" }, { icon: "bed", title: "Stay in Bellagio" }, { icon: "map-pin", title: "Explore the lake" }] as {icon:IconName;title:string}[]).map(x=><div key={x.title} className="flex items-center gap-2 rounded-lg bg-[#f2f4f8] p-2.5 text-sm font-semibold"><Icon name={x.icon} className="size-4"/>{x.title}</div>)}</div>
           <p className="mt-3 text-xs font-semibold">Open the traveler app →</p>
         </Link>
@@ -53,7 +55,7 @@ export default function ItinerariesHome({ initialTab, prefill }: { initialTab?: 
         <div className="hidden md:block"><TravelSearch initialTab={initialTab} prefill={prefill}/></div>
       </div>
     </section>
-    <section className="mx-auto max-w-7xl px-5 pt-6 sm:px-8 lg:hidden"><div className="relative flex min-h-40 items-end overflow-hidden rounded-2xl bg-[#15204A] p-4 text-white"><Image src="/photos/home-lake-como.webp" alt="Lake Como waterfront" fill sizes="100vw" className="object-cover"/><div className="absolute inset-0 bg-gradient-to-r from-[#15204A]/90 to-transparent"/><Link href="/i/12345678/app" className="relative flex min-h-12 flex-col justify-center"><span className="text-xs font-bold text-[var(--accent-fill)]">Sample trip</span><span className="mt-1 text-xl font-bold">Lake Como, Italy</span><span className="mt-1 text-sm font-semibold">Explore the traveler app →</span></Link></div></section>
+    <section className="mx-auto max-w-7xl px-5 pt-6 sm:px-8 lg:hidden"><div className="relative flex min-h-40 items-end overflow-hidden rounded-2xl bg-[#15204A] p-4 text-white"><Image src="/photos/home-lake-como.webp" alt="Lake Como waterfront" fill sizes="100vw" className="object-cover"/><div className="absolute inset-0 bg-gradient-to-r from-[#15204A]/90 to-transparent"/><Link href="/sample-itinerary" className="relative flex min-h-12 flex-col justify-center"><span className="text-xs font-bold text-[var(--accent-fill)]">Sample trip</span><span className="mt-1 text-xl font-bold">Lake Como, Italy</span><span className="mt-1 text-sm font-semibold">Explore the traveler app →</span></Link></div></section>
 
     <section className="border-y border-[#e5e1d8] bg-white">
       <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
@@ -62,8 +64,8 @@ export default function ItinerariesHome({ initialTab, prefill }: { initialTab?: 
       </div>
     </section>
     <section className="mx-auto grid max-w-7xl gap-6 px-5 py-10 sm:px-8 sm:py-14 lg:grid-cols-2 lg:items-center">
-      <div className="rounded-2xl bg-[#e9edf5] p-5 sm:p-8"><Link href="/i/12345678/app" aria-label="Explore the Lake Como companion app" className="mx-auto block max-w-[320px] overflow-hidden rounded-[24px] border-[5px] border-[#15204A] bg-white shadow-lg"><div className="flex items-center justify-between border-b border-slate-200 p-3"><span className="text-xs font-semibold">‹ Trips</span><span className="font-bold">Itinerary</span><Icon name="account" className="size-5"/></div><div className="space-y-2 bg-[#f5f6f9] p-3"><div className="rounded-xl bg-[#15204A] p-3 text-white"><p className="text-xs text-[var(--accent-fill)]">SAMPLE TRIP</p><p className="mt-1 font-bold">Lake Como · 8 days</p></div><p className="text-sm font-bold">Sunday 13 June</p><div className="flex gap-2 rounded-xl bg-white p-3"><Icon name="plane" className="mt-1 size-5 shrink-0"/><div><p className="text-xs text-slate-600">18:30</p><p className="text-sm font-semibold">New York → Milan</p><p className="mt-1 text-xs font-semibold underline">Open boarding pass</p></div></div></div><div className="grid grid-cols-4 border-t border-slate-200 p-2">{([{label:"Itinerary",icon:"list"},{label:"Chat",icon:"chat"},{label:"Wallet",icon:"wallet"},{label:"Updates",icon:"flag"}] as const).map(t=><span key={t.label} className="flex flex-col items-center gap-1 text-[10px] font-semibold"><Icon name={t.icon} className="size-5"/>{t.label}</span>)}</div></Link></div>
-      <div><p className="text-xs font-bold uppercase tracking-widest text-[var(--accent-text)]">Ready to travel</p><h2 className="mt-2 font-[family-name:var(--font-display)] text-3xl font-semibold sm:text-4xl">Your trip goes with you.</h2><p className="mt-3 leading-relaxed text-slate-600">The traveler app keeps the schedule, family chat, wallet and updates close at hand. Invite your travelers after saving your itinerary.</p><div className="mt-5 flex flex-wrap gap-3"><Link href="/i/12345678/app" className="inline-flex min-h-12 items-center rounded-xl bg-[#15204A] px-5 font-semibold text-white">Try the app demo</Link><Link href="/app?enter=1" className="inline-flex min-h-12 items-center rounded-xl border border-slate-300 bg-white px-5 font-semibold">Open my trips</Link></div><div className="mt-3"><GooglePlayBadge /></div></div>
+      <div className="rounded-2xl bg-[#e9edf5] p-5 sm:p-8"><Link href="/i/12345678/app" aria-label="Explore the Lake Como companion app" className="mx-auto block max-w-[320px] overflow-hidden rounded-[24px] border-[5px] border-[#15204A] bg-white shadow-lg"><div className="flex items-center justify-between border-b border-slate-200 p-3"><span className="text-xs font-semibold">‹ Trips</span><span className="font-bold">Itinerary</span><Icon name="account" className="size-5"/></div><div className="space-y-2 bg-[#f5f6f9] p-3"><div className="rounded-xl bg-[#15204A] p-3 text-white"><p className="text-xs text-[var(--accent-fill)]">SAMPLE TRIP</p><p className="mt-1 font-bold">Lake Como · 8 days</p></div><p className="text-sm font-bold">Sunday 13 June</p><div className="flex gap-2 rounded-xl bg-white p-3"><Icon name="plane" className="mt-1 size-5 shrink-0"/><div><p className="text-xs text-slate-600">18:30</p><p className="text-sm font-semibold">New York → Milan</p><p className="mt-1 text-xs font-semibold underline">Open boarding pass</p></div></div></div><div className="grid grid-cols-4 border-t border-slate-200 p-2">{([{label:"Trip",icon:"list"},{label:"Messages",icon:"chat"},{label:"Wallet",icon:"wallet"},{label:"You",icon:"account"}] as const).map(t=><span key={t.label} className="flex flex-col items-center gap-1 text-[10px] font-semibold"><Icon name={t.icon} className="size-5"/>{t.label}</span>)}</div></Link></div>
+      <div><p className="text-xs font-bold uppercase tracking-widest text-[var(--accent-text)]">Ready to travel</p><h2 className="mt-2 font-[family-name:var(--font-display)] text-3xl font-semibold sm:text-4xl">Your trip goes with you.</h2><p className="mt-3 leading-relaxed text-slate-600">The traveler app keeps the schedule, family chat, wallet and updates close at hand. Invite your travelers after saving your itinerary.</p><div className="mt-5 flex flex-wrap gap-3"><Link href="/i/12345678/app" className="inline-flex min-h-12 items-center rounded-xl bg-[#15204A] px-5 font-semibold text-white">Try the app demo</Link><Link href="/app?enter=1" className="inline-flex min-h-12 items-center rounded-xl border border-slate-300 bg-white px-5 font-semibold">My trips</Link></div><div className="mt-3"><GooglePlayBadge /></div></div>
     </section>
     </>}
     <Footer brand="itineraries"/>

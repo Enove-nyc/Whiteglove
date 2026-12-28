@@ -36,4 +36,4 @@ The site's robots.txt describes crawler exclusions. Those exclusions do not repl
 
 ## Booking
 
-White Glove Itineraries does not sell flight tickets or take payment for flights on its own website. Flight, hotel and car searches open independent booking partners (Kayak, Stay22 and Travelpayouts), who complete the reservation and payment on their own sites under their own terms. White Glove Itineraries may earn a commission from a partner at no extra cost to the traveler.
+White Glove Itineraries does not sell flight tickets or take payment for flights on its own website. Flight, hotel and car searches open independent booking partners (including Kayak and Booking.com), who complete the reservation and payment on their own sites under their own terms. White Glove Itineraries may earn a commission from a partner at no extra cost to the traveler.

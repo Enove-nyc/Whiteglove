@@ -42,7 +42,7 @@ import { readTemplatesStore, writeTemplatesStore, type SavedTemplate } from "@/l
 import type { PushSubscriptionRecord } from "@/data/push-subscriptions";
 import { sendPushToSubscriptions, type PushPayload } from "@/lib/push-notify";
 import { accountKey, accountWithTrips, createSessionCookie, dataKey, deleteKey, ensurePersonalTravelerShare, getAccountData, getAccountRecord, getCurrentAccountData, getCurrentAccountSummary, getShareOwnerEmail, getTripForIdentity, hasAccountStorage, normalizeId, passwordMatches, readJson, readSessionEmail, redis, redisConfig, renameTripTraveler, resolveTripShare, shareKey, shareToken, summarizeAccount, travelerShareKey, tripId, verifyAccountStatus, withTrips, writeJson } from "@/lib/account-core";
-import { resolveBusinessOwner, getTripItinerary, saveAccountItinerary, setTripUpdatePush } from "@/lib/account-itinerary-core";
+import { resolveBusinessOwner, getTripItinerary, saveAccountItinerary, setTripUpdatePush, stripComputedActivityFields } from "@/lib/account-itinerary-core";
 export { resolveBusinessOwner, getTripItinerary, saveAccountItinerary };
 setTripUpdatePush(queueTripUpdatePush);
 export { accountRecordGone, createRevocableSessionCookie, createSessionCookie, ensurePersonalTravelerShare, getAccountData, getAccountRecord, getCurrentAccountData, getCurrentAccountSummary, getShareOwnerEmail, getTripForIdentity, hasAccountStorage, readSessionEmail, renameTripTraveler, resolveTripShare, summarizeAccount, verifyAccountStatus, withTrips } from "@/lib/account-core";
@@ -338,6 +338,8 @@ export type SavedTrip = {
   pushSubscriptions?: PushSubscriptionRecord[];
   createdAt: string;
   updatedAt: string;
+  /** Chat channel layout. New trips are "general". Missing means an existing trip and reads as "legacy". */
+  channelLayout?: "general" | "legacy";
 };
 
 export type AccountData = {
@@ -869,6 +871,7 @@ export type TripSummary = {
   /** The trip's dates, so the account page can say when each one is. */
   startDate: string;
   endDate: string;
+  destination?: string;
   shared: boolean;
   /** The public token when shared, so a screen can build the link to it. */
   shareId?: string;
@@ -905,6 +908,7 @@ function summarize(trips: SavedTrip[], activeId: string): TripSummary[] {
     days: dayCount(t.itinerary),
     startDate: t.itinerary?.startDate ?? "",
     endDate: t.itinerary?.endDate ?? "",
+    destination: [...(t.itinerary?.lodging ?? []).map((stay) => stay.name || stay.address || ""), ...(t.itinerary?.flights ?? []).map((flight) => flight.to || "")].filter(Boolean).slice(0, 8).join(" "),
     shared: Boolean(t.shareId),
     shareId: t.shareId,
     cover: t.shareId && t.itinerary?.coverPhoto?.kind === "photo" ? `/api/trip-file/${encodeURIComponent(t.shareId)}?id=${encodeURIComponent(t.itinerary.coverPhoto.id)}` : undefined,
@@ -1089,6 +1093,8 @@ async function addAccountTrip(
     const next = accountWithTrips(data, nextTrips, nextId);
     const saved = await redis<number>(["EVAL", ADD_TRIP, 1, key, raw ?? "", JSON.stringify(next)]);
     if (saved?.result === 1) {
+      const { bumpAccountCacheVersion } = await import("./account-cache-version");
+      await bumpAccountCacheVersion(normalizeId(email));
       const { reindexAccountDepartures } = await import("@/lib/time-to-leave-index");
       await reindexAccountDepartures(normalizeId(email), next);
       return { ok: true as const, trips: summarize(nextTrips, nextId), activeId: nextId };
@@ -1110,6 +1116,7 @@ export async function createTrip(email: string, name?: string) {
       collaborators: [],
       createdAt: now,
       updatedAt: now,
+      channelLayout: "general",
     };
     return { trip, activeId: trip.id };
   }, "Could not start the trip.");
@@ -1136,12 +1143,13 @@ export async function importTrip(email: string, itinerary: Itinerary, name?: str
       name: clean,
       // The copy is theirs. No share link and no collaborators come across — a
       // link handed to them is not a link they may hand on.
-      itinerary: { ...itinerary, title: clean, updatedAt: now },
+      itinerary: { ...stripComputedActivityFields(itinerary), title: clean, updatedAt: now },
       route: [],
       shareId: undefined,
       collaborators: [],
       createdAt: now,
       updatedAt: now,
+      channelLayout: "general",
     };
     return { trip, activeId: trip.id };
   }, "Could not add the trip.");
@@ -2376,6 +2384,8 @@ export async function changeTravelerShare(email: string, tripId: string, travele
     ]);
     if (!result) return null;
     if (result.result === 1) {
+      const { bumpAccountCacheVersion } = await import("./account-cache-version");
+      await bumpAccountCacheVersion(ownerEmail);
       if (revoked) await markShareRevoked(previous!);
       return { shareId };
     }
@@ -2432,8 +2442,8 @@ export async function getSharedTraveler(shareId: string, viewerEmail?: string | 
     walletKey: `traveler:${trip.travelerWalletKeys?.[traveler.id] ?? shareId}`,
     itinerary: personal
       ? travelerAttachments(markOrganizerTraveler(trip.travelerPublication?.itinerary ?? trip.itinerary, rec.ownerEmail), traveler.id)
-      : withoutAttachments(markOrganizerTraveler(trip.itinerary, rec.ownerEmail)),
-    pictures: sharedTripPictures(redactForTraveler(personal ? trip.travelerPublication?.itinerary ?? trip.itinerary : trip.itinerary, traveler.id, { individual: true })),
+      : withoutAttachments(markOrganizerTraveler(trip.travelerPublication?.itinerary ?? trip.itinerary, rec.ownerEmail)),
+    pictures: sharedTripPictures(redactForTraveler(trip.travelerPublication?.itinerary ?? trip.itinerary, traveler.id, { individual: true })),
     currentItinerary: trip.itinerary,
     publishedAt: trip.travelerPublication?.updatedAt,
     alerts: trip.travelerPublication?.alerts ?? [],
@@ -2490,6 +2500,10 @@ async function rememberTravelerInvite(email: string, shareId: string): Promise<b
     "table.insert(tokens,1,ARGV[1]); redis.call('SET',KEYS[1],cjson.encode(tokens)); return 1",
     1, travelerInviteInboxKey(email), shareId,
   ]);
+  if (result?.result === 1) {
+    const { bumpAccountCacheVersion } = await import("./account-cache-version");
+    await bumpAccountCacheVersion(email);
+  }
   return result?.result === 1;
 }
 
@@ -2558,6 +2572,7 @@ async function ensurePrivateTravelerShare(email: string, tripId: string, travele
     ]);
     if (!committed) return null;
     if (committed.result !== 1) continue;
+    { const { bumpAccountCacheVersion } = await import("./account-cache-version"); await bumpAccountCacheVersion(owner); }
     // This write can publish the trip to its travelers, so the departure index follows it.
     {
       const { reindexAccountDepartures } = await import("@/lib/time-to-leave-index");
@@ -3042,7 +3057,7 @@ export async function saveAssignedTravelerDetails(code:string,email:string,answe
     const updated={...trip,formResponses:[...(trip.formResponses??[]).filter(r=>!ids.has(r.travelerId)),...rows]};
     const next=accountWithTrips(data,trips.map(t=>t.id===trip.id?updated:t),activeId);
     const result=await redis<number>(["EVAL","if redis.call('GET',KEYS[1])~=ARGV[1] then return 0 end redis.call('SET',KEYS[1],ARGV[2]); return 1",1,key,raw,JSON.stringify(next)]);
-    if(result?.result===1)return true;
+    if(result?.result===1){ const { bumpAccountCacheVersion } = await import("./account-cache-version"); await bumpAccountCacheVersion(assigned.ownerEmail); return true; }
   }
   return false;
 }
@@ -3282,7 +3297,7 @@ export async function getSharedItineraryByShareId(shareId: string, viewerEmail?:
   const [data, record] = await Promise.all([getAccountData(ownerEmail), getAccountRecord(ownerEmail)]);
   const trip = withTrips(data).trips.find((t) => t.shareId === shareId);
   if (share.kind === "self" && !trip) return null;
-  const itinerary = trip?.itinerary ?? data.itinerary; // legacy: the account-level share is the open trip
+  const itinerary = trip?.travelerPublication?.itinerary ?? trip?.itinerary ?? data.itinerary; // published snapshot when one exists
   if (!itinerary) return null;
   // Who the trip was planned for, and by whom — the two names the client reads
   // to know the itinerary is theirs.

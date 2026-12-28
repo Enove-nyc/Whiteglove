@@ -6,6 +6,7 @@
 // traveler already entered; nothing is invented, and an entry with no time
 // simply sorts after the ones that have one.
 
+import { displayedActivityTime, flightJourneyLabel, staySchedule } from "@/lib/schedule-times";
 import { flightRouteLabel, formatDuration, type ItineraryDay, type Itinerary } from "@/data/itinerary";
 
 export type PrintEntry = {
@@ -50,7 +51,7 @@ export function buildPrintTimeline(day: ItineraryDay, burials: Record<string, st
   // the journey and belongs on the schedule the traveler is reading.
   for (const f of day.flightsDeparting) {
     const label = [f.airline, f.flightNo].filter(Boolean).join(" ") || flightRouteLabel(f);
-    add(f.departTime, "Flight", label, `Depart ${f.from} for ${(f.stops ?? [])[0]?.airport ?? f.to}`);
+    add(f.departTime, "Flight", label, flightJourneyLabel(f));
     for (const stop of f.stops ?? []) {
       const wait = toMins(stop.arriveTime) !== null && toMins(stop.departTime) !== null
         ? formatDuration(((toMins(stop.departTime)! - toMins(stop.arriveTime)! + 1440) % 1440) || 1440)
@@ -60,7 +61,7 @@ export function buildPrintTimeline(day: ItineraryDay, burials: Record<string, st
   }
 
   for (const f of day.flightsArriving) {
-    add(f.arriveTime, "Arrival", f.to, [f.airline, f.flightNo].filter(Boolean).join(" ") || undefined);
+    add(f.arriveTime, "Arrival", f.to, flightJourneyLabel(f));
   }
 
   // A drive is timed by when you SET OFF, not when you arrive — that is the
@@ -80,11 +81,11 @@ export function buildPrintTimeline(day: ItineraryDay, burials: Record<string, st
     // navigate link either way.
     const who = a.keverSlug ? burials[a.keverSlug] : undefined;
     const detail = [who?.length ? who.join(" · ") : null, a.notes || a.address || null].filter(Boolean).join(" — ");
-    add(a.arrivalTime ?? a.startTime, "Visit", a.yiddishName || a.name, detail || undefined, a.yiddishName ? a.name : undefined);
+    add(displayedActivityTime(a) ?? undefined, "Visit", a.yiddishName || a.name, detail || undefined, a.yiddishName ? a.name : undefined);
   });
 
   if (day.lodging && day.lodging.type !== "overnight-transit") {
-    add(day.endTime, "Evening", day.lodging.name || "Overnight", "Overnight stay");
+    add(staySchedule(day.lodging).checkInTime ?? undefined, "Evening", staySchedule(day.lodging).stayingTonight, staySchedule(day.lodging).checkInLabel);
   } else if (day.overnightFlight) {
     add(day.overnightFlight.departTime, "Overnight", flightRouteLabel(day.overnightFlight), "Night spent in transit");
   }

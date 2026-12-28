@@ -1,16 +1,26 @@
+const markedReads = new Map<string, string>();
 import type { TripRouteRequest } from "@/lib/trip-route-request";
 import { decodedBase64Size, readClientMessageId, readDurationMs, splitChatDataUrl, TRIP_CHAT_IMAGE_BYTES, TRIP_CHAT_CAPTION_CHARS, TRIP_CHAT_MEDIA_PER_HOUR, tripChatMediaKind } from "@/lib/chat-media";
 import { postTripGroupMessage } from "@/lib/trip-group-post";
 import { resolveTripGroupAccess } from "@/lib/trip-group-access";
 import { sameOrigin } from "@/lib/secure-access";
+import { getAccountData } from "@/lib/account-core";
 import { rateLimit } from "@/lib/rate-limit";
 import { familyChatMember, groupKey } from "@/lib/trip-group-identity";
-import { createTripChannel, findClientMessage, newestTripGroupMessage, pollTripGroup, readTripChannels, readTripGroup, removeTripChannel, renameTripChannel, reportFamilyChat, tripHasChannel, type TripGroupContent } from "@/lib/trip-group-store";
+import { createTripChannel, findClientMessage, newestTripGroupMessage, pollTripGroup, readTripChannels, readTripGroup, removeTripChannel, renameTripChannel, reportFamilyChat, tripHasChannel, voteTripPoll, unreadCounts, markChannelRead, setMessagePin, pinnedMessageIds, linkMessageItem, type TripGroupContent } from "@/lib/trip-group-store";
 
 import { cleanChannelLabel, isTripChatChannel } from "@/lib/trip-chat-channels";
 import { wantsCallEntries, withoutCallEntries } from "@/lib/trip-chat-call-entries";
 
 export const dynamic = "force-dynamic";
+
+async function channelLayoutFor(ownerEmail: string, tripId: string): Promise<"general" | "legacy"> {
+  const data = await getAccountData(ownerEmail);
+  const trips = (data as { trips?: Array<{ id: string; channelLayout?: "general" | "legacy" }> }).trips ?? [];
+  const trip = trips.find((item) => item.id === tripId);
+  return trip?.channelLayout === "general" ? "general" : "legacy";
+}
+
 
 /** The largest JSON body a send may be: a 2 MB photo as base64, plus room. (Voice notes use the raw upload.) */
 const MAX_MEDIA_BODY = Math.ceil((TRIP_CHAT_IMAGE_BYTES * 4) / 3) + 64 * 1024;
@@ -68,7 +78,7 @@ export async function POST(request: TripRouteRequest) {
   const code = typeof body.code === "string" ? body.code.trim() : "";
   if (!/^[A-Za-z0-9_-]{12,128}$/.test(code)) return reply({ error: "That trip code is not active." }, 404);
   const action = body.action;
-  if (action !== "join" && action !== "read" && action !== "send" && action !== "peek" && action !== "report" && action !== "channels" && action !== "add-channel" && action !== "rename-channel" && action !== "remove-channel") return reply({ error: "Choose a chat action." }, 400);
+  if (action !== "join" && action !== "read" && action !== "send" && action !== "peek" && action !== "report" && action !== "channels" && action !== "add-channel" && action !== "rename-channel" && action !== "remove-channel" && action !== "poll-create" && action !== "poll-vote" && action !== "pin" && action !== "unpin" && action !== "link-item" && action !== "unread") return reply({ error: "Choose a chat action." }, 400);
   const channel = (action === "rename-channel" ? (body.channelId ?? body.channel) : body.channel) ?? "general";
   if (!isTripChatChannel(channel)) return reply({ error: "Choose a chat channel." }, 400);
   const after = body.after;
@@ -108,11 +118,15 @@ export async function POST(request: TripRouteRequest) {
       const message = await newestTripGroupMessage(group, !showCalls);
       return reply({ newestId: message?.id, mine: message?.memberId === member.id });
     }
-    if (action === "channels") return reply({ channels: await readTripChannels(group), member: who });
+    if (action === "channels") {
+      const layout = await channelLayoutFor(access.family.ownerEmail, access.family.tripId);
+      return reply({ channels: await readTripChannels(group, layout), layout, member: who });
+    }
     if (action === "add-channel") {
       const label = cleanChannelLabel(body.label);
       if (!label) return reply({ error: "Name the channel in up to 40 characters." }, 400);
-      const result = await createTripChannel(member, label);
+      const layout = await channelLayoutFor(access.family.ownerEmail, access.family.tripId);
+      const result = await createTripChannel(member, label, layout);
       return "error" in result ? reply({ error: result.error }, 409) : reply({ ...result, member: who });
     }
     if (action === "rename-channel") {
@@ -123,8 +137,58 @@ export async function POST(request: TripRouteRequest) {
       return "error" in result ? reply({ error: result.error }, result.status) : reply({ ...result, member: who });
     }
     if (action === "remove-channel") {
-      const result = await removeTripChannel(member, channel);
+      const isOwner = familyChatMember(access.family.ownerEmail, access.family.tripId, access.family.ownerEmail, "").id === member.id;
+      const result = await removeTripChannel(member, channel, isOwner);
       return "error" in result ? reply({ error: result.error }, 403) : reply({ ...result, member: who });
+    }
+
+    if (action === "poll-create") {
+      if (!(await tripHasChannel(group, channel))) return reply({ error: "That channel was removed.", channelGone: true }, 404);
+      const question = typeof (body as { question?: unknown }).question === "string" ? (body as { question: string }).question.trim() : "";
+      const optionsIn = (body as { options?: unknown }).options;
+      const multiple = (body as { multiple?: unknown }).multiple === true;
+      if (!question || question.length > 200 || !Array.isArray(optionsIn) || optionsIn.length < 2 || optionsIn.length > 6) return reply({ error: "Write a question and 2 to 6 options." }, 400);
+      const options = optionsIn.map((option) => typeof option === "string" ? option.trim() : "");
+      if (options.some((option) => !option || option.length > 80)) return reply({ error: "Each option can be up to 80 characters." }, 400);
+      const pollId = `${Date.now().toString(16)}${Math.random().toString(16).slice(2, 10)}`;
+      const posted = await postTripGroupMessage(access, code, channel, {
+        text: question,
+        kind: "poll",
+        pollId,
+        question,
+        multiple,
+        closed: false,
+        options: options.map((text) => ({ text, votes: 0, voters: [] })),
+      });
+      return reply({ ...posted, pollId, messages: visible(posted.messages) }, 201);
+    }
+    if (action === "poll-vote") {
+      const pollId = typeof (body as { pollId?: unknown }).pollId === "string" ? (body as { pollId: string }).pollId : "";
+      const option = (body as { option?: unknown }).option;
+      if (!pollId || typeof option !== "number" || !Number.isInteger(option)) return reply({ error: "Choose a poll option." }, 400);
+      const voted = await voteTripPoll(group, channel, pollId, option, who);
+      if (!voted) return reply({ error: "That poll is no longer available." }, 404);
+      return reply({ message: voted, member: who });
+    }
+
+    if (action === "unread") {
+      const layout = await channelLayoutFor(access.family.ownerEmail, access.family.tripId);
+      const channels = (await readTripChannels(group, layout)).map((item) => item.id);
+      const unread = await unreadCounts(group, member.id, channels);
+      return reply({ unread, total: unread.reduce((sum, item) => sum + item.count, 0), member: who });
+    }
+    if (action === "pin" || action === "unpin") {
+      const messageId = typeof body.messageId === "string" ? body.messageId : "";
+      const ok = await setMessagePin(group, channel, messageId, action === "pin");
+      return ok ? reply({ ok: true, messageId, pinned: action === "pin" }) : reply({ error: "That message is no longer available." }, 404);
+    }
+    if (action === "link-item") {
+      const messageId = typeof body.messageId === "string" ? body.messageId : "";
+      const itemKind = (body as { itemKind?: unknown }).itemKind;
+      const itemId = typeof (body as { itemId?: unknown }).itemId === "string" ? (body as { itemId: string }).itemId : "";
+      if (itemKind !== "activity" && itemKind !== "flight" && itemKind !== "stay" || !itemId) return reply({ error: "Choose an itinerary item." }, 400);
+      const linked = await linkMessageItem(group, channel, messageId, { kind: itemKind, id: itemId, title: itemId });
+      return linked ? reply({ message: linked, member: who }) : reply({ error: "That message is no longer available." }, 404);
     }
     if (action === "send") {
       // A message only goes to a channel this trip really has.
@@ -138,6 +202,23 @@ export async function POST(request: TripRouteRequest) {
           const messages = visible(await readTripGroup(group, prior.channel));
           return reply({ messages, member: who, names: nameMap, duplicate: true, messageId: prior.id });
         }
+      }
+      const kind = (body as { kind?: unknown }).kind;
+      if (kind === "location" || kind === "contact") {
+        let content: TripGroupContent;
+        if (kind === "location") {
+          const lat = (body as { lat?: unknown }).lat;
+          const lng = (body as { lng?: unknown }).lng;
+          if (typeof lat !== "number" || typeof lng !== "number" || lat < -90 || lat > 90 || lng < -180 || lng > 180) return reply({ error: "Send a location with a latitude and longitude." }, 400);
+          content = { text: "Location", kind: "location", lat, lng };
+        } else {
+          const name = typeof (body as { name?: unknown }).name === "string" ? (body as { name: string }).name.trim() : "";
+          const phone = typeof (body as { phone?: unknown }).phone === "string" ? (body as { phone: string }).phone.trim().slice(0, 40) : "";
+          if (!name || name.length > 120) return reply({ error: "Send a contact name." }, 400);
+          content = { text: name, kind: "contact", ...(phone ? { phone } : {}) };
+        }
+        const posted = await postTripGroupMessage(access, code, channel, content, clientMessageId);
+        return reply({ ...posted, messages: visible(posted.messages) });
       }
       const dataUrl = typeof body.dataUrl === "string" ? body.dataUrl : "";
       let content: TripGroupContent;
@@ -156,6 +237,19 @@ export async function POST(request: TripRouteRequest) {
       return reply({ ...posted, messages: visible(posted.messages) });
     }
     let messages = after ? await pollTripGroup(group, channel, after as string) : await readTripGroup(group, channel);
+    if (messages) {
+      const pins = await pinnedMessageIds(group, channel);
+      messages = messages.map((message) => pins.has(message.id) ? { ...message, pinned: true } : message);
+      const newest = messages[messages.length - 1]?.id;
+      if (newest) {
+        const markKey = group + "\n" + member.id + "\n" + channel;
+        if (markedReads.get(markKey) !== newest) {
+          await markChannelRead(group, member.id, channel, newest);
+          if (markedReads.size > 200) markedReads.clear();
+          markedReads.set(markKey, newest);
+        }
+      }
+    }
     if (messages && !showCalls) {
       messages = visible(messages);
       // The only newer rows were call-history entries this client does not draw: nothing changed for it.

@@ -18,7 +18,7 @@ export async function postTripGroupMessage(access: Granted, code: string, channe
     // A push failure (or no request scope, in tests) must never fail a sent message.
     try {
       const push = async () => {
-        await (await import("@/lib/account-store")).notifyFamilyChat(family.ownerEmail, family.tripId, senderEmail, channel).catch(() => undefined);
+        await (await import("@/lib/family-chat-notify")).notifyFamilyChat(family.ownerEmail, family.tripId, senderEmail, channel).catch(() => undefined);
         await (await import("@/lib/fcm-notify")).notifyTripChatPush({ group: member.group, senderId: member.id, senderName: member.name, shareId: code, channel, message: { id: sent.message.id, text: sent.message.text, ...(sent.message.kind === "image" || sent.message.kind === "audio" ? { kind: sent.message.kind } : {}) } }).catch(() => undefined);
       };
       const waitUntil = backgroundWaitUntil();
@@ -28,7 +28,7 @@ export async function postTripGroupMessage(access: Granted, code: string, channe
     } catch { /* no push this time */ }
   }
   return {
-    messages: sent.messages, member: { id: member.id, name: member.name }, names: nameMap,
+    messages: sent.messages, messageId: sent.message.id, member: { id: member.id, name: member.name }, names: nameMap,
     ...(sent.duplicate ? { duplicate: true, messageId: sent.message.id } : {}),
   };
 }

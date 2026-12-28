@@ -8,16 +8,18 @@ import {
   getAccountData,
   getAccountRecord,
   tripAccessByCode,
-  publishTravelerItinerary,
+  getSharedTraveler,
   pushToAccountSubscribers,
   readSessionEmail,
   saveAccountItinerary,
+  withTrips,
 } from "@/lib/account-store";
 import { withoutAttachments } from "@/lib/attachments";
 import { sendTripChangedForCollaboratorEmail, sendTripEditedEmail } from "@/lib/email";
 import { isPhoneIdentity } from "@/lib/identity";
 import { othersToTell, readCollaborators } from "@/lib/trip-roles";
 import { describeEdits } from "@/lib/shared-trip-edit";
+import { grantOf, webTravelerForDoor } from "@/lib/traveler-identity";
 
 /**
  * Reading and changing a trip that belongs to somebody else.
@@ -43,11 +45,18 @@ async function whoAndWhat(request: NextRequest) {
 
   const cookieStore = await cookies();
   const asker = readSessionEmail(cookieStore.get(accountCookieName())?.value);
-  if (!asker) return { error: NextResponse.json({ error: "Please sign in first." }, { status: 401 }) };
-
-  const found=await tripAccessByCode(shareId,asker);
-  if(!found)return {error:NextResponse.json({error:"That trip is not here."},{status:404})};
-  return {...found,asker,shareId};
+  if (asker) {
+    const found=await tripAccessByCode(shareId,asker);
+    if(!found)return {error:NextResponse.json({error:"That trip is not here."},{status:404})};
+    return {...found,asker,shareId};
+  }
+  const door = await webTravelerForDoor(cookieStore, shareId);
+  const grant = door ? grantOf(door) : null;
+  const personal = grant ? await getSharedTraveler(shareId, undefined, grant) : null;
+  if (personal?.privateInvite && (personal.traveler.participantRole === "co-organizer" || door?.role === "co-organizer")) {
+    return { owner: personal.ownerEmail, tripId: personal.tripId, itinerary: personal.currentItinerary, personal: true, access: { role: "editor" as const, canView: true, canComment: true, canEdit: true }, asker: personal.traveler.email || door?.name || "co-organizer", shareId };
+  }
+  return { error: NextResponse.json({ error: "Please sign in first." }, { status: 401 }) };
 }
 
 export async function GET(request: NextRequest) {
@@ -134,8 +143,13 @@ export async function POST(request: NextRequest) {
   });
   if(found.personal && previous.activities.some(a=>!a.unitKey&&a.attachments?.length&&!proposed.some(p=>p.id===a.id)))return NextResponse.json({error:"Ask the trip owner to remove an activity with attached documents."},{status:400});
   const merged = mergeKeepingAttachments(previous,{...previous,activities:[...proposed,...previous.activities.filter(a=>a.unitKey)]});
-  const still=await tripAccessByCode(found.shareId,found.asker);
-  if(!still?.access.canEdit || still.itinerary.updatedAt!==previous.updatedAt)return NextResponse.json({error:"The trip or your access changed. Reload and try again."},{status:409});
+  if (found.personal) {
+    const latest = withTrips(await getAccountData(found.owner)).trips.find((trip) => trip.id === found.tripId);
+    if (!latest || latest.itinerary.updatedAt !== previous.updatedAt) return NextResponse.json({ error: "The trip or your access changed. Reload and try again." }, { status: 409 });
+  } else {
+    const still=await tripAccessByCode(found.shareId,found.asker);
+    if(!still?.access.canEdit || still.itinerary.updatedAt!==previous.updatedAt)return NextResponse.json({error:"The trip or your access changed. Reload and try again."},{status:409});
+  }
   const summary = describeEdits(kept.itinerary ?? merged, merged);
   const saved = await saveAccountItinerary(found.owner, merged, found.tripId);
   if (!saved) return NextResponse.json({ error: "Could not save the trip." }, { status: 503 });
@@ -144,7 +158,6 @@ export async function POST(request: NextRequest) {
   // change somebody else's trip at all; the moment they could, the owner
   // needed telling. Awaited so the notification is attempted before the
   // response, but it can never fail the save — see tellTheOwner.
-  if(found.personal) await publishTravelerItinerary(found.owner,found.tripId);
   await tellTheOwner(found.owner, found.asker, summary, request);
   return NextResponse.json({ ok: true });
 }

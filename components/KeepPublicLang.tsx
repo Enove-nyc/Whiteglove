@@ -64,6 +64,13 @@ export default function KeepPublicLang() {
   useEffect(() => {
     const lang = keptLang(new URLSearchParams(window.location.search).get("lang"));
     if (!lang) return;
+    if (lang === "he") {
+      document.documentElement.lang = "he";
+      document.documentElement.dir = "rtl";
+    } else {
+      document.documentElement.lang = lang;
+      document.documentElement.dir = "ltr";
+    }
     return keepLangOnLinks(lang);
   }, []);
   return null;

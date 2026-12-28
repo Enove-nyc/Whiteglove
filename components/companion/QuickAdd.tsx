@@ -210,6 +210,13 @@ function QuickAddSheetInner({ onClose, tripKey, shareId, sample, days, defaultDa
   }), [dated, timeZone, lang]);
 
   const [phase, setPhase] = useState<"input" | "gate" | "reading" | "review" | "saved">("input");
+  const [scope, setScope] = useState<"only-me" | "group">("only-me");
+  async function suggest() {
+    if (!form) return;
+    const res = await fetch("/api/trip-group/suggestions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: shareId, title: form.title, dayDate: form.date || undefined, time: form.start || undefined, scope: "group" }) }).catch(() => null);
+    setNote({ text: res?.ok ? "Suggested to the group." : "Could not send that suggestion.", ok: Boolean(res?.ok) });
+  }
+
   const [text, setText] = useState("");
   const [form, setForm] = useState<Form | null>(null);
   const [source, setSource] = useState<"server" | "form">("form");
@@ -498,8 +505,12 @@ function QuickAddSheetInner({ onClose, tripKey, shareId, sample, days, defaultDa
             </fieldset>
             {sample && phase === "review" && <p className="text-sm text-slate-600">{t.sample}</p>}
             {note && <p className={"rounded-xl p-3 text-sm " + (note.ok ? "bg-green-50 text-green-800" : "bg-red-50 text-red-700")} role="status" data-testid="quickadd-note">{note.ok ? "✓ " : ""}{note.text}</p>}
+            {phase === "review" && <div className="flex gap-2" role="radiogroup" aria-label="Who sees this">
+              <button type="button" role="radio" aria-checked={scope==="only-me"} onClick={() => setScope("only-me")} className={`min-h-11 flex-1 rounded-xl px-3 text-sm font-semibold ${scope==="only-me" ? "bg-[#1F5C3C] text-white" : "border border-slate-300"}`}>Only me</button>
+              <button type="button" role="radio" aria-checked={scope==="group"} onClick={() => setScope("group")} className={`min-h-11 flex-1 rounded-xl px-3 text-sm font-semibold ${scope==="group" ? "bg-[#1F5C3C] text-white" : "border border-slate-300"}`}>Suggest to group</button>
+            </div>}
             {phase === "review"
-              ? <button type="button" onClick={() => void save()} disabled={busy || sample} data-testid="quickadd-save" className="min-h-12 w-full rounded-xl bg-[#15204A] font-semibold text-white disabled:opacity-40">{busy ? t.saving : t.save}</button>
+              ? <button type="button" onClick={() => void (scope==="group" ? suggest() : save())} disabled={busy || sample} data-testid="quickadd-save" className="min-h-12 w-full rounded-xl bg-[#15204A] font-semibold text-white disabled:opacity-40">{busy ? t.saving : scope==="group" ? "Suggest to group" : t.save}</button>
               : <button type="button" onClick={onClose} data-testid="quickadd-done" className="min-h-12 w-full rounded-xl bg-[#15204A] font-semibold text-white">{t.done}</button>}
           </div>
         )}

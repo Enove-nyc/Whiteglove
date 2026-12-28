@@ -36,7 +36,26 @@ function summaryLine(item: ImportedItem): string {
  * addImportedItemsToItinerary, called once by the caller for the whole batch,
  * same as the "Saved route" import already does.
  */
-export default function SmartImportPanel({ onImport, onCancel }: { onImport: (items: ImportedItem[]) => void; onCancel: () => void }) {
+
+function missingImportDetails(item: ImportedItem): string {
+  const missing: string[] = [];
+  if (item.kind === "lodging") {
+    if (!item.name) missing.push("name");
+    if (!item.checkIn) missing.push("check-in");
+    if (!item.checkOut) missing.push("check-out");
+  } else if (item.kind === "flight") {
+    if (!item.flightNo && !item.airline) missing.push("flight");
+    if (!item.date) missing.push("date");
+    if (!item.departTime) missing.push("time");
+  } else {
+    if (!item.name) missing.push("name");
+    if (!item.date) missing.push("date");
+    if (!item.departTime) missing.push("time");
+  }
+  return missing.length ? missing.join(", ") : "None";
+}
+
+export default function SmartImportPanel({ onImport, onCancel, tripTitle }: { onImport: (items: ImportedItem[]) => void; onCancel: () => void; tripTitle?: string }) {
   const [text, setText] = useState("");
   const [fileName, setFileName] = useState("");
   const [fileDataUrl, setFileDataUrl] = useState("");
@@ -304,7 +323,7 @@ export default function SmartImportPanel({ onImport, onCancel }: { onImport: (it
           {items.length > 0 && (
             <div className="mt-4 flex flex-col gap-2">
               {items.map((it) => (
-                <label
+                <div
                   key={it.id}
                   className="flex items-start gap-3 rounded-lg border border-[var(--gold-light)] bg-white p-3 text-sm"
                 >
@@ -317,12 +336,29 @@ export default function SmartImportPanel({ onImport, onCancel }: { onImport: (it
                   <span className="flex flex-col gap-0.5">
                     <span className={caption}>{IMPORTED_KIND_LABEL[it.kind as ImportedItemKind]}</span>
                     <span className="font-semibold text-[var(--navy)]">{summaryLine(it)}</span>
+                    <span className="text-xs text-stone-600">Proposed trip: {tripTitle?.trim() || "This trip"}</span>
+                    <span className="text-xs text-stone-600">Date: {it.kind === "lodging" ? [it.checkIn, it.checkOut].filter(Boolean).join(" to ") || "Not provided" : it.date || "Not provided"}</span>
+                    <span className="text-xs text-stone-600">Time: {it.departTime || it.arriveTime || "Not provided"}</span>
+                    <span className="text-xs text-stone-600">Traveler assignment: Not assigned</span>
+                    <span className="text-xs text-stone-600">Missing details: {missingImportDetails(it)}</span>
+                    <span className="text-xs text-stone-600">Possible duplicate: {duplicate ? "Yes, this confirmation was already added" : "No"}</span>
+                    <span className="mt-2 grid gap-2 sm:grid-cols-2">
+                      <label className="text-xs font-semibold text-stone-600">Name or route
+                        <input className="mt-1 min-h-11 w-full rounded-lg border border-stone-300 px-2 text-sm font-normal" value={it.kind === "flight" ? [it.airline, it.flightNo].filter(Boolean).join(" ") : it.name || ""} onChange={(event) => setItems((prev) => prev?.map((row) => row.id === it.id ? (it.kind === "flight" ? { ...row, airline: event.target.value } : { ...row, name: event.target.value }) : row) ?? prev)} />
+                      </label>
+                      <label className="text-xs font-semibold text-stone-600">Date
+                        <input className="mt-1 min-h-11 w-full rounded-lg border border-stone-300 px-2 text-sm font-normal" value={(it.kind === "lodging" ? it.checkIn : it.date) || ""} onChange={(event) => setItems((prev) => prev?.map((row) => row.id === it.id ? (it.kind === "lodging" ? { ...row, checkIn: event.target.value } : { ...row, date: event.target.value }) : row) ?? prev)} />
+                      </label>
+                      <label className="text-xs font-semibold text-stone-600">Time
+                        <input className="mt-1 min-h-11 w-full rounded-lg border border-stone-300 px-2 text-sm font-normal" value={it.departTime || ""} onChange={(event) => setItems((prev) => prev?.map((row) => row.id === it.id ? { ...row, departTime: event.target.value } : row) ?? prev)} />
+                      </label>
+                    </span>
                     {it.address && <span className="text-xs text-stone-600">{it.address}</span>}
                     {it.confirmation && <span className="text-xs text-stone-600">Confirmation: {it.confirmation}</span>}
                     {it.notes && <span className="text-xs text-stone-500">{it.notes}</span>}
                     {it.sourceExcerpt && <span className="text-xs italic text-stone-400">“{it.sourceExcerpt}”</span>}
                   </span>
-                </label>
+                </div>
               ))}
             </div>
           )}

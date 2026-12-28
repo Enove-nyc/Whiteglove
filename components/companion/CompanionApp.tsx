@@ -1650,7 +1650,11 @@ export default function CompanionApp({
 
   const rowsByEvent = new Map(trip.walletGroups.flatMap((group) => group.rows).map((row) => [`${row.stopKind}:${row.id}`, row]));
 
-  function eventActions(item: CompanionItem) {
+  const cardSafetyWarning = (
+    <p className="w-full text-xs leading-5 text-stone-600">White Glove and our partners never ask for card details by chat, text or WhatsApp. If someone does, don't pay; check with your trip organizer first.</p>
+  );
+
+  function eventActions(item: CompanionItem, includeWarning = false) {
     const event = item.event;
     const row = event && rowsByEvent.get(`${event.kind}:${event.id}`);
     const document = row?.attachments?.find((file) => file.kind === (event?.kind === "flight" ? "boarding-pass" : "ticket"));
@@ -1665,7 +1669,7 @@ export default function CompanionApp({
       {item.phone && <a className="inline-flex min-h-11 items-center font-semibold" href={`tel:${item.phone.replace(/[^\d+]/g, "")}`}>{familyNavigation ? WALLET_COPY[callLang ?? "en"].call : "Call"}</a>}
       {item.href && <a className="inline-flex min-h-11 items-center font-semibold" href={item.href} target="_blank" rel="noreferrer">{familyNavigation ? WALLET_COPY[callLang ?? "en"].confirmation : "Confirmation"}</a>}
       {address && <a className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`} target="_blank" rel="noreferrer">{familyNavigation ? WALLET_COPY[callLang ?? "en"].directions : "Directions"}</a>}
-      <p className="w-full text-xs leading-5 text-stone-600">White Glove and our partners never ask for card details by chat, text or WhatsApp. If someone does, don't pay; check with your trip organizer first.</p>
+      {includeWarning && cardSafetyWarning}
       {event?.kind === "lodging" && <details className="w-full"><summary className="min-h-11 cursor-pointer font-semibold">The hotel can't find my booking</summary><ol className="mt-1 list-decimal space-y-1 pl-5"><li>Show the hotel reference and the partner reference.</li><li>Ask them to search by the lead traveler's last name and the arrival date.</li><li>Ask them to check bookings from partner channels, not only direct ones.</li><li>If they still can't find it, show them the booking confirmation in Wallet.</li></ol></details>}
       {document && url && <WalletDocLink
         url={url}
@@ -1887,6 +1891,7 @@ export default function CompanionApp({
             </div>
           );
         })}
+        {items.some((it) => Boolean(eventActions(it))) && cardSafetyWarning}
       </div>
 
       {/* Money due gets one prominent card on the home screen, not a tab of
@@ -2042,6 +2047,7 @@ export default function CompanionApp({
           </div>
         );
       })}
+      {items.some((it) => Boolean(eventActions(it))) && cardSafetyWarning}
     </div>
   );
 
@@ -2089,7 +2095,7 @@ export default function CompanionApp({
       <div style={{ padding: "18px 20px 28px", display: "flex", flexDirection: "column", gap: 16 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <span style={kicker("var(--accent-text)")}>{(() => { const kindLabel = familyNavigation ? detailKindLabel(act, callLang ?? "en") : actKind.label; return !kindLabel ? (familyNavigation && act.time ? formatClock(act.time, callLang ?? "en") : "") : act.time ? `${familyNavigation ? formatClock(act.time, callLang ?? "en") : act.time} · ${kindLabel}` : kindLabel; })()}</span>
-          <h2 dir="auto" style={{ margin: 0, font: `400 27px/1.08 ${serif}`, letterSpacing: "-.02em" }}>{isolateLatin(familyNavigation ? localizeTitle(act.title, callLang ?? "en") : act.title, callLang ?? "en")}</h2>{act.cancelled && <CanceledBadge show lang={callLang ?? "en"} />}
+          <h2 dir="auto" style={{ margin: 0, font: `400 27px/1.08 ${serif}`, letterSpacing: "-.02em" }}>{isolateLatin(familyNavigation ? localizeTitle(act.title, callLang ?? "en") : act.title, callLang ?? "en")}</h2>{act.cancelled && <CanceledBadge show lang={callLang ?? "en"} />}{act.whenLabel ? <p className="mt-2 text-sm font-semibold">{act.whenLabel}</p> : null}
           {!subtitleRepeatsRow(act.place, actRows) && <span dir="auto" style={{ fontSize: 13.5, color: "#57534e" }}>{familyNavigation && act.place === "By air" ? TRIP_COPY[callLang ?? "en"].byAir : act.place}</span>}
         </div>
         {act.note && <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.55, color: INK, textWrap: "pretty" }}>{isolateLatin(familyNavigation ? localizeNote(act.note, callLang ?? "en") : act.note, callLang ?? "en")}</p>}
@@ -2132,7 +2138,7 @@ export default function CompanionApp({
           </div>
         )}
         <div style={{ display: "flex", gap: 9, flexWrap: "wrap" }}>
-          {act.event ? eventActions(act) : actHasDirections && (
+          {act.event ? eventActions(act, true) : actHasDirections && (
             <a
               href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(act.place)}`}
               target="_blank"
@@ -2444,7 +2450,7 @@ export default function CompanionApp({
       {/* My travel documents comes first (app 2.0.7), and every card on this screen has large rounded corners all the way round. */}
       {personalWalletKey && !hideWallet ? <PersonalTravelWallet key={personalWalletKey} tripKey={personalWalletKey} share={identityShare} /> : null}
       {familyNavigation && <section className="rounded-3xl bg-[#15204A] p-4 text-white"><div className="flex items-center gap-3"><Icon name="wallet" className="size-7 shrink-0 text-[var(--accent-fill)]" /><div><h2 className="text-lg font-bold">{wc.title}</h2><p className="mt-1 text-sm text-white/85">{wc.subtitle}</p></div></div></section>}
-      {familyNavigation && !travelerPreview && <OfflineReadinessCard lang={tripLang} heading={wc.readiness} infoLabel={wc.readinessInfo} advice={wc.saveTickets} countsText={fill(wc.docsKept, { kept: offlineDocs.kept, total: offlineDocs.total })} syncedAt={syncedAt} syncedTemplate={wc.syncedAt} noSyncText={wc.noSync} onSaveAll={async () => {
+      {familyNavigation && !travelerPreview && <OfflineReadinessCard lang={tripLang} heading={wc.readiness} infoLabel={wc.readinessInfo} advice={wc.saveTickets} countsText={fill(wc.docsKept, { kept: offlineDocs.kept, total: offlineDocs.total })} syncedAt={syncedAt} syncedTemplate={wc.syncedAt} noSyncText={wc.noSync} saveAllLabel="Save trip offline" onSaveAll={async () => {
         const shareId = groupCode ?? liveChat?.shareId;
         const files = trip.walletGroups.flatMap((g) => g.rows).flatMap((r) => r.attachments ?? []).filter((a) => !a.sampleUrl);
         for (const file of files) {
@@ -2777,9 +2783,9 @@ export default function CompanionApp({
         const url = file.sampleUrl || (isClientViewer ? share && `/api/trip-file/${encodeURIComponent(share)}?id=${encodeURIComponent(file.id)}` : `/api/account/attachments?id=${encodeURIComponent(file.id)}`);
         return url ? <WalletDocLink url={url} fileId={walletScope ? `${walletScope}:${file.id}` : file.id} name={file.name} explicitDownload offlineCapable={!file.sampleUrl} /> : null;
       }}
-      extras={<>{coOrganizerEditHref&&<Link href={coOrganizerEditHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">{wc.editShared}</Link>}{detailsHref&&<Link href={detailsHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">{wc.completeDetails}</Link>}{(accountFamilyChat || travelerPreview) && <button type="button" onClick={() => {setPlansChannel(true);go("messages");}} aria-label={wc.suggestPlans} title={wc.suggestPlans} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white"><Icon name="lightbulb" className="size-5" /></button>}{trip.budget?.length ? <TripBudget rows={trip.budget} /> : null}{trip.payment && trip.payment.remainingCents > 0 ? <button type="button" onClick={() => go("pay")} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white font-semibold">{wc.viewBalance}</button> : null}</>} />;
+      extras={<>{coOrganizerEditHref&&<Link href={coOrganizerEditHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">{wc.editShared}</Link>}{detailsHref&&<Link href={detailsHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">{wc.completeDetails}</Link>}{(accountFamilyChat || travelerPreview) && <button type="button" onClick={() => {setPlansChannel(true);go("messages");}} aria-label={wc.suggestPlans} title={wc.suggestPlans} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold"><Icon name="lightbulb" className="size-5" />{callLang === "he" ? <span lang="he" dir="rtl">הצעת עצירה</span> : callLang === "es" ? "Sugerir una parada" : "Suggest a stop"}</button>}{trip.budget?.length ? <TripBudget rows={trip.budget} /> : null}{trip.payment && trip.payment.remainingCents > 0 ? <button type="button" onClick={() => go("pay")} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white font-semibold">{wc.viewBalance}</button> : null}</>} />;
     const headerDates = formatTripRange(days[0]?.date, days[days.length - 1]?.date, tripLang) || (tripLang === "en" ? trip.tripDates : "");
-    const account = <FamilyAccount name={travelerName} profileHref={accountSignedIn && !travelerPreview ? "/app/settings" : undefined} preview={travelerPreview} signedIn={travelerInvite || accountSignedIn}
+    const account = <FamilyAccount editSharedHref={coOrganizerEditHref} name={travelerName} profileHref={accountSignedIn && !travelerPreview ? "/app/settings" : undefined} preview={travelerPreview} signedIn={travelerInvite || accountSignedIn}
       hideWallet={hideWallet} onWallet={() => go(hideWallet ? "home" : "wallet")} onUpdates={() => go("alerts")} calendarHref={calendarHref} packingScope={accountFamilyChat ? personalWalletKey : undefined} packingCode={groupCode} personalCode={travelerInvite && liveChat?.side === "client" ? groupCode : undefined} />;
     const familyBody = st.screen === "home" || st.screen === "day" ? schedule : st.screen === "profile" ? account : body;
     return <><style>{COMPANION_CSS}</style><FamilyTripShell screen={st.screen} tripTitle={trip.tripTitle} dates={headerDates}

@@ -714,7 +714,7 @@ function FlightsForm({
       {error && <p className="mt-3 text-sm font-semibold text-red-700">{error}</p>}
       <div data-testid="honest-price-panel" className="mt-4 rounded-xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700">
         <p className="font-semibold text-[var(--navy)]">Price breakdown before you book</p>
-        <p className="mt-1">Partner prices may add taxes, resort fees, or bag fees at checkout. Review the final total on Kayak or Stay22 before paying.</p>
+        <p className="mt-1">Partner prices may add taxes, resort fees, or bag fees at checkout. Review the final total on the booking site before paying.</p>
       </div>
       <ActionRow
         onSearch={openAviasales}
@@ -925,7 +925,7 @@ function HotelsForm({
       {error && <p className="mt-3 text-sm font-semibold text-red-700">{error}</p>}
       <div data-testid="honest-price-panel" className="mt-4 rounded-xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700">
         <p className="font-semibold text-[var(--navy)]">Price breakdown before you book</p>
-        <p className="mt-1">Partner prices may add taxes, resort fees, or bag fees at checkout. Review the final total on Kayak or Stay22 before paying.</p>
+        <p className="mt-1">Partner prices may add taxes, resort fees, or bag fees at checkout. Review the final total on the booking site before paying.</p>
       </div>
       <ActionRow
         onSearch={search}

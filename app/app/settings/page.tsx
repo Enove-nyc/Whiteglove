@@ -21,7 +21,7 @@ export default async function AppSettingsPage() {
       </section>
       <Link href="/privacy?app=1#account-deletion" prefetch={false} className="flex min-h-12 items-center rounded-xl bg-white px-4 font-semibold">Privacy and account deletion ›</Link>
       <AppSignOut />
-      <Link href="/app?enter=1" className="flex min-h-12 items-center justify-center font-semibold">All trips</Link>
+      <Link href="/app?enter=1" className="flex min-h-12 items-center justify-center font-semibold">My trips</Link>
     </div>
   </main>;
 }

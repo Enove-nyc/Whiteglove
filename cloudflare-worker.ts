@@ -186,7 +186,19 @@ export const worker = {
       (globalThis as { __wgiWorkerEnv?: unknown }).__wgiWorkerEnv = env;
       const { serveFrontLayer } = await import("./lib/front-layer");
       const front = await serveFrontLayer(request);
-      if (front) return front;
+      if (front) {
+        const path = new URL(request.url).pathname;
+        if ((path === "/api/account/login" || path === "/api/native/v1/identity/login") && front.ok) {
+          const setCookie = front.headers.get("set-cookie") ?? "";
+          const match = /(?:^|,\s*)(white_glove_account=[^;]+)/.exec(setCookie);
+          if (match) {
+            const cookie = match[1];
+            const origin = new URL(request.url).origin;
+            ctx.waitUntil(fetch(origin + "/account", { headers: { cookie, accept: "text/html" } }).then((res) => res.arrayBuffer()).catch(() => undefined));
+          }
+        }
+        return front;
+      }
     } catch {
       /* the app answers instead */
     }
@@ -215,6 +227,14 @@ export const worker = {
       const { serveFreshHtml } = await import("./lib/fresh-html");
       const fresh = await serveFreshHtml(request, ctx, () => appFetch(request, env, ctx), env.CF_VERSION_METADATA?.id ?? "", { assets: env.ASSETS });
       if (fresh) return fresh;
+    } catch {
+      /* the app answers instead */
+    }
+    // Signed-in /account, reused from the store while that account is unchanged.
+    try {
+      const { serveAccountHtml } = await import("./lib/account-html-cache");
+      const accountHtml = await serveAccountHtml(request, ctx, () => appFetch(request, env, ctx), env.CF_VERSION_METADATA?.id ?? "", env.ASSETS);
+      if (accountHtml) return accountHtml;
     } catch {
       /* the app answers instead */
     }

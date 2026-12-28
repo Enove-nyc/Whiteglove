@@ -1,5 +1,8 @@
 "use client";
 
+import { addUnknownDay, applyKnownDates, startDatesUnknown } from "@/lib/dates-unknown";
+import { flightJourneyLabel, staySchedule } from "@/lib/schedule-times";
+
 import TripIdentityPanel from "@/components/identity/TripIdentityPanel";
 import { normalizeExternalLink } from "@/lib/trip-app-entry";
 import TravelerLinkShare from "@/components/companion/TravelerLinkShare";
@@ -28,6 +31,8 @@ import { createItinerarySaveQueue, type SaveState } from "@/lib/itinerary-save-q
 import { applySampleDates } from "@/data/sample-itineraries";
 import TravelerDetailsPanel from "@/components/TravelerDetailsPanel";
 import TripCompanionCode from "@/components/companion/TripCompanionCode";
+import TripSharingPanel from "@/components/TripSharingPanel";
+import PublishReview from "@/components/PublishReview";
 import TripBudget from "@/components/TripBudget";
 import TripPlacesMap from "@/components/TripPlacesMap";
 import TripSetupPanel from "@/components/TripSetupPanel";
@@ -152,7 +157,9 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
     const load = window.setTimeout(() => {
       try {
         const raw = localStorage.getItem(GUEST_TRIP_KEY);
-        if (raw) setBrowserDraft({ ...emptyItinerary(), ...JSON.parse(raw) });
+        if (raw && sessionStorage.getItem("wg-guest-itinerary-imported") === raw) {
+          localStorage.removeItem(GUEST_TRIP_KEY);
+        } else if (raw) setBrowserDraft({ ...emptyItinerary(), ...JSON.parse(raw) });
       } catch {
         // Blocked or malformed storage leaves the saved account trips available.
       }
@@ -337,7 +344,11 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
       });
       const result = await response.json();
       if (!response.ok || !result.activeId) throw new Error(result.error || "Could not save the browser draft.");
-      try { localStorage.removeItem(GUEST_TRIP_KEY); } catch { /* The account copy was saved. */ }
+      try {
+        const raw = localStorage.getItem(GUEST_TRIP_KEY);
+        if (raw) sessionStorage.setItem("wg-guest-itinerary-imported", raw);
+        localStorage.removeItem(GUEST_TRIP_KEY);
+      } catch { /* The account copy was saved. */ }
       setBrowserDraft(null);
       setMode("edit");
       setReloadKey((key) => key + 1);
@@ -418,7 +429,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
   }
 
   const days = useMemo(
-    () => (itin.startDate && itin.endDate ? buildDays(itin, borderCost, assume) : []),
+    () => (itin.startDate && itin.endDate ? buildDays(itin, borderCost, assume).map((day) => itin.datesUnknown ? { ...day, label: "" } : day) : []),
     [itin, borderCost, assume],
   );
   const summary = useMemo(() => summarize(days), [days]);
@@ -594,7 +605,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
     <div className={itineraries && hasDates ? "grid items-start gap-5 lg:grid-cols-[200px_minmax(0,1fr)]" : ""}>
     {itineraries && hasDates && <nav aria-label="Trip workspace" className="flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 lg:sticky lg:top-24 lg:flex-col lg:overflow-visible lg:p-3">
       <p className="hidden px-3 pb-2 pt-2 text-xs font-bold uppercase tracking-wide text-slate-500 lg:block">Trip workspace</p>
-      {([{ id: "trip-details", label: "Trip details", icon: "pencil" }, { id: "trip-bookings", label: "Add bookings", icon: "plane" }, { id: "trip-schedule", label: "Daily schedule", icon: "list" }, { id: "trip-budget", label: "Trip budget", icon: "wallet" }, { id: "trip-travelers", label: "Travelers & sharing", icon: "users" }] as { id:string; label:string; icon:IconName }[]).map(item => <button key={item.id} type="button" onClick={() => { const el = document.getElementById(item.id); if (el instanceof HTMLDetailsElement) el.open = true; el?.scrollIntoView({behavior:"smooth",block:"start"}); }} className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-left text-sm font-semibold text-[var(--navy)] hover:bg-slate-100"><Icon name={item.icon} className="size-5 shrink-0"/>{item.label}</button>)}
+      {([{ id: "trip-schedule", label: "Schedule", icon: "list" }, { id: "trip-bookings", label: "Bookings", icon: "plane" }, { id: "trip-documents", label: "Documents", icon: "paperclip" }, { id: "trip-travelers", label: "People", icon: "users" }, { id: "trip-details", label: "More", icon: "pencil" }] as { id:string; label:string; icon:IconName }[]).map(item => <button key={item.label} type="button" onClick={() => { const el = document.getElementById(item.id); if (el instanceof HTMLDetailsElement) el.open = true; el?.scrollIntoView({behavior:"smooth",block:"start"}); }} className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-left text-sm font-semibold text-[var(--navy)] hover:bg-slate-100"><Icon name={item.icon} className="size-5 shrink-0"/>{item.label}</button>)}
       <Link href="/packing" className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold hover:bg-slate-100"><Icon name="list" className="size-5"/>Packing checklist</Link>
       <Link href="/itinerary/print" target="_blank" className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold hover:bg-slate-100"><Icon name="paperclip" className="size-5"/>Print / PDF</Link>
     </nav>}
@@ -611,22 +622,23 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
         ← Back to all itineraries
       </button>}
       <div id="itinerary-save-status" role="status" aria-live="polite" className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--surface)] px-4 py-3 text-sm">
-        <span className="mr-auto font-semibold text-[var(--navy)]">{itin.title?.trim() || "Your trip"}{itin.startDate ? " · " + tripBarDates({ startDate: itin.startDate, endDate: itin.endDate }) : ""} · Editing</span>
+        <span className="mr-auto font-semibold text-[var(--navy)]">{itin.title?.trim() || "Your trip"}{itin.datesUnknown ? " · Dates unknown" : itin.startDate ? " · " + tripBarDates({ startDate: itin.startDate, endDate: itin.endDate }) : ""} · Editing</span>
         {guest && <Link href="/login?next=%2Fitinerary" className="font-semibold underline">Sign in to save this browser draft</Link>}
         {draftStatus && <span>{draftStatus}</span>}
         {saveState === "saving" && <span>Saving…</span>}
         {saveState === "saved" && <span className="text-emerald-800">{guest ? "Saved in this browser" : "Saved to your account"}</span>}
         {saveState === "error" && <><span className="text-red-800">Could not save. Your changes are still here.</span><button type="button" onClick={() => saveQueue.retry()} className="min-h-11 rounded-md border border-red-800 px-3 font-semibold text-red-800">Try again</button></>}
-        <PreviewDialog showLabel label="Preview the whole itinerary" title={itin.title?.trim() || "This trip"}>
+        {itineraries && !guest && <PublishReview tripId={tripId} onPublish={() => void publishChanges()} disabled={saveState === "saving" || saveState === "error" || draftStatus === "Publishing…"} />}
+        {hasDates && <PreviewDialog showLabel label="Preview the whole itinerary" title={itin.title?.trim() || "This trip"}>
           <PrintableItinerary itin={itin} burials={burials} siteBrand={itineraries ? "itineraries" : "kosher"} embedded />
-        </PreviewDialog>
+        </PreviewDialog>}
       </div>
-      {itineraries && <TripBudget key={tripId ?? "guest"} rows={itin.budget ?? []} onChange={budget => set({budget})} />}
+      {itineraries && hasDates && <TripBudget key={tripId ?? "guest"} rows={itin.budget ?? []} onChange={budget => set({budget})} />}
       {openedSample && <p className="text-sm text-stone-700">{hasDates ? "Next, add a booking to make this trip your own." : "Next, set your trip dates or add a booking when you’re ready."}</p>}
       {/* How long until it, and once it starts, where in it you are. Above
           everything else, because on the third morning in Kraków it is the
           only part of this page anybody needs. */}
-      {hasDates && (
+      {hasDates && !itin.datesUnknown && (
       <TripProgressStrip
         startDate={itin.startDate}
         endDate={itin.endDate}
@@ -658,8 +670,12 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
         templates={templates}
         signedIn={guest ? false : viewer === null ? null : Boolean(viewer.signedIn)}
         onApply={(patch, template) => {
+          if (!patch.startDate && !patch.endDate && !itin.startDate && !itin.pendingSampleDates) {
+            persist(startDatesUnknown(itin, patch.title));
+            return;
+          }
           const scheduled = patch.startDate && itin.pendingSampleDates ? applySampleDates(itin, patch.startDate) : itin;
-          const base = { ...scheduled, ...patch };
+          const base = patch.startDate && scheduled.datesUnknown ? applyKnownDates(scheduled, patch.startDate, patch.endDate || "") : { ...scheduled, ...patch };
           persist(template ? applyTemplate(base, template, uid) : base);
         }}
       />
@@ -670,9 +686,9 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <Link href="/sample-itineraries" className="inline-flex min-h-11 items-center font-semibold underline">Browse itinerary templates</Link>
           {guest ? (
-            <Link href="/login?next=%2Fitinerary%3Fimport%3D1" className="inline-flex min-h-11 items-center font-semibold underline">Sign in to import a booking</Link>
+            <><Link href="/login?next=%2Fitinerary%3Fimport%3D1" className="inline-flex min-h-11 items-center font-semibold underline">Sign in to import</Link><button type="button" onClick={() => persist(startDatesUnknown(itin, itin.title))} className="inline-flex min-h-11 items-center font-semibold underline">Enter manually</button></>
           ) : tab === "import" ? (
-            <SmartImportPanel onImport={importSmartImportItems} onCancel={() => setTab(null)} />
+            <SmartImportPanel tripTitle={itin.title} onImport={importSmartImportItems} onCancel={() => setTab(null)} />
           ) : (
             <button type="button" className={toolbarButton(false)} onClick={() => setTab("import")}>Import a booking</button>
           )}
@@ -698,7 +714,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-1 marker:content-none">
             <span className="text-sm font-semibold text-[var(--navy)]">
               {itin.title?.trim() || "This trip"}
-              {itin.startDate && <span className="ml-2 font-normal text-stone-500">{tripBarDates({ startDate: itin.startDate, endDate: itin.endDate })}</span>}
+              {itin.datesUnknown ? <span className="ml-2 font-normal text-stone-500">Dates unknown</span> : itin.startDate && <span className="ml-2 font-normal text-stone-500">{tripBarDates({ startDate: itin.startDate, endDate: itin.endDate })}</span>}
             </span>
             <span className="text-xs font-semibold text-[var(--gold-ink)]">Trip details <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-180">⌄</span></span>
           </summary>
@@ -706,12 +722,13 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
             <label className="block"><span className={caption}>Trip name</span><input className={inputClass} value={itin.title} onChange={(e) => set({ title: e.target.value })} /></label>
             <div className="grid gap-3 sm:grid-cols-3">
-              <label className="block"><span className={caption}>Start date</span><DateField ariaLabel="Trip start date" className={inputClass} value={itin.startDate} onChange={(startDate) => {
+              <label className="block"><span className={caption}>Start date</span><DateField ariaLabel="Trip start date" className={inputClass} value={itin.datesUnknown ? "" : itin.startDate} onChange={(startDate) => {
                 // Moving the start past the end takes the end with it, rather
                 // than leaving a trip that finishes before it begins.
+                if (itin.datesUnknown) { set(applyKnownDates(itin, startDate, "")); return; }
                 set({ startDate, endDate: correctedEnd(startDate, itin.endDate) });
               }} /></label>
-              <label className="block"><span className={caption}>End date</span><DateField ariaLabel="Trip end date" className={inputClass} min={earliestEnd(itin.startDate)} value={itin.endDate} onChange={(endDate) => set({ endDate: correctedEnd(itin.startDate, endDate) })} /></label>
+              <label className="block"><span className={caption}>End date</span><DateField ariaLabel="Trip end date" className={inputClass} min={earliestEnd(itin.startDate)} value={itin.datesUnknown ? "" : itin.endDate} onChange={(endDate) => { if (itin.datesUnknown) return; set({ endDate: correctedEnd(itin.startDate, endDate) }); }} /></label>
               <label className="block"><span className={caption} title="What time you set off each morning. Arrival times are worked out from this.">Day starts</span><input type="time" className={inputClass} value={itin.dayStartTime ?? "08:00"} onChange={(e) => set({ dayStartTime: e.target.value })} /></label>
             </div>
           </div>
@@ -800,7 +817,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
           />
         )}
         {tab === "activity" && <ActivityForm startDate={itin.startDate} units={units} onAdd={async (a) => { if (!await addActivity(a)) return false; setTab(null); }} itineraries={itineraries} />}
-        {!guest && tab === "import" && <SmartImportPanel onImport={importSmartImportItems} onCancel={() => setTab(null)} />}
+        {!guest && tab === "import" && <SmartImportPanel tripTitle={itin.title} onImport={importSmartImportItems} onCancel={() => setTab(null)} />}
         </div>
       </section>
       )}
@@ -925,6 +942,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
             <CalendarView days={days} />
           ) : (
             <div className="space-y-4">
+              {itin.datesUnknown && <button type="button" onClick={() => set(addUnknownDay(itin))} className="min-h-11 rounded-lg border border-slate-300 px-4 text-sm font-semibold">Add day</button>}
               {days.map((day) => (
                 <DayCard
                   key={day.date}
@@ -976,6 +994,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
               <p>Enter a different email for each traveler and send an individual invitation. New travelers choose their own password. They stay the same person in the chat on every device. The first invite publishes your itinerary. Use Publish changes after editing. Everyone invited can chat together. Each traveler can open their own assigned documents.</p>
               <TripCompanionCode tripId={tripId} openDirectly openChat />
               <button type="button" disabled={saveState === "saving" || saveState === "error" || draftStatus === "Publishing…"} onClick={() => void publishChanges()} className={toolbarButton(false)}>Publish changes to travelers</button>
+              {itineraries && tripId && !guest && <TripSharingPanel tripId={tripId} travelers={travelersOf(itin)} />}
             </div>}
             <TravelersPanel
               travelers={participantsOf(itin)}
@@ -1044,7 +1063,11 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
             onEdit={(id) => { setEditingFlightId(id); setTab("flight"); }}
           />
           <BookingList title="Lodging" items={itin.lodging.map((l) => ({ id: l.id, label: l.type === "overnight-transit" ? `Overnight ${l.name || "transit"}` : l.name, sub: `${l.checkIn} → ${l.checkOut}` }))} onRemove={removeLodging} onEdit={(id) => { setEditingLodgingId(id); setTab("hotel"); }} />
-          <BookingList title="Activities" items={itin.activities.map((a) => ({ id: a.id, label: a.name, sub: `${a.date}${a.startTime ? " · " + a.startTime : ""}` }))} onRemove={removeActivity} />
+          <section id="trip-documents" className="mt-5 scroll-mt-28 rounded-xl border border-slate-200 bg-white p-4">
+          <h2 className="text-base font-bold text-[var(--navy)]">Documents</h2>
+          {tripDocuments(itin).length === 0 ? <p className="mt-2 text-sm text-slate-600">No documents yet.</p> : <ul className="mt-2 space-y-1">{tripDocuments(itin).map((doc) => <li key={doc.attachment.id} className="text-sm">{doc.attachment.name || "Document"}</li>)}</ul>}
+        </section>
+        <BookingList title="Activities" items={itin.activities.map((a) => ({ id: a.id, label: a.name, sub: `${a.date}${a.startTime ? " · " + a.startTime : ""}` }))} onRemove={removeActivity} />
         </div>
         </details>
       )}
@@ -1322,13 +1345,15 @@ function DayCard({ day, isToday, defaultOpen, adjustments, zmanim, onRecordAdjus
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
           <p className="min-w-0 font-[family-name:var(--font-display)] text-lg leading-snug text-[var(--navy)] sm:text-xl">
             <span className="mr-2 text-sm font-bold text-[var(--gold-ink)]">{i + 1}.</span>
-            {a.arrivalTime ? (
-              <span className={`mr-2 text-sm font-semibold ${a.arrivesLate ? "text-red-700" : "text-[var(--gold-ink)]"}`} title={a.arrivesLate ? `Scheduled for ${a.startTime}, but the driving does not allow it` : "Worked out from your start time and the driving"}>
-                {a.arrivalTime}
-                {a.departureTime ? <span className="font-normal text-stone-400">–{a.departureTime}</span> : null}
-              </span>
-            ) : a.startTime ? (
+            {a.startTime ? (
               <span className="mr-2 text-sm font-semibold text-[var(--gold-ink)]">{a.startTime}</span>
+            ) : a.arrivalTime ? (
+              <span className="mr-2 text-sm font-semibold text-[var(--gold-ink)]" title="Estimated arrival">{a.arrivalTime} <span className="font-normal">est.</span></span>
+            ) : null}
+            {a.startTime && a.arrivalTime && a.arrivalTime !== a.startTime ? (
+              <span className={`mr-2 text-xs font-semibold ${a.arrivesLate ? "text-red-700" : "text-stone-500"}`}>
+                Estimated arrival {a.arrivalTime}{a.arrivesLate ? ` — later than the ${a.startTime} start` : ""}
+              </span>
             ) : null}
             <span lang={a.yiddishName ? "yi" : undefined} dir={a.yiddishName ? "rtl" : undefined}>{a.yiddishName || a.name}</span>
             {a.yiddishName ? <span className="ml-2 font-sans text-xs font-medium text-stone-500" lang="en" dir="ltr">{a.name}</span> : null}
@@ -1515,10 +1540,10 @@ function DayCard({ day, isToday, defaultOpen, adjustments, zmanim, onRecordAdjus
       <div className="mt-4 space-y-4">{ordered}</div>
 
       <p className="mt-5 rounded-lg bg-[var(--cream)] px-3 py-2.5 text-sm">
-        <span className={caption}>Tonight</span>{" "}
+        {day.lodging && day.lodging.type !== "overnight-transit" ? null : <><span className={caption}>Tonight</span>{" "}</>}
         {day.lodging ? (
-          <span className="text-[var(--navy)]">🛏️ {day.lodging.type === "overnight-transit" ? `Overnight ${day.lodging.name || "bus/flight"}` : day.lodging.name}{day.lodging.address ? ` — ${day.lodging.address}` : ""}{day.lodging.phone ? <> · <a href={`tel:${day.lodging.phone.replace(/[^\d+]/g, "")}`} className="underline decoration-[var(--gold)] underline-offset-2">📞 {day.lodging.phone}</a></> : null}
-            {day.lodging.confirmation ? <span className="ml-2 text-xs font-semibold text-stone-500">ref {day.lodging.confirmation}</span> : null}
+          <span className="text-[var(--navy)]">🛏️ {day.lodging.type === "overnight-transit" ? `Overnight ${day.lodging.name || "bus/flight"}` : staySchedule(day.lodging).stayingTonight}{day.lodging.address ? ` — ${day.lodging.address}` : ""}{day.lodging.phone ? <> · <a href={`tel:${day.lodging.phone.replace(/[^\d+]/g, "")}`} className="underline decoration-[var(--gold)] underline-offset-2">📞 {day.lodging.phone}</a></> : null}
+            {day.lodging.confirmation ? <span className="ml-2 text-xs font-semibold text-stone-500">ref {day.lodging.confirmation}</span> : null}<span className="ml-2 text-xs font-semibold text-stone-500">{staySchedule(day.lodging).checkInLabel}</span>
             {/* Changed here, on the night it is about. The hotel was the one
                 thing on a day that could only be edited from the top of the
                 page, which meant scrolling away from the day to fix it. */}
@@ -3000,8 +3025,8 @@ function FlightLine({ flight, direction, landsSameDay, onEdit, onEditLeg }: {
       <p>
         ✈️{" "}
         {direction === "depart"
-          ? <>Depart {flight.from}{flight.departTime ? ` at ${flight.departTime}` : ""}{landsSameDay && flight.arriveTime ? `, land ${flight.to} at ${flight.arriveTime}` : ""}</>
-          : <>Arrive {flight.to}{flight.arriveTime ? ` at ${flight.arriveTime}` : ""}</>}
+          ? <>{flightJourneyLabel(flight)}</>
+          : <>{flightJourneyLabel(flight)}</>}
         {" — "}
         <span className="font-semibold">{flightRouteLabel(flight)}</span>
         {airline ? ` (${airline})` : ""}

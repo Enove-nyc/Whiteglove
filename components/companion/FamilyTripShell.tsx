@@ -88,6 +88,13 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
   screen: FamilyScreen; tripTitle: string; /** Localized date range under the trip name, e.g. "12 – 17 December 2026". */ dates?: string; preview: boolean; offline: boolean; unread: boolean; updates: boolean;
   go: (screen: FamilyScreen) => void; back: () => void; scrollRef?: RefObject<HTMLDivElement | null>; children: ReactNode; notice?: ReactNode; hideTabs?: boolean; /** hideWallet: omit the Wallet tab for a guest the owner hid the wallet from. */ hideWallet?: boolean;
 }) {
+  const [largeText, setLargeText] = useState(false);
+  useEffect(() => {
+    const check = () => setLargeText(parseFloat(getComputedStyle(document.documentElement).fontSize) >= 19.5);
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, []);
   const nested = ["day", "activity", "pay", "alerts"].includes(screen);
   const active = ["day", "activity", "alerts"].includes(screen) ? "home" : screen === "chat" ? "messages" : screen;
   const lang: ShellLang = callLang === "es" || callLang === "he" ? callLang : "en";
@@ -108,7 +115,7 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
       <div className="mx-auto flex min-h-16 w-full max-w-3xl items-center gap-2 px-3">
         {nested && <button type="button" onClick={back} aria-label={t.back} className="grid size-12 shrink-0 place-items-center rounded-xl hover:bg-slate-100"><span aria-hidden="true" className="text-3xl leading-none rtl:-scale-x-100">‹</span></button>}
         <div className="min-w-0 flex-1 py-2" data-testid="header-trip">
-          <h1 dir="auto" title={name} data-testid="header-trip-name" className="block truncate text-start font-serif text-xl font-normal leading-tight" style={NOWRAP}>{name}</h1>
+          <Link href="/app?enter=1" prefetch={false} className="block min-w-0"><h1 dir="auto" title={name} data-testid="header-trip-name" className="block truncate text-start font-serif text-xl font-normal leading-tight" style={NOWRAP}>{name}</h1></Link>
           {range && <p dir="auto" data-testid="header-trip-dates" className="block truncate text-start text-xs text-slate-600" style={NOWRAP}>{range}</p>}
         </div>
         {shareId && <ShareTripButton shareId={shareId} locale={lang} />}
@@ -138,13 +145,13 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
       <div className={(screen === "messages" ? "mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col" : "mx-auto w-full max-w-3xl") + (hideTabs ? "" : " " + TAB_BAR_CLEARANCE)}><TripLangContext.Provider value={lang}>{screen === "alerts" && <h2 className="px-4 pt-4 font-serif text-xl font-normal">{t.changes}</h2>}{children}</TripLangContext.Provider></div>
     </div>
     {/* The tab bar floats over the page as a rounded card (app 2.0.7): about 28px corners, 12 to 16px side margins, a soft shadow, and the phone's bottom and side safe areas kept clear. Everything it covers has bottom padding (TAB_BAR_CLEARANCE) so nothing is hidden behind it. */}
-    {!hideTabs && <nav aria-label={t.nav} data-testid="trip-tab-bar" className="pointer-events-none absolute inset-x-0 bottom-0 z-20 pb-[max(0.75rem,calc(env(safe-area-inset-bottom)+0.25rem))] ps-[max(0.75rem,env(safe-area-inset-left))] pe-[max(0.75rem,env(safe-area-inset-right))] sm:px-4">
-      <div className={`pointer-events-auto mx-auto grid max-w-md ${hideWallet ? "grid-cols-3" : "grid-cols-4"} gap-1 max-[359px]:gap-0.5 rounded-[28px] border border-[#E2D9CC] bg-[#FFFDFC] p-[7px] shadow-[0_10px_30px_rgba(21,32,74,0.18),0_2px_8px_rgba(21,32,74,0.08)]`}>
+    {!hideTabs && <nav aria-label={t.nav} data-testid="trip-tab-bar" data-large-text={largeText ? "true" : undefined} className="pointer-events-none absolute inset-x-0 bottom-0 z-20 pb-[max(0.75rem,calc(env(safe-area-inset-bottom)+0.25rem))] ps-[max(0.75rem,env(safe-area-inset-left))] pe-[max(0.75rem,env(safe-area-inset-right))] sm:px-4">
+      <div className={`pointer-events-auto mx-auto grid max-w-md overflow-x-auto ${hideWallet ? "grid-cols-3" : "grid-cols-4"} gap-1 max-[359px]:gap-0.5 rounded-[28px] border border-[#E2D9CC] bg-[#FFFDFC] p-[7px] shadow-[0_10px_30px_rgba(21,32,74,0.18),0_2px_8px_rgba(21,32,74,0.08)]`}>
       {destinations.filter(({ screen: destination }) => !(hideWallet && destination === "wallet")).map(({screen: destination, icon}) => {
         const name = t.tabs[destination];
         const selected = active === destination;
         const badge = destination === "messages" && unread;
-        return <button key={destination} type="button" onClick={() => go(destination)} aria-current={selected ? "page" : undefined} aria-label={badge ? t.unreadMessages : undefined} data-selected={selected ? "true" : undefined} className={`relative isolate flex min-h-14 flex-col items-center justify-center gap-1 overflow-hidden rounded-[22px] px-1 py-2 text-xs max-[359px]:px-2 [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#15204A] ${selected ? "bg-[#9FD4B0] font-bold text-[#292524]" : "font-medium text-stone-700 hover:bg-[#F7F4EE]"}`}>
+        return <button key={destination} type="button" onClick={() => go(destination)} aria-current={selected ? "page" : undefined} aria-label={badge ? t.unreadMessages : name} data-selected={selected ? "true" : undefined} className={`relative isolate flex min-h-14 flex-col items-center justify-center gap-1 overflow-hidden rounded-[22px] px-1 py-2 text-xs max-[359px]:px-2 [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#15204A] ${selected ? "bg-[#9FD4B0] font-bold text-[#292524]" : "font-medium text-stone-700 hover:bg-[#F7F4EE]"}`}>
           <span className="relative grid h-6 w-10 place-items-center"><Icon name={icon} className="size-[22px]" strokeWidth={selected ? 2.2 : 1.8} />{badge && <span className="absolute right-2 top-0 size-2.5 rounded-full border-2 border-white bg-[#b13f38]" />}</span><span className="max-[379px]:text-[13px] max-[339px]:text-xs">{name}</span>
         </button>;
       })}
@@ -198,6 +205,31 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
   const [showEarlier, setShowEarlier] = useState(false);
   const [myLocation, setMyLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [query, setQuery] = useState("");
+  const [searchFilter, setSearchFilter] = useState<"all" | "schedule" | "documents" | "messages">("all");
+  const searchKey = "wg-trip-search:" + (quickAdd?.shareId ?? "trip");
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(searchKey) || "null") as { query?: string; filter?: "all" | "schedule" | "documents" | "messages" } | null;
+      if (!saved) return;
+      if (typeof saved.query === "string") setQuery(saved.query);
+      if (saved.filter === "all" || saved.filter === "schedule" || saved.filter === "documents" || saved.filter === "messages") setSearchFilter(saved.filter);
+    } catch { /* ignore */ }
+  }, [searchKey]);
+  useEffect(() => {
+    try { sessionStorage.setItem(searchKey, JSON.stringify({ query, filter: searchFilter })); } catch { /* ignore */ }
+  }, [query, searchFilter, searchKey]);
+  const [remoteHits, setRemoteHits] = useState<Array<{ type: string; id: string; title: string }>>([]);
+  useEffect(() => {
+    const code = quickAdd?.shareId;
+    if (!code || !query.trim() || (searchFilter !== "messages" && searchFilter !== "documents" && searchFilter !== "all")) { setRemoteHits([]); return; }
+    const handle = window.setTimeout(() => {
+      fetch(`/api/trip-group/search?code=${encodeURIComponent(code)}&q=${encodeURIComponent(query.trim())}&filter=${searchFilter}`, { cache: "no-store" })
+        .then((res) => res.ok ? res.json() : { results: [] })
+        .then((body: { results?: Array<{ type: string; id: string; title: string }> }) => setRemoteHits((body.results ?? []).filter((hit) => hit.type === "messages" || hit.type === "documents")))
+        .catch(() => setRemoteHits([]));
+    }, 250);
+    return () => window.clearTimeout(handle);
+  }, [query, searchFilter, quickAdd?.shareId]);
   const [mapOpen, setMapOpen] = useState(false);
   const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const matches = (values: (string | undefined)[]) => terms.every(term => values.join(" ").toLocaleLowerCase().includes(term));
@@ -217,11 +249,18 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
   const visibleFrom = isToday ? Math.max(0, current ?? next ?? 0) : 0;
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [travelMinutes, setTravelMinutes] = useState(0);
-  const [leadHours, setLeadHours] = useState(3);
+  const [leadMinutes, setLeadMinutes] = useState(180);
   useEffect(() => {
-    const saved = Number(window.localStorage.getItem("wgi-lead-hours") || "3");
-    if (saved === 2 || saved === 3 || saved === 4) setLeadHours(saved);
-  }, []);
+    const code = quickAdd?.shareId;
+    if (!code) return;
+    fetch(`/api/trip-group/airport-lead?code=${encodeURIComponent(code)}`, { cache: "no-store" })
+      .then((res) => res.ok ? res.json() : null)
+      .then((body: { leadMinutes?: number } | null) => {
+        const value = body?.leadMinutes;
+        if (typeof value === "number" && Number.isInteger(value) && value >= 30 && value <= 600) setLeadMinutes(value);
+      })
+      .catch(() => undefined);
+  }, [quickAdd?.shareId]);
   useEffect(() => {
     const saved = Number(window.localStorage.getItem("wgi-travel-minutes") || "0");
     if (Number.isFinite(saved) && saved >= 0 && saved <= 600) setTravelMinutes(saved);
@@ -243,15 +282,29 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
     <section className="rounded-2xl bg-[#15204A] p-4 text-white">
       <div className="flex items-start gap-3">
         <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10"><Icon name="suitcase" className="size-6 text-[var(--accent-fill)]" /></div>
-        <div className="min-w-0"><p dir="auto" className="text-base font-semibold text-white">{formatTripRange(days[0]?.date, days[days.length - 1]?.date, lang) || dates}{finished ? " · " + t.tripFinished : ""}</p></div></div>
+        <div className="min-w-0">{finished ? <p dir="auto" className="text-base font-semibold text-white">{t.tripFinished}</p> : null}<span hidden>{formatTripRange(days[0]?.date, days[days.length - 1]?.date, lang) || dates}</span></div></div>
     </section>
+    {!terms.length && !finished && <details className="rounded-xl border border-slate-200 bg-white p-4"><summary className="min-h-11 cursor-pointer font-semibold">{lang === "he" ? <span lang="he" dir="rtl">מוכנים לטיול?</span> : lang === "es" ? "¿Listo para tu viaje?" : "Ready for your trip?"}</summary><ul className="mt-2 list-disc space-y-1 ps-5 text-sm">{(() => {
+      const flight = days.flatMap((day) => day.items).find((item) => item.whenLabel || item.title.includes("\u2192"));
+      const rows = walletGroups.flatMap((group) => group.rows);
+      const missing = rows.filter((row) => (row.stopKind === "flight" || row.stopKind === "lodging" || row.stopKind === "activity") && !(row.attachments && row.attachments.length));
+      const files = rows.flatMap((row) => row.attachments ?? []);
+      return <>
+        <li>{flight ? (flight.whenLabel || flight.title) : "No departure entered yet."}</li>
+        <li>{missing.length ? "Missing tickets or confirmations: " + missing.map((row) => row.title).join(", ") : "Tickets and confirmations are on this trip."} <button type="button" onClick={onWallet} className="font-semibold underline">Wallet</button></li>
+        <li>{files.length ? String(files.length) + " trip file" + (files.length === 1 ? "" : "s") + " listed in Wallet." : "No trip files to save offline yet."} <button type="button" onClick={onWallet} className="font-semibold underline">Save this trip offline</button></li>
+        <li>Packing checklist is under You.</li>
+      </>;
+    })()}</ul></details>}
     {!terms.length && upcoming && <section className="rounded-xl border border-[#9FD4B0] bg-white p-4"><p className="text-sm font-bold text-[#1F5C3C]">{current !== null ? t.happeningNow : t.nextUp}</p><button type="button" onClick={() => open(selected,current ?? next!)} className="mt-2 block min-h-11 w-full text-start"><strong dir="auto" className="block text-lg">{isolateLatin(localizeTitle(upcoming.title, lang), lang)}</strong><span dir="auto" className="text-sm text-slate-600">{formatClock(upcoming.time, lang)}{upcoming.timeZone ? " · " + zoneName(upcoming.timeZone, lang) : ""} · {isolateLatin(place(upcoming.place), lang)}</span></button>{actions(upcoming)}</section>}
     <section className="rounded-xl border border-slate-200 bg-white p-3">
       <label className="sr-only" htmlFor="family-trip-search">{parityCopy(lang).searchPh}</label>
       <div className="flex items-center gap-2"><Icon name="search" className="size-5 shrink-0 text-slate-500" /><input id="family-trip-search" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={parityCopy(lang).searchPh} aria-label={parityCopy(lang).searchPh} className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-base" /></div>
+      <div className="mt-2 flex flex-wrap gap-2" role="tablist" aria-label="Search filters">{((lang === "he" ? [["all","הכול"],["schedule","לוח זמנים"],["documents","מסמכים"],["messages","הודעות"]] : lang === "es" ? [["all","Todo"],["schedule","Horario"],["documents","Documentos"],["messages","Mensajes"]] : [["all","All"],["schedule","Schedule"],["documents","Documents"],["messages","Messages"]]) as ReadonlyArray<readonly ["all" | "schedule" | "documents" | "messages", string]>).map(([id,label]) => <button key={id} type="button" role="tab" aria-selected={searchFilter===id} onClick={() => setSearchFilter(id)} className={`min-h-11 rounded-full px-3 text-sm font-semibold ${searchFilter===id ? "bg-[#1F5C3C] text-white" : "border border-slate-300"}`}>{lang === "he" ? <span lang="he" dir="rtl">{label}</span> : label}</button>)}</div>
       {terms.length > 0 && <div className="mt-3 space-y-2" aria-live="polite">
-        <p className="text-sm text-slate-600">{results.length + files.length + mineHits.length + walletHits.length ? fill(t.results, { n: results.length + files.length + mineHits.length + walletHits.length }) : parityCopy(lang).none}</p>
-        {results.map(({item, di, i, day}) => <button key={di + ":" + i} type="button" onClick={() => open(di,i)} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-start"><strong className="block text-sm">{isolateLatin(localizeTitle(item.title, lang), lang)}</strong><span className="text-xs text-slate-600">{day} · {formatClock(item.time, lang)} · {item.place}</span></button>)}
+        {remoteHits.map((hit) => <p key={hit.type + hit.id} className="rounded-lg bg-slate-50 p-3 text-sm"><strong className="block">{hit.title}</strong><span className="text-xs text-slate-600">{hit.type === "documents" ? "Document" : "Message"}</span></p>)}
+        <p className="text-sm text-slate-600">{results.length + files.length + mineHits.length + walletHits.length + remoteHits.length ? fill(t.results, { n: results.length + files.length + mineHits.length + walletHits.length + remoteHits.length }) : parityCopy(lang).none}</p>
+        {results.map(({item, di, i, day}) => <button key={di + ":" + i} type="button" onClick={() => open(di,i)} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-start"><strong className="block text-sm">{isolateLatin(localizeTitle(item.title, lang), lang)}</strong><span className="text-xs text-slate-600">{[day, item.whenLabel || formatClock(item.time, lang), item.place].filter(Boolean).join(" · ")}</span></button>)}
         {mineHits.map((m) => <p key={m.id} className="rounded-lg bg-slate-50 p-3 text-sm"><strong className="block">{m.title}</strong><span className="text-xs text-slate-600">{[m.place, m.start].filter(Boolean).join(" · ")}</span></p>)}
         {!hideWallet && walletHits.map(({ row, group }) => <button key={(row.id ?? row.title) + group} type="button" onClick={onWallet} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-start"><strong className="block text-sm">{row.title}</strong><span className="text-xs text-slate-600">{group}{row.ref ? " · " + row.ref : ""}</span></button>)}
         {!hideWallet && <button type="button" onClick={onWallet} aria-label={t.findUploads} title={t.findUploads} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white"><Icon name="list" className="size-5" /></button>}
@@ -260,14 +313,14 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
     </section>
 
     <section aria-label={t.chooseDay}>
-      <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-base font-bold">{t.schedule}</h2>{tripCountdown(days, lang, countdownToday) && <span data-testid="trip-countdown" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="shrink-0 whitespace-nowrap rounded-full border border-[#9FD4B0] px-2.5 py-0.5 text-xs font-semibold text-[#1F5C3C]">{tripCountdown(days, lang, countdownToday)}</span>}<label className="ms-auto"><span className="sr-only">{t.allDays}</span><select aria-label={t.allDays} value={selected} onChange={e => select(Number(e.target.value))} className="min-h-11 max-w-[110px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold"><option value={selected}>{t.allDays}</option>{days.map((d,i) => i !== selected ? <option key={i} value={i}>{dayOf(d).name}</option> : null)}</select></label><button type="button" onClick={() => select(today)} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-[#15204A] hover:bg-slate-200">{preview || finished || !days[today]?.today ? t.firstDay : t.today}</button></div>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-bold">{t.schedule}</h2>{tripCountdown(days, lang, countdownToday) && <span data-testid="trip-countdown" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="shrink-0 whitespace-nowrap rounded-full border border-[#9FD4B0] px-2.5 py-0.5 text-xs font-semibold text-[#1F5C3C]">{tripCountdown(days, lang, countdownToday)}</span>}<label className="ms-auto"><span className="sr-only">{t.allDays}</span><select aria-label={t.allDays} value={selected} onChange={e => select(Number(e.target.value))} className="min-h-11 min-w-[8.5rem] max-w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold"><option value={selected}>{t.allDays}</option>{days.map((d,i) => i !== selected ? <option key={i} value={i}>{dayOf(d).name}</option> : null)}</select></label><button type="button" onClick={() => select(today)} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-[#15204A] hover:bg-slate-200">{preview || finished || !days[today]?.today ? t.firstDay : t.today}</button></div>
       <div ref={dayStrip} className="relative flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
         {days.map((d, i) => hiddenState.hidden.includes(d.date ?? "") ? null : <button key={d.date ?? i} type="button" aria-label={dayOf(d).name} aria-pressed={i === selected} onClick={() => select(i)} className={`flex min-h-[68px] min-w-[60px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl border px-2 ${i === selected ? "border-[#15204A] bg-[#15204A] text-white" : "border-slate-200 bg-white text-[#15204A]"}`}><span className="text-xs font-medium">{dayOf(d).dow}</span><span className="text-xl font-bold leading-none">{d.dom}</span>{i === today && !preview && !finished && <span className="size-1.5 rounded-full bg-[#9FD4B0]" />}</button>)}
       </div>
     </section>
     <section aria-label={t.dailyItin}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div className="max-w-full" style={{ minWidth: "min-content" }}><h2 className="text-lg font-bold">{isToday ? t.today + " · " : ""}{dayOf(day).name}</h2><p className="mt-1 text-sm text-slate-600">{fill(t.dayOf, { n: selected + 1, total: days.length })}{items.some(item => item.timeZone && item.timeZone !== timeZone) ? " · " + t.localTimes : timeZone ? " · " + zoneName(timeZone, lang) : ""}</p></div><div className="ms-auto flex shrink-0 items-center gap-1">{quickAdd && !terms.length && <QuickAddButton label={QUICK_ADD_COPY[lang].open} onOpen={() => { quickAddBefore.current = new Set(myItems.map((m) => m.id)); setQuickAddOpen(true); }} />}<button type="button" aria-label={t.prevDay} disabled={selected===0} onClick={()=>select(selected-1)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-xl disabled:opacity-40"><span className="rtl:-scale-x-100">‹</span></button><button type="button" aria-label={t.nextDay} disabled={selected===days.length-1} onClick={()=>select(selected+1)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-xl disabled:opacity-40"><span className="rtl:-scale-x-100">›</span></button></div></div>
-      <button type="button" aria-expanded={mapOpen} aria-label={mapOpen ? t.mapHide : t.mapShow} title={mapOpen ? t.mapHide : t.mapShow} onClick={() => setMapOpen(v => !v)} className="mb-3 grid size-11 place-items-center rounded-xl border border-slate-200 bg-white"><Icon name="map" className="size-5" /></button>
+      <button type="button" aria-expanded={mapOpen} aria-label={mapOpen ? t.mapHide : t.mapShow} title={mapOpen ? t.mapHide : t.mapShow} onClick={() => setMapOpen(v => !v)} className="mb-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold"><Icon name="map" className="size-5" />{lang === "he" ? <span lang="he" dir="rtl">מפה והוראות הגעה</span> : lang === "es" ? "Mapa e indicaciones" : "Map & directions"}</button>
       {mapOpen && <div className="mb-3 space-y-2 rounded-xl border border-slate-200 bg-white p-3">{(markers.length > 0 || myLocation) && <DayMapPins markers={myLocation ? [...markers, { id: "my-location", name: lang === "he" ? "המיקום שלי" : lang === "es" ? "Mi ubicación" : "My location", kind: "center", lat: myLocation.lat, lng: myLocation.lng }] : markers} height={280} />}<span lang={lang} dir={lang === "he" ? "rtl" : "ltr"}><MyLocationButton lang={lang} onLocated={setMyLocation} /></span>{items.filter(item => item.place && item.kind !== "travel").map((item,i) => <div key={i} className="border-b border-slate-100 pb-2 last:border-0"><p className="font-semibold">{isolateLatin(localizeTitle(item.title, lang), lang)}</p><p className="text-sm text-slate-600">{item.place}</p>{actions(item)}</div>)}{!items.some(item => item.place && item.kind !== "travel") && <p className="text-sm text-slate-600">{t.noLocations}</p>}</div>}
       {day.guideNote && <p className="mb-3 rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed">{day.guideNote}</p>}
       {day.shabbosNote && <p className="mb-3 rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed">{day.shabbosNote}</p>}
@@ -283,8 +336,8 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
             <button type="button" onClick={() => open(selected, i)} className="flex min-h-[86px] w-full items-start gap-3 p-3.5 text-start hover:bg-slate-50">
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#edf0f7]"><Icon name={eventIcon(item)} className="size-5" /></span>
               <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-slate-600">{formatClock(item.time, lang) || t.anytime}{endClock && endClock !== item.time && (item.kind === "sight" || item.kind === "meal" || item.kind === "travel") ? ` – ${formatClock(endClock, lang)}` : ""}{item.time && item.timeZone && <span className="text-xs font-normal">{zoneName(item.timeZone, lang)}</span>}{status && <span className="rounded-full bg-[var(--accent-tint)] px-2 py-0.5 text-[var(--accent-tint-text)]">{status}</span>}</span>
-                <span dir="auto" className="mt-1 block text-[15px] font-bold leading-snug">{isolateLatin(localizeTitle(item.title, lang), lang)}</span>{item.kind === "travel" && item.arriveNote && !item.cancelled && leaveByClock(item.time, travelMinutes, leadHours * 60) && <span data-testid="time-to-leave" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="mt-1 block text-xs font-semibold text-slate-600">{leaveByLabel(lang)} {formatClock(leaveByClock(item.time, travelMinutes, leadHours * 60)!, lang)}</span>}
+                <span lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-slate-600">{item.whenLabel ? item.whenLabel : <>{item.title.startsWith("Staying tonight:") ? (item.time ? ((lang === "he" ? "צ׳ק-אין " : lang === "es" ? "Check-in " : "Check-in ") + formatClock(item.time, lang)) : (lang === "he" ? "שעת הצ׳ק-אין לא צוינה" : lang === "es" ? "Hora de check-in no indicada" : "Check-in time not provided")) : (formatClock(item.time, lang) || t.anytime)}{endClock && endClock !== item.time && (item.kind === "sight" || item.kind === "meal" || item.kind === "travel") ? ` – ${formatClock(endClock, lang)}` : ""}{item.time && item.timeZone && <span className="text-xs font-normal">{zoneName(item.timeZone, lang)}</span>}</>}{status && <span className="rounded-full bg-[var(--accent-tint)] px-2 py-0.5 text-[var(--accent-tint-text)]">{status}</span>}</span>
+                <span dir="auto" className="mt-1 block text-[15px] font-bold leading-snug">{isolateLatin(localizeTitle(item.title, lang), lang)}</span>{item.kind === "travel" && item.arriveNote && !item.cancelled && leaveByClock(item.time, 0, leadMinutes) && <span data-testid="time-to-leave" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="mt-1 block text-xs font-semibold text-slate-600">{travelMinutes > 0 ? leaveByLabel(lang) : (lang === "he" ? "להיות בשדה התעופה עד" : lang === "es" ? "Estar en el aeropuerto antes de" : "Be at the airport by")} {formatClock(leaveByClock(item.time, travelMinutes > 0 ? travelMinutes : 0, leadMinutes)!, lang)}</span>}
                 {item.cancelled && <span data-flight-cancelled="true" lang={lang} dir="auto" className="mt-1 inline-block rounded-full border border-red-800 bg-red-50 px-2 py-0.5 text-xs font-bold text-red-800">{lang === "he" ? "בוטלה" : lang === "es" ? "Cancelado" : "Canceled"}</span>}{item.place && <span dir="auto" className="mt-1 block text-sm leading-snug text-slate-600">{isolateLatin(place(item.place), lang)}</span>}
               </span><span aria-hidden="true" className="self-center text-xl text-slate-500 rtl:-scale-x-100">›</span>
             </button>
@@ -292,12 +345,8 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
               <label className="block px-4 pb-2 text-xs text-slate-600">Travel time to the airport (minutes)
                 <input type="number" min={0} max={600} value={travelMinutes} onChange={(event) => { const next = Math.max(0, Math.min(600, Number(event.target.value) || 0)); setTravelMinutes(next); window.localStorage.setItem("wgi-travel-minutes", String(next)); }} className="ml-2 min-h-11 w-20 rounded border border-stone-300 px-2" />
               </label>
-              <label className="block px-4 pb-2 text-xs text-slate-600">Airport lead time
-                <select value={leadHours} onChange={(event) => { const next = Number(event.target.value); setLeadHours(next); window.localStorage.setItem("wgi-lead-hours", String(next)); }} className="ml-2 min-h-11 rounded border border-stone-300 px-2">
-                  <option value={2}>2 hours</option>
-                  <option value={3}>3 hours</option>
-                  <option value={4}>4 hours</option>
-                </select>
+              <label className="block px-4 pb-2 text-xs text-slate-600">Airport lead time (minutes)
+                <input type="number" min={30} max={600} value={leadMinutes} onChange={(event) => { const next = Math.max(30, Math.min(600, Math.round(Number(event.target.value) || 180))); setLeadMinutes(next); const code = quickAdd?.shareId; if (code) void fetch("/api/trip-group/airport-lead", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, leadMinutes: next }) }); }} className="ml-2 min-h-11 w-20 rounded border border-stone-300 px-2" />
               </label>
             </>)}
 
@@ -305,6 +354,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
           </article></div>;
         })}
         {!items.length && <p className="rounded-xl bg-white p-5 text-sm text-slate-600">{t.nothing}</p>}
+        {items.some((item) => Boolean(actions(item))) && <p className="px-1 text-xs leading-5 text-stone-600">White Glove and our partners never ask for card details by chat, text or WhatsApp. If someone does, don't pay; check with your trip organizer first.</p>}
       </div>
       {quickAdd && <QuickAddDayItems items={myItems} date={day?.date} tripKey={quickAdd.tripKey} walletScope={quickAdd.walletScope} walletShare={quickAdd.shareId} onChange={setMyItems} />}
       {quickAdd && <QuickAddSheet open={quickAddOpen} onClose={() => setQuickAddOpen(false)} tripKey={quickAdd.tripKey} shareId={quickAdd.shareId} sample={preview}
@@ -335,8 +385,8 @@ export function AppSignOut() {
   return <><button type="button" onClick={() => void signOut()} disabled={busy} className="flex min-h-12 w-full items-center justify-center rounded-xl border border-red-200 bg-white px-4 font-semibold text-red-800 disabled:opacity-50">{busy ? t.signingOut : t.signOut}</button>{error && <p role="alert" className="text-sm text-red-800">{error}</p>}</>;
 }
 
-export function FamilyAccount({ name, profileHref, preview, signedIn, onWallet, onUpdates, onAssistant, calendarHref, packingScope, packingCode, personalCode, hideWallet = false }: {
-  name?: string; /** Where the avatar-and-name row leads (the profile); omitted when this traveler has no profile page. */ profileHref?: string; preview: boolean; signedIn: boolean; onWallet: () => void; hideWallet?: boolean; onUpdates: () => void; onAssistant?: () => void; calendarHref?: string; packingScope?: string; packingCode?: string; personalCode?: string;
+export function FamilyAccount({ name, profileHref, preview, signedIn, onWallet, onUpdates, onAssistant, calendarHref, packingScope, packingCode, personalCode, hideWallet = false, editSharedHref }: {
+  name?: string; /** Where the avatar-and-name row leads (the profile); omitted when this traveler has no profile page. */ profileHref?: string; preview: boolean; signedIn: boolean; onWallet: () => void; hideWallet?: boolean; onUpdates: () => void; onAssistant?: () => void; calendarHref?: string; packingScope?: string; packingCode?: string; personalCode?: string; editSharedHref?: string;
 }) {
   const t = useTripCopy();
   const row = "flex min-h-14 w-full items-center justify-between gap-4 px-4 text-start text-sm font-semibold";
@@ -352,6 +402,7 @@ export function FamilyAccount({ name, profileHref, preview, signedIn, onWallet, 
     })()}
     {personalCode && <section className="rounded-xl border border-slate-200 bg-white p-4"><h2 className="font-bold">{t.personalCodeTitle}</h2><p className="mt-1 text-sm text-slate-600">{t.personalCodeBody}</p><input aria-label={t.personalCodeTitle} value={personalCode} readOnly onFocus={e=>e.target.select()} className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 px-3 font-mono text-sm"/></section>}
     <div><h2 className="mb-2 text-sm font-bold text-slate-600">{t.tripSettings}</h2><div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
+      {editSharedHref && <Link href={editSharedHref} className={row}>Edit shared plans {chev}</Link>}
       <Link href="/app?enter=1" className={row}>{t.allTrips} {chev}</Link>
       <button onClick={onUpdates} className={row}>{t.notifUpdates} {chev}</button>
       {!hideWallet && <button onClick={onWallet} className={row}>{t.offlineTickets} {chev}</button>}

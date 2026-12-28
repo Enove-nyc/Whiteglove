@@ -22,7 +22,7 @@ export function sampleItineraryPageMetadata(brand: SiteBrand) {
   return pageMetadata({
     title:
       brand === "itineraries"
-        ? `7-Day Lake Como Family Itinerary | ${BRAND_NAME.itineraries}`
+        ? `Lake Como · 8 days / 7 nights | ${BRAND_NAME.itineraries}`
         : `A sample itinerary — a week on Lake Como | ${BRAND_NAME.kosher}`,
     description:
       brand === "itineraries"
@@ -160,16 +160,12 @@ export default async function SampleItineraryView({ siteBrand }: { siteBrand: Si
               and every day's running head said White Glove Kosher Travel on
               the site that sells this. */}
           <div className={itineraries ? "" : "mt-8"}>
-            <SampleItineraryViews itin={SAMPLE_ITINERARY} companion={companion} siteBrand={brand} />
+            <SampleItineraryViews itin={SAMPLE_ITINERARY} companion={companion} siteBrand={brand} action={itineraries ? <SampleCopyButton itinerary={SAMPLE_ITINERARY} templatePath="/sample-itinerary" besideViews /> : undefined} />
           </div>
         </div>
       </section>
 
-      {itineraries ? (
-        <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8">
-          <SampleCopyButton itinerary={SAMPLE_ITINERARY} templatePath="/sample-itinerary" />
-        </div>
-      ) : (<>
+      {itineraries ? null : (<>
       <section className="mx-auto max-w-7xl px-5 py-12 sm:px-8 sm:py-16">
         <SectionHeading eyebrow="Contents" title="What is in it" />
         <dl className="mt-10 grid gap-x-10 gap-y-6 md:grid-cols-2 lg:grid-cols-3">

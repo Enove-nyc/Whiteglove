@@ -6,7 +6,7 @@
 
 type AssetsLike = { fetch(request: Request): Promise<Response> };
 
-const SHELL_PATHS = new Set(["/itinerary", "/follow-flight", "/show-card"]);
+const SHELL_PATHS = new Set(["/itinerary", "/follow-flight", "/show-card", "/save-booking"]);
 
 function keyOf(path: string): string {
   return path.replace(/^\//, "").replace(/[/?=&]/g, "_") || "root";
@@ -14,7 +14,7 @@ function keyOf(path: string): string {
 
 export async function readShell(assets: AssetsLike | undefined, origin: string, path: string, search: string): Promise<string | null> {
   if (!assets || !SHELL_PATHS.has(path)) return null;
-  const key = path + search;
+  const key = path === "/save-booking" ? path : path + search;
   const res = await assets.fetch(new Request(new URL("/_wg-front-html/" + keyOf(key) + ".bin", origin)));
   if (!res.ok) return null;
   return await res.text();
@@ -29,7 +29,7 @@ export async function readShellHeaders(assets: AssetsLike | undefined, origin: s
     if (!res.ok) return null;
     manifestCache = await res.json() as Record<string, { status: number; headers: Record<string, string> }>;
   }
-  const row = manifestCache[path + search];
+  const row = manifestCache[path === "/save-booking" ? path : path + search];
   if (!row || row.status !== 200) return null;
   return Object.entries(row.headers);
 }

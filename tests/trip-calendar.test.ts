@@ -17,7 +17,7 @@ test("exports time-zone-aware flights, all-day stays, and visible scheduled acti
   const calendar = tripCalendar(redactForTraveler(trip, "a", { individual: true }), "test");
   assert.match(calendar, /DTSTART:20270702T000000Z\r\nDTEND:20270702T070000Z/);
   assert.match(calendar, /DTSTART;VALUE=DATE:20270702\r\nDTEND;VALUE=DATE:20270704/);
-  assert.match(calendar, /SUMMARY:Check in: Hotel\\, London/);
+  assert.match(calendar, /SUMMARY:Staying tonight: Hotel\\, London/);
   assert.match(calendar, /DTSTART:20270702T090000Z\r\nDTEND:20270702T103000Z/);
   assert.doesNotMatch(calendar, /Private notes|Unscheduled/);
   const response = await tripCalendarResponse(trip, "private-test-code");
