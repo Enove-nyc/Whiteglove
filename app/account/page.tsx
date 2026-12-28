@@ -66,7 +66,7 @@ export async function generateMetadata() {
  * itself, not a paragraph about it. Favorites lives here on purpose: it is
  * deliberately absent from the header icons and the mobile bar.
  */
-export default async function AccountPage() {
+export default async function AccountPage({ searchParams }: { searchParams?: Promise<{ lang?: string }> }) {
   const siteBrand = await currentBrand();
   const cookieStore = await cookies();
   const cookie = cookieStore.get(accountCookieName())?.value;
@@ -77,7 +77,8 @@ export default async function AccountPage() {
   const signedIn = Boolean(account || sessionEmail);
   // Signed out means sign in — the same door the header and the mobile bar
   // use, with the way back to this page carried along.
-  if (!signedIn) redirect("/login?next=%2Faccount");
+  const lang = (await searchParams)?.lang;
+  if (!signedIn) redirect("/login?next=%2Faccount" + (lang === "he" || lang === "es" ? `&lang=${lang}` : ""));
   const who = account?.email || sessionEmail || "";
   const [plan, openRequest] = await Promise.all([getPlan(who), openRequestFor(who)]);
   // Whether this login is staff on somebody else's Business account, and

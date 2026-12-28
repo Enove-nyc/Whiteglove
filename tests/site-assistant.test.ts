@@ -350,7 +350,7 @@ describe("signing in does not take you off the page", () => {
     // Signed in the icon is now a menu of the four places an account has, so
     // the sign-in branch is the signed-OUT one rather than a prop on a shared
     // icon. See tests/account-menu.test.ts.
-    assert.match(nav, /<IconLink icon="account" label="Sign in"[\s\S]{0,120}onClick=\{\(\) => openSignIn\(\)\}/);
+    assert.match(nav, /<IconLink icon="account" label={chrome.signIn}[\s\S]{0,120}onClick=\{\(\) => openSignIn\(\)\}/);
     const bar = readFileSync("components/MobileBottomBar.tsx", "utf8");
     assert.match(bar, /onPress: signedIn \? undefined : \(\) => openSignIn\(\)/);
   });

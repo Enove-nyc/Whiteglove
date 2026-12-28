@@ -141,16 +141,17 @@ describe("the header renders the list rather than its own copy", () => {
   });
 
   it("has the four utility icons, each with an accessible label", () => {
-    for (const label of ["Search", "Route", "Itinerary"]) {
+    for (const label of ["Search", "Route"]) {
       assert.match(NAVBAR, new RegExp(`label="${label}"`), `${label} icon missing`);
     }
+    assert.match(NAVBAR, /label=\{chrome\.itinerary\}/, "Itinerary icon missing");
     // THE FOURTH ICON IS NOW TWO THINGS. Signed in it is a menu of the four
     // places an account has — /account used to be one link to a page holding
     // all four, so somebody who wanted their trips landed on their own name
     // and scrolled. Signed out it is a door: it opens the sign-in dialog
     // rather than leaving whatever page somebody is reading.
     assert.match(NAVBAR, /<AccountMenu plan=\{plan\} \/>/);
-    assert.match(NAVBAR, /label="Sign in"/);
+    assert.match(NAVBAR, /label=\{chrome\.signIn\}/);
     // Both carry a label, which is what this test is actually protecting.
     const menu = readFileSync("components/AccountMenu.tsx", "utf8");
     assert.match(menu, /aria-label="Account"/);

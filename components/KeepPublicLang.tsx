@@ -17,7 +17,7 @@ import { PUBLIC_LANG_COPY } from "@/lib/public-lang-copy";
  * its address, so a plain click, a new tab and a copied link all keep it.
  */
 
-function translatePublicTree(root: ParentNode, dict: Record<string, string>) {
+function translatePublicTree(root: ParentNode, dict: Record<string, string>, lang: "es" | "he") {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const nodes: Text[] = [];
   while (walker.nextNode()) nodes.push(walker.currentNode as Text);
@@ -26,6 +26,15 @@ function translatePublicTree(root: ParentNode, dict: Record<string, string>) {
     const trimmed = raw.trim();
     const hit = dict[trimmed];
     if (hit) node.nodeValue = raw.replace(trimmed, hit);
+  }
+  if (lang === "he") {
+    for (const node of nodes) {
+      const text = (node.nodeValue ?? "").trim();
+      if (!text || /[\u0590-\u05FF]/.test(text) || !/[A-Za-z0-9@.]/.test(text)) continue;
+      const parent = node.parentElement;
+      if (!parent || parent.closest("script,style,noscript")) continue;
+      if (parent.childNodes.length === 1 && !parent.hasAttribute("dir")) parent.setAttribute("dir", "auto");
+    }
   }
   for (const el of Array.from(root.querySelectorAll("[placeholder],[aria-label],[title]"))) {
     for (const attr of ["placeholder", "aria-label", "title"]) {
@@ -92,7 +101,7 @@ export default function KeepPublicLang() {
       document.documentElement.dir = "ltr";
     }
     const dict = PUBLIC_LANG_COPY[lang];
-    const run = () => translatePublicTree(document.body, dict);
+    const run = () => translatePublicTree(document.body, dict, lang);
     run();
     const translator = new MutationObserver(run);
     translator.observe(document.body, { childList: true, subtree: true, characterData: true });

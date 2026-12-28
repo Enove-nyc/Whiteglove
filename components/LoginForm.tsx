@@ -36,7 +36,7 @@ type Delivery = {
  * email — they never gave one. And when the send itself failed, say so here
  * rather than leaving them staring at an inbox waiting for nothing.
  */
-function whereTheCodeWent(data: Delivery | null, copy: (typeof LOGIN_COPY)["en"]): string {
+function whereTheCodeWent(data: Delivery | null, copy: Record<keyof typeof LOGIN_COPY.en, string>): string {
   const what = copy.verificationWhat;
   const to = data?.sentTo ? ` ${data.sentTo}` : "";
   const fill = (template: string) => template.replace("{what}", what).replace("{to}", to).replace("{error}", data?.deliveryError ?? "").trim();
