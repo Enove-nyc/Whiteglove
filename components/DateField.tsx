@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { anchoredStyle, measureAnchor, useAnchorTracking, type AnchorBox } from "@/lib/anchored-panel";
+import { leadingBlanks, pageWeekLang, rotateWeek, weekStartFor } from "@/lib/week-start";
 
 // A date field that looks like the rest of the site.
 //
@@ -120,13 +121,15 @@ export default function DateField({
     };
   }, [open]);
 
+  const weekStart = weekStartFor(pageWeekLang());
+  const weekdays = rotateWeek(WEEKDAYS, weekStart);
   const grid = useMemo(() => {
     const total = daysInMonth(cursor.y, cursor.m);
-    const lead = firstWeekday(cursor.y, cursor.m);
+    const lead = leadingBlanks(firstWeekday(cursor.y, cursor.m), weekStart);
     const cells: Array<string | null> = Array(lead).fill(null);
     for (let d = 1; d <= total; d += 1) cells.push(isoOf(cursor.y, cursor.m, d));
     return cells;
-  }, [cursor.y, cursor.m]);
+  }, [cursor.y, cursor.m, weekStart]);
 
   const blocked = (iso: string) => Boolean((min && iso < min) || (max && iso > max));
   const step = (by: number) => {
@@ -201,7 +204,7 @@ export default function DateField({
           </div>
 
           <div className="mt-2 grid grid-cols-7 gap-0.5 text-center">
-            {WEEKDAYS.map((d, i) => (
+            {weekdays.map((d, i) => (
               <span key={i} className="py-1 text-[10px] font-bold uppercase tracking-[0.08em] text-stone-700">
                 {d}
               </span>

@@ -8,6 +8,7 @@ import { TRAVEL_TABS, type TravelTab } from "@/lib/travel-tabs";
 import { SAMPLE_ITINERARIES } from "@/data/sample-itineraries";
 import { Icon, type IconName } from "@/components/icons/Icon";
 import ContinueDraft from "@/components/ContinueDraft";
+import FirstVisitWelcome from "@/components/FirstVisitWelcome";
 
 const starts: { title: string; body: string; href: string; icon: IconName; label: string }[] = [
   { title: "Import a booking", body: "Already booked something? Bring in the details from your confirmation.", href: "/itinerary?import=1", icon: "paperclip", label: "Import booking" },
@@ -19,6 +20,7 @@ export default function ItinerariesHome({ initialTab, prefill }: { initialTab?: 
   const asked = Boolean(initialTab || (prefill && Object.values(prefill).some(Boolean)));
   return <main className="wg-itineraries-home min-h-screen bg-[#faf9f6] text-[#15204A]">
     <Navbar brand="itineraries" />
+    <FirstVisitWelcome />
     {asked ? <section id="search" className="mx-auto max-w-6xl px-4 py-8 sm:px-6"><h1 className="mb-5 text-3xl font-bold">Find travel</h1><TravelSearch key={initialTab ?? "flights"} initialTab={initialTab} prefill={prefill}/></section> : <>
     <section className="mx-auto grid max-w-7xl gap-5 px-5 pt-7 sm:px-8 lg:grid-cols-[1fr_1fr] lg:items-center lg:gap-12 lg:py-12">
       <div>

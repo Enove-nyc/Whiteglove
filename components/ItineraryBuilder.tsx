@@ -1,6 +1,7 @@
 "use client";
 
 import { addUnknownDay, applyKnownDates, startDatesUnknown } from "@/lib/dates-unknown";
+import { leadingBlanks, pageWeekLang, rotateWeek, weekStartFor } from "@/lib/week-start";
 import { flightJourneyLabel, staySchedule } from "@/lib/schedule-times";
 
 import TripIdentityPanel from "@/components/identity/TripIdentityPanel";
@@ -1087,8 +1088,9 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
 
 function CalendarView({ days }: { days: ReturnType<typeof buildDays> }) {
   const firstDate = days[0]?.date ? new Date(`${days[0].date}T12:00:00Z`) : null;
-  const leading = firstDate ? firstDate.getUTCDay() : 0;
-  const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const weekStart = weekStartFor(pageWeekLang());
+  const leading = firstDate ? leadingBlanks(firstDate.getUTCDay(), weekStart) : 0;
+  const weekdays = rotateWeek(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], weekStart);
 
   return (
     <section className="rounded-2xl border border-[var(--gold-light)] bg-[#FAF8F3] p-3 sm:p-4">
