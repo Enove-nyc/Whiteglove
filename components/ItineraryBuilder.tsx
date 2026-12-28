@@ -39,6 +39,8 @@ import PublishReview from "@/components/PublishReview";
 import TripBudget from "@/components/TripBudget";
 import TripPlacesMap from "@/components/TripPlacesMap";
 import TripSetupPanel from "@/components/TripSetupPanel";
+import SinceLastOpened from "@/components/SinceLastOpened";
+import DayMeetingPoint from "@/components/DayMeetingPoint";
 import type { Crossing } from "@/lib/border-crossings";
 import DayProgress from "@/components/DayProgress";
 import DayZmanim from "@/components/DayZmanim";
@@ -634,7 +636,8 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
         {saveState === "saved" && <span className="text-emerald-800">{guest ? "Saved in this browser" : "Saved to your account"}</span>}
         {saveState === "error" && <><span className="text-red-800">Could not save. Your changes are still here.</span><button type="button" onClick={() => saveQueue.retry()} className="min-h-11 rounded-md border border-red-800 px-3 font-semibold text-red-800">Try again</button><button type="button" onClick={() => { const blob = new Blob([JSON.stringify(itin, null, 2)], { type: "application/json" }); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "itinerary-draft.json"; a.click(); URL.revokeObjectURL(url); }} className="min-h-11 rounded-md border border-red-800 px-3 font-semibold text-red-800">Export</button></>}
         {itineraries && !guest && <PublishReview tripId={tripId} onPublish={() => void publishChanges()} disabled={saveState === "saving" || saveState === "error" || draftStatus === "Publishing…"} />}
-        {hasDates && (() => { const missing = itin.activities.filter((a) => !/unplanned|free day|open time/i.test(a.name) && (!a.startTime || !(a.address || a.coordinates))); if (!missing.length) return null; return <section className="rounded-xl border border-[var(--gold-light)] bg-white p-4" data-testid="missing-information"><h2 className="text-base font-bold text-[var(--navy)]">Missing information</h2><ul className="mt-2 space-y-1 text-sm">{missing.map((a) => <li key={a.id}>{a.name}: {[!a.startTime ? "no time" : null, !(a.address || a.coordinates) ? "no location" : null].filter(Boolean).join(", ")}</li>)}</ul></section>; })()}
+        {hasDates && <SinceLastOpened itin={itin} tripId={tripId} guest={guest} />}
+        {hasDates && (() => { const missing = itin.activities.filter((a) => !/unplanned|free day|open time/i.test(a.name) && (!a.startTime || !(a.address || a.coordinates) || (a.bookedOnSite && !(a.attachments && a.attachments.length)))); if (!missing.length) return null; return <section className="rounded-xl border border-[var(--gold-light)] bg-white p-4" data-testid="missing-information"><h2 className="text-base font-bold text-[var(--navy)]">Missing information</h2><ul className="mt-2 space-y-1 text-sm">{missing.map((a) => <li key={a.id}><button type="button" className="text-left underline decoration-[var(--gold)] underline-offset-2" onClick={() => { const day = document.getElementById("trip-day-" + (a.date ?? "")); if (day instanceof HTMLDetailsElement) day.open = true; day?.scrollIntoView({ block: "start", behavior: "smooth" }); }}>{a.name}: {[!a.startTime ? "no time" : null, !(a.address || a.coordinates) ? "no location" : null, a.bookedOnSite && !(a.attachments && a.attachments.length) ? "no confirmation" : null].filter(Boolean).join(", ")}</button></li>)}</ul></section>; })()}
       {hasDates && <PreviewDialog showLabel label="Preview the whole itinerary" title={itin.title?.trim() || "This trip"}>
           <PrintableItinerary itin={itin} burials={burials} siteBrand={itineraries ? "itineraries" : "kosher"} embedded />
         </PreviewDialog>}
@@ -995,6 +998,13 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
                   onUpdateFlight={updateFlight}
                   onRemoveFlight={removeFlight}
                   allDates={days.map((d) => ({ date: d.date, label: d.label }))}
+                  meetingPoint={itin.meetingPoints?.[day.date] ?? ""}
+                  onMeetingPoint={(value) => {
+                    const next = { ...(itin.meetingPoints ?? {}) };
+                    if (value) next[day.date] = value; else delete next[day.date];
+                    set({ meetingPoints: next });
+                  }}
+                  askDay={`Day ${day.index + 1}, ${day.label}${itin.title ? ` of ${itin.title}` : ""}`}
                 />
               ))}
             </div>
@@ -1156,7 +1166,7 @@ function clockMins(t?: string): number | null {
 const OPENS_THE_DAY = -1;
 const CLOSES_THE_DAY = 100000;
 
-function DayCard({ day, isToday, defaultOpen, adjustments, zmanim, onRecordAdjustment, onClearAdjustments, burials, itineraries = false, signedIn, walletTravelers, onMove, onUpdate, onSetAttachments, onRemove, onAddStop, onSaveLodging, onRemoveLodging, onAddFlight, onUpdateFlight, onRemoveFlight, allDates, units }: {
+function DayCard({ day, isToday, defaultOpen, adjustments, zmanim, onRecordAdjustment, onClearAdjustments, burials, itineraries = false, signedIn, walletTravelers, onMove, onUpdate, onSetAttachments, onRemove, onAddStop, onSaveLodging, onRemoveLodging, onAddFlight, onUpdateFlight, onRemoveFlight, allDates, units, meetingPoint = "", onMeetingPoint, askDay }: {
   day: ReturnType<typeof buildDays>[number];
   /** Today, on the traveler's own device. Marked, and opened. */
   isToday?: boolean;
@@ -1195,6 +1205,9 @@ function DayCard({ day, isToday, defaultOpen, adjustments, zmanim, onRecordAdjus
   allDates: Array<{ date: string; label: string }>;
   /** Every distinct unit on the trip — see ItineraryBuilder's own comment. */
   units: Array<{ unitKey: string; label: string }>;
+  meetingPoint?: string;
+  onMeetingPoint?: (value: string) => void;
+  askDay?: string;
 }) {
   const guest = useContext(GuestContext);
   const [adding, setAdding] = useState<"stop" | "hotel" | "flight" | null>(null);
@@ -1520,6 +1533,8 @@ function DayCard({ day, isToday, defaultOpen, adjustments, zmanim, onRecordAdjus
       </summary>
 
       <div className="border-t border-[var(--gold-light)] px-4 pb-5 sm:px-5">
+        {onMeetingPoint && <DayMeetingPoint value={meetingPoint ?? ""} onSave={onMeetingPoint} />}
+        {askDay && <p className="mt-2 text-sm"><a className="font-semibold underline" href={"/assistant?context=" + encodeURIComponent("About " + askDay + ". Use only this day. Do not include private documents or messages.")}>Ask AI about this day</a></p>}
         {/* Only on the day itself. A trip three weeks away has nothing to say
             about how it is going, and a row of "are you running late?" buttons
             on every day of a fortnight would be noise on thirteen of them. */}

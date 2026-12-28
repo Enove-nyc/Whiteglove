@@ -333,6 +333,8 @@ export type Itinerary = {
    * — see lib/app-prefs-store.ts and lib/companion-trip.ts — not part of this.
    */
   guideNotes?: Record<string, string>;
+  /** A meeting point pinned to one day, keyed by that day's date. */
+  meetingPoints?: Record<string, string>;
   updatedAt?: string;
 };
 

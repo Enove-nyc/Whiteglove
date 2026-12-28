@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import DateField from "@/components/DateField";
 
 /**
@@ -33,7 +33,22 @@ export default function FormDateField({
   required?: boolean;
 }) {
   const [value, setValue] = useState(defaultValue ?? "");
+  const box = useRef<HTMLDivElement>(null);
+  const [floor, setFloor] = useState(min);
+  useEffect(() => {
+    if (defaultValue) return;
+    if (name !== "in" && name !== "out") return;
+    const form = box.current?.closest("form");
+    if (!form || form.getAttribute("action") !== "/hotels") return;
+    const now = new Date();
+    if (now.getHours() >= 4) return;
+    const night = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (name === "in" ? 1 : 0));
+    const iso = night.getFullYear() + "-" + String(night.getMonth() + 1).padStart(2, "0") + "-" + String(night.getDate()).padStart(2, "0");
+    setValue((current) => current || iso);
+    if (name === "in") setFloor(iso);
+  }, [defaultValue, name]);
   return (
+    <div ref={box}>
     <DateField
       name={name}
       id={id}
@@ -41,9 +56,10 @@ export default function FormDateField({
       onChange={setValue}
       className={className}
       ariaLabel={ariaLabel}
-      min={min}
+      min={floor}
       max={max}
       required={required}
     />
+    </div>
   );
 }

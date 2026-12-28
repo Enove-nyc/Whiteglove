@@ -33,6 +33,8 @@ type Trip = {
   startDate: string;
   endDate: string;
   shared: boolean;
+  cover?: string;
+  members?: string[];
 };
 
 /** "2 – 9 August 2026", or "Dates not set yet". */
@@ -267,6 +269,7 @@ function TripList({ trips, empty, line, busy, onOpen }: {
     <ul className="mt-4 divide-y divide-[var(--gold-light)] border-t border-[var(--gold-light)]">
       {trips.map((trip) => (
         <li key={trip.id} className="flex flex-wrap items-center justify-between gap-4 py-4">
+          {trip.cover ? <img src={trip.cover} alt="" className="h-16 w-20 shrink-0 rounded-lg object-cover" /> : <span aria-hidden="true" className="grid h-16 w-20 shrink-0 place-items-center rounded-lg bg-[#e6eaf5] text-xs font-semibold text-[var(--navy)]">{(trip.name || "Trip").slice(0, 18)}</span>}
           <div className="min-w-0">
             <p className="font-[family-name:var(--font-display)] text-xl text-[var(--navy)]">
               {trip.name}
@@ -274,6 +277,7 @@ function TripList({ trips, empty, line, busy, onOpen }: {
               {trip.shared && <span className="ml-2 align-middle text-[10px] font-bold uppercase tracking-[0.14em] text-stone-400">Shared</span>}
             </p>
             <p className="mt-1 text-sm text-stone-600">{line(trip)}</p>
+            {trip.members && trip.members.length > 0 && <p className="mt-1 flex flex-wrap gap-1" aria-label="Trip members">{trip.members.map((name) => <span key={name} className="inline-flex min-h-7 items-center rounded-full bg-[#e6eaf5] px-2 text-xs font-semibold text-[var(--navy)]">{name.slice(0, 1).toUpperCase()} {name}</span>)}</p>}
           </div>
           <button
             type="button"

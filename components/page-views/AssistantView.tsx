@@ -2,6 +2,7 @@ import Link from "next/link";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
 import TravelAssistantBox from "@/components/TravelAssistantBox";
+import AssistantContext from "@/components/AssistantContext";
 import { pageMetadata } from "@/lib/seo";
 import { BRAND_NAME, type SiteBrand } from "@/lib/site-brand-core";
 
@@ -40,7 +41,7 @@ export async function assistantMetadata(brand: SiteBrand) {
   });
 }
 
-export default function AssistantView({ brand, initialAsk = "" }: { brand: SiteBrand; initialAsk?: string }) {
+export default function AssistantView({ brand, initialAsk = "", context = "" }: { brand: SiteBrand; initialAsk?: string; context?: string }) {
   // /kosher is guide-only and does not exist on the itineraries brand — see
   // middleware.ts's GUIDE_ONLY_PREFIXES. Linking to it from there would send a
   // visitor straight through the redirect to the kosher domain.
@@ -85,6 +86,7 @@ export default function AssistantView({ brand, initialAsk = "" }: { brand: SiteB
       </section>
 
       <section className="mx-auto max-w-3xl px-5 py-10 sm:px-8 sm:py-12">
+        {context ? <AssistantContext context={context} /> : null}
         <TravelAssistantBox initialAsk={initialAsk} labelledOutside embedded={itineraries} />
 
         {!itineraries && <p className="mt-8 text-sm leading-7 text-stone-600">

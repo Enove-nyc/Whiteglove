@@ -461,6 +461,7 @@ export default function TravelSearch({
           </button>
           {tab === "flights" && <button type="button" onClick={() => openSearch("kayak")} className="mt-2 min-h-11 w-full rounded-lg border border-[var(--gold)] px-3 text-sm font-semibold text-[var(--navy)]">Compare on Kayak</button>}
           {tab === "flights" && <p className="mt-2 text-xs leading-5 text-stone-600">Search flights opens Aviasales in a new tab. Compare on Kayak opens Kayak in a new tab. Your search stays here when you come back.</p>}
+          {tab === "flights" && <p className="mt-2 text-sm"><a className="font-semibold underline" href={"/assistant?context=" + encodeURIComponent([from, to, start].filter(Boolean).join(" · ") || "this flight search")}>Ask AI about this search</a></p>}
           {tab === "cars" && <p className="mt-2 text-xs leading-5 text-stone-600">Search cars opens the rental partner in a new tab. The partner asks for the driver details and shows the price there. This is not a complete quote.</p>}
           {tab === "transfers" && <p className="mt-2 text-xs leading-5 text-stone-600">Find a transfer opens the transfer partner in a new tab. The partner asks for the pickup details and shows the price there. This is not a complete quote.</p>}
         </div>
