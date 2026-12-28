@@ -69,25 +69,28 @@ export function buildPrintTimeline(day: ItineraryDay, burials: Record<string, st
   // drive to the bottom of the day, below the evening.
   const opening = day.travelLegs.find((l) => l.kind === "arrive-airport" || l.kind === "from-lodging");
   if (opening && day.activities[0]) {
-    add(day.startTime, "Drive", day.activities[0].name, formatDuration(opening.minutes) ?? undefined);
+    add(day.startTime, /ferry|boat/i.test(`${day.activities[0].name} ${day.activities[0].notes ?? ""} ${day.activities[0].address ?? ""}`) ? "Ferry" : "Drive", day.activities[0].name, formatDuration(opening.minutes) ?? undefined);
   }
 
   day.activities.forEach((a, i) => {
     if (i > 0 && a.travelMinutesFromPrev) {
-      add(day.activities[i - 1].departureTime, "Drive", a.name, formatDuration(a.travelMinutesFromPrev) ?? undefined);
+      add(day.activities[i - 1].departureTime, /ferry|boat/i.test(`${a.name} ${a.notes ?? ""} ${a.address ?? ""}`) ? "Ferry" : "Drive", a.name, formatDuration(a.travelMinutesFromPrev) ?? undefined);
     }
     // Who is buried here comes first in the detail line — on a printed page it
     // is the reason the stop is on the trip at all, and the address is on the
     // navigate link either way.
     const who = a.keverSlug ? burials[a.keverSlug] : undefined;
     const detail = [who?.length ? who.join(" · ") : null, a.notes || a.address || null].filter(Boolean).join(" — ");
-    add(displayedActivityTime(a) ?? undefined, "Visit", a.yiddishName || a.name, detail || undefined, a.yiddishName ? a.name : undefined);
+    const free = /unplanned|free day|open time/i.test(a.name);
+    add(free ? undefined : (displayedActivityTime(a) ?? undefined), free ? "Free day" : "Visit", free ? "Free day" : (a.yiddishName || a.name), detail || undefined, a.yiddishName ? a.name : undefined);
   });
 
   if (day.lodging && day.lodging.type !== "overnight-transit") {
     add(staySchedule(day.lodging).checkInTime ?? undefined, "Evening", staySchedule(day.lodging).stayingTonight, staySchedule(day.lodging).checkInLabel);
-  } else if (day.overnightFlight) {
+  } else if (day.overnightFlight && !day.flightsDeparting.some((flight) => flight.id === day.overnightFlight?.id)) {
     add(day.overnightFlight.departTime, "Overnight", flightRouteLabel(day.overnightFlight), "Night spent in transit");
+  } else if (day.overnightFlight) {
+    add(undefined, "Note", "Night in transit", undefined);
   }
 
   // Drive lines describe getting TO the stop that follows, so a drive and its

@@ -235,17 +235,12 @@ export function flightJourneyLabel(
   const toCity = airportCity(flight.to);
   const fromZone = schedule.start.timeZone ? zoneName(schedule.start.timeZone, "en") : "";
   const depart = schedule.start.time ? format12(schedule.start.time) : "";
-  const parts = [
-    fromZone ? "Departs " + fromZone : "",
-    ["Departure", depart, fromCity ? "in " + fromCity : "", "on " + monthDay(schedule.start.date)].filter(Boolean).join(" "),
-  ].filter(Boolean);
-  if (schedule.end) {
-    const toZone = schedule.end.timeZone ? zoneName(schedule.end.timeZone, "en") : "";
-    const arrive = schedule.end.time ? format12(schedule.end.time) : "";
-    parts.push(["Arrival", arrive, toCity ? "in " + toCity : "", "on " + monthDay(schedule.end.date), toZone ? "(" + toZone + ")" : ""].filter(Boolean).join(" "));
-    if (schedule.end.nextDay) parts.push("next day");
-  }
-  return parts.join(" · ");
+  const departLine = ["Depart", flight.from, [monthDay(schedule.start.date), depart].filter(Boolean).join(", "), fromZone || (fromCity ? fromCity + " time" : "")].filter(Boolean).join(" · ");
+  if (!schedule.end) return departLine;
+  const toZone = schedule.end.timeZone ? zoneName(schedule.end.timeZone, "en") : "";
+  const arrive = schedule.end.time ? format12(schedule.end.time) : "";
+  const arriveLine = ["Arrive", flight.to, [monthDay(schedule.end.date), arrive].filter(Boolean).join(", "), toZone || (toCity ? toCity + " time" : ""), schedule.end.nextDay ? "Next day" : ""].filter(Boolean).join(" · ");
+  return departLine + "\n" + arriveLine;
 }
 
 

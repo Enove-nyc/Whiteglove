@@ -194,14 +194,15 @@ function itemsForDay(day: ItineraryDay, kosher: boolean, journeys: ItinJourney[]
   }
 
   for (const a of day.activities) {
-    const time = a.startTime || "";
+    const freeDay = /unplanned|free day|open time/i.test(a.name);
+    const time = freeDay ? "" : (a.startTime || "");
     const walk =
       a.travelMinutesFromPrev && a.travelMinutesFromPrev > 0
-        ? `${a.travelIsMeasured ? "" : "≈"}${Math.round(a.travelMinutesFromPrev)} min from the last stop`
+        ? `${a.travelIsMeasured ? "" : "≈"}${Math.round(a.travelMinutesFromPrev)} min ${/ferry|boat/i.test(`${a.name} ${a.notes ?? ""} ${a.address ?? ""}`) ? "by ferry" : /train|funicular/i.test(`${a.name} ${a.notes ?? ""}`) ? "by train" : /walk|on foot/i.test(`${a.name} ${a.notes ?? ""}`) ? "walking" : "driving estimate"} from the last stop`
         : undefined;
     items.push({
       time,
-      title: a.name,
+      title: freeDay ? "Free day" : a.name,
       event: { kind: "activity", id: a.id },
       place: a.address || a.country || "",
       coordinates: a.coordinates,

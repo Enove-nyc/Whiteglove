@@ -46,11 +46,11 @@ describe("schedule time model", () => {
 
   it("labels an overnight flight with each airport local date, zone, and next day", () => {
     const label = flightJourneyLabel({ date: "2027-06-13", departTime: "18:30", arriveTime: "08:45", from: "JFK", to: "MXP" });
-    assert.match(label, /Departure 6:30 PM in New York on June 13/);
+    assert.match(label, /Depart · JFK · June 13, 6:30 PM/);
     assert.match(label, /Eastern Time/);
-    assert.match(label, /Arrival 8:45 AM in Milan on June 14/);
+    assert.match(label, /Arrive · MXP · June 14, 8:45 AM/);
     assert.match(label, /Central European Time/);
-    assert.match(label, /next day/);
+    assert.match(label, /Next day/);
   });
 
   it("labels an overnight arrival day with only the arrival time and city", () => {

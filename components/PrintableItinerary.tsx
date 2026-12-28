@@ -274,7 +274,7 @@ export default function PrintableItinerary({
                 >
                   {dayRouteTitle(day)}
                 </DayHeading>
-                {dayRouteEnglishTitle(day) && <p className="wg-daytitle-en">{dayRouteEnglishTitle(day)}</p>}
+                {dayRouteEnglishTitle(day) && dayRouteEnglishTitle(day) !== dayRouteTitle(day) && <p className="wg-daytitle-en">{dayRouteEnglishTitle(day)}</p>}
               </div>
               {dayCountries(day) && <p className="wg-daymeta">{dayCountries(day)}</p>}
             </div>
