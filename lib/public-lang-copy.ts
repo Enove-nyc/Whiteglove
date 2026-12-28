@@ -383,6 +383,12 @@ export const PUBLIC_LANG_COPY: Record<"es" | "he", Record<string, string>> = {
     "QA preview: Lake Como — Dina Preview, Moshe Preview and QA Commenter": "Vista previa de QA: lago de Como — Dina Preview, Moshe Preview and QA Commenter",
     "Missing tickets or confirmations: New York (JFK) → Milan (MXP), Milan (MXP) → New York (JFK), A hotel on the lakefront in Bellagio, Lake Como by boat: Bellagio, Varenna and Menaggio": "Faltan boletos o confirmaciones: Nueva York (JFK) → Milán (MXP), Milán (MXP) → Nueva York (JFK), un hotel frente al lago en Bellagio, el lago de Como en barco: Bellagio, Varenna y Menaggio",
     "New York (JFK) → Milan (MXP)": "Nueva York (JFK) → Milán (MXP)",
+    "e.g. Paris, Italy": "p. ej. París, Italia",
+    "Paste your invitation link or trip code": "Pegue el enlace de invitación o el código del viaje",
+    "Trip name (optional)": "Nombre del viaje (opcional)",
+    "A city or a town": "Una ciudad o un pueblo",
+    "Airport code, e.g. JFK": "Código de aeropuerto, p. ej. JFK",
+    "Airport code, e.g. FCO": "Código de aeropuerto, p. ej. FCO",
   },
   he: {
   "Skip to content": "דילוג לתוכן",
@@ -769,6 +775,12 @@ export const PUBLIC_LANG_COPY: Record<"es" | "he", Record<string, string>> = {
     "QA preview: Lake Como — Dina Preview, Moshe Preview and QA Commenter": "תצוגת QA: אגם קומו — Dina Preview, Moshe Preview and QA Commenter",
     "Missing tickets or confirmations: New York (JFK) → Milan (MXP), Milan (MXP) → New York (JFK), A hotel on the lakefront in Bellagio, Lake Como by boat: Bellagio, Varenna and Menaggio": "חסרים כרטיסים או אישורים: ניו יורק (JFK) ← מילאנו (MXP), מילאנו (MXP) ← ניו יורק (JFK), מלון על חוף האגם בבלג'ו, אגם קומו בסירה: בלג'ו, ורנה ומנג'ו",
     "New York (JFK) → Milan (MXP)": "ניו יורק (JFK) ← מילאנו (MXP)",
+    "e.g. Paris, Italy": "לדוגמה פריז, איטליה",
+    "Paste your invitation link or trip code": "הדביקו קישור הזמנה או קוד טיול",
+    "Trip name (optional)": "שם הטיול (לא חובה)",
+    "A city or a town": "עיר או יישוב",
+    "Airport code, e.g. JFK": "קוד שדה תעופה, לדוגמה JFK",
+    "Airport code, e.g. FCO": "קוד שדה תעופה, לדוגמה FCO",
   }
 };
 

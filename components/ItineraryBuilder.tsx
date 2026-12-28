@@ -13,6 +13,8 @@ import { tripBarDates } from "@/lib/trip-bar";
 import { useDebouncedSearch } from "@/components/useDebouncedSearch";
 import { useOnValueChange } from "@/components/useOnValueChange";
 import { useBookingLink } from "@/components/BookingLinkProvider";
+import { useSiteLang } from "@/components/GooglePlayBadge";
+import { PUBLIC_LANG_COPY } from "@/lib/public-lang-copy";
 import { bookingHref } from "@/lib/booking-access";
 import { Children, createContext, isValidElement, useContext, useEffect, useMemo, useRef, useState } from "react";
 import AddressAutocomplete from "@/components/AddressAutocomplete";
@@ -148,6 +150,8 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
   // Zmanim are shown where the product is kosher travel, or where a general
   // account has asked for them. Never merely because a trip holds the data.
   const showZmanimHere = !itineraries || kosher;
+  const siteLang = useSiteLang();
+  const shownTitle = siteLang !== "en" && itin.title === "My trip" ? (PUBLIC_LANG_COPY[siteLang]["My trip"] ?? itin.title) : itin.title;
   const [itin, setItin] = useState<Itinerary>(emptyItinerary());
   const [draftStatus, setDraftStatus] = useState("");
   const [browserDraft, setBrowserDraft] = useState<Itinerary | null>(null);
@@ -720,7 +724,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
           </summary>
           <div className="pt-4">
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
-            <label className="block"><span className={caption}>Trip name</span><input className={inputClass} value={itin.title} onChange={(e) => set({ title: e.target.value })} /></label>
+            <label className="block"><span className={caption}>Trip name</span><input className={inputClass} value={shownTitle} onChange={(e) => set({ title: e.target.value })} /></label>
             <div className="grid gap-3 sm:grid-cols-3">
               <label className="block"><span className={caption}>Start date</span><DateField ariaLabel="Trip start date" className={inputClass} value={itin.datesUnknown ? "" : itin.startDate} onChange={(startDate) => {
                 // Moving the start past the end takes the end with it, rather

@@ -40,6 +40,15 @@ function translatePublicTree(root: ParentNode, dict: Record<string, string>, lan
       bdi.appendChild(node);
     }
   }
+  for (const el of Array.from(root.querySelectorAll("input, textarea"))) {
+    if (!(el instanceof HTMLInputElement) && !(el instanceof HTMLTextAreaElement)) continue;
+    const current = el.value;
+    const translated = current && (dict[current] ?? dict[current.replace(/\s+/g, " ")]);
+    if (translated && translated !== current && (el.dataset.wgLangValue !== "1" || current === el.defaultValue)) {
+      el.value = translated;
+      el.dataset.wgLangValue = "1";
+    }
+  }
   for (const el of Array.from(root.querySelectorAll("[placeholder],[aria-label],[title]"))) {
     for (const attr of ["placeholder", "aria-label", "title"]) {
       const value = el.getAttribute(attr);
