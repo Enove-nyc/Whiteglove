@@ -16,7 +16,7 @@ export default function JoinView({ siteBrand, codesOn }: { siteBrand: SiteBrand;
     <section className="mx-auto max-w-lg px-5 py-6 sm:px-8">
       <div className="rounded-xl border border-[var(--gold-light)] bg-white p-6 sm:p-9">
         <p className="text-xs font-semibold uppercase tracking-wide text-[var(--gold-ink)]">{name}</p>
-        <h1 className="mt-3 text-2xl font-bold text-[var(--navy)]">Your invitation</h1>
+        <h1 className="mt-3 text-2xl font-bold text-[var(--navy)]">Join a trip</h1>
         <JoinEntry codesOn={codesOn} />
         <ScanInviteQr />
       </div>

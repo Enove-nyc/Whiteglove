@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import LoginForm from "@/components/LoginForm";
+import AppCodeEntry from "@/components/companion/AppCodeEntry";
 
 type State = { phase: "loading" } | { phase: "ready"; token: string; identity: string; next?: string; tripTitle?: string } | { phase: "error"; message: string };
 
@@ -35,7 +36,7 @@ export default function InvitationJoin() {
     return () => controller.abort();
   }, []);
   if (state.phase === "loading") return <p role="status" className="mt-6 text-sm text-stone-700">Checking your invitation…</p>;
-  if (state.phase === "error") return <p role="alert" className="mt-6 text-sm leading-7 text-stone-700">{state.message} <Link href="/login" className="font-semibold text-[var(--navy)] underline">Log in</Link></p>;
+  if (state.phase === "error") return <div className="mt-6"><p role="alert" className="text-sm leading-7 text-stone-700">{state.message} <Link href="/login" className="font-semibold text-[var(--navy)] underline">Log in</Link></p><div className="mt-4"><AppCodeEntry personalCodes /></div></div>;
   return <>
     {state.tripTitle && <h2 className="mt-4 text-xl font-semibold text-[var(--navy)]">{state.tripTitle}</h2>}
     <p className="mt-4 text-sm leading-7 text-stone-700">{state.next ? "Choose your password to join the family trip." : "Create your account using the details on your invitation."}</p>
