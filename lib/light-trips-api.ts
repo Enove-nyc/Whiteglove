@@ -64,7 +64,7 @@ function linksOf(t: SavedTrip): TripLinkStatus[] {
   for (const [travelerId, token] of Object.entries(t.travelerShares ?? {})) {
     if (!token || token === t.shareId) continue;
     const traveler = t.itinerary?.travelers?.find((p) => p.id === travelerId);
-    links.push({ shareId: token, label: traveler?.name?.trim() || "A traveller's own link", live: true, opens: {}, status: BLANK_STATUS });
+    links.push({ shareId: token, label: traveler?.name?.trim() || "A traveler's own link", live: true, opens: {}, status: BLANK_STATUS });
   }
   for (const token of t.revokedShareIds ?? []) {
     if (!token || links.some((l) => l.shareId === token)) continue;

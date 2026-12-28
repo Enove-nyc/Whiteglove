@@ -138,7 +138,7 @@ export const CONNECTIONS: Connection[] = [
     vars: ["WHITE_GLOVE_SESSION_SECRET"],
     what: "What signs the session cookies.",
     without:
-      "The admin password is used instead, which works — but changing that password then signs everybody out, including travellers who have nothing to do with the admin.",
+      "The admin password is used instead, which works — but changing that password then signs everybody out, including travelers who have nothing to do with the admin.",
     weight: "feature",
   },
   {

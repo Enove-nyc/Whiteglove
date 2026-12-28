@@ -215,7 +215,7 @@ export const SAMPLE_ITINERARY: Itinerary = {
     },
   ],
   notes:
-    "From the planning answers:\n• Kind of trip: Family trip\n• Destination: Lake Como\n• Travellers: 2 adults, 3 children (ages 4, 7 and 11)\n• Pace: Balanced\n• Access needs: Short walking distances\n• Must include: A day on the boats",
+    "From the planning answers:\n• Kind of trip: Family trip\n• Destination: Lake Como\n• Travelers: 2 adults, 3 children (ages 4, 7 and 11)\n• Pace: Balanced\n• Access needs: Short walking distances\n• Must include: A day on the boats",
 };
 
 /**

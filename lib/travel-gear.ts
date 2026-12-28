@@ -181,9 +181,9 @@ export function gearSpellingSplits(items: readonly TravelGearItem[]): string[] {
 export function gearItemProblem(item: TravelGearItem): string | null {
   const name = item.name.trim();
   const url = item.url.trim();
-  if (!name) return "Give it a name — that is what travellers see.";
+  if (!name) return "Give it a name — that is what travelers see.";
   if (name.length > LIMITS.name) return `That name is too long for the card. Keep it under ${LIMITS.name} characters.`;
-  if (!url) return "Paste the Amazon (or other) link travellers should be sent to.";
+  if (!url) return "Paste the Amazon (or other) link travelers should be sent to.";
   if (!parseUrl(url)) return "That is not a link. Paste the whole address, starting with https://.";
   if (item.description.trim().length > LIMITS.description) {
     return `That description is too long. Keep it under ${LIMITS.description} characters.`;
@@ -206,7 +206,7 @@ export function gearListProblem(items: TravelGearItem[]): string | null {
   }
   const names = items.map((i) => i.name.trim().toLowerCase());
   const twice = names.find((n, i) => names.indexOf(n) !== i);
-  if (twice) return `There are two called "${twice}". Travellers would see the same item twice.`;
+  if (twice) return `There are two called "${twice}". Travelers would see the same item twice.`;
   return null;
 }
 
@@ -228,7 +228,7 @@ export function describeGearItem(item: TravelGearItem): string {
   const problem = gearItemProblem(item);
   if (problem) return `Not shown — ${problem}`;
   const unfinished = gearLooksUnfinished(item);
-  if (unfinished) return `Saved, but not shown to travellers — ${unfinished}.`;
+  if (unfinished) return `Saved, but not shown to travelers — ${unfinished}.`;
   return "Shown on the travel gear shelf.";
 }
 
@@ -244,7 +244,7 @@ export function describeGearItems(items: TravelGearItem[]): string {
     return "Nothing is on the shelf yet — add a first finished item.";
   }
   const waiting = saved.length - live.length;
-  const held = waiting > 0 ? ` ${waiting === 1 ? "One more row is" : `${waiting} more rows are`} saved but still unfinished, so travellers do not see ${waiting === 1 ? "it" : "them"}.` : "";
+  const held = waiting > 0 ? ` ${waiting === 1 ? "One more row is" : `${waiting} more rows are`} saved but still unfinished, so travelers do not see ${waiting === 1 ? "it" : "them"}.` : "";
   return `${live.length === 1 ? "One item is" : `${live.length} items are`} on the travel gear page.${held}`;
 }
 
