@@ -288,13 +288,13 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
           scrolled ? "min-h-16" : "min-h-20"
         }`}
       >
-        <div className={`mx-auto flex max-w-7xl items-center gap-2 px-5 transition-[min-height] sm:px-8 ${scrolled ? "min-h-16" : "min-h-20"}`}>
+        <div className={`mx-auto flex max-w-full flex-wrap items-center gap-2 px-5 transition-[min-height] sm:px-8 ${scrolled ? "min-h-16" : "min-h-20"}`}>
           {/* min-h-11 because it is a link, and the site's own name in the
               header is one of the most-pressed things on any page. Without it
               this measured 40px at every phone width and 36 at 320 — the
               kosher repository has carried the minimum since its own tap-target
               sweep and this copy never received it. */}
-          <Link href={logoHref} className="relative z-10 mr-2 flex min-h-11 shrink-0 items-center gap-2.5 sm:mr-4" aria-label={isItineraries ? "White Glove Itineraries home" : "White Glove Kosher Travel home"}>
+          <Link href={logoHref} className="relative z-10 mr-2 flex min-h-11 min-w-0 max-w-full shrink items-center gap-2.5 sm:mr-4" aria-label={isItineraries ? "White Glove Itineraries home" : "White Glove Kosher Travel home"}>
             {/* The hand, drawn from the logo's alpha so its color is CSS: navy
                 for everyone, gold for a paid member (see .header-glove). */}
             <span
@@ -412,7 +412,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
             })}
           </div>
 
-          <div className="ml-auto flex shrink-0 items-center gap-1">
+          <div className="ml-auto flex min-w-0 max-w-full shrink flex-wrap items-center justify-end gap-1">
             <div className="hidden items-center gap-1 sm:flex">
               {/* A BAR ACROSS THIS PAGE, NOT A PAGE OF ITS OWN. Searching used
                   to mean leaving whatever somebody was reading; the results

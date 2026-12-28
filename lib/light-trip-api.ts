@@ -41,6 +41,7 @@ const ROUTES: Record<string, string> = {
   "/api/trip-identity/who": "GET",
   "/api/account/me": "GET",
   "/api/account/trips": "GET",
+  "/api/account/templates": "GET",
   "/api/account/traveler-profile": "GET",
   "/api/account/itinerary": "GET",
   "/api/account/itinerary/comments": "GET",
@@ -182,6 +183,10 @@ export async function serveLightTripApi(request: Request, waitUntil: (promise: P
     if (path === "/api/account/trips") {
       const { serveAccountTripsGet } = await import("./light-trips-api");
       return serveAccountTripsGet(nextRequest);
+    }
+    if (path === "/api/account/templates") {
+      const { serveAccountTemplatesGet } = await import("./light-templates-api");
+      return serveAccountTemplatesGet(nextRequest);
     }
     if (path === "/api/account/itinerary") {
       const { serveAccountItinerary } = await import("./light-itinerary-api");

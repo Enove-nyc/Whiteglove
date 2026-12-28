@@ -250,28 +250,43 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
   const askedForList = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("list");
   const openedImport = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("import");
   const openedSample = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("fromSample");
-  const [mode, setMode] = useState<"list" | "edit" | null>(guest ? "edit" : null);
+  const [mode, setMode] = useState<"list" | "edit" | "error" | null>(guest ? "edit" : null);
+  const [tripsRetry, setTripsRetry] = useState(0);
   useEffect(() => {
     if (guest) return;
     let active = true;
-    fetch("/api/account/trips", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!active) return;
-        if (!d?.trips) {
-          // Signed out or no store — behave as the single-editor it always was.
-          setMode((m) => m ?? "edit");
-          return;
+    (async () => {
+      let failed = false;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const r = await fetch("/api/account/trips", { cache: "no-store" });
+          if (!active) return;
+          if (r.status === 401) {
+            setMode((m) => m ?? "edit");
+            return;
+          }
+          if (r.ok) {
+            const d = await r.json();
+            if (!active) return;
+            if (!d?.trips) {
+              // Signed out or no store — behave as the single-editor it always was.
+              setMode((m) => m ?? "edit");
+              return;
+            }
+            setMode((m) => (m === null || m === "error" ? (askedForList || (d.trips.length >= 2 && !openedSample && !openedImport) ? "list" : "edit") : m));
+            return;
+          }
+          failed = true;
+        } catch {
+          failed = true;
         }
-        setMode((m) => (m === null ? (askedForList || (d.trips.length >= 2 && !openedSample && !openedImport) ? "list" : "edit") : m));
-      })
-      .catch(() => {
-        if (active) setMode((m) => m ?? "edit");
-      });
+      }
+      if (active && failed) setMode((m) => (m === null || m === "error" ? "error" : m));
+    })();
     return () => {
       active = false;
     };
-  }, [reloadKey, askedForList, guest, openedSample, openedImport]);
+  }, [reloadKey, askedForList, guest, openedSample, openedImport, tripsRetry]);
 
   // Load. A signed-in traveler's trip comes from their account and nowhere
   // else. A guest's comes from their own browser (GUEST_TRIP_KEY) — the owner's
@@ -583,6 +598,24 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
   // editor at somebody who is about to see the list.
   if (mode === null) {
     return <p className="py-10 text-sm text-stone-500">Loading your itineraries…</p>;
+  }
+
+  if (mode === "error") {
+    return (
+      <div role="alert" className="rounded-xl border border-red-200 bg-white p-5 text-sm text-red-900">
+        <p>Your itineraries could not be loaded.</p>
+        <button
+          type="button"
+          onClick={() => {
+            setMode(null);
+            setTripsRetry((n) => n + 1);
+          }}
+          className="mt-3 min-h-11 border border-[var(--navy)] px-4 py-2 text-xs font-bold uppercase tracking-[0.08em] text-[var(--navy)]"
+        >
+          Try again
+        </button>
+      </div>
+    );
   }
 
   // The index: the list of itineraries by name. Pressing one drills into it.

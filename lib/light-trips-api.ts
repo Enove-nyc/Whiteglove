@@ -3,7 +3,6 @@ import { accountKey, dataKey, getAccountData, getAccountRecord, readSessionEmail
 import type { AccountData } from "@/lib/account-store";
 import { readTeam } from "@/data/team";
 import { openStatus, type OpenStatus, type ShareOpens } from "@/lib/share-opens";
-import { tripTimeZone } from "@/lib/trip-timezone";
 import { releaseDeletedTripPasses } from "@/lib/trip-pass-store";
 import { identityKey } from "@/lib/identity";
 import { releaseOrphaned, type TripPass } from "@/lib/trip-pass";
@@ -193,8 +192,10 @@ export async function serveAccountTripsGet(request: Request): Promise<Response> 
     if (!raw) return;
     try { opensByShare.set(shareId, JSON.parse(raw) as ShareOpens); } catch { /* ignore bad rows */ }
   });
+  const needsZone = summaries.some((summary) => summary.links.length > 0);
+  const tripTimeZone = needsZone ? (await import("@/lib/trip-timezone")).tripTimeZone : null;
   const trips = summaries.map((summary) => {
-    if (summary.links.length === 0) return summary;
+    if (summary.links.length === 0 || !tripTimeZone) return summary;
     const zone = tripTimeZone(savedTrips.find((t) => t.id === summary.id)?.itinerary);
     const links = summary.links.map((link) => {
       const opens = opensByShare.get(link.shareId) ?? {};
