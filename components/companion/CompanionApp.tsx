@@ -1650,7 +1650,7 @@ export default function CompanionApp({
   const actRows = [
     act.time ? { label: familyNavigation ? WALLET_COPY[callLang ?? "en"].when : "When", value: act.arriveNote ? `${formatClock(act.time, callLang ?? "en")} · ${formatArriveNote(act.arriveNote, callLang ?? "en")}` : formatClock(act.time, callLang ?? "en") } : null,
     act.place ? { label: familyNavigation ? WALLET_COPY[callLang ?? "en"].where : "Where", value: familyNavigation && act.place === "By air" ? TRIP_COPY[callLang ?? "en"].byAir : act.place, raw: act.place } : null,
-    act.walk ? { label: travelLegLabel(act.travelMethod, act.walk, callLang ?? "en"), value: familyNavigation ? localizeTravelLeg(localizeWalk(act.walk, callLang ?? "en"), callLang ?? "en") : localizeTravelLeg(act.walk, callLang ?? "en") } : null,
+    act.walk ? { label: travelLegLabel(act.travelMethod, act.walk, callLang ?? "en") === (callLang === "es" ? "A pie" : callLang === "he" ? WALLET_COPY.he.onFoot : "On foot") ? (familyNavigation ? WALLET_COPY[callLang ?? "en"].onFoot : "On foot") : travelLegLabel(act.travelMethod, act.walk, callLang ?? "en"), value: familyNavigation ? localizeTravelLeg(localizeWalk(act.walk, callLang ?? "en"), callLang ?? "en") : localizeTravelLeg(act.walk, callLang ?? "en") } : null,
   ].filter(Boolean) as { label: string; value: string; raw?: string }[];
   // Directions means walking to a real place — a flight's airline reference
   // or an open/Shabbos day's empty place is not one.
@@ -2142,8 +2142,8 @@ export default function CompanionApp({
         </div>
         {(act.arrivalTerminal || act.baggageBelt) && (
           <div data-testid="landing-details" className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm">
-            {act.arrivalTerminal && <p>{callLang === "es" ? "Terminal de llegada" : callLang === "he" ? "טרמינל נחיתה" : "Arrival terminal"}: {act.arrivalTerminal}</p>}
-            {act.baggageBelt && <p>{callLang === "es" ? "Cinta de equipaje" : callLang === "he" ? "מסוע כבודה" : "Baggage belt"}: {act.baggageBelt}</p>}
+            {act.arrivalTerminal && <p>{callLang === "es" ? "Terminal de llegada" : callLang === "he" ? <span lang="he" dir="rtl">טרמינל נחיתה</span> : "Arrival terminal"}: {act.arrivalTerminal}</p>}
+            {act.baggageBelt && <p>{callLang === "es" ? "Cinta de equipaje" : callLang === "he" ? <span lang="he" dir="rtl">מסוע כבודה</span> : "Baggage belt"}: {act.baggageBelt}</p>}
           </div>
         )}
         {act.event?.kind === "lodging" && (act.stayNights || act.photoId) && (
@@ -2151,8 +2151,8 @@ export default function CompanionApp({
             {act.stayNights ? (
               <span data-testid="hotel-nights-pill" className="self-start rounded-full bg-[#F1E6CF] px-3 py-1 text-xs font-bold text-[#15204A]">
                 {act.stayNights === 1
-                  ? (callLang === "es" ? "1 noche" : callLang === "he" ? "לילה אחד" : "1 night")
-                  : callLang === "es" ? `${act.stayNights} noches` : callLang === "he" ? `${act.stayNights} לילות` : `${act.stayNights} nights`}
+                  ? (callLang === "es" ? "1 noche" : callLang === "he" ? <span lang="he" dir="rtl">לילה אחד</span> : "1 night")
+                  : callLang === "es" ? `${act.stayNights} noches` : callLang === "he" ? <span lang="he" dir="rtl">{`${act.stayNights} לילות`}</span> : `${act.stayNights} nights`}
               </span>
             ) : null}
             {act.photoId && groupCode ? (
