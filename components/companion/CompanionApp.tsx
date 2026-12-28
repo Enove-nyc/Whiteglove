@@ -71,6 +71,7 @@ import HomeCurrencyTotal from "@/components/companion/HomeCurrencyTotal";
 import { bookingGapLabel, findBookingGaps } from "@/lib/still-to-book";
 import { sanityFlags } from "@/lib/sanity-flags";
 import { WALLET_COPY, localizeNote, localizeTitle, detailKindLabel, subtitleRepeatsRow, isolateLatin, localizeWalk, formatArriveNote, formatClock, formatClockAt, formatStamp, formatTripRange, walletRef, walletSub } from "@/lib/trip-wallet-copy";
+import { warmTripForOffline } from "@/lib/offline-trip-warm";
 import { removeDocumentOffline, readDocumentOffline, saveDocumentOffline, readMessagesOffline, saveMessagesOffline } from "@/lib/offline-trip-store";
 
 /** The blue the app already uses for its own accents — map notes, the
@@ -711,8 +712,7 @@ function WalletDocLink({
         if (!response.ok) throw new Error("Could not download this file. Check your access and connection.");
         const blob = await response.blob();
         if (blob.type === "application/pdf") await preparePdfViewer();
-        await saveDocumentOffline(fileId, blob);
-        if (!await readDocumentOffline(fileId)) throw new Error("This device could not save the file.");
+        if (!await saveDocumentOffline(fileId, blob) || !await readDocumentOffline(fileId)) throw new Error("This device could not save the file.");
       }
       setSaved(!saved);
       window.dispatchEvent(new Event("wg-wallet-offline-change"));
@@ -1117,6 +1117,14 @@ export default function CompanionApp({
   // web app: a side rail of tabs and a wide content column. A phone, the
   // marketing demo, and the advisor-embedded view all keep the phone layout.
   const desktopWeb = useMediaQuery("(min-width: 768px)") && !embedded && !trip.concierge;
+  // A trip opened from inside the app (trip code, invitation, saved trip) came by
+  // client-side navigation, which the service worker never sees as a page; ask
+  // it to keep this trip page for an offline reload (BUG-006). No-op for a page
+  // loaded directly, which the worker already cached.
+  useEffect(() => {
+    if (embedded) return;
+    void warmTripForOffline();
+  }, [embedded]);
   // The OS/browser Back button steps back through the app's own screens (see
   // pushScreenHistory/go/back). A popstate restores the screen the popped entry
   // names, or the home screen at the base entry — at which point one more Back
@@ -1276,7 +1284,11 @@ export default function CompanionApp({
 
   const advisor = trip.advisorName;
   const firstName = advisor.split(" ")[0];
-  // The place, for the guide card — "The Cohens · Rome" → "Rome".
+  const familyLabel = trip.family?.trim() || "the family";
+  const familyAsObject = /^the\s/i.test(familyLabel)
+    ? familyLabel.charAt(0).toLowerCase() + familyLabel.slice(1)
+    : familyLabel;
+  // The place, for the guide card — "The Harpers · Rome" → "Rome".
   const placeName = trip.homeTitle.includes("·")
     ? trip.homeTitle.split("·").pop()!.trim()
     : trip.homeTitle;
@@ -2376,7 +2388,7 @@ export default function CompanionApp({
           );
         })}
         {st.typing && (
-          <div style={{ alignSelf: "flex-start", background: "#ffffff", borderRadius: "14px 14px 14px 4px", padding: "14px 18px", font: "400 12px/1 ui-monospace,Menlo,monospace", color: MUTED, animation: "wgPulse 1.2s ease-in-out infinite" }}>{(st.role === "advisor" ? "The Cohens are" : `${firstName} is`)} typing…</div>
+          <div style={{ alignSelf: "flex-start", background: "#ffffff", borderRadius: "14px 14px 14px 4px", padding: "14px 18px", font: "400 12px/1 ui-monospace,Menlo,monospace", color: MUTED, animation: "wgPulse 1.2s ease-in-out infinite" }}>{(st.role === "advisor" ? `${familyLabel} is` : `${firstName} is`)} typing…</div>
         )}
       </div>
       <div style={{ flexShrink: 0, position: "sticky", bottom: 0, background: CREAM, borderTop: "1px solid rgba(21,32,74,.08)", padding: "12px 14px 16px", display: "flex", flexDirection: "column", gap: 10 }}>
@@ -2400,7 +2412,7 @@ export default function CompanionApp({
               value={st.draft}
               onChange={(e) => setSt((s) => ({ ...s, draft: e.target.value }))}
               onKeyDown={(e) => { if (e.key === "Enter") send(); }}
-              placeholder={st.role === "advisor" ? "Reply to the Cohens…" : `Message ${firstName}…`}
+              placeholder={st.role === "advisor" ? `Reply to ${familyAsObject}…` : `Message ${firstName}…`}
               /* 16px, not 14: iOS Safari zooms the whole page into any input
                  under 16px the moment it is focused. */
               style={{ flex: 1, minWidth: 0, border: 0, background: "none", padding: "11px 6px 11px 8px", fontFamily: "Inter,sans-serif", fontSize: 16, lineHeight: 1.4, color: INK, outline: "none" }}
@@ -5407,7 +5419,7 @@ export function AdvisorInbox({
   }
 
   // The advisor's OWN name for a conversation. Kept on the device, like the pin
-  // — it is the advisor's private label ("The Cohens — honeymoon"), never sent
+  // — it is the advisor's private label ("The Harpers — honeymoon"), never sent
   // anywhere, so the client always sees the advisor's own name on their side,
   // never whatever the advisor filed them under. Empty falls back to the
   // client's name, then the trip name.
