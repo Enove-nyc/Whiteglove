@@ -1292,6 +1292,30 @@ export const NAV_CHROME = {
 
 /** Translate dynamic signed-in lines that include a name or a count. */
 export function translateDynamicPublicText(text: string, lang: "es" | "he"): string | null {
+  const unread = text.match(/^(.*?)\s*\((\d+) unread\)$/);
+  if (unread) {
+    const label = unread[1].trim();
+    const n = unread[2];
+    const translated = PUBLIC_LANG_COPY[lang][label] ?? label;
+    const tail = lang === "he" ? `(${n} שלא נקראו)` : `(${n} sin leer)`;
+    return `${translated} ${tail}`.trim();
+  }
+  const monthsHe: Record<string, string> = { Jan: "ינו׳", Feb: "פבר׳", Mar: "מרץ", Apr: "אפר׳", May: "מאי", Jun: "יוני", Jul: "יולי", Aug: "אוג׳", Sep: "ספט׳", Oct: "אוק׳", Nov: "נוב׳", Dec: "דצמ׳", January: "ינואר", February: "פברואר", March: "מרץ", April: "אפריל", June: "יוני", July: "יולי", August: "אוגוסט", September: "ספטמבר", October: "אוקטובר", November: "נובמבר", December: "דצמבר" };
+  const monthsEs: Record<string, string> = { Jan: "ene", Feb: "feb", Mar: "mar", Apr: "abr", May: "may", Jun: "jun", Jul: "jul", Aug: "ago", Sep: "sept", Oct: "oct", Nov: "nov", Dec: "dic", January: "enero", February: "febrero", March: "marzo", April: "abril", June: "junio", July: "julio", August: "agosto", September: "septiembre", October: "octubre", November: "noviembre", December: "diciembre" };
+  const months = lang === "he" ? monthsHe : monthsEs;
+  const monthYear = text.match(/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|January|February|March|April|June|July|August|September|October|November|December) (\d{4}) · (\d{1,2})\s*[–-]\s*(\d{1,2})$/);
+  if (monthYear) {
+    const mon = months[monthYear[1]] ?? monthYear[1];
+    return lang === "he" ? `${monthYear[4]}–${monthYear[3]} ${mon} ${monthYear[2]}` : `${monthYear[4]}–${monthYear[3]} ${mon} ${monthYear[2]}`;
+  }
+  const dayMonth = text.match(/^(\d{1,2})\s*[–-]\s*(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|January|February|March|April|June|July|August|September|October|November|December) (\d{4})$/);
+  if (dayMonth) {
+    const mon = months[dayMonth[3]] ?? dayMonth[3];
+    return `${dayMonth[1]}–${dayMonth[2]} ${mon} ${dayMonth[4]}`;
+  }
+  if (text.includes(",") && / and /.test(text) && !/[\u0590-\u05FF]/.test(text)) {
+    return lang === "he" ? text.replace(/ and /g, " ו-") : text.replace(/ and /g, " y ");
+  }
   const welcome = text.match(/^Welcome, (.+)\.$/);
   if (welcome) return lang === "he" ? `ברוכים הבאים, ${welcome[1]}.` : `Le damos la bienvenida, ${welcome[1]}.`;
   const signed = text.match(/^Signed in as (.+?)\.( Still waiting for its verification code\.)?$/);
