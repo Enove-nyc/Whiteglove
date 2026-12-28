@@ -1314,3 +1314,18 @@ h1, h2, h3, h4 {
 [data-testid="chat-jump-latest"] {
   pointer-events: auto;
 }
+
+/* 200% root text set inline: let the trip title wrap instead of clipping. */
+html[style*="200%"] .wg-family-shell [data-testid="header-trip-name"],
+html[style*="200%"] .wg-family-shell [data-testid="header-trip-dates"],
+html[data-wg-text="larger"] .wg-family-shell [data-testid="header-trip-name"],
+html[data-wg-text="larger"] .wg-family-shell [data-testid="header-trip-dates"] {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  text-wrap: wrap !important;
+}
+html[style*="200%"] [data-testid="trip-tab-bar"] button > span:last-child,
+html[data-wg-text="larger"] [data-testid="trip-tab-bar"] button > span:last-child {
+  white-space: normal !important;
+}
