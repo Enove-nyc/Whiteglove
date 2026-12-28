@@ -33,7 +33,11 @@ function translatePublicTree(root: ParentNode, dict: Record<string, string>, lan
       if (!text || /[\u0590-\u05FF]/.test(text) || !/[A-Za-z0-9@.]/.test(text)) continue;
       const parent = node.parentElement;
       if (!parent || parent.closest("script,style,noscript")) continue;
-      if (parent.childNodes.length === 1 && !parent.hasAttribute("dir")) parent.setAttribute("dir", "auto");
+      if (parent.closest("bdi")) continue;
+      if (parent.childNodes.length === 1 && parent.getAttribute("dir") === "auto") continue;
+      const bdi = document.createElement("bdi");
+      parent.insertBefore(bdi, node);
+      bdi.appendChild(node);
     }
   }
   for (const el of Array.from(root.querySelectorAll("[placeholder],[aria-label],[title]"))) {
