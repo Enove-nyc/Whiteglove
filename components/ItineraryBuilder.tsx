@@ -176,7 +176,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
   // Import straight away for a signed-in traveler. After mount, so the server
   // and the browser draw the same first frame.
   useEffect(() => {
-    if (guest || new URLSearchParams(window.location.search).get("import") !== "1") return;
+    if (new URLSearchParams(window.location.search).get("import") !== "1") return;
     const open = window.setTimeout(() => setTab("import"), 0);
     return () => window.clearTimeout(open);
   }, [guest]);
@@ -822,6 +822,14 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
           />
         )}
         {tab === "activity" && <ActivityForm startDate={itin.startDate} units={units} onAdd={async (a) => { if (!await addActivity(a)) return false; setTab(null); }} itineraries={itineraries} />}
+        {guest && tab === "import" && <section className="mt-4 rounded-xl border border-[var(--gold-light)] bg-white p-4" data-testid="guest-import">
+          <h2 className="text-lg font-bold text-[var(--navy)]">Import a booking</h2>
+          <p className="mt-2 text-sm leading-6 text-stone-600">Sign in to import a confirmation. Your current draft stays on this device.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link href={`/login?next=${encodeURIComponent("/itinerary?import=1")}`} className="inline-flex min-h-11 items-center rounded-xl bg-[var(--navy)] px-4 text-sm font-semibold text-white">Sign in to import</Link>
+            <button type="button" onClick={() => setTab(null)} className="inline-flex min-h-11 items-center rounded-xl border border-[var(--gold-light)] px-4 text-sm font-semibold text-[var(--navy)]">Enter manually</button>
+          </div>
+        </section>}
         {!guest && tab === "import" && <SmartImportPanel tripTitle={itin.title} onImport={importSmartImportItems} onCancel={() => setTab(null)} />}
         </div>
       </section>
