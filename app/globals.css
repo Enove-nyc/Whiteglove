@@ -1273,9 +1273,9 @@ html[data-wg-big-text="true"] .wg-account button.shrink-0 {
 }
 
 
-/* Headings wrap between words, not inside a word. */
+/* Headings wrap between words. A word wider than its box may break, rather than spill out and be clipped. */
 h1, h2, h3, h4 {
-  overflow-wrap: normal;
+  overflow-wrap: break-word;
   word-break: normal;
   hyphens: manual;
 }
@@ -1385,8 +1385,31 @@ html[data-wg-text="larger"] .wg-chat-composer textarea {
   order: -1;
 }
 
-/* Two rows of tabs cover the composer unless the trip screen leaves room. */
+/* At 200% text the header and two tab rows leave almost no room, and padding made the
+   message area grow past the bottom of the screen. Put the tab bar in the layout instead. */
+html[style*="200%"] .wg-family-shell > [data-testid="trip-tab-bar"],
+html[data-wg-text="larger"] .wg-family-shell > [data-testid="trip-tab-bar"] {
+  position: static;
+  flex-shrink: 0;
+}
 html[style*="200%"] .wg-family-shell > .wg-scroll,
 html[data-wg-text="larger"] .wg-family-shell > .wg-scroll {
-  padding-bottom: calc(18rem + env(safe-area-inset-bottom)) !important;
+  padding-bottom: 0 !important;
+  min-height: 0;
+}
+html[style*="200%"] [data-testid="trip-tab-bar"] button,
+html[data-wg-text="larger"] [data-testid="trip-tab-bar"] button {
+  min-height: 0;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  gap: 2px;
+}
+html[style*="200%"] [data-testid="trip-tab-bar"] button svg,
+html[data-wg-text="larger"] [data-testid="trip-tab-bar"] button svg {
+  width: 20px;
+  height: 20px;
+}
+html[style*="200%"] .wg-chat-composer textarea,
+html[data-wg-text="larger"] .wg-chat-composer textarea {
+  min-height: 0;
 }
