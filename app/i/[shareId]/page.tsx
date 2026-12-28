@@ -19,8 +19,8 @@ import Link from "next/link";
 const HEBREW_BOOK = {
   hebrew: { book: "הזמנת טיסות ומלונות" } };
 import { Icon } from "@/components/icons/Icon";
-import { buildDays, emptyItinerary, formatKm, travelerSummary } from "@/data/itinerary";
-import { flightJourneyLabel, staySchedule } from "@/lib/schedule-times";
+import { buildDays, emptyItinerary, flightArrivalDate, formatKm, travelerSummary } from "@/data/itinerary";
+import { flightArrivalDayLabel, flightJourneyLabel, staySchedule } from "@/lib/schedule-times";
 import { accountCookieName, readSessionEmail, getSharedItineraryByShareId } from "@/lib/account-store";
 import { noteShareOpened } from "@/lib/share-open-recorder";
 import { sharedDisplayName, viewerIsOwner, withoutTravelerContact } from "@/lib/public-share-identity";
@@ -192,7 +192,7 @@ export default async function SharedItineraryPage({ params, searchParams }: { pa
                   {day.flightsArriving.filter((f) => !day.flightsDeparting.some((d) => d.id === f.id)).map((f) => (
                     <p key={`a${f.id}`} className="flex items-start gap-1.5 text-[var(--navy)]">
                       <Icon name="plane" className="mt-0.5 h-4 w-4 shrink-0" />
-                      <span>{flightJourneyLabel(f)}</span>
+                      <span>{flightArrivalDate(f) !== f.date ? flightArrivalDayLabel(f) : flightJourneyLabel(f)}</span>
                     </p>
                   ))}
                   {day.activities.map((a) => (

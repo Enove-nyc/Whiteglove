@@ -57,6 +57,10 @@ export async function applyGuestRoles(ownerEmail: string, tripId: string, change
       collaborators = collaborators.map((c) => {
         const role = [...emails].find(([email]) => same(email, c.person))?.[1];
         if (!role || same(c.person, owner)) return c;
+        // A commenter is stored as view on the sharing screen, because that
+        // screen only offers view or edit. Saving the full guest list must not
+        // turn that unchanged view into viewer.
+        if (role === "view" && c.role === "commenter") return c;
         const next = role === "edit" ? "editor" as const : "viewer" as const;
         if (c.role === next) return c;
         collaboratorsChanged = true;

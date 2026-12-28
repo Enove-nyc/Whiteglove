@@ -35,6 +35,12 @@ import {
  * the panel that tells the editor so before they go looking.
  */
 
+const hebrewCopy = {
+  hebrew: { letEdit: "אפשר לך לערוך", stays: "אפשר להזיז את העצירות, לשנות את מה שהן אומרות, להוסיף או להסיר. הטיסות ומקום הלינה של כולם נשארים אצל" },
+};
+const HEBREW_LET_EDIT = hebrewCopy.hebrew.letEdit;
+const HEBREW_STAYS = hebrewCopy.hebrew.stays;
+
 type Loaded = { itinerary: Itinerary; canEdit: boolean };
 
 /**
@@ -60,7 +66,7 @@ async function fetchShared(shareId: string): Promise<Loaded | null> {
   }
 }
 
-export default function SharedTripEditor({ shareId, ownerName }: { shareId: string; ownerName: string }) {
+export default function SharedTripEditor({ shareId, ownerName, lang = "en" }: { shareId: string; ownerName: string; lang?: "en" | "es" | "he" }) {
   const router = useRouter();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [days, setDays] = useState<EditableDay[] | null>(null);
@@ -140,11 +146,10 @@ export default function SharedTripEditor({ shareId, ownerName }: { shareId: stri
         <div className="max-w-xl">
           <p className={label}>You can change this trip</p>
           <h2 id="editor-heading" className="mt-2 font-[family-name:var(--font-display)] text-2xl text-[var(--navy)]">
-            {ownerName} let you edit
+            <span lang={lang === "he" ? "he" : undefined} dir={lang === "he" ? "rtl" : undefined}>{lang === "he" ? `${ownerName} ${HEBREW_LET_EDIT}` : lang === "es" ? `${ownerName} te dejó editar` : `${ownerName} let you edit`}</span>
           </h2>
           <p className="mt-2 text-sm leading-6 text-stone-600">
-            Move the stops around, change what they say, add one or take one out. Flights and where everybody is
-            sleeping stay with {ownerName}.
+            <span lang={lang === "he" ? "he" : undefined} dir={lang === "he" ? "rtl" : undefined}>{lang === "he" ? `${HEBREW_STAYS} ${ownerName}.` : lang === "es" ? `Mueve las paradas, cambia lo que dicen, agrega una o quita una. Los vuelos y donde duerme cada persona se quedan con ${ownerName}.` : <>Move the stops around, change what they say, add one or take one out. Flights and where everybody is sleeping stay with {ownerName}.</>}</span>
           </p>
         </div>
         <button type="button" onClick={() => setOpen((was) => !was)} className={`${chip} px-4 py-3`}>

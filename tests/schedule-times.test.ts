@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { activitySchedule, airportReminder, displayedActivityTime, flightJourneyLabel, flightSchedule, staySchedule } from "../lib/schedule-times";
+import { activitySchedule, airportReminder, displayedActivityTime, flightJourneyLabel, flightArrivalDayLabel, flightSchedule, staySchedule } from "../lib/schedule-times";
 
 describe("schedule time model", () => {
   it("keeps an entered 8:00 start when the route arrives at 9:00", () => {
@@ -51,5 +51,11 @@ describe("schedule time model", () => {
     assert.match(label, /Arrival 8:45 AM in Milan on June 14/);
     assert.match(label, /Central European Time/);
     assert.match(label, /next day/);
+  });
+
+  it("labels an overnight arrival day with only the arrival time and city", () => {
+    const label = flightArrivalDayLabel({ date: "2027-06-13", departTime: "18:30", arriveTime: "08:45", from: "JFK", to: "MXP" });
+    assert.equal(label, "Arrives 8:45 AM in Milan");
+    assert.doesNotMatch(label, /Departs|Departure|next day/);
   });
 });

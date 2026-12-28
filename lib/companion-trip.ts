@@ -1,4 +1,4 @@
-import { flightJourneyLabel, staySchedule } from "@/lib/schedule-times";
+import { flightArrivalDayLabel, flightJourneyLabel, staySchedule } from "@/lib/schedule-times";
 /**
  * A real planner itinerary, shaped for the White Glove app.
  *
@@ -180,10 +180,12 @@ function itemsForDay(day: ItineraryDay, kosher: boolean, journeys: ItinJourney[]
   const items: CompanionItem[] = [];
 
   for (const f of day.flightsArriving) {
+    const overnightArrival = flightArrivalDate(f) !== f.date && f.date !== day.date;
     items.push({
       time: f.arriveTime ?? "",
       timeZone: zoneForAirport(f.to),
-      title: `Land at ${f.to}`,
+      title: overnightArrival ? flightArrivalDayLabel(f) : `Land at ${f.to}`,
+      ...(overnightArrival ? { whenLabel: "\u00a0" } : {}),
       place: f.airline ? `${f.airline}${f.flightNo ? " " + f.flightNo : ""}` : "By air",
       kind: "travel",
       ...(f.cancelled === true ? { cancelled: true } : {}),

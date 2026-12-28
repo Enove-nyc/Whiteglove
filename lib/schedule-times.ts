@@ -247,3 +247,14 @@ export function flightJourneyLabel(
   }
   return parts.join(" · ");
 }
+
+
+/** On its arrival day, an overnight flight is only the arrival: its own time and city. */
+export function flightArrivalDayLabel(
+  flight: Pick<ItinFlight, "date" | "departTime" | "arriveTime" | "arriveDate" | "stops" | "from" | "to">,
+): string {
+  const schedule = flightSchedule(flight, { from: zoneForAirport(flight.from), to: zoneForAirport(flight.to) });
+  const toCity = airportCity(flight.to);
+  const arrive = schedule.end?.time ? format12(schedule.end.time) : "";
+  return ["Arrives", arrive, toCity ? "in " + toCity : ""].filter(Boolean).join(" ");
+}
