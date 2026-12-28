@@ -151,8 +151,8 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
   // account has asked for them. Never merely because a trip holds the data.
   const showZmanimHere = !itineraries || kosher;
   const siteLang = useSiteLang();
-  const shownTitle = siteLang !== "en" && itin.title === "My trip" ? (PUBLIC_LANG_COPY[siteLang]["My trip"] ?? itin.title) : itin.title;
   const [itin, setItin] = useState<Itinerary>(emptyItinerary());
+  const shownTitle = siteLang !== "en" && itin.title === "My trip" ? (PUBLIC_LANG_COPY[siteLang]["My trip"] ?? itin.title) : itin.title;
   const [draftStatus, setDraftStatus] = useState("");
   const [browserDraft, setBrowserDraft] = useState<Itinerary | null>(null);
   const [savingBrowserDraft, setSavingBrowserDraft] = useState(false);
