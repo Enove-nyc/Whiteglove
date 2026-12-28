@@ -41,8 +41,9 @@ export default function ItinerariesHome({ initialTab, prefill }: { initialTab?: 
           <div className="flex items-center justify-between"><span className="text-xs font-bold text-[var(--accent-text)]">TRIP PREVIEW</span><Icon name="suitcase" className="size-5"/></div>
           <p className="mt-2 text-xl font-bold">Lake Como</p><p className="mt-1 text-xs text-slate-600">8 days / 7 nights</p>
           <div className="mt-3 space-y-2">{([{ icon: "plane", title: "Flight to Milan" }, { icon: "bed", title: "Stay in Bellagio" }, { icon: "map-pin", title: "Explore the lake" }] as {icon:IconName;title:string}[]).map(x=><div key={x.title} className="flex items-center gap-2 rounded-lg bg-[#f2f4f8] p-2.5 text-sm font-semibold"><Icon name={x.icon} className="size-4"/>{x.title}</div>)}</div>
-          <p className="mt-3 text-xs font-semibold">Open the traveler app →</p>
+          <p className="mt-3 text-xs font-semibold">View sample trip →</p>
         </Link>
+        <Link href="/i/12345678/app" className="absolute bottom-7 left-7 rounded-xl bg-white/90 px-3 py-2 text-xs font-semibold text-[#15204A]">Try the app demo</Link>
               </div>
     </section>
     <section aria-labelledby="start-heading" className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
