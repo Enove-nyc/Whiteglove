@@ -208,7 +208,7 @@ function itemsForDay(day: ItineraryDay, kosher: boolean, journeys: ItinJourney[]
       coordinates: a.coordinates,
       timeZone: zoneForCoordinates(a.coordinates),
       kind: STOP_KIND,
-      note: a.notes || "",
+      note: [a.arrivesLate && a.arrivalTime ? `Timing conflict: estimated arrival ${a.arrivalTime}, later than the ${a.startTime} start.` : "", a.notes || ""].filter(Boolean).join(" "),
       ...((a as { endTime?: string }).endTime ? { endTime: (a as { endTime?: string }).endTime } : {}),
       ...(walk ? { walk } : {}),
       ...(a.phone ? { phone: a.phone } : {}),
@@ -544,7 +544,7 @@ export function itineraryToCompanionTrip(
           children ? `${children} ${children === 1 ? "child" : "children"}` : "",
         ]
           .filter(Boolean)
-          .join(", ")
+          .join(" · ")
       : `${compDays.length} ${compDays.length === 1 ? "day" : "days"} · ${itin.activities.length} ${itin.activities.length === 1 ? "stop" : "stops"}`;
 
   const title = opts.client?.trim() || itin.title || opts.tripName || "Your trip";
@@ -576,8 +576,8 @@ export function itineraryToCompanionTrip(
     ...(contact ? { contactName: contact } : {}),
     homeTitle: title,
     homeKicker,
-    tripTitle: who ? `${itin.title || title} — ${who}` : itin.title || title,
-    tripDates: formatRange(itin.startDate, itin.endDate),
+    tripTitle: itin.title || title,
+    tripDates: [formatRange(itin.startDate, itin.endDate), familyMeta].filter(Boolean).join(" · "),
     todayIndex,
     tripFinished,
     ...(nearest

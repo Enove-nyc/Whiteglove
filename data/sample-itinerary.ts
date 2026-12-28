@@ -68,7 +68,7 @@ export const SAMPLE_NOTICE =
 export const SAMPLE_TRIP_CODE = "12345678";
 
 export const SAMPLE_ITINERARY: Itinerary = {
-  title: "Lake Como — a week, family of five",
+  title: "Lake Como",
   startDate: "2027-06-13",
   endDate: "2027-06-20",
   dayStartTime: "09:00",

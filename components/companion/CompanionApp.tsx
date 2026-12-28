@@ -1321,7 +1321,7 @@ export default function CompanionApp({
     if (hideWallet && screen === "wallet") screen = "home";
     if (st.screen === screen) return;
     if (screen !== "messages") setPlansChannel(false);
-    setSt((s) => ({ ...s, screen, prev: s.screen, selDay: screen === "home" && familyNavigation ? -1 : s.selDay }));
+    setSt((s) => ({ ...s, screen, prev: s.screen, selDay: s.selDay }));
     pushScreenHistory(screen);
   }
   function back() {
