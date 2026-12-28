@@ -1308,6 +1308,10 @@ export function translateDynamicPublicText(text: string, lang: "es" | "he"): str
     const mon = months[monthYear[1]] ?? monthYear[1];
     return lang === "he" ? `${monthYear[4]}–${monthYear[3]} ${mon} ${monthYear[2]}` : `${monthYear[4]}–${monthYear[3]} ${mon} ${monthYear[2]}`;
   }
+  if (/\d/.test(text) && /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|January|February|March|April|June|July|August|September|October|November|December)\b/.test(text) && !/[\u0590-\u05FF]/.test(text)) {
+    const replaced = text.replace(/\b(January|February|March|April|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g, (mon) => months[mon] ?? mon);
+    if (replaced !== text) return replaced;
+  }
   const dayMonth = text.match(/^(\d{1,2})\s*[–-]\s*(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|January|February|March|April|June|July|August|September|October|November|December) (\d{4})$/);
   if (dayMonth) {
     const mon = months[dayMonth[3]] ?? dayMonth[3];
