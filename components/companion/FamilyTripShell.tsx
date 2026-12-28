@@ -15,6 +15,7 @@ import type { CompanionDay, CompanionItem, CompanionWalletGroup, CompanionWallet
 import PersonalPackingChecklist from "./PersonalPackingChecklist";
 import QuickAddSheet, { QuickAddButton, QuickAddDayItems, useQuickAddItems } from "./QuickAdd";
 import { QUICK_ADD_COPY } from "@/lib/quick-add/copy";
+import { TRIP_COPY } from "@/lib/trip-page-copy";
 import { coordinatesToPoint as quickAddPoint } from "@/data/route-utils";
 import { forgetOfflineData } from "@/lib/offline-forget";
 import { forgetSignedIn } from "@/lib/use-signed-in";
@@ -218,7 +219,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
   useEffect(() => {
     try { sessionStorage.setItem(searchKey, JSON.stringify({ query, filter: searchFilter })); } catch { /* ignore */ }
   }, [query, searchFilter, searchKey]);
-  const [remoteHits, setRemoteHits] = useState<Array<{ type: string; id: string; title: string }>>([]);
+  const [remoteHits, setRemoteHits] = useState<Array<{ type: string; id: string; title: string; traveler?: string | null; conversation?: string | null }>>([]);
   useEffect(() => {
     const code = quickAdd?.shareId;
     if (!code || !query.trim() || (searchFilter !== "messages" && searchFilter !== "documents" && searchFilter !== "all")) { setRemoteHits([]); return; }
@@ -278,7 +279,10 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
   const quickAddNear = (() => { for (const d of days) for (const item of d.items) { const p = quickAddPoint(item.coordinates); if (p) return p; } return null; })();
   const dayStrip = useRef<HTMLDivElement>(null);
   useEffect(() => { const selectedDay = dayStrip.current?.children[selected] as HTMLElement | undefined; if (selectedDay && dayStrip.current) dayStrip.current.scrollLeft = Math.max(0, selectedDay.offsetLeft - 8); }, [selected]);
-  const searchHitCount = ((searchFilter === "all" || searchFilter === "schedule") ? results.length + mineHits.length : 0) + (!hideWallet && (searchFilter === "all" || searchFilter === "documents") ? walletHits.length : 0) + ((searchFilter === "all" || searchFilter === "documents") ? files.length : 0) + remoteHits.length;
+  const sampleMessageHits = preview && terms.length && (searchFilter === "all" || searchFilter === "messages")
+    ? Object.entries(TRIP_COPY[lang].samples).flatMap(([channel, lines]) => lines.flatMap((text, index) => matches([text]) ? [{ id: channel + ":" + index, text, sender: index === 0 ? "Miriam" : "David", channel: TRIP_COPY[lang].channels[channel] ?? channel }] : []))
+    : [];
+  const searchHitCount = ((searchFilter === "all" || searchFilter === "schedule") ? results.length + mineHits.length : 0) + (!hideWallet && (searchFilter === "all" || searchFilter === "documents") ? walletHits.length : 0) + ((searchFilter === "all" || searchFilter === "documents") ? files.length : 0) + remoteHits.length + sampleMessageHits.length;
   return <div className="space-y-4 px-4 pb-6 pt-4">
     <section className="rounded-2xl bg-[#15204A] p-4 text-white">
       <div className="flex items-start gap-3">
@@ -303,9 +307,10 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
       <div className="flex items-center gap-2"><Icon name="search" className="size-5 shrink-0 text-slate-500" /><input id="family-trip-search" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={parityCopy(lang).searchPh} aria-label={parityCopy(lang).searchPh} className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-base" /></div>
       <div className="mt-2 flex flex-wrap gap-2" role="tablist" aria-label="Search filters">{((lang === "he" ? [["all","הכול"],["schedule","לוח זמנים"],["documents","מסמכים"],["messages","הודעות"]] : lang === "es" ? [["all","Todo"],["schedule","Horario"],["documents","Documentos"],["messages","Mensajes"]] : [["all","All"],["schedule","Schedule"],["documents","Documents"],["messages","Messages"]]) as ReadonlyArray<readonly ["all" | "schedule" | "documents" | "messages", string]>).map(([id,label]) => <button key={id} type="button" role="tab" aria-selected={searchFilter===id} onClick={() => setSearchFilter(id)} className={`min-h-11 rounded-full px-3 text-sm font-semibold ${searchFilter===id ? "bg-[#1F5C3C] text-white" : "border border-slate-300"}`}>{lang === "he" ? <span lang="he" dir="rtl">{label}</span> : label}</button>)}</div>
       {terms.length > 0 && <div className="mt-3 space-y-2" aria-live="polite">
-        {remoteHits.map((hit) => <p key={hit.type + hit.id} className="rounded-lg bg-slate-50 p-3 text-sm"><strong className="block">{hit.title}</strong><span className="text-xs text-slate-600">{hit.type === "documents" ? "Document" : "Message"}</span></p>)}
+        {remoteHits.map((hit) => <button key={hit.type + hit.id} type="button" onClick={() => { if (hit.type === "messages") window.location.assign(window.location.pathname + window.location.search + "#message-" + encodeURIComponent(hit.id)); }} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-start"><strong className="block">{hit.title}</strong><span className="text-xs text-slate-600">{hit.type === "documents" ? (lang === "he" ? "מסמך" : lang === "es" ? "Documento" : "Document") : [lang === "he" ? "הודעה" : lang === "es" ? "Mensaje" : "Message", hit.conversation, hit.traveler].filter(Boolean).join(" · ")}</span></button>)}
+        {sampleMessageHits.map((hit) => <p key={hit.id} className="rounded-lg bg-slate-50 p-3 text-sm"><strong className="block">{hit.text}</strong><span className="text-xs text-slate-600">{[lang === "he" ? "הודעה" : lang === "es" ? "Mensaje" : "Message", hit.channel, hit.sender].filter(Boolean).join(" · ")}</span></p>)}
         <p className="text-sm text-slate-600">{searchHitCount ? (searchHitCount === 1 ? (lang === "he" ? "תוצאה אחת" : lang === "es" ? "1 resultado" : "1 result") : fill(t.results, { n: searchHitCount })) : parityCopy(lang).none}</p>
-        {(searchFilter === "all" || searchFilter === "schedule") && results.map(({item, di, i, day}) => <button key={di + ":" + i} type="button" onClick={() => open(di,i)} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-start"><strong className="block text-sm">{isolateLatin(localizeTitle(item.title, lang), lang)}</strong><span className="text-xs text-slate-600">{[day, item.whenLabel || formatClock(item.time, lang), item.place].filter(Boolean).join(" · ")}</span></button>)}
+        {(searchFilter === "all" || searchFilter === "schedule") && results.map(({item, di, i, day}) => <button key={di + ":" + i} type="button" onClick={() => open(di,i)} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-start"><strong className="block text-sm">{isolateLatin(localizeTitle(item.title, lang), lang)}</strong><span className="text-xs text-slate-600">{[lang === "he" ? "לוח זמנים" : lang === "es" ? "Horario" : "Schedule", day, item.whenLabel || formatClock(item.time, lang), item.place].filter(Boolean).join(" · ")}</span></button>)}
         {(searchFilter === "all" || searchFilter === "schedule") && mineHits.map((m) => <p key={m.id} className="rounded-lg bg-slate-50 p-3 text-sm"><strong className="block">{m.title}</strong><span className="text-xs text-slate-600">{[m.place, m.start].filter(Boolean).join(" · ")}</span></p>)}
         {!hideWallet && (searchFilter === "all" || searchFilter === "documents") && walletHits.map(({ row, group }) => <button key={(row.id ?? row.title) + group} type="button" onClick={onWallet} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-start"><strong className="block text-sm">{row.title}</strong><span className="text-xs text-slate-600">{group}{row.ref ? " · " + row.ref : ""}</span></button>)}
         {!hideWallet && searchFilter !== "messages" && <button type="button" onClick={onWallet} aria-label={t.findUploads} title={t.findUploads} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white"><Icon name="list" className="size-5" /></button>}
