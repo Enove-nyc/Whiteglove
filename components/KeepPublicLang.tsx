@@ -24,7 +24,7 @@ function translatePublicTree(root: ParentNode, dict: Record<string, string>, lan
   for (const node of nodes) {
     const raw = node.nodeValue ?? "";
     const trimmed = raw.trim();
-    const hit = dict[trimmed];
+    const hit = dict[trimmed] ?? dict[trimmed.replace(/\s+/g, " ")];
     if (hit && hit !== trimmed) node.nodeValue = raw.replace(trimmed, hit);
   }
   if (lang === "he") {
