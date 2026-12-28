@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * The website's "Contact support" form. Posts to POST /api/support, exactly as
@@ -59,6 +59,8 @@ export default function SupportForm() {
   const [message, setMessage] = useState("");
   const [photo, setPhoto] = useState<{ dataUrl: string; name: string } | null>(null);
   const [diagnostics, setDiagnostics] = useState(true);
+  const [review, setReview] = useState<{ deviceModel: string; osVersion: string } | null>(null);
+  useEffect(() => { setReview(browserDiagnostics()); }, []);
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
   // One id per message, kept across retries, so a retry never sends it twice.
@@ -154,6 +156,7 @@ export default function SupportForm() {
           <input type="checkbox" checked={diagnostics} onChange={(e) => setDiagnostics(e.target.checked)} className="mt-1" />
           <span>Include my browser, system name and current screen, to help us fix problems. Trip codes, private links and booking references are left out.</span>
         </label>
+        {diagnostics && review && <p className="text-sm text-stone-600">Included with this report: {review.deviceModel}, {review.osVersion}.</p>}
         {error ? <p role="alert" className="border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p> : null}
         <button type="submit" className="min-h-12 w-full bg-[var(--navy)] px-6 py-3 text-xs font-bold uppercase tracking-[0.16em] text-white transition hover:bg-[var(--navy-dark,#16213f)] disabled:opacity-60 sm:w-auto">
           {state === "sending" ? "Sending…" : "Send to support"}

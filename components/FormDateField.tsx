@@ -21,6 +21,7 @@ export default function FormDateField({
   id,
   min,
   max,
+  required,
 }: {
   name: string;
   defaultValue?: string | null;
@@ -29,6 +30,7 @@ export default function FormDateField({
   id?: string;
   min?: string;
   max?: string;
+  required?: boolean;
 }) {
   const [value, setValue] = useState(defaultValue ?? "");
   return (
@@ -41,6 +43,7 @@ export default function FormDateField({
       ariaLabel={ariaLabel}
       min={min}
       max={max}
+      required={required}
     />
   );
 }

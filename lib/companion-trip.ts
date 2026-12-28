@@ -1,3 +1,4 @@
+import { travelMethodOf, travelMethodPhrase } from "@/lib/travel-method";
 import { flightArrivalDayLabel, flightJourneyLabel, staySchedule } from "@/lib/schedule-times";
 /**
  * A real planner itinerary, shaped for the White Glove app.
@@ -198,7 +199,7 @@ function itemsForDay(day: ItineraryDay, kosher: boolean, journeys: ItinJourney[]
     const time = freeDay ? "" : (a.startTime || "");
     const walk =
       a.travelMinutesFromPrev && a.travelMinutesFromPrev > 0
-        ? `${a.travelIsMeasured ? "" : "≈"}${Math.round(a.travelMinutesFromPrev)} min ${/ferry|boat/i.test(`${a.name} ${a.notes ?? ""} ${a.address ?? ""}`) ? "by ferry" : /train|funicular/i.test(`${a.name} ${a.notes ?? ""}`) ? "by train" : /walk|on foot/i.test(`${a.name} ${a.notes ?? ""}`) ? "walking" : "driving estimate"} from the last stop`
+        ? `${a.travelIsMeasured ? "" : "≈"}${Math.round(a.travelMinutesFromPrev)} min ${travelMethodPhrase(travelMethodOf(a))} from the last stop`
         : undefined;
     items.push({
       time,

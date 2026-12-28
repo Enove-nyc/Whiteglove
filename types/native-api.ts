@@ -72,6 +72,8 @@ export type NativeTrip = {
   coverPhotoUrl?: string;
   /** Everything on the plan, in date/time order. */
   items: NativeItem[];
+  /** Sample trip only: the demo chat, so the app can search the same messages as the website. */
+  sampleMessages?: { id: string; text: string; channel: string; sender: string }[];
   /** Read-only budget totals per currency, only when the organizer entered a budget. */
   budgetTotals?: NativeBudgetTotal[];
   /** F-032 / F-033. Only stops with coordinates we already hold. */
@@ -269,6 +271,10 @@ export type NativeItem = {
   checkInTime?: string | null;
   isEstimate?: boolean;
   conflict?: { late: boolean; scheduledStart: string; estimatedArrival: string } | null;
+  /** How the traveler reaches this stop. Car is a driving estimate. */
+  travelMethod?: "walk" | "ferry" | "train" | "car" | "transfer" | "flight" | "unknown";
+  /** Legs into this stop, from the same day plan the website reads. */
+  travelLegs?: { method: "walk" | "ferry" | "train" | "car" | "transfer" | "flight" | "unknown"; minutes: number; from: string; to: string; departTime?: string }[];
   start?: { date: string; time: string | null; timeZone?: string; dayOffset: number; nextDay: boolean };
   end?: { date: string; time: string | null; timeZone?: string; dayOffset: number; nextDay: boolean } | null;
   airportReminder?: {

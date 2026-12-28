@@ -59,7 +59,7 @@ export default function ItinerariesHome({ initialTab, prefill }: { initialTab?: 
         <div className="hidden md:block"><TravelSearch initialTab={initialTab} prefill={prefill}/></div>
       </div>
     </section>
-    <section className="mx-auto max-w-7xl px-5 pt-6 sm:px-8 lg:hidden"><div className="relative flex min-h-40 items-end overflow-hidden rounded-2xl bg-[#15204A] p-4 text-white"><Image src="/photos/home-lake-como.webp" alt="Lake Como waterfront" fill sizes="100vw" className="object-cover"/><div className="absolute inset-0 bg-gradient-to-r from-[#15204A]/90 to-transparent"/><Link href="/sample-itinerary" className="relative flex min-h-12 flex-col justify-center"><span className="text-xs font-bold text-[var(--accent-fill)]">Sample trip</span><span className="mt-1 text-xl font-bold">Lake Como, Italy</span><span className="mt-1 text-sm font-semibold">Explore the traveler app →</span></Link></div></section>
+    <section className="mx-auto max-w-7xl px-5 pt-6 sm:px-8 lg:hidden"><div className="relative flex min-h-40 items-end overflow-hidden rounded-2xl bg-[#15204A] p-4 text-white"><Image src="/photos/home-lake-como.webp" alt="Lake Como waterfront" fill sizes="100vw" className="object-cover"/><div className="absolute inset-0 bg-gradient-to-r from-[#15204A]/90 to-transparent"/><Link href="/sample-itinerary" className="relative flex min-h-12 flex-col justify-center"><span className="text-xs font-bold text-[var(--accent-fill)]">Sample trip</span><span className="mt-1 text-xl font-bold">Lake Como, Italy</span><span className="mt-1 text-sm font-semibold">View sample trip →</span></Link></div></section>
 
     <section className="border-y border-[#e5e1d8] bg-white">
       <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
