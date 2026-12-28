@@ -1386,7 +1386,7 @@ html[data-wg-text="larger"] .wg-chat-composer textarea {
 }
 
 /* Two rows of tabs cover the composer unless the trip screen leaves room. */
-html[style*="200%"] .wg-family-shell [class*="pb-[calc(6.5rem"] ,
-html[data-wg-text="larger"] .wg-family-shell [class*="pb-[calc(6.5rem"] {
-  padding-bottom: calc(16rem + env(safe-area-inset-bottom)) !important;
+html[style*="200%"] .wg-family-shell > .wg-scroll,
+html[data-wg-text="larger"] .wg-family-shell > .wg-scroll {
+  padding-bottom: calc(18rem + env(safe-area-inset-bottom)) !important;
 }

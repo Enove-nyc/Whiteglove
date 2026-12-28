@@ -1332,7 +1332,7 @@ export function translateDynamicPublicText(text: string, lang: "es" | "he"): str
     return `${dayMonth[1]}–${dayMonth[2]} ${mon} ${dayMonth[4]}`;
   }
   if (text.includes(",") && /[A-Za-z] and [A-Za-z]/.test(text)) {
-    return lang === "he" ? text.replace(/ and /g, " ו-") : text.replace(/ and /g, " y ");
+    return lang === "he" ? text.replace(/ and /g, " ו") : text.replace(/ and /g, " y ");
   }
   const gap = text.match(/^None of this trip's countries could be looked up\. (\d+) stops? (?:has|have) no country on them — so this is not the whole trip\.$/);
   if (gap) {
