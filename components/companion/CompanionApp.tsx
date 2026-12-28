@@ -1787,7 +1787,7 @@ export default function CompanionApp({
             <span style={{ width: 9, height: 9, borderRadius: 14, background: GOLD, animation: "wgPulse 1.8s ease-in-out infinite" }} />
             <span style={kicker("var(--accent-text)")}>Your afternoon</span>
           </div>
-          <div style={{ font: `400 19px/1.2 ${serif}`, color: "var(--accent-text)" }}>Rain from three o'clock</div>
+          <div style={{ font: `400 19px/1.2 ${serif}`, color: "var(--accent-text)" }}>Rain from three o&apos;clock</div>
           <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: "var(--accent-text)", textWrap: "pretty" }}>The Pantheon and the Trevi Fountain are both open squares. {firstName} has put two ways round it — either is already held.</p>
           <button onClick={() => go("alerts")} className="wg-press" style={{ alignSelf: "flex-start", border: 0, cursor: "pointer", background: GOLD, color: ON_GOLD, font: `400 14px/1 ${serif}`, padding: "12px 20px", borderRadius: 14 }}>See the two options</button>
         </div>
@@ -2350,7 +2350,7 @@ export default function CompanionApp({
             <span style={{ width: 9, height: 9, borderRadius: 14, background: GOLD, animation: "wgPulse 1.8s ease-in-out infinite" }} />
             <span style={kicker("var(--accent-text)")}>Needs you · today 14:10</span>
           </div>
-          <div style={{ font: `400 22px/1.1 ${serif}`, color: "var(--accent-text)" }}>Rain from three o'clock</div>
+          <div style={{ font: `400 22px/1.1 ${serif}`, color: "var(--accent-text)" }}>Rain from three o&apos;clock</div>
           <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: "var(--accent-text)", textWrap: "pretty" }}>Both options are held until five. Pick one and I will move the rest of the day round it.</p>
           {(["a", "b"] as SwapId[]).map((id) => {
             const o = trip.swaps![id];
@@ -2389,7 +2389,7 @@ export default function CompanionApp({
       {handledSteps.length > 0 && (
       <div style={{ padding: "20px 18px", borderRadius: 20, background: "#ffffff", border: "1px solid rgba(21,32,74,.08)", display: "flex", flexDirection: "column", gap: 12 }}>
         <span style={kicker(NAVY)}>Handled for you · Monday 07:20</span>
-        <div style={{ font: `400 21px/1.12 ${serif}` }}>Sunday's flight home moved to 13:05</div>
+        <div style={{ font: `400 21px/1.12 ${serif}` }}>Sunday&apos;s flight home moved to 13:05</div>
         <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: INK, textWrap: "pretty" }}>The airline moved it by an hour and three quarters. Nothing was asked of you; here is what happened.</p>
         <div style={{ display: "flex", flexDirection: "column" }}>
           {handledSteps.map((s, i) => (
@@ -4721,7 +4721,7 @@ function LiveChat({
       <div ref={scrollerRef} onScroll={noteScrollPosition} className="wg-scroll" style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", padding: "14px 14px 12px", display: "flex", flexDirection: "column", gap: 3 }}>
         {!available && (
           <div style={{ alignSelf: "center", textAlign: "center", font: "400 12px/1.5 Inter,sans-serif", color: "var(--accent-text)", background: "#FAF8F3", padding: "10px 14px", borderRadius: 14 }}>
-            Messaging isn't connected yet.
+            Messaging isn&apos;t connected yet.
           </div>
         )}
         {available && loaded && messages.length === 0 && !note && (
