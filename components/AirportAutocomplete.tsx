@@ -155,8 +155,8 @@ export default function AirportAutocomplete({
                 // Written back WITH the code, the same shape as an airport
                 // pick, so the value in the box says plainly what will be
                 // searched and reads back as the same place.
-                onMouseDown={(e) => { e.preventDefault(); const label = `${c.label} (${c.code})`; setQuery(label); onChange(label); setOpen(false); }}
-                onClick={() => { const label = `${c.label} (${c.code})`; setQuery(label); onChange(label); setOpen(false); }}
+                onMouseDown={(e) => { e.preventDefault(); const label = `${c.label.replace(/\s*[—-]\s*all airports\s*$/i, "")} (${c.code})`; setQuery(label); onChange(label); setOpen(false); }}
+                onClick={() => { const label = `${c.label.replace(/\s*[—-]\s*all airports\s*$/i, "")} (${c.code})`; setQuery(label); onChange(label); setOpen(false); }}
                 className="block w-full border-b border-[var(--gold-light)] bg-[var(--cream)] px-3 py-2 text-left text-sm font-normal normal-case tracking-normal text-stone-700 transition hover:bg-[var(--cream-deep)] hover:text-[var(--navy)]"
               >
                 {c.label} <strong className="text-[var(--navy)]">({c.code})</strong>
