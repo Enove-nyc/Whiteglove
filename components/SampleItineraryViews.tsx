@@ -8,6 +8,9 @@ import { buildPrintTimeline } from "@/data/itinerary-print";
 import type { CompanionTrip } from "@/data/companion-demo";
 import type { SiteBrand } from "@/lib/site-brand-core";
 import { localizeFlightLabel } from "@/lib/schedule-times";
+import { PUBLIC_LANG_COPY } from "@/lib/public-lang-copy";
+import { PRINT_EXTRA_COPY } from "@/lib/print-extra-copy";
+import { localizeNote } from "@/lib/trip-wallet-copy";
 
 /**
  * The same week, in the three places a trip actually lives.
@@ -118,15 +121,42 @@ export default function SampleItineraryViews({
  * produces, which is the thing somebody is deciding about.
  */
 
-function sampleFlightDetail(text: string, lang: string) {
-  const localized = localizeFlightLabel(text, lang === "es" || lang === "he" ? lang : "en");
-  if (lang !== "es" && lang !== "he") return localized;
-  return localized.replace(/\b(\d{1,2}):(\d{2})\s*(AM|PM)\b/g, (_, h, m, ap) => {
+function sampleClock(text: string, lang: string) {
+  if (lang !== "es" && lang !== "he") return text;
+  return text.replace(/\b(\d{1,2}):(\d{2})\s*(AM|PM)\b/g, (_, h, m, ap) => {
     let n = Number(h);
     if (ap === "PM" && n !== 12) n += 12;
     if (ap === "AM" && n === 12) n = 0;
     return String(n).padStart(2, "0") + ":" + m;
   });
+}
+
+function sampleSiteText(text: string | undefined, lang: string) {
+  if (!text) return "";
+  if (lang !== "es" && lang !== "he") return text;
+  const dict = PUBLIC_LANG_COPY[lang];
+  const extra = PRINT_EXTRA_COPY[lang] ?? {};
+  const one = (value: string) => {
+    const trimmed = value.trim();
+    if (!trimmed) return value;
+    if (dict[trimmed]) return dict[trimmed];
+    if (extra[trimmed]) return extra[trimmed];
+    let out = localizeNote(localizeFlightLabel(trimmed, lang), lang);
+    if (extra[out]) return extra[out];
+    const minutes = /^(\d+)\s*min$/.exec(out);
+    if (minutes) return minutes[1] + " " + (extra.min ?? "min");
+    return out;
+  };
+  const parts = text.split(/(\s*(?:→|—)\s*)/);
+  const joined = parts.length > 1
+    ? parts.map((part) => (part.includes("→") || part.includes("—") ? part : one(part))).join("")
+    : one(text);
+  const clocked = sampleClock(joined, lang);
+  return lang === "he" ? clocked.replaceAll("→", "←") : clocked;
+}
+
+function sampleFlightDetail(text: string, lang: string) {
+  return sampleSiteText(text, lang);
 }
 
 function SiteView({ itin, lang = "en", dir }: { itin: Itinerary; lang?: string; dir?: string }) {
@@ -140,33 +170,33 @@ function SiteView({ itin, lang = "en", dir }: { itin: Itinerary; lang?: string; 
           <section key={day.date} className="rounded-2xl border border-[var(--gold-light)] bg-[var(--surface)] p-5 sm:p-7">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
               <h3 className="font-[family-name:var(--font-display)] text-2xl leading-tight text-[var(--navy)]">
-                {day.label || formatDateLong(day.date)}
+                {sampleSiteText(day.label || formatDateLong(day.date), lang)}
               </h3>
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--gold-ink)]">
-                Day {day.index + 1}
+                {lang === "es" ? "Día" : lang === "he" ? <span lang="he" dir="rtl">יום</span> : "Day"} {day.index + 1}
               </p>
             </div>
 
             {day.lodging?.name && (
-              <p className="mt-2 text-sm leading-6 text-stone-700">Sleeping: {day.lodging.name}</p>
+              <p className="mt-2 text-sm leading-6 text-stone-700">{lang === "es" ? "Alojamiento: " : lang === "he" ? <span lang="he" dir="rtl">לינה: </span> : "Sleeping: "}{sampleSiteText(day.lodging.name, lang)}</p>
             )}
 
             {entries.length === 0 ? (
               /* A day with nothing on it is a decision, not a gap — the
                  Shabbos in this week is deliberately empty. */
-              <p className="mt-4 text-sm leading-6 text-stone-700">Nothing scheduled.</p>
+              <p className="mt-4 text-sm leading-6 text-stone-700">{lang === "es" ? "Nada programado." : lang === "he" ? <span lang="he" dir="rtl">אין תוכנית.</span> : "Nothing scheduled."}</p>
             ) : (
               <ol className="mt-5 space-y-4">
                 {entries.map((entry, i) => (
-                  <li key={`${entry.title}-${i}`} className="grid gap-x-4 gap-y-1 sm:grid-cols-[5.5rem_1fr]">
-                    <p className="text-sm font-bold text-[var(--navy)]">{entry.time || "—"}</p>
+                  <li key={`${sampleSiteText(entry.title, lang)}-${i}`} className="grid gap-x-4 gap-y-1 sm:grid-cols-[5.5rem_1fr]">
+                    <p className="text-sm font-bold text-[var(--navy)]">{sampleClock(entry.time || "—", lang)}</p>
                     <div className="min-w-0">
                       <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--gold-ink)]">
-                        {entry.kind}
+                        {sampleSiteText(entry.kind, lang)}
                       </p>
-                      <p className="mt-0.5 font-semibold leading-6 text-[var(--navy)]">{entry.title}</p>
+                      <p className="mt-0.5 font-semibold leading-6 text-[var(--navy)]">{sampleSiteText(entry.title, lang)}</p>
                       {entry.secondaryTitle && (
-                        <p className="text-sm leading-6 text-stone-700">{entry.secondaryTitle}</p>
+                        <p className="text-sm leading-6 text-stone-700">{sampleSiteText(entry.secondaryTitle, lang)}</p>
                       )}
                       {entry.detail && <p className="mt-0.5 whitespace-pre-line text-sm leading-6 text-stone-700">{sampleFlightDetail(entry.detail, lang)}</p>}
                     </div>
