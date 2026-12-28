@@ -390,6 +390,9 @@ export const PUBLIC_LANG_COPY: Record<"es" | "he", Record<string, string>> = {
     "A city or a town": "Una ciudad o un pueblo",
     "Airport code, e.g. JFK": "Código de aeropuerto, p. ej. JFK",
     "Airport code, e.g. FCO": "Código de aeropuerto, p. ej. FCO",
+    "Rome, family trip": "Roma, viaje familiar",
+    "Where from?": "¿Desde dónde?",
+    "Where to?": "¿Adónde?",
   },
   he: {
   "Skip to content": "דילוג לתוכן",
@@ -783,6 +786,9 @@ export const PUBLIC_LANG_COPY: Record<"es" | "he", Record<string, string>> = {
     "A city or a town": "עיר או יישוב",
     "Airport code, e.g. JFK": "קוד שדה תעופה, לדוגמה JFK",
     "Airport code, e.g. FCO": "קוד שדה תעופה, לדוגמה FCO",
+    "Rome, family trip": "רומא, טיול משפחתי",
+    "Where from?": "מאיפה?",
+    "Where to?": "לאן?",
   }
 };
 

@@ -9,6 +9,8 @@ import { destinationForTrip, setupProgress, setupSteps, tripIsUntouched, type Tr
 import { destinationHref } from "@/lib/vacation-ideas";
 import { applySampleDates } from "@/data/sample-itineraries";
 import DateField from "@/components/DateField";
+import { useSiteLang } from "@/components/GooglePlayBadge";
+import { PUBLIC_LANG_COPY } from "@/lib/public-lang-copy";
 import { correctedEnd, earliestEnd } from "@/lib/date-range";
 
 /**
@@ -96,6 +98,8 @@ export default function TripSetupPanel({
    * on an empty trip; everything else appears once they exist.
    */
   const [draft, setDraft] = useState({ title: itin.title ?? "", startDate: itin.startDate ?? "", endDate: itin.endDate ?? "" });
+  const siteLang = useSiteLang();
+  const shownDraftTitle = siteLang !== "en" && draft.title === "My trip" ? (PUBLIC_LANG_COPY[siteLang]["My trip"] ?? draft.title) : draft.title;
 
   const steps = setupSteps(itin);
   const progress = setupProgress(steps);
@@ -136,7 +140,7 @@ export default function TripSetupPanel({
           <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
             <label className="block">
               <span className={startCaption}>Trip name</span>
-              <input className={startInput} value={draft.title} onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))} placeholder="Rome, family trip" />
+              <input className={startInput} value={shownDraftTitle} onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))} placeholder="Rome, family trip" />
             </label>
             <label className="block">
               <span className={startCaption}>First day</span>

@@ -44,7 +44,7 @@ function translatePublicTree(root: ParentNode, dict: Record<string, string>, lan
     if (!(el instanceof HTMLInputElement) && !(el instanceof HTMLTextAreaElement)) continue;
     const current = el.value;
     const translated = current && (dict[current] ?? dict[current.replace(/\s+/g, " ")]);
-    if (translated && translated !== current && (el.dataset.wgLangValue !== "1" || current === el.defaultValue)) {
+    if (translated && translated !== current) {
       el.value = translated;
       el.dataset.wgLangValue = "1";
     }
