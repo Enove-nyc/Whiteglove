@@ -1,6 +1,8 @@
+import { setTimeout as delay } from "node:timers/promises";
 // Renders the main routes with ?lang=he and flags visible text nodes that are still Latin-only.
 // Usage: node scripts/he-latin-sweep.mjs <base-url> [lang]
 import { chromium } from "playwright";
+import { appendFileSync, writeFileSync } from "node:fs";
 
 const base = (process.argv[2] || "http://127.0.0.1:3000").replace(/\/$/, "");
 const lang = process.argv[3] || "he";
@@ -34,14 +36,18 @@ const page = await browser.newPage({
   userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
   viewport: { width: 390, height: 844 },
 });
+page.setDefaultTimeout(25000);
+page.setDefaultNavigationTimeout(30000);
 
+const out = process.env.SWEEP_OUT || "/tmp/he-sweep-live.jsonl";
+writeFileSync(out, "");
 const report = [];
 for (const route of routes) {
   const sep = route.includes("?") ? "&" : "?";
   const url = base + route + sep + "lang=" + lang;
   try {
-    const response = await page.goto(url, { waitUntil: "networkidle", timeout: 60000 });
-    await page.waitForTimeout(1500);
+    const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
+    await page.waitForTimeout(3500);
     const latin = await page.evaluate(() => {
       const skip = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"]);
       const found = [];
@@ -64,9 +70,11 @@ for (const route of routes) {
     for (const text of latin) counts[text] = (counts[text] || 0) + 1;
     report.push({ route, status: response?.status() ?? 0, finalUrl: page.url(), latin: Object.entries(counts) });
     console.log(route, response?.status(), "latin", Object.keys(counts).length);
+    appendFileSync(out, JSON.stringify(report[report.length - 1]) + "\n");
   } catch (error) {
     report.push({ route, error: String(error) });
     console.log(route, "ERROR", String(error).split("\n")[0]);
+    appendFileSync(out, JSON.stringify(report[report.length - 1]) + "\n");
   }
   await page.waitForTimeout(11000);
 }

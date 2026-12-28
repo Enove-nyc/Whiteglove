@@ -25,7 +25,7 @@ function translatePublicTree(root: ParentNode, dict: Record<string, string>, lan
     const raw = node.nodeValue ?? "";
     const trimmed = raw.trim();
     const hit = dict[trimmed];
-    if (hit) node.nodeValue = raw.replace(trimmed, hit);
+    if (hit && hit !== trimmed) node.nodeValue = raw.replace(trimmed, hit);
   }
   if (lang === "he") {
     for (const node of nodes) {
@@ -39,7 +39,7 @@ function translatePublicTree(root: ParentNode, dict: Record<string, string>, lan
   for (const el of Array.from(root.querySelectorAll("[placeholder],[aria-label],[title]"))) {
     for (const attr of ["placeholder", "aria-label", "title"]) {
       const value = el.getAttribute(attr);
-      if (value && dict[value]) el.setAttribute(attr, dict[value]);
+      if (value && dict[value] && dict[value] !== value) el.setAttribute(attr, dict[value]);
     }
   }
 }
