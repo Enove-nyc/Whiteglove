@@ -11,6 +11,20 @@ function deadlineOf(stay: Stay): string {
   return match?.[1] ?? "";
 }
 
+
+function soon(until: string): string {
+  const end = Date.parse(until + "T00:00:00Z");
+  if (!Number.isFinite(end)) return "";
+  const today = new Date().toISOString().slice(0, 10);
+  const start = Date.parse(today + "T00:00:00Z");
+  const days = Math.round((end - start) / 86_400_000);
+  if (days < 0) return " · ended";
+  if (days === 0) return " · ends today";
+  if (days === 1) return " · ends tomorrow";
+  if (days <= 3) return " · ends in " + days + " days";
+  return "";
+}
+
 /** F-005: free-cancellation deadlines found on stays. */
 export default function FreeCancelCard() {
   const [rows, setRows] = useState<{ id: string; name: string; until: string }[]>([]);
@@ -28,7 +42,7 @@ export default function FreeCancelCard() {
     <section className="mt-6 rounded-2xl border border-stone-200 bg-white p-5" data-testid="free-cancel">
       <h2 className="text-lg font-semibold">Free cancellation</h2>
       <ul className="mt-2 space-y-1 text-sm">
-        {rows.map((row) => <li key={row.id}>{row.name} · until {row.until}</li>)}
+        {rows.map((row) => <li key={row.id}>{row.name} · until {row.until}{soon(row.until)}</li>)}
       </ul>
     </section>
   );

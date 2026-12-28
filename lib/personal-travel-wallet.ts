@@ -1,6 +1,8 @@
 /** `synced` is true once the file is also on the signed-in account; a synced
  *  file that later disappears from the account was removed on another device. */
 export type PersonalTravelDocument = { id: string; scope: string; name: string; kind: string; savedAt: string; blob: Blob; synced?: boolean };
+import { fromStored, toStoredBytes } from "@/lib/idb-blob";
+
 const DATABASE = "wg-personal-travel-wallet";
 const STORE = "documents";
 export const MAX_PERSONAL_DOCUMENT_BYTES = 15 * 1024 * 1024;
@@ -35,7 +37,11 @@ export async function listPersonalDocuments(scope: string): Promise<PersonalTrav
   try {
     return await new Promise((resolve, reject) => {
       const request = db.transaction(STORE, "readonly").objectStore(STORE).index("scope").getAll(scope);
-      request.onsuccess = () => resolve((request.result as PersonalTravelDocument[]).sort((a, b) => b.savedAt.localeCompare(a.savedAt)));
+      // Stored as bytes (lib/idb-blob.ts: WebKit refuses Blobs in some modes);
+      // handed back as a Blob, and legacy Blob records still read.
+      request.onsuccess = () => resolve((request.result as Array<Omit<PersonalTravelDocument, "blob"> & { blob: unknown }>)
+        .flatMap((record) => { const blob = fromStored(record.blob); return blob ? [{ ...record, blob }] : []; })
+        .sort((a, b) => b.savedAt.localeCompare(a.savedAt)));
       request.onerror = () => reject(new Error("Could not read this device’s wallet."));
     });
   } finally { db.close(); }
@@ -43,11 +49,12 @@ export async function listPersonalDocuments(scope: string): Promise<PersonalTrav
 export async function savePersonalDocument(document: PersonalTravelDocument): Promise<void> {
   const problem = await personalDocumentProblem(document.blob);
   if (problem) throw new Error(problem);
+  const record = { ...document, blob: await toStoredBytes(document.blob) };
   const db = await database();
   try {
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE, "readwrite");
-      tx.objectStore(STORE).put(document);
+      tx.objectStore(STORE).put(record);
       tx.oncomplete = () => resolve();
       tx.onabort = tx.onerror = () => reject(new Error("The file was not saved. This device may be out of storage."));
     });

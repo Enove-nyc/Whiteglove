@@ -16,12 +16,15 @@ describe("a page miss while offline lands on /offline, not the marketing homepag
     // using `cache: "reload"` — the fallback itself is unchanged: a page miss
     // with no network lands on /offline, never on the cached homepage.
     assert.match(SW, /const isNav = req\.mode === "navigate";/);
-    assert.match(SW, /caches\.match\(req\)\.then\(\(r\) => r \|\| \(isNav \? caches\.match\("\/offline"\) : undefined\)\)/);
+    // Now through fallback() (public/sw.js): cached copy, else the offline page.
+    assert.match(SW, /return isNav \? offlinePage\(\) : Response\.error\(\);/);
+    assert.match(SW, /caches\.match\(OFFLINE_URL, \{ ignoreVary: true \}\)/);
   });
 
   it("/offline is precached, so it's available with no network at all", () => {
+    assert.match(SW, /const OFFLINE_URL = "\/offline";/);
     const precache = SW.slice(SW.indexOf("const PRECACHE"), SW.indexOf("const PRECACHE") + 200);
-    assert.match(precache, /"\/offline"/);
+    assert.match(precache, /\[OFFLINE_URL,/);
   });
 
   it("still leaves API, admin and access routes alone — no change to what this cache never touches", () => {
