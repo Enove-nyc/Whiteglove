@@ -84,6 +84,18 @@ export default async function SampleItineraryView({ siteBrand }: { siteBrand: Si
     }).catch(() => null),
     resolvePage("sample-itinerary"),
   ]);
+  const embeddedPass = companion?.walletGroups.flatMap((group) => group.rows).find((row) => row.id === "sample-out");
+  if (embeddedPass && !(embeddedPass.attachments ?? []).some((file) => file.id === "lake-como-demo-pass")) {
+    embeddedPass.attachments = [...(embeddedPass.attachments ?? []), {
+      id: "lake-como-demo-pass",
+      kind: "boarding-pass",
+      name: "Sample boarding pass",
+      bytes: 0,
+      contentType: "image/svg+xml",
+      addedAt: "2026-01-01T00:00:00Z",
+      sampleUrl: "/samples/lake-como-boarding-pass.svg",
+    }];
+  }
   const itineraries = brand === "itineraries";
 
   return (

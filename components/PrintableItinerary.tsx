@@ -174,7 +174,7 @@ export default function PrintableItinerary({
     travelerSummary(itin) && { label: "Traveling", value: travelerSummary(itin) },
     days.length > 0 && { label: "Days", value: `${days.length}` },
     itin.flights.length > 0 && { label: "Flights", value: `${itin.flights.length}` },
-    itin.lodging.length > 0 && { label: "Where you sleep", value: `${itin.lodging.length} booked` },
+    itin.lodging.length > 0 && { label: "Where you sleep", value: (() => { const confirmed = itin.lodging.filter((stay) => Boolean(stay.confirmation?.trim()) || stay.bookedOnSite).length; return confirmed ? `${confirmed} booked` : `${itin.lodging.length} planned`; })() },
     sharedBy && { label: "Shared by", value: sharedBy },
   ].filter(Boolean) as Array<{ label: string; value: string }>;
 

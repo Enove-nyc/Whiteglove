@@ -296,9 +296,9 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
       const files = rows.flatMap((row) => row.attachments ?? []);
       return <>
         <li>{flight ? (flight.whenLabel || flight.title) : "No departure entered yet."}</li>
-        <li>{missing.length ? "Missing tickets or confirmations: " + missing.map((row) => row.title).join(", ") : "Tickets and confirmations are on this trip."} <button type="button" onClick={onWallet} className="font-semibold underline">Wallet</button></li>
-        <li>{files.length ? String(files.length) + " trip file" + (files.length === 1 ? "" : "s") + " listed in Wallet." : "No trip files to save offline yet."} <button type="button" onClick={onWallet} className="font-semibold underline">Save this trip offline</button></li>
-        <li>Packing checklist is under You.</li>
+        <li>{(() => { const passes = files.filter((file) => /boarding/i.test(file.name ?? "")).length; const hotelFiles = rows.filter((row) => row.stopKind === "lodging" && (row.attachments?.length ?? 0) > 0).length; const bits = []; if (passes) bits.push(passes + (preview ? " sample" : "") + " boarding pass" + (passes === 1 ? "" : "es")); if (!hotelFiles) bits.push("No hotel confirmation"); if (missing.length) bits.push("Missing tickets or confirmations: " + missing.map((row) => row.title).join(", ")); if (!bits.length) bits.push(files.length ? files.length + " trip file" + (files.length === 1 ? "" : "s") : "No tickets or confirmations on this trip"); return bits.join(" · "); })()} <button type="button" onClick={onWallet} className="font-semibold underline">Wallet</button></li>
+        <li>{files.length ? String(files.length) + " trip file" + (files.length === 1 ? "" : "s") + " listed in Wallet." : "No trip files to save offline yet."} <button type="button" onClick={onWallet} className="font-semibold underline">{files.length ? "Save this trip offline" : "Add a document"}</button></li>
+        <li><a href="#packing" className="font-semibold underline">Packing checklist</a></li>
       </>;
     })()}</ul></details>}
     {!terms.length && upcoming && <section className="rounded-xl border border-[#9FD4B0] bg-white p-4"><p className="text-sm font-bold text-[#1F5C3C]">{current !== null ? t.happeningNow : t.nextUp}</p><button type="button" onClick={() => open(selected,current ?? next!)} className="mt-2 block min-h-11 w-full text-start"><strong dir="auto" className="block text-lg">{isolateLatin(localizeTitle(upcoming.title, lang), lang)}</strong><span dir="auto" className="text-sm text-slate-600">{formatClock(upcoming.time, lang)}{upcoming.timeZone ? " · " + zoneName(upcoming.timeZone, lang) : ""} · {isolateLatin(place(upcoming.place), lang)}</span></button>{actions(upcoming)}</section>}
@@ -415,7 +415,7 @@ export function FamilyAccount({ name, profileHref, preview, signedIn, onWallet, 
       {calendarHref && <a href={calendarHref} download className={row}>{t.calendar} {chev}</a>}
       {onAssistant && <button onClick={onAssistant} className={row}>{t.assistant} {chev}</button>}
     </div></div>
-    {(packingScope || preview) && <PersonalPackingChecklist key={packingScope ?? "sample"} scope={packingScope ?? "sample"} preview={preview} code={packingScope ? packingCode : undefined} />}
+    <div id="packing">{(packingScope || preview) && <PersonalPackingChecklist key={packingScope ?? "sample"} scope={packingScope ?? "sample"} preview={preview} code={packingScope ? packingCode : undefined} />}</div>
     <div><h2 className="mb-2 text-sm font-bold text-slate-600">{t.help}</h2><div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
       <Link href="/contact?app=1" className={row}>{t.contact} {chev}</Link>
       <Link href="/contact?app=1&amp;reason=app-feedback" className={row}>{t.suggest} {chev}</Link>
