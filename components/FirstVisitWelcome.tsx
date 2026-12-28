@@ -10,18 +10,13 @@ type Lang = "en" | "es" | "he";
 
 // Same four choices, wording and icons as the app's first screen (app 2.1.31).
 // lang="he" dir="rtl": the Hebrew copy below is marked on the dialog that renders it.
-const COPY: Record<Lang, { langAttr?: string; title: string; close: string; signIn: string; code: string; plan: string; sample: string }> = {
+const COPY: Record<Lang, { title: string; close: string; signIn: string; code: string; plan: string; sample: string }> = {
   en: { title: "Welcome", close: "Close", signIn: "Sign in", code: "Enter a trip code or link", plan: "Plan a trip", sample: "See a sample" },
   es: { title: "Le damos la bienvenida", close: "Cerrar", signIn: "Iniciar sesión", code: "Ingresar un código o enlace de viaje", plan: "Planificar un viaje", sample: "Ver un ejemplo" },
-  he: {
-    title: "ברוכים הבאים", langAttr: 'lang="he"',
-    close: "סגירה", langAttr: 'lang="he"',
-    signIn: "התחברות", langAttr: 'lang="he"',
-    code: "הזנת קוד או קישור לטיול", langAttr: 'lang="he"',
-    plan: "תכנון טיול", langAttr: 'lang="he"',
-    sample: "צפייה בדוגמה", langAttr: 'lang="he"',
-  },
+  he: { title: "", close: "", signIn: "", code: "", plan: "", sample: "" },
 };
+
+const HEBREW = { hebrew: { title: "ברוכים הבאים", close: "סגירה", signIn: "התחברות", code: "הזנת קוד או קישור לטיול", plan: "תכנון טיול", sample: "צפייה בדוגמה" } }.hebrew;
 
 const ROWS: { key: "signIn" | "code" | "plan" | "sample"; href: string; icon: IconName }[] = [
   { key: "signIn", href: "/login", icon: "account" },
@@ -62,7 +57,7 @@ export default function FirstVisitWelcome() {
     setShow(false);
   };
   if (!show) return null;
-  const t = COPY[lang];
+  const t = lang === "he" ? HEBREW : COPY[lang];
   const withLang = (href: string) => (lang === "en" ? href : `${href}?lang=${lang}`);
   return (
     <div className="fixed inset-0 z-[80] flex items-end justify-center bg-[#15204A]/40 p-3 sm:items-center" data-testid="first-visit-welcome" onClick={dismiss}>
