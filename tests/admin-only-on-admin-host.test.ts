@@ -10,7 +10,7 @@ describe("the admin answers only on its own hostname", () => {
     assert.ok(rule > 0, "the 404 rule exists");
     assert.match(MIDDLEWARE.slice(rule, rule + 120), /return goneResponse\(\)/);
     assert.ok(rule < MIDDLEWARE.indexOf("if (isBareItinerariesHost(request.headers))"), "the apex answers 404 itself, not a redirect to www first");
-    assert.match(MIDDLEWARE, /function goneResponse\(\): NextResponse \{[\s\S]*?status: 404/);
+    assert.match(MIDDLEWARE, /function goneResponse\([^)]*\): NextResponse \{[\s\S]*?status: 404/);
   });
 
   it("serves the admin app manifest only on the admin host, starting and scoped at its root", () => {

@@ -371,6 +371,18 @@ export const PUBLIC_LANG_COPY: Record<"es" | "he", Record<string, string>> = {
     "Departs Central European Time · Departure 12:10 PM in Milan on June 20 · Arrival 3:00 PM in New York on June 20 (Eastern Time)": "Sale en hora de Europa Central · Salida a las 12:10 PM de Milán el 20 de junio · Llegada a las 3:00 PM a Nueva York el 20 de junio (hora del Este)",
     "From the planning answers: • Kind of trip: Family trip • Destination: Lake Como • Travellers: 2 adults, 3 children (ages 4, 7 and 11) • Pace: Balanced • Access needs: Short walking distances • Must include: A day on the boats": "De las respuestas de planificación: • Tipo de viaje: viaje familiar • Destino: lago de Como • Viajeros: 2 adultos, 3 niños (de 4, 7 y 11 años) • Ritmo: equilibrado • Necesidades de acceso: distancias cortas a pie • Debe incluir: un día en los barcos",
     "QA preview: Lake Como": "Vista previa de QA: lago de Como",
+    "Changes:": "Cambios:",
+    "Campo de' Fiori": "Campo de' Fiori",
+    "Leaves Sunday, June 13, 2027 · 8 days in all.": "Sale el domingo 13 de junio de 2027 · 8 días en total.",
+    "Departs Eastern Time · Departure 18:30 in New York on June 13 · Arrival 08:45 in Milan on June 14 (Central European Time) · next day": "Sale en hora del Este · Salida a las 18:30 de Nueva York el 13 de junio · Llegada a las 08:45 a Milán el 14 de junio (hora de Europa Central) · al día siguiente",
+    "Arrives 08:45 in Milan": "Llega a las 08:45 a Milán",
+    "Departs Central European Time · Departure 12:10 in Milan on June 20 · Arrival 15:00 in New York on June 20 (Eastern Time)": "Sale en hora de Europa Central · Salida a las 12:10 de Milán el 20 de junio · Llegada a las 15:00 a Nueva York el 20 de junio (hora del Este)",
+    "Punta Spartivento, Bellagio": "Punta Spartivento, Bellagio",
+    "Lungolario Manzoni, Bellagio": "Lungolario Manzoni, Bellagio",
+    "Piazza de Gasperi, Como": "Piazza de Gasperi, Como",
+    "QA preview: Lake Como — Dina Preview, Moshe Preview and QA Commenter": "Vista previa de QA: lago de Como — Dina Preview, Moshe Preview and QA Commenter",
+    "Missing tickets or confirmations: New York (JFK) → Milan (MXP), Milan (MXP) → New York (JFK), A hotel on the lakefront in Bellagio, Lake Como by boat: Bellagio, Varenna and Menaggio": "Faltan boletos o confirmaciones: Nueva York (JFK) → Milán (MXP), Milán (MXP) → Nueva York (JFK), un hotel frente al lago en Bellagio, el lago de Como en barco: Bellagio, Varenna y Menaggio",
+    "New York (JFK) → Milan (MXP)": "Nueva York (JFK) → Milán (MXP)",
   },
   he: {
   "Skip to content": "דילוג לתוכן",
@@ -745,7 +757,19 @@ export const PUBLIC_LANG_COPY: Record<"es" | "he", Record<string, string>> = {
     "Departs Central European Time · Departure 12:10 PM in Milan on June 20 · Arrival 3:00 PM in New York on June 20 (Eastern Time)": "יציאה לפי שעון מרכז אירופה · יציאה ב-12:10 ממילאנו ב-20 ביוני · נחיתה ב-15:00 בניו יורק ב-20 ביוני (שעון החוף המזרחי)",
     "From the planning answers: • Kind of trip: Family trip • Destination: Lake Como • Travellers: 2 adults, 3 children (ages 4, 7 and 11) • Pace: Balanced • Access needs: Short walking distances • Must include: A day on the boats": "מתשובות התכנון: • סוג הטיול: טיול משפחתי • יעד: אגם קומו • נוסעים: 2 מבוגרים, 3 ילדים (בני 4, 7 ו-11) • קצב: מאוזן • צורכי נגישות: מרחקי הליכה קצרים • חייב לכלול: יום על הסירות",
     "QA preview: Lake Como": "תצוגת QA: אגם קומו",
-}
+    "Changes:": "שינויים:",
+    "Campo de' Fiori": "קמפו דה פיורי",
+    "Leaves Sunday, June 13, 2027 · 8 days in all.": "יוצאים ביום ראשון, 13 ביוני 2027 · 8 ימים בסך הכול.",
+    "Departs Eastern Time · Departure 18:30 in New York on June 13 · Arrival 08:45 in Milan on June 14 (Central European Time) · next day": "יציאה לפי שעון החוף המזרחי · יציאה ב-18:30 מניו יורק ב-13 ביוני · נחיתה ב-08:45 במילאנו ב-14 ביוני (שעון מרכז אירופה) · למחרת",
+    "Arrives 08:45 in Milan": "נוחתים ב-08:45 במילאנו",
+    "Departs Central European Time · Departure 12:10 in Milan on June 20 · Arrival 15:00 in New York on June 20 (Eastern Time)": "יציאה לפי שעון מרכז אירופה · יציאה ב-12:10 ממילאנו ב-20 ביוני · נחיתה ב-15:00 בניו יורק ב-20 ביוני (שעון החוף המזרחי)",
+    "Punta Spartivento, Bellagio": "פונטה ספרטיבנטו, בלג'ו",
+    "Lungolario Manzoni, Bellagio": "לונגולאריו מנצוני, בלג'ו",
+    "Piazza de Gasperi, Como": "פיאצה דה גספרי, קומו",
+    "QA preview: Lake Como — Dina Preview, Moshe Preview and QA Commenter": "תצוגת QA: אגם קומו — Dina Preview, Moshe Preview and QA Commenter",
+    "Missing tickets or confirmations: New York (JFK) → Milan (MXP), Milan (MXP) → New York (JFK), A hotel on the lakefront in Bellagio, Lake Como by boat: Bellagio, Varenna and Menaggio": "חסרים כרטיסים או אישורים: ניו יורק (JFK) ← מילאנו (MXP), מילאנו (MXP) ← ניו יורק (JFK), מלון על חוף האגם בבלג'ו, אגם קומו בסירה: בלג'ו, ורנה ומנג'ו",
+    "New York (JFK) → Milan (MXP)": "ניו יורק (JFK) ← מילאנו (MXP)",
+  }
 };
 
 export const FOOTER_COPY = {
