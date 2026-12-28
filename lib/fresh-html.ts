@@ -395,7 +395,7 @@ export async function serveFreshHtml(
   // daily expiry. The deploy id is not part of the share key: a deploy that
   // does not change share markup keeps the copy. Public pages still key on the
   // deploy and the UTC day, because the planner prints today's date.
-  const shareMarkup = "share-markup-1";
+  const shareMarkup = "share-markup-2";
   let buildId = version;
   if (deps.assets) {
     const { loadPrerenderedManifest } = await import("./prerendered-front");
