@@ -169,7 +169,7 @@ export const SAMPLE_ITINERARY: Itinerary = {
       startTime: "10:00",
       durationMins: 180,
       order: 1,
-      notes: "Reached by water taxi from Lenno or on foot along a wooded path. Check the opening days and book the house tour ahead.",
+      notes: "Take the ferry from Bellagio to Lenno, then a water taxi or the wooded path on foot. The villa is not reachable by car. Check the opening days and book the house tour ahead.",
     },
     {
       id: "sample-free",

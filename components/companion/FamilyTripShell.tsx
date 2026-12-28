@@ -355,6 +355,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
                 {item.cancelled && <span data-flight-cancelled="true" lang={lang} dir="auto" className="mt-1 inline-block rounded-full border border-red-800 bg-red-50 px-2 py-0.5 text-xs font-bold text-red-800">{lang === "he" ? "בוטלה" : lang === "es" ? "Cancelado" : "Canceled"}</span>}{item.place && <span dir="auto" className="mt-1 block text-sm leading-snug text-slate-600">{isolateLatin(place(item.place), lang)}</span>}
                 {item.walk && <span dir="auto" className="mt-1 block text-xs font-semibold text-slate-600">{item.walk}</span>}
                 {item.note?.startsWith("Timing conflict:") && <span dir="auto" className="mt-1 block text-xs font-semibold text-red-700">{item.note.split(". ")[0]}.</span>}
+                {item.closedDayWarning && <span dir="auto" className="mt-1 block text-xs font-semibold text-red-700">{item.closedDayWarning.text}</span>}
               </span><span aria-hidden="true" className="self-center text-xl text-slate-500 rtl:-scale-x-100">›</span>
             </button>
             {item.kind === "travel" && item.arriveNote && !item.cancelled && (<details className="px-4 pb-2"><summary className="min-h-11 cursor-pointer text-sm font-semibold">Adjust airport timing</summary>

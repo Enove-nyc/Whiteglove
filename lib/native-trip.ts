@@ -23,6 +23,7 @@ import { buildDays as buildItineraryDays, flightArrivalDate, travelersOf, type I
 import { SAMPLE_TRIP_CODE } from "@/data/sample-itinerary";
 import { TRIP_COPY } from "@/lib/trip-page-copy";
 import { travelMethodOf, type TravelMethod } from "@/lib/travel-method";
+import { closedDaysFor, closedDayWarningFor } from "@/lib/closed-days";
 import { buildTripMap } from "@/lib/native-trip-map";
 import { CANONICAL_ORIGIN } from "@/lib/canonical-origin";
 import { buildDays, buildNextItem, withItemZones } from "@/lib/native-trip-days";
@@ -298,6 +299,10 @@ function attachTravelAndConflicts(itin: Itinerary, trip: NativeTrip) {
     day.activities.forEach((activity, index) => {
       const item = byId.get(activity.id);
       if (!item) return;
+      const closedDays = closedDaysFor(activity.name);
+      if (closedDays) item.closedDays = closedDays;
+      const closedDayWarning = closedDayWarningFor(activity.name, activity.date);
+      if (closedDayWarning) item.closedDayWarning = closedDayWarning;
       const method = travelMethodOf(activity);
       const previous = index > 0 ? day.activities[index - 1] : undefined;
       const minutes = activity.travelMinutesFromPrev && activity.travelMinutesFromPrev > 0 ? Math.round(activity.travelMinutesFromPrev) : undefined;

@@ -273,6 +273,10 @@ export type NativeItem = {
   conflict?: { late: boolean; scheduledStart: string; estimatedArrival: string } | null;
   /** How the traveler reaches this stop. Car is a driving estimate. */
   travelMethod?: "walk" | "ferry" | "train" | "car" | "transfer" | "flight" | "unknown";
+  /** Weekdays this place is closed, 0 = Sunday through 6 = Saturday. Absent when unknown. */
+  closedDays?: number[];
+  /** Present when this item's date is one of its closed days. */
+  closedDayWarning?: { text: string; day: string; reason: string };
   /** Legs into this stop, from the same day plan the website reads. */
   travelLegs?: { method: "walk" | "ferry" | "train" | "car" | "transfer" | "flight" | "unknown"; minutes: number; from: string; to: string; departTime?: string }[];
   start?: { date: string; time: string | null; timeZone?: string; dayOffset: number; nextDay: boolean };

@@ -40,6 +40,8 @@ export type CompanionItem = {
   note: string;
   /** How far on foot, when it is worth saying. */
   walk?: string;
+  /** Shown when this stop falls on a day the place is closed. */
+  closedDayWarning?: { text: string; day: string; reason: string };
   /** A departing flight's landing time — belongs with "When" it lands, not
    *  "Where" it is, so it is its own field rather than living in `place`. */
   arriveNote?: string;

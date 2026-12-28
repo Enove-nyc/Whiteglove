@@ -1,3 +1,4 @@
+import { closedDayWarningFor } from "@/lib/closed-days";
 import { travelMethodOf, travelMethodPhrase } from "@/lib/travel-method";
 import { flightArrivalDayLabel, flightJourneyLabel, staySchedule } from "@/lib/schedule-times";
 /**
@@ -215,6 +216,7 @@ function itemsForDay(day: ItineraryDay, kosher: boolean, journeys: ItinJourney[]
       note: [a.arrivesLate && a.arrivalTime ? `Timing conflict: estimated arrival ${a.arrivalTime}, later than the ${a.startTime} start.` : "", a.notes || ""].filter(Boolean).join(" "),
       ...((a as { endTime?: string }).endTime ? { endTime: (a as { endTime?: string }).endTime } : {}),
       ...(walk ? { walk } : {}),
+      ...(closedDayWarningFor(a.name, a.date || day.date) ? { closedDayWarning: closedDayWarningFor(a.name, a.date || day.date) } : {}),
       ...(a.phone ? { phone: a.phone } : {}),
       ...(a.href ? { href: a.href } : {}),
     });

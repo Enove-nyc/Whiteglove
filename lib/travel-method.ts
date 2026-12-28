@@ -7,7 +7,7 @@ export type TravelMethod = "walk" | "ferry" | "train" | "car" | "transfer" | "fl
 
 export function travelMethodOf(stop: { name?: string; notes?: string; address?: string }): TravelMethod {
   const text = `${stop.name ?? ""} ${stop.notes ?? ""} ${stop.address ?? ""}`;
-  if (/ferry|boat/i.test(text)) return "ferry";
+  if (/ferry|boat|water taxi/i.test(text)) return "ferry";
   if (/train|funicular/i.test(text)) return "train";
   if (/walk|on foot/i.test(text)) return "walk";
   if (/transfer/i.test(text)) return "transfer";

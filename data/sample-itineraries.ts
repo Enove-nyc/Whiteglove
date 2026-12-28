@@ -343,6 +343,35 @@ const shiftDate = (iso: string | undefined, days: number) => {
   return new Date(Date.parse(`${iso}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
 };
 
+
+function weekdayUtc(iso: string): number {
+  return new Date(`${iso}T00:00:00Z`).getUTCDay();
+}
+
+function isLastSunday(iso: string): boolean {
+  if (weekdayUtc(iso) !== 0) return false;
+  const next = new Date(Date.parse(`${iso}T00:00:00Z`) + 7 * DAY);
+  return next.getUTCMonth() !== new Date(`${iso}T00:00:00Z`).getUTCMonth();
+}
+
+/** Vatican Museums are closed on Sundays, except the last Sunday of the month. */
+function moveVaticanOffClosedSunday(itinerary: Itinerary): Itinerary {
+  const vatican = itinerary.activities.find((stop) => /vatican museums/i.test(stop.name) && stop.date);
+  if (!vatican?.date || weekdayUtc(vatican.date) !== 0 || isLastSunday(vatican.date)) return itinerary;
+  const dates = [...new Set(itinerary.activities.map((stop) => stop.date).filter(Boolean))].sort();
+  const swap = dates.find((date) => date !== vatican.date && weekdayUtc(date) !== 0 && !itinerary.activities.some((stop) => stop.date === date && /vatican museums/i.test(stop.name)));
+  if (!swap) return itinerary;
+  const from = vatican.date;
+  return {
+    ...itinerary,
+    activities: itinerary.activities.map((stop) => {
+      if (stop.date === from) return { ...stop, date: swap };
+      if (stop.date === swap) return { ...stop, date: from };
+      return stop;
+    }),
+  };
+}
+
 /**
  * The trip moved so it starts on `startDate`, every day, stay and stop with it.
  * Pure, so the copy can be tested without a browser.
@@ -351,7 +380,7 @@ export function shiftItinerary(itinerary: Itinerary, startDate: string): Itinera
   if (!itinerary.startDate) return itinerary;
   const days = Math.round((Date.parse(`${startDate}T00:00:00Z`) - Date.parse(`${itinerary.startDate}T00:00:00Z`)) / DAY);
   if (!Number.isFinite(days)) return itinerary;
-  return {
+  const moved = {
     ...itinerary,
     startDate: shiftDate(itinerary.startDate, days) ?? itinerary.startDate,
     endDate: shiftDate(itinerary.endDate, days) ?? itinerary.endDate,
@@ -359,6 +388,7 @@ export function shiftItinerary(itinerary: Itinerary, startDate: string): Itinera
     activities: itinerary.activities.map((stop) => ({ ...stop, date: shiftDate(stop.date, days) ?? stop.date })),
     flights: itinerary.flights.map((flight) => ({ ...flight, date: shiftDate(flight.date, days) ?? flight.date, arriveDate: shiftDate(flight.arriveDate, days) })),
   };
+  return moveVaticanOffClosedSunday(moved);
 }
 
 /** Keep the template's daily arrangement while the traveller chooses dates. */

@@ -2717,7 +2717,7 @@ export default function CompanionApp({
         <span style={kicker("var(--accent-text)")}>{groupMode || liveChat?.side === "client" ? "Your trip" : "Signed in as"}</span>
         <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: "var(--accent-text)", textWrap: "pretty" }}>
           {travelerPreview
-            ? "This is a sample trip. Your own trip code opens your itinerary and group conversation."
+            ? "This is a sample trip. Your own trip code opens your itinerary. Family chat needs your individual invitation."
             : groupCode
             ? "You opened this trip with its code. Your group shares the itinerary and chat; personal wallet files stay private to each person."
             : liveChat?.side === "client"

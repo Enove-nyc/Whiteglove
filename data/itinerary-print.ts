@@ -1,3 +1,5 @@
+import { closedDayWarningFor } from "@/lib/closed-days";
+import { travelMethodOf } from "@/lib/travel-method";
 // Turns a planned day into the timeline the printed itinerary shows.
 //
 // The printed document reads as a single running schedule — a time, a kind, a
@@ -22,6 +24,16 @@ export type PrintEntry = {
 };
 
 const NO_TIME = 100000;
+
+
+function printTravelLabel(stop: { name?: string; notes?: string; address?: string }): string {
+  const method = travelMethodOf(stop);
+  if (method === "ferry") return "Ferry";
+  if (method === "walk") return "Walk";
+  if (method === "train") return "Train";
+  if (method === "transfer") return "Transfer";
+  return "Drive";
+}
 
 function toMins(t?: string): number | null {
   const m = t && /^(\d{1,2}):(\d{2})$/.exec(t);
@@ -69,18 +81,19 @@ export function buildPrintTimeline(day: ItineraryDay, burials: Record<string, st
   // drive to the bottom of the day, below the evening.
   const opening = day.travelLegs.find((l) => l.kind === "arrive-airport" || l.kind === "from-lodging");
   if (opening && day.activities[0]) {
-    add(day.startTime, /ferry|boat/i.test(`${day.activities[0].name} ${day.activities[0].notes ?? ""} ${day.activities[0].address ?? ""}`) ? "Ferry" : "Drive", day.activities[0].name, formatDuration(opening.minutes) ?? undefined);
+    add(day.startTime, printTravelLabel(day.activities[0]), day.activities[0].name, formatDuration(opening.minutes) ?? undefined);
   }
 
   day.activities.forEach((a, i) => {
     if (i > 0 && a.travelMinutesFromPrev) {
-      add(day.activities[i - 1].departureTime, /ferry|boat/i.test(`${a.name} ${a.notes ?? ""} ${a.address ?? ""}`) ? "Ferry" : "Drive", a.name, formatDuration(a.travelMinutesFromPrev) ?? undefined);
+      add(day.activities[i - 1].departureTime, printTravelLabel(a), a.name, formatDuration(a.travelMinutesFromPrev) ?? undefined);
     }
     // Who is buried here comes first in the detail line — on a printed page it
     // is the reason the stop is on the trip at all, and the address is on the
     // navigate link either way.
     const who = a.keverSlug ? burials[a.keverSlug] : undefined;
-    const detail = [who?.length ? who.join(" · ") : null, a.notes || a.address || null].filter(Boolean).join(" — ");
+    const closed = closedDayWarningFor(a.name, a.date || day.date);
+    const detail = [closed ? "Closed that day. " + closed.reason : null, who?.length ? who.join(" · ") : null, a.notes || a.address || null].filter(Boolean).join(" — ");
     const free = /unplanned|free day|open time/i.test(a.name);
     add(free ? undefined : (displayedActivityTime(a) ?? undefined), free ? "Free day" : "Visit", free ? "Free day" : (a.yiddishName || a.name), detail || undefined, a.yiddishName ? a.name : undefined);
   });
