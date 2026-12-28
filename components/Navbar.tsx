@@ -305,7 +305,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
                 the site's own name there left the header as a bare mark. */}
             <span className="hidden flex-col leading-none min-[360px]:flex">
               <span className="font-[family-name:var(--font-display)] text-lg text-[var(--navy)]">White Glove{" "}</span>
-              <span className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--gold-ink)]">{isItineraries ? "Itineraries" : "Kosher Travel"}</span>
+              <span translate="no" className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--gold-ink)]">{isItineraries ? "Itineraries" : "Kosher Travel"}</span>
             </span>
           </Link>
 

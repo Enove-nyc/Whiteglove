@@ -1271,3 +1271,46 @@ html[data-wg-big-text="true"] .wg-account button.shrink-0 {
   padding-right: 0.6rem;
   letter-spacing: 0.02em;
 }
+
+
+/* Headings wrap between words, not inside a word. */
+h1, h2, h3, h4 {
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+}
+
+/* Chat and trip tabs: each label stays inside its own cell. */
+[data-testid="trip-tab-bar"] button {
+  min-width: 0;
+  overflow: hidden;
+}
+[data-testid="trip-tab-bar"] button > span:last-child,
+[data-testid="trip-tab-bar"] .wg-tab-label {
+  display: block;
+  max-width: 100%;
+  white-space: normal !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+  word-break: normal;
+  line-height: 1.15;
+}
+[data-testid="trip-tab-bar"] > div {
+  min-width: 0;
+}
+
+/* Trip title in the companion header may wrap instead of clipping. */
+.wg-family-shell [data-testid="header-trip-name"],
+.wg-family-shell [data-testid="header-trip-dates"] {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+/* Leave room so the jump-to-latest button does not cover the last line. */
+[data-testid="chat-jump-latest"] {
+  pointer-events: auto;
+}

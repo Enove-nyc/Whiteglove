@@ -28,6 +28,14 @@ function soon(until: string): string {
 }
 
 /** F-005: free-cancellation deadlines found on stays. */
+function localizedUntil(iso: string, lang: "en" | "es" | "he"): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match || lang === "en") return iso;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12));
+  const locale = lang === "he" ? "he-IL" : "es-ES";
+  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(date);
+}
+
 export default function FreeCancelCard() {
   const [rows, setRows] = useState<{ id: string; name: string; until: string }[]>([]);
   useEffect(() => {
@@ -52,7 +60,7 @@ export default function FreeCancelCard() {
             <bdi>{row.name}</bdi>
             {" · "}
             {untilWord}{" "}
-            <bdi dir="ltr">{row.until}</bdi>
+            <bdi dir={lang === "en" ? "ltr" : undefined} className="whitespace-nowrap">{localizedUntil(row.until, lang)}</bdi>
             {freeCancelSoonText(soon(row.until), lang)}
           </li>
         ))}

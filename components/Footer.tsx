@@ -84,7 +84,7 @@ export default function Footer({ brand: brandProp, minimal = false, inApp = fals
     const supportLinks = links.filter(({ href }) => ["/contact", "/terms", "/privacy"].includes(href));
     return (
       <footer className="border-t border-stone-200 bg-white px-5 py-3 text-sm text-[#15204A]">
-        <p className="mt-1 font-semibold">White Glove {isItineraries ? "Itineraries" : "Kosher Travel"}</p>
+        <p translate="no" className="mt-1 font-semibold">White Glove {isItineraries ? "Itineraries" : "Kosher Travel"}</p>
         <nav aria-label="Trip app footer" className="flex flex-wrap gap-x-5">
           {supportLinks.map(({ href, label }) => <Link key={href} href={href} prefetch={false} className="inline-flex min-h-11 items-center underline">{FOOTER_COPY[locale][label as keyof typeof FOOTER_COPY.en] ?? label}</Link>)}
         </nav>
@@ -109,7 +109,7 @@ export default function Footer({ brand: brandProp, minimal = false, inApp = fals
             {/* --gold-light, not --gold: on the navy sections that is the text
                 accent, and --gold is a border color that does not clear 4.5:1
                 as words. See the note in globals.css. */}
-            <span className="mt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--gold-light)]">{isItineraries ? "Itineraries" : "Kosher Travel"}</span>
+            <span className="mt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--gold-light)]" translate="no">{isItineraries ? "Itineraries" : "Kosher Travel"}</span>
           </span>
         </div>
 
@@ -133,7 +133,7 @@ export default function Footer({ brand: brandProp, minimal = false, inApp = fals
       )}
       <div className="border-t border-white/10">
         <div className="mx-auto max-w-7xl px-5 py-4 sm:px-8">
-          <p className="text-xs text-slate-400">© White Glove {isItineraries ? "Itineraries" : "Kosher Travel"}</p>
+          <p translate="no" className="text-xs text-slate-400">© White Glove {isItineraries ? "Itineraries" : "Kosher Travel"}</p>
         </div>
       </div>
     </footer>

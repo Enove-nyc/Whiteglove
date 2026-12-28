@@ -115,8 +115,8 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
       <div className="mx-auto flex min-h-16 w-full max-w-3xl items-center gap-2 px-3">
         {nested && <button type="button" onClick={back} aria-label={t.back} className="grid size-12 shrink-0 place-items-center rounded-xl hover:bg-slate-100"><span aria-hidden="true" className="text-3xl leading-none rtl:-scale-x-100">‹</span></button>}
         <div className="min-w-0 flex-1 py-2" data-testid="header-trip">
-          <Link href="/app?enter=1" prefetch={false} className="block min-w-0"><h1 dir="auto" title={name} data-testid="header-trip-name" className="block truncate text-start font-serif text-xl font-normal leading-tight" style={NOWRAP}>{name}</h1></Link>
-          {range && <p dir="auto" data-testid="header-trip-dates" className="block truncate text-start text-xs text-slate-600" style={NOWRAP}>{range}</p>}
+          <Link href="/app?enter=1" prefetch={false} className="block min-w-0"><h1 dir="auto" title={name} data-testid="header-trip-name" className="block text-start font-serif text-xl font-normal leading-tight whitespace-normal break-normal">{name}</h1></Link>
+          {range && <p dir="auto" data-testid="header-trip-dates" className="block text-start text-xs text-slate-600 whitespace-normal break-normal">{range}</p>}
         </div>
         {shareId && <ShareTripButton shareId={shareId} locale={lang} />}
         <Link href="/app?enter=1" prefetch={false} id="open-switcher" data-testid="open-switcher" aria-label={t.allTrips} title={t.allTrips} className={headerButton}>
