@@ -44,4 +44,27 @@ describe("publish separation and stored activity fields", () => {
       assert.equal(field in stored, false, field);
     }
   });
+
+  it("does not store an empty itinerary travelerName", () => {
+    const itinerary = {
+      title: "Lake Como",
+      travelerName: "",
+      startDate: "2027-06-13",
+      endDate: "2027-06-20",
+      activities: [],
+      flights: [],
+      lodging: [],
+    } as unknown as Itinerary;
+    const stored = stripComputedActivityFields(itinerary) as unknown as Record<string, unknown>;
+    assert.equal("travelerName" in stored, false);
+    const kept = stripComputedActivityFields({ ...itinerary, travelerName: "Dina" } as Itinerary) as unknown as Record<string, unknown>;
+    assert.equal(kept.travelerName, "Dina");
+  });
+
+  it("strips empty and computed fields on import as well as owner and shared saves", () => {
+    const store = readFileSync("lib/account-store.ts", "utf8");
+    assert.match(store, /itinerary: \{ \.\.\.stripComputedActivityFields\(itinerary\), title: clean, updatedAt: now \}/);
+    const save = readFileSync("lib/account-itinerary-core.ts", "utf8");
+    assert.match(save, /stripComputedActivityFields\(itinerary\)/);
+  });
 });

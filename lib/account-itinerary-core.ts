@@ -99,10 +99,12 @@ const COMPUTED_ACTIVITY_FIELDS = ["arrivalTime", "departureTime", "arrivesLate",
 
 /** Keep only entered activity fields. Arrival, departure and distance are computed on read. */
 export function stripComputedActivityFields(itinerary: Itinerary): Itinerary {
-  if (!Array.isArray(itinerary.activities)) return itinerary;
+  const base = { ...itinerary } as Itinerary & { travelerName?: string };
+  if (typeof base.travelerName === "string" && !base.travelerName.trim()) delete base.travelerName;
+  if (!Array.isArray(base.activities)) return base;
   return {
-    ...itinerary,
-    activities: itinerary.activities.map((activity) => {
+    ...base,
+    activities: base.activities.map((activity) => {
       const next = { ...activity } as Record<string, unknown>;
       for (const field of COMPUTED_ACTIVITY_FIELDS) delete next[field];
       if (typeof next.travelerName === "string" && !next.travelerName.trim()) delete next.travelerName;

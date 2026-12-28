@@ -254,7 +254,7 @@ export default function SharedTripEditor({ shareId, ownerName }: { shareId: stri
               disabled={busy || !dirty}
               className="bg-[var(--navy)] px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] text-white disabled:opacity-60"
             >
-              {busy ? "Saving…" : `Save to ${ownerName}'s trip`}
+              {busy ? "Saving…" : "Save"}
             </button>
             {/* Said in words before it happens: this is somebody else's trip. */}
             <span className="text-sm text-stone-600">{summary}</span>

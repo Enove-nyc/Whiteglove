@@ -42,7 +42,7 @@ import { readTemplatesStore, writeTemplatesStore, type SavedTemplate } from "@/l
 import type { PushSubscriptionRecord } from "@/data/push-subscriptions";
 import { sendPushToSubscriptions, type PushPayload } from "@/lib/push-notify";
 import { accountKey, accountWithTrips, createSessionCookie, dataKey, deleteKey, ensurePersonalTravelerShare, getAccountData, getAccountRecord, getCurrentAccountData, getCurrentAccountSummary, getShareOwnerEmail, getTripForIdentity, hasAccountStorage, normalizeId, passwordMatches, readJson, readSessionEmail, redis, redisConfig, renameTripTraveler, resolveTripShare, shareKey, shareToken, summarizeAccount, travelerShareKey, tripId, verifyAccountStatus, withTrips, writeJson } from "@/lib/account-core";
-import { resolveBusinessOwner, getTripItinerary, saveAccountItinerary, setTripUpdatePush } from "@/lib/account-itinerary-core";
+import { resolveBusinessOwner, getTripItinerary, saveAccountItinerary, setTripUpdatePush, stripComputedActivityFields } from "@/lib/account-itinerary-core";
 export { resolveBusinessOwner, getTripItinerary, saveAccountItinerary };
 setTripUpdatePush(queueTripUpdatePush);
 export { accountRecordGone, createRevocableSessionCookie, createSessionCookie, ensurePersonalTravelerShare, getAccountData, getAccountRecord, getCurrentAccountData, getCurrentAccountSummary, getShareOwnerEmail, getTripForIdentity, hasAccountStorage, readSessionEmail, renameTripTraveler, resolveTripShare, summarizeAccount, verifyAccountStatus, withTrips } from "@/lib/account-core";
@@ -1143,7 +1143,7 @@ export async function importTrip(email: string, itinerary: Itinerary, name?: str
       name: clean,
       // The copy is theirs. No share link and no collaborators come across — a
       // link handed to them is not a link they may hand on.
-      itinerary: { ...itinerary, title: clean, updatedAt: now },
+      itinerary: { ...stripComputedActivityFields(itinerary), title: clean, updatedAt: now },
       route: [],
       shareId: undefined,
       collaborators: [],

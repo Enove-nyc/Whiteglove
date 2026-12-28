@@ -354,6 +354,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
           </article></div>;
         })}
         {!items.length && <p className="rounded-xl bg-white p-5 text-sm text-slate-600">{t.nothing}</p>}
+        {items.some((item) => Boolean(actions(item))) && <p className="px-1 text-xs leading-5 text-stone-600">White Glove and our partners never ask for card details by chat, text or WhatsApp. If someone does, don't pay; check with your trip organizer first.</p>}
       </div>
       {quickAdd && <QuickAddDayItems items={myItems} date={day?.date} tripKey={quickAdd.tripKey} walletScope={quickAdd.walletScope} walletShare={quickAdd.shareId} onChange={setMyItems} />}
       {quickAdd && <QuickAddSheet open={quickAddOpen} onClose={() => setQuickAddOpen(false)} tripKey={quickAdd.tripKey} shareId={quickAdd.shareId} sample={preview}

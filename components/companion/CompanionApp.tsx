@@ -1650,7 +1650,11 @@ export default function CompanionApp({
 
   const rowsByEvent = new Map(trip.walletGroups.flatMap((group) => group.rows).map((row) => [`${row.stopKind}:${row.id}`, row]));
 
-  function eventActions(item: CompanionItem) {
+  const cardSafetyWarning = (
+    <p className="w-full text-xs leading-5 text-stone-600">White Glove and our partners never ask for card details by chat, text or WhatsApp. If someone does, don't pay; check with your trip organizer first.</p>
+  );
+
+  function eventActions(item: CompanionItem, includeWarning = false) {
     const event = item.event;
     const row = event && rowsByEvent.get(`${event.kind}:${event.id}`);
     const document = row?.attachments?.find((file) => file.kind === (event?.kind === "flight" ? "boarding-pass" : "ticket"));
@@ -1665,7 +1669,7 @@ export default function CompanionApp({
       {item.phone && <a className="inline-flex min-h-11 items-center font-semibold" href={`tel:${item.phone.replace(/[^\d+]/g, "")}`}>{familyNavigation ? WALLET_COPY[callLang ?? "en"].call : "Call"}</a>}
       {item.href && <a className="inline-flex min-h-11 items-center font-semibold" href={item.href} target="_blank" rel="noreferrer">{familyNavigation ? WALLET_COPY[callLang ?? "en"].confirmation : "Confirmation"}</a>}
       {address && <a className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`} target="_blank" rel="noreferrer">{familyNavigation ? WALLET_COPY[callLang ?? "en"].directions : "Directions"}</a>}
-      <p className="w-full text-xs leading-5 text-stone-600">White Glove and our partners never ask for card details by chat, text or WhatsApp. If someone does, don't pay; check with your trip organizer first.</p>
+      {includeWarning && cardSafetyWarning}
       {event?.kind === "lodging" && <details className="w-full"><summary className="min-h-11 cursor-pointer font-semibold">The hotel can't find my booking</summary><ol className="mt-1 list-decimal space-y-1 pl-5"><li>Show the hotel reference and the partner reference.</li><li>Ask them to search by the lead traveler's last name and the arrival date.</li><li>Ask them to check bookings from partner channels, not only direct ones.</li><li>If they still can't find it, show them the booking confirmation in Wallet.</li></ol></details>}
       {document && url && <WalletDocLink
         url={url}
@@ -1887,6 +1891,7 @@ export default function CompanionApp({
             </div>
           );
         })}
+        {items.some((it) => Boolean(eventActions(it))) && cardSafetyWarning}
       </div>
 
       {/* Money due gets one prominent card on the home screen, not a tab of
@@ -2042,6 +2047,7 @@ export default function CompanionApp({
           </div>
         );
       })}
+      {items.some((it) => Boolean(eventActions(it))) && cardSafetyWarning}
     </div>
   );
 
@@ -2132,7 +2138,7 @@ export default function CompanionApp({
           </div>
         )}
         <div style={{ display: "flex", gap: 9, flexWrap: "wrap" }}>
-          {act.event ? eventActions(act) : actHasDirections && (
+          {act.event ? eventActions(act, true) : actHasDirections && (
             <a
               href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(act.place)}`}
               target="_blank"
