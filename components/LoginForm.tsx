@@ -75,6 +75,7 @@ export default function LoginForm({
   invitationIdentity,
   onSuccess,
   initialMode = "login",
+  pageHeading = false,
 }: {
   phoneSignupAvailable?: boolean;
   invitationToken?: string;
@@ -94,6 +95,8 @@ export default function LoginForm({
   onSuccess?: () => void;
   /** Public pages open on login; an invitation may open account creation. */
   initialMode?: "signup" | "login";
+  /** The /login page heading lives here so it follows the form mode. */
+  pageHeading?: boolean;
 }) {
   const router = useRouter();
   const [email, setEmail] = useState(invitationIdentity ?? "");
@@ -215,6 +218,12 @@ export default function LoginForm({
   }
 
   return (
+    <>
+    {pageHeading && (
+      <h1 id="login-title" className="font-[family-name:var(--font-display)] text-3xl leading-tight text-[var(--navy)] sm:text-4xl">
+        {mode === "signup" ? "Create account" : "Log in"}
+      </h1>
+    )}
     <form className="mt-8 space-y-5" onSubmit={continueToAccount}>
       {/* A LINK, not a form. Google's flow is a redirect this server starts,
           and the sign-in page is already one <form> — a second one inside it
@@ -421,5 +430,6 @@ export default function LoginForm({
         )}
       </div>
     </form>
+    </>
   );
 }

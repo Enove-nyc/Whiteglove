@@ -377,8 +377,14 @@ describe("one heading per page", () => {
     // so the page announced two starts of document and offered search engines
     // two titles. The box's heading is the page's; the pitch is an h2.
     const login = readFileSync("components/page-views/LoginView.tsx", "utf8"); // the markup of app/login/page.tsx and its twins
+    const form = readFileSync("components/LoginForm.tsx", "utf8");
+    // Itineraries renders the heading from the form so signup says "Create account".
+    // Kosher keeps its own heading in the view. Together they are still one h1.
     assert.equal((login.match(/<h1/g) ?? []).length, 1);
+    assert.equal((form.match(/<h1/g) ?? []).length, 1);
     assert.match(login, /<h1 id="login-title"/);
+    assert.match(form, /<h1 id="login-title"/);
+    assert.match(login, /pageHeading=\{itineraries\}/);
   });
 });
 

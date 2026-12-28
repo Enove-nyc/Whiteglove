@@ -41,6 +41,7 @@ import { templateFromTrip, tripFromTemplate } from "@/lib/trip-templates";
 import { readTemplatesStore, writeTemplatesStore, type SavedTemplate } from "@/lib/trip-templates-store";
 import type { PushSubscriptionRecord } from "@/data/push-subscriptions";
 import { sendPushToSubscriptions, type PushPayload } from "@/lib/push-notify";
+import { isQaTestAccount } from "@/lib/qa-test-account";
 import { accountKey, accountWithTrips, createSessionCookie, dataKey, deleteKey, ensurePersonalTravelerShare, getAccountData, getAccountRecord, getCurrentAccountData, getCurrentAccountSummary, getShareOwnerEmail, getTripForIdentity, hasAccountStorage, normalizeId, passwordMatches, readJson, readSessionEmail, redis, redisConfig, renameTripTraveler, resolveTripShare, shareKey, shareToken, summarizeAccount, travelerShareKey, tripId, verifyAccountStatus, withTrips, writeJson } from "@/lib/account-core";
 import { resolveBusinessOwner, getTripItinerary, saveAccountItinerary, setTripUpdatePush, stripComputedActivityFields } from "@/lib/account-itinerary-core";
 export { resolveBusinessOwner, getTripItinerary, saveAccountItinerary };
@@ -450,6 +451,8 @@ export type AdminAccountSummary = {
   itineraryCount: number;
   /** Traveler, Gold or Business. See lib/account-plans.ts — nothing is behind one yet. */
   plan: AccountPlan;
+  /** A QA fixture named in WGI_QA_TEST_ACCOUNTS. Listed for the owner, never counted. */
+  isTest?: boolean;
 };
 
 const ACCOUNT_PREFIX = "white-glove:account:";
@@ -490,6 +493,7 @@ export async function listAllAccounts(): Promise<AdminAccountSummary[]> {
         favoriteCount: data.favorites?.length ?? 0,
         itineraryCount: savedItineraryCount(data),
         plan: planOf(record),
+        isTest: isQaTestAccount(record.email),
       };
     }),
   );
@@ -2059,6 +2063,7 @@ const FLIGHT_CHECK_WINDOW_DAYS = 3;
  */
 export async function checkTripFlightStatus(email: string, tripId: string): Promise<TripAlert[]> {
   if (!hasAccountStorage()) return [];
+  if (isQaTestAccount(email)) return [];
   // Option c: no live flight-status alerts and no AeroDataBox status calls.
   // Every caller (the cron sweep, the advisor page, the advisor trip app) stops here.
   if (email && tripId) return [];
@@ -2669,6 +2674,7 @@ export async function publishTravelerItinerary(email: string, tripId: string): P
 
 async function sendTravelerDepartureReminder(email: string, tripId: string, now: Date): Promise<"sent" | "skip" | "retry"> {
   const owner = normalizeId(email);
+  if (isQaTestAccount(owner)) return "skip";
   const { trips, activeId } = withTrips(await getAccountData(owner));
   const trip = trips.find((item) => item.id === tripId);
   const publication = trip?.travelerPublication;
