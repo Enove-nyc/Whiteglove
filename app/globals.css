@@ -1413,3 +1413,35 @@ html[style*="200%"] .wg-chat-composer textarea,
 html[data-wg-text="larger"] .wg-chat-composer textarea {
   min-height: 0;
 }
+
+/* At 200% text the trip header and tab bar leave the message list no height.
+   Let the trip screen grow and the page scroll, so messages and the composer stay reachable. */
+html[style*="200%"] .wg-family-shell,
+html[data-wg-text="larger"] .wg-family-shell {
+  height: auto;
+  min-height: 100dvh;
+  overflow: visible;
+}
+html[style*="200%"] .wg-family-shell > .wg-scroll,
+html[data-wg-text="larger"] .wg-family-shell > .wg-scroll {
+  overflow: visible !important;
+  flex: 1 0 auto;
+}
+html[style*="200%"] .wg-family-shell .wg-scroll .min-h-0,
+html[data-wg-text="larger"] .wg-family-shell .wg-scroll .min-h-0 {
+  min-height: auto;
+}
+html[style*="200%"] .wg-family-shell .wg-scroll .flex-1,
+html[data-wg-text="larger"] .wg-family-shell .wg-scroll .flex-1 {
+  flex: 1 0 auto;
+}
+html[style*="200%"] .wg-family-shell .wg-scroll .overflow-hidden,
+html[style*="200%"] .wg-family-shell .wg-scroll .overflow-y-auto,
+html[data-wg-text="larger"] .wg-family-shell .wg-scroll .overflow-hidden,
+html[data-wg-text="larger"] .wg-family-shell .wg-scroll .overflow-y-auto {
+  overflow: visible !important;
+}
+html[style*="200%"] .wg-family-shell .h-full,
+html[data-wg-text="larger"] .wg-family-shell .h-full {
+  height: auto;
+}
