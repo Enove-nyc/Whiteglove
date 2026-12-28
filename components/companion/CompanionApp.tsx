@@ -1262,8 +1262,7 @@ export default function CompanionApp({
   const walletFileIds = trip.walletGroups
     .flatMap((g) => g.rows)
     .flatMap((r) => r.attachments ?? [])
-    .filter(a => !a.sampleUrl)
-    .map((a) => walletScope ? `${walletScope}:${a.id}` : a.id)
+    .map((a) => a.sampleUrl ? `sample:${a.id}` : (walletScope ? `${walletScope}:${a.id}` : a.id))
     .join("|");
   const [offlineDocs, setOfflineDocs] = useState<{ kept: number; total: number }>({ kept: 0, total: 0 });
   useEffect(() => {
