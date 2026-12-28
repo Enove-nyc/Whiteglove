@@ -14,7 +14,7 @@ import { formatStamp } from "@/lib/trip-wallet-copy";
 import { isDefaultChannel, MAX_CHANNEL_LABEL, MAX_CUSTOM_CHANNELS, MAX_TRAVELER_CUSTOM_CHANNELS, TRIP_CHAT_CHANNELS, type TripChatChannel, type TripChatChannelInfo } from "@/lib/trip-chat-channels";
 
 const DEFAULT_CHANNELS: TripChatChannelInfo[] = TRIP_CHAT_CHANNELS.map(({ id, label }) => ({ id, label }));
-type ChatReply = { names?: Record<string, string>; messages?: TripGroupMessage[]; member?: { id: string; name: string }; needsName?: boolean; error?: string; channels?: TripChatChannelInfo[]; channelGone?: boolean; unread?: Array<{ channel: string; count: number }> };
+type ChatReply = { names?: Record<string, string>; messages?: TripGroupMessage[]; member?: { id: string; name: string }; needsName?: boolean; error?: string; channels?: TripChatChannelInfo[]; layout?: "general" | "legacy"; channelGone?: boolean; unread?: Array<{ channel: string; count: number }> };
 type SavedConversation = { member: NonNullable<ChatReply["member"]>; messages: TripGroupMessage[] };
 
 function subscribeConnection(callback: () => void) {
@@ -30,6 +30,17 @@ function useOfflineChat() {
 
 function rememberConversation(key: string, data: ChatReply) {
   if (data.member && data.messages) void saveMessagesOffline(key, [{ member: data.member, messages: data.messages }]);
+}
+
+
+const CHANNEL_SUGGESTIONS = TRIP_CHAT_CHANNELS.filter((channel) => channel.id !== "general");
+function ChannelSuggestions({ layout, channels, onPick }: { layout?: "general" | "legacy"; channels: TripChatChannelInfo[]; onPick: (label: string) => void }) {
+  if (layout !== "general") return null;
+  const missing = CHANNEL_SUGGESTIONS.filter((suggestion) => !channels.some((channel) => channel.label.toLowerCase() === suggestion.label.toLowerCase()));
+  if (!missing.length) return null;
+  return <div className="flex flex-wrap gap-2 px-4 pt-2" aria-label="Channel suggestions">
+    {missing.map((suggestion) => <button key={suggestion.id} type="button" onClick={() => onPick(suggestion.label)} className="min-h-11 rounded-xl border border-dashed border-stone-400 bg-white px-3 py-2 text-sm font-medium text-[#15204A]">{suggestion.label}</button>)}
+  </div>;
 }
 
 function LegacyChannelButtons({ channels, channel, onChange, onAdd, unread = {} }: { channels: TripChatChannelInfo[]; channel: TripChatChannel; onChange: (value: TripChatChannel) => void; onAdd?: () => void; unread?: Record<string, number> }) {
@@ -49,6 +60,7 @@ async function chatRequest(code: string, action: string, extra: Record<string, s
 function LegacyLiveTripGroupChat({ code }: { code: string }) {
   const id = useId();
   const [channels, setChannels] = useState<TripChatChannelInfo[]>(DEFAULT_CHANNELS);
+  const [layout, setLayout] = useState<"general" | "legacy">();
   const [unread, setUnread] = useState<Record<string, number>>({});
   useEffect(() => {
     let stop = false;
@@ -69,6 +81,7 @@ function LegacyLiveTripGroupChat({ code }: { code: string }) {
     try {
       const data = await chatRequest(code, "channels");
       if (data.channels) setChannels(data.channels);
+      if (data.layout) setLayout(data.layout);
       if (data.member) setMemberId(data.member.id);
     } catch { /* the four standard channels still work */ }
   }, [code]);
@@ -94,6 +107,7 @@ function LegacyLiveTripGroupChat({ code }: { code: string }) {
   }
   return <div className="flex min-h-0 flex-1 flex-col">
     <LegacyChannelButtons unread={unread} channels={channels} channel={current.id} onChange={setChannel} onAdd={() => { setAdding(value => !value); setError(""); }} />
+    <ChannelSuggestions layout={layout} channels={channels} onPick={(label) => { void chatRequest(code, "add-channel", { label }).then((data) => { if (data.channels) setChannels(data.channels); }).catch(() => undefined); }} />
     {adding ? <form onSubmit={(event) => { event.preventDefault(); void addChannel(); }} className="mx-4 mt-3 flex flex-wrap items-end gap-2 rounded-2xl bg-white p-3 text-[#15204A]">
       <div className="min-w-0 flex-1"><label htmlFor={`${id}-channel`} className="block text-sm font-semibold">New channel name</label>
         <input id={`${id}-channel`} value={label} onChange={(event) => setLabel(event.target.value)} maxLength={MAX_CHANNEL_LABEL} placeholder="e.g. Day trip to Bellagio" className="mt-1 min-h-11 w-full rounded-xl border border-stone-300 px-3" /></div>
@@ -235,6 +249,7 @@ function LiveTripGroupChat({ code, family, memberId, initialChannel = "general" 
   const lang = useTripLang();
   const ct = CHAT_COPY[lang];
   const [channels, setChannels] = useState<TripChatChannelInfo[]>(DEFAULT_CHANNELS);
+  const [layout, setLayout] = useState<"general" | "legacy">();
   const [unread, setUnread] = useState<Record<string, number>>({});
   useEffect(() => {
     let stop = false;
@@ -258,6 +273,7 @@ function LiveTripGroupChat({ code, family, memberId, initialChannel = "general" 
     try {
       const data = await chatRequest(code, "channels");
       if (data.channels) setChannels(data.channels);
+      if (data.layout) setLayout(data.layout);
       if (data.member?.id) setSelfId(data.member.id);
     } catch { /* the four standard channels still work */ }
   }, [code]);
@@ -309,6 +325,7 @@ function LiveTripGroupChat({ code, family, memberId, initialChannel = "general" 
 
   return <div className="flex min-h-0 flex-1 flex-col">
     <ChannelButtons unread={unread} channels={channels} channel={current.id} onChange={(next) => { setChannel(next); setRenaming(false); setError(""); }} onAdd={canAdd ? () => { setAdding(v => !v); setRenaming(false); setError(""); } : undefined} />
+    <ChannelSuggestions layout={layout} channels={channels} onPick={(label) => { void chatRequest(code, "add-channel", { label }).then((data) => { if (data.channels) setChannels(data.channels); }).catch(() => undefined); }} />
     {adding ? <form onSubmit={(event) => { event.preventDefault(); void addChannel(); }} className="mx-3 mt-2 flex flex-wrap items-end gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-[#15204A]">
       <div className="min-w-0 flex-1"><label htmlFor={`${id}-add-ch`} className="block text-sm font-semibold">{ct.newChannelName}</label>
         <input id={`${id}-add-ch`} value={newLabel} onChange={(e) => setNewLabel(e.target.value)} maxLength={MAX_CHANNEL_LABEL} placeholder={ct.channelPh} dir="auto" className="mt-1 min-h-11 w-full rounded-xl border border-stone-300 px-3 text-sm" /></div>
