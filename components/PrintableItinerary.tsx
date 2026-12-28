@@ -191,7 +191,8 @@ export default function PrintableItinerary({
   const countries = tripCountries(itin);
   const dates = lang === "es" || lang === "he" ? formatTripRange(itin.startDate, itin.endDate, lang) : coverDates(itin.startDate, itin.endDate);
   const year = itin.startDate.slice(0, 4);
-  const month = dates ? dates.split(" ")[0] : "";
+  const monthSource = coverDates(itin.startDate, itin.endDate);
+  const month = monthSource ? monthSource.split(" ")[0] : "";
   const footerRight = [title, month && year ? `${month.charAt(0)}${month.slice(1).toLowerCase()} ${year}` : ""].filter(Boolean).join(" · ");
 
   // The cover used to say all of this in large type down the middle of the

@@ -260,13 +260,13 @@ export function localizeFlightLabel(text: string | undefined, lang: "en" | "es" 
   if (!text || lang === "en") return text ?? "";
   const words: Record<"es" | "he", [string, string][]> = {
     es: [
-      ["Depart", "Salida"], ["Arrive", "Llegada"], ["Arrives", "Llega"], ["Next day", "Al día siguiente"],
+      ["Depart", "Salida"], ["Arrives", "Llega"], ["Arrive", "Llegada"], [" in ", " en "], ["Next day", "Al día siguiente"],
       ["Eastern Time", "hora del Este"], ["Central European Time", "hora de Europa Central"],
       ["New York", "Nueva York"], ["Milan", "Milán"],
       ["June", "junio"], ["January", "enero"], ["February", "febrero"], ["March", "marzo"], ["April", "abril"], ["May", "mayo"], ["July", "julio"], ["August", "agosto"], ["September", "septiembre"], ["October", "octubre"], ["November", "noviembre"], ["December", "diciembre"],
     ],
     he: [
-      ["Depart", "יציאה"], ["Arrive", "הגעה"], ["Arrives", "נוחתים"], ["Next day", "למחרת"],
+      ["Depart", "יציאה"], ["Arrives", "נוחתים"], ["Arrive", "הגעה"], [" in ", " ב"], ["Next day", "למחרת"],
       ["Eastern Time", "שעון החוף המזרחי"], ["Central European Time", "שעון מרכז אירופה"],
       ["New York", "ניו יורק"], ["Milan", "מילאנו"],
       ["June", "יוני"], ["January", "ינואר"], ["February", "פברואר"], ["March", "מרץ"], ["April", "אפריל"], ["May", "מאי"], ["July", "יולי"], ["August", "אוגוסט"], ["September", "ספטמבר"], ["October", "אוקטובר"], ["November", "נובמבר"], ["December", "דצמבר"],

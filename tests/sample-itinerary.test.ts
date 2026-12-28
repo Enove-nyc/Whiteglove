@@ -238,7 +238,8 @@ describe("the sample is the trip, not only the printout", () => {
 
   it("asks which view as one question with three answers", () => {
     assert.match(VIEWS, /<fieldset/);
-    assert.match(VIEWS, /<legend className="sr-only">How would you like to see the sample\?<\/legend>/);
+    assert.match(VIEWS, /<legend className="sr-only">/);
+    assert.match(VIEWS, /How would you like to see the sample\?/);
     assert.match(VIEWS, /type="radio"/);
     assert.match(VIEWS, /min-h-11/);
   });

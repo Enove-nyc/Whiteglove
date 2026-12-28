@@ -59,7 +59,7 @@ export default function SampleItineraryViews({
     <>
       <div className="flex flex-wrap items-center gap-3" dir={dir}>
       <fieldset>
-        <legend className="sr-only">How would you like to see the sample?</legend>
+        <legend className="sr-only">{lang === "es" ? "¿Cómo quiere ver el ejemplo?" : lang === "he" ? <span lang="he" dir="rtl">איך תרצו לראות את הדוגמה?</span> : "How would you like to see the sample?"}</legend>
         <div className="flex flex-wrap gap-2">
           {TABS.map((tab) => {
             const on = tab.value === view;
