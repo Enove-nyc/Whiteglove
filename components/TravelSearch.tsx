@@ -460,6 +460,7 @@ export default function TravelSearch({
             {SUBMIT[tab]}
           </button>
           {tab === "flights" && <button type="button" onClick={() => openSearch("kayak")} className="mt-2 min-h-11 w-full rounded-lg border border-[var(--gold)] px-3 text-sm font-semibold text-[var(--navy)]">Compare on Kayak</button>}
+          {tab === "flights" && <p className="mt-2 text-xs leading-5 text-stone-600">Search flights opens Aviasales in a new tab. Compare on Kayak opens Kayak in a new tab. Your search stays here when you come back.</p>}
         </div>
       </div>
       )}

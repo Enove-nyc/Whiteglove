@@ -627,7 +627,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
         ← Back to all itineraries
       </button>}
       <div id="itinerary-save-status" role="status" aria-live="polite" className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--surface)] px-4 py-3 text-sm">
-        <span className="mr-auto font-semibold text-[var(--navy)]">{itin.title?.trim() || "Your trip"}{itin.datesUnknown ? " · Dates unknown" : itin.startDate ? " · " + tripBarDates({ startDate: itin.startDate, endDate: itin.endDate }) : ""} · Editing</span>
+        <span className="mr-auto font-semibold text-[var(--navy)]">{itin.title?.trim() || "Your trip"}{itin.datesUnknown ? " · Dates unknown" : itin.startDate ? " · " + tripBarDates({ startDate: itin.startDate, endDate: itin.endDate }) : ""}</span>
         {guest && <Link href="/login?next=%2Fitinerary" className="font-semibold underline">Sign in to save this browser draft</Link>}
         {draftStatus && <span>{draftStatus}</span>}
         {saveState === "saving" && <span>Saving…</span>}

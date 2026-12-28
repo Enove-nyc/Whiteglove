@@ -1076,6 +1076,16 @@ export default function CompanionApp({
   const [showDays, setShowDays] = useState(familyNavigation);
   const [monthView, setMonthView] = useState(false);
   const [plansChannel, setPlansChannel] = useState(false);
+  useEffect(() => {
+    const openMessage = (event: Event) => {
+      const detail = (event as CustomEvent<{ channel?: string; id?: string }>).detail || {};
+      setPlansChannel(detail.channel === "plans" || detail.channel === "Trip plans");
+      try { sessionStorage.setItem("wg-open-message", JSON.stringify(detail)); } catch { /* ignore */ }
+      go("messages");
+    };
+    window.addEventListener("wg-open-message", openMessage);
+    return () => window.removeEventListener("wg-open-message", openMessage);
+  });
   const [st, setSt] = useState<State>({
     // A shared-in place has nowhere to go but the Messages/Advisor tab, so
     // that's where a shared draft opens straight to — otherwise it would sit
@@ -2150,6 +2160,7 @@ export default function CompanionApp({
           </div>
         )}
         <div style={{ display: "flex", gap: 9, flexWrap: "wrap" }}>
+          {act.kind === "travel" && /→/.test(act.place || "") && (() => { const [fromAp, toAp] = act.place.split("→").map((part) => part.trim()); return <span className="flex flex-wrap gap-2">{fromAp && <a className="inline-flex min-h-11 items-center font-semibold underline" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(fromAp + " airport")}`} target="_blank" rel="noopener noreferrer">Directions to {fromAp}</a>}{toAp && <a className="inline-flex min-h-11 items-center font-semibold underline" href={`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(toAp + " airport")}`} target="_blank" rel="noopener noreferrer">Directions from {toAp}</a>}</span>; })()}
           {act.event ? eventActions(act, true) : actHasDirections && (
             <a
               href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(act.place)}`}
@@ -2186,8 +2197,7 @@ export default function CompanionApp({
               href={"/show-card?" + new URLSearchParams({
                 title: act.title || "",
                 address: act.place || "",
-                conf: (act.note || "").match(/^Reference\s+(.+?)\.?$/)?.[1] || "",
-                phone: act.phone || "",
+
               }).toString()}
               className="wg-warm"
               style={{ border: "1px solid rgba(21,32,74,.16)", background: "#ffffff", cursor: "pointer", font: `400 14px/1 ${serif}`, padding: "13px 20px", borderRadius: 14, color: INK, textDecoration: "none", display: "inline-flex", alignItems: "center" }}
@@ -2196,10 +2206,10 @@ export default function CompanionApp({
             </a>
           )}
           {act.place && (
-            <>
+            <details className="w-full"><summary className="min-h-11 cursor-pointer font-semibold">Nearby</summary><div className="flex flex-wrap gap-3">
               <a href={"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("pharmacy near " + act.place)} target="_blank" rel="noopener noreferrer" className="wg-warm" style={{ border: "1px solid rgba(21,32,74,.16)", background: "#ffffff", cursor: "pointer", font: `400 14px/1 ${serif}`, padding: "13px 20px", borderRadius: 14, color: INK, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Nearby pharmacy</a>
               <a href={"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("kosher food near " + act.place)} target="_blank" rel="noopener noreferrer" className="wg-warm" style={{ border: "1px solid rgba(21,32,74,.16)", background: "#ffffff", cursor: "pointer", font: `400 14px/1 ${serif}`, padding: "13px 20px", borderRadius: 14, color: INK, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Nearby kosher food</a>
-            </>
+            </div></details>
           )}
           <button
             onClick={() => {
@@ -2527,7 +2537,7 @@ export default function CompanionApp({
                 <div className="mt-1 flex flex-col gap-1 text-sm">
                   {r.refCode && <span>Confirmation: {r.refCode}</span>}
                   {r.stopKind === "lodging" && r.when?.date && r.when?.endDate && <span>Check-in {r.when.date} · Check-out {r.when.endDate}{(() => { const a = Date.parse(r.when.date + "T00:00:00Z"); const b = Date.parse(r.when.endDate + "T00:00:00Z"); const n = Math.round((b - a) / 86400000); return n > 0 ? " · " + n + (n === 1 ? " night" : " nights") : ""; })()}</span>}
-                  {r.stopKind === "flight" && (() => { const airline = airlineFor({ airline: r.when?.tail?.[0], flightNo: r.title }); const href = airline?.checkIn || airline?.website; return href ? <span className="flex flex-wrap gap-3"><a href={href} target="_blank" rel="noopener noreferrer" className="font-semibold underline">Online check-in{airline?.checkInOpensHoursBefore ? " · opens " + airline.checkInOpensHoursBefore + " hours before departure" : ""}</a>{airline?.baggage && <a href={airline.baggage} target="_blank" rel="noopener noreferrer" className="font-semibold underline">Baggage rules</a>}{airline?.manageBooking && <a href={airline.manageBooking} target="_blank" rel="noopener noreferrer" className="font-semibold underline">Manage booking</a>}{(airline?.help || airline?.website) && <a href={airline.help || airline.website} target="_blank" rel="noopener noreferrer" className="font-semibold underline">Who fixes this: {airline.name}</a>}<a href={"/follow-flight?" + new URLSearchParams({ flight: (r.when?.tail?.[0] || "Flight"), from: (r.title || "").split(" → ")[0] || r.address || "", to: (r.title || "").split(" → ")[1] || "", depart: [r.when?.date, r.when?.time].filter(Boolean).join(" ") }).toString()} className="font-semibold underline">Scheduled flight details</a></span> : <a href={"/follow-flight?" + new URLSearchParams({ flight: (r.when?.tail?.[0] || "Flight"), from: (r.title || "").split(" → ")[0] || r.address || "", to: (r.title || "").split(" → ")[1] || "", depart: [r.when?.date, r.when?.time].filter(Boolean).join(" ") }).toString()} className="font-semibold underline">Scheduled flight details</a>; })()}
+                  {r.stopKind === "flight" && (() => { const airline = airlineFor({ airline: r.when?.tail?.[0], flightNo: r.title }); const href = airline?.checkIn || airline?.website; return href ? <span className="flex flex-wrap gap-3"><a href={href} target="_blank" rel="noopener noreferrer" className="font-semibold underline">Online check-in{airline?.checkInOpensHoursBefore ? " · opens " + airline.checkInOpensHoursBefore + " hours before departure" : ""}</a>{airline?.baggage && <a href={airline.baggage} target="_blank" rel="noopener noreferrer" className="font-semibold underline">Baggage rules</a>}{airline?.manageBooking && <a href={airline.manageBooking} target="_blank" rel="noopener noreferrer" className="font-semibold underline">Manage booking</a>}{(airline?.help || airline?.website) && <a href={airline.help || airline.website} target="_blank" rel="noopener noreferrer" className="font-semibold underline">Who fixes this: {airline.name}</a>}<a href={"/follow-flight?" + new URLSearchParams({ from: (r.title || "").split(" → ")[0] || r.address || "", to: (r.title || "").split(" → ")[1] || "", depart: [r.when?.date, r.when?.time].filter(Boolean).join(" "), arrive: [r.when?.endDate, r.when?.arriveTime].filter(Boolean).join(" "), flight: [r.when?.tail?.[0], r.when?.tail?.[1]].filter(Boolean).join(" ") || "Flight" }).toString()} className="font-semibold underline">Scheduled flight details</a></span> : <a href={"/follow-flight?" + new URLSearchParams({ from: (r.title || "").split(" → ")[0] || r.address || "", to: (r.title || "").split(" → ")[1] || "", depart: [r.when?.date, r.when?.time].filter(Boolean).join(" "), arrive: [r.when?.endDate, r.when?.arriveTime].filter(Boolean).join(" "), flight: [r.when?.tail?.[0], r.when?.tail?.[1]].filter(Boolean).join(" ") || "Flight" }).toString()} className="font-semibold underline">Scheduled flight details</a>; })()}
                   {r.stopKind === "lodging" && r.phone && <span>Who fixes this: the property{r.phone ? " · " + r.phone : ""}</span>}
                 </div>
               )}

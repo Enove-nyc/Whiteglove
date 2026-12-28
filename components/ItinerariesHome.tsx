@@ -8,6 +8,7 @@ import { TRAVEL_TABS, type TravelTab } from "@/lib/travel-tabs";
 import { SAMPLE_ITINERARIES } from "@/data/sample-itineraries";
 import { Icon, type IconName } from "@/components/icons/Icon";
 import ContinueDraft from "@/components/ContinueDraft";
+import { discoveryPhotos } from "@/data/discovery-photos.generated";
 import FirstVisitWelcome from "@/components/FirstVisitWelcome";
 
 const starts: { title: string; body: string; href: string; icon: IconName; label: string }[] = [
@@ -63,7 +64,7 @@ export default function ItinerariesHome({ initialTab, prefill }: { initialTab?: 
     <section className="border-y border-[#e5e1d8] bg-white">
       <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
         <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-[var(--accent-text)]">A little inspiration</p><h2 className="mt-2 font-[family-name:var(--font-display)] text-3xl font-semibold sm:text-4xl">Explore itinerary templates</h2></div><Link href="/sample-itineraries" className="flex min-h-11 items-center font-semibold">View all templates →</Link></div>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{SAMPLE_ITINERARIES.slice(0,4).map(x=><Link key={x.slug} href={`/sample-itineraries/${x.slug}`} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:shadow-lg"><div className="flex h-24 items-end gap-3 bg-gradient-to-br from-[#e6eaf5] to-[var(--accent-tint)] p-4"><Icon name="map-pin" className="size-6"/><span className="text-xl font-bold">{x.city}</span></div><div className="p-4"><p className="text-xs font-semibold text-[var(--accent-text)]">{x.country}</p><h3 className="mt-1 text-lg font-bold">{x.title}</h3><p className="mt-2 text-sm leading-relaxed text-slate-600">{x.summary}</p><p className="mt-3 text-sm font-semibold">View & customize →</p></div></Link>)}</div>
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{SAMPLE_ITINERARIES.slice(0,4).map(x=><Link key={x.slug} href={`/sample-itineraries/${x.slug}`} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:shadow-lg"><div className="relative flex h-32 items-end gap-3 overflow-hidden bg-gradient-to-br from-[#e6eaf5] to-[var(--accent-tint)] p-4">{(() => { const photo = discoveryPhotos.city[`${x.city.toLowerCase().split(/,| & /)[0]}|${x.country.toLowerCase()}`]; return photo ? <Image src={photo.src} alt={photo.alt} fill sizes="(max-width: 640px) 100vw, 25vw" unoptimized className="object-cover" /> : <Icon name="map-pin" className="size-6" />; })()}<span className="relative text-xl font-bold text-white drop-shadow">{x.city}</span></div><div className="p-4"><p className="text-xs font-semibold text-[var(--accent-text)]">{x.country}</p><h3 className="mt-1 text-lg font-bold">{x.title}</h3><p className="mt-2 text-sm leading-relaxed text-slate-600">{x.summary}</p><p className="mt-3 text-sm font-semibold">View & customize →</p></div></Link>)}</div>
       </div>
     </section>
     <section className="mx-auto grid max-w-7xl gap-6 px-5 py-10 sm:px-8 sm:py-14 lg:grid-cols-2 lg:items-center">

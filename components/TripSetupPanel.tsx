@@ -117,7 +117,7 @@ export default function TripSetupPanel({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <h2 id="trip-setup-heading" className="font-[family-name:var(--font-display)] text-2xl leading-tight text-[var(--navy)]">
-            {progress.next ? "New trip" : "Ready to preview"}
+            {progress.next ? "Trip setup" : "Ready to preview"}
           </h2>
           {/* No "N of 5 basics done" counter: the checklist below already says
               what is done and what is next, one card at a time. */}
@@ -136,7 +136,7 @@ export default function TripSetupPanel({
 
       {!datesDone && (
         <div className="mt-5 rounded-xl border border-slate-200 bg-[#f8fafc] p-4 sm:p-5">
-          <h3 className="text-lg font-semibold text-[var(--navy)]">{itin.pendingSampleDates ? "Choose dates for this itinerary" : "Start with your trip dates"}</h3>
+          <h3 className="text-lg font-semibold text-[var(--navy)]">{itin.pendingSampleDates ? "Choose dates for this itinerary" : "Trip dates"}</h3>
           <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
             <label className="block">
               <span className={startCaption}>Trip name</span>

@@ -50,7 +50,8 @@ function browserDiagnostics() {
   const ua = navigator.userAgent;
   const browser = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Browser";
   const os = /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Mac OS X/.test(ua) ? "macOS" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "Unknown";
-  return { appVersion: "web", versionCode: null, deviceModel: browser, osVersion: os };
+  const path = window.location.pathname.replace(/\/(i|t)\/[^/]+/g, "/$1/[trip]");
+  return { appVersion: "web", versionCode: null, deviceModel: browser, osVersion: os + " · screen " + path };
 }
 
 export default function SupportForm() {
@@ -151,7 +152,7 @@ export default function SupportForm() {
         </div>
         <label className="flex items-start gap-3 text-sm text-stone-700">
           <input type="checkbox" checked={diagnostics} onChange={(e) => setDiagnostics(e.target.checked)} className="mt-1" />
-          <span>Include my browser and system name, to help us fix problems.</span>
+          <span>Include my browser, system name and current screen, to help us fix problems. Trip codes, private links and booking references are left out.</span>
         </label>
         {error ? <p role="alert" className="border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p> : null}
         <button type="submit" className="min-h-12 w-full bg-[var(--navy)] px-6 py-3 text-xs font-bold uppercase tracking-[0.16em] text-white transition hover:bg-[var(--navy-dark,#16213f)] disabled:opacity-60 sm:w-auto">

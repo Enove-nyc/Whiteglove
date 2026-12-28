@@ -209,6 +209,14 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
   const [searchFilter, setSearchFilter] = useState<"all" | "schedule" | "documents" | "messages">("all");
   const searchKey = "wg-trip-search:" + (quickAdd?.shareId ?? "trip");
   useEffect(() => {
+    const scroller = document.querySelector<HTMLElement>(".wg-scroll");
+    if (!scroller) return;
+    try { const top = Number(sessionStorage.getItem(searchKey + ":scroll") || "0"); if (top > 0) requestAnimationFrame(() => { scroller.scrollTop = top; }); } catch { /* ignore */ }
+    const save = () => { try { sessionStorage.setItem(searchKey + ":scroll", String(scroller.scrollTop)); } catch { /* ignore */ } };
+    scroller.addEventListener("scroll", save, { passive: true });
+    return () => { save(); scroller.removeEventListener("scroll", save); };
+  }, [searchKey]);
+  useEffect(() => {
     try {
       const saved = JSON.parse(sessionStorage.getItem(searchKey) || "null") as { query?: string; filter?: "all" | "schedule" | "documents" | "messages" } | null;
       if (!saved) return;
@@ -307,8 +315,8 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
       <div className="flex items-center gap-2"><Icon name="search" className="size-5 shrink-0 text-slate-500" /><input id="family-trip-search" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={parityCopy(lang).searchPh} aria-label={parityCopy(lang).searchPh} className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-base" /></div>
       <div className="mt-2 flex flex-wrap gap-2" role="tablist" aria-label="Search filters">{((lang === "he" ? [["all","הכול"],["schedule","לוח זמנים"],["documents","מסמכים"],["messages","הודעות"]] : lang === "es" ? [["all","Todo"],["schedule","Horario"],["documents","Documentos"],["messages","Mensajes"]] : [["all","All"],["schedule","Schedule"],["documents","Documents"],["messages","Messages"]]) as ReadonlyArray<readonly ["all" | "schedule" | "documents" | "messages", string]>).map(([id,label]) => <button key={id} type="button" role="tab" aria-selected={searchFilter===id} onClick={() => setSearchFilter(id)} className={`min-h-11 rounded-full px-3 text-sm font-semibold ${searchFilter===id ? "bg-[#1F5C3C] text-white" : "border border-slate-300"}`}>{lang === "he" ? <span lang="he" dir="rtl">{label}</span> : label}</button>)}</div>
       {terms.length > 0 && <div className="mt-3 space-y-2" aria-live="polite">
-        {remoteHits.map((hit) => <button key={hit.type + hit.id} type="button" onClick={() => { if (hit.type === "messages") window.location.assign(window.location.pathname + window.location.search + "#message-" + encodeURIComponent(hit.id)); }} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-start"><strong className="block">{hit.title}</strong><span className="text-xs text-slate-600">{hit.type === "documents" ? (lang === "he" ? "מסמך" : lang === "es" ? "Documento" : "Document") : [lang === "he" ? "הודעה" : lang === "es" ? "Mensaje" : "Message", hit.conversation, hit.traveler].filter(Boolean).join(" · ")}</span></button>)}
-        {sampleMessageHits.map((hit) => <p key={hit.id} className="rounded-lg bg-slate-50 p-3 text-sm"><strong className="block">{hit.text}</strong><span className="text-xs text-slate-600">{[lang === "he" ? "הודעה" : lang === "es" ? "Mensaje" : "Message", hit.channel, hit.sender].filter(Boolean).join(" · ")}</span></p>)}
+        {remoteHits.map((hit) => <button key={hit.type + hit.id} type="button" onClick={() => { if (hit.type === "messages") window.dispatchEvent(new CustomEvent("wg-open-message", { detail: { id: hit.id, channel: hit.conversation } })); else if (hit.type === "documents") onWallet(); }} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-start"><strong className="block">{hit.title}</strong><span className="text-xs text-slate-600">{hit.type === "documents" ? (lang === "he" ? "מסמך" : lang === "es" ? "Documento" : "Document") : [lang === "he" ? "הודעה" : lang === "es" ? "Mensaje" : "Message", hit.conversation, hit.traveler].filter(Boolean).join(" · ")}</span></button>)}
+        {sampleMessageHits.map((hit) => <button key={hit.id} type="button" onClick={() => window.dispatchEvent(new CustomEvent("wg-open-message", { detail: { channel: hit.id.split(":")[0], id: "sample-" + hit.id.replace(":", "-") } }))} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-start"><strong className="block">{hit.text}</strong><span className="text-xs text-slate-600">{[lang === "he" ? "הודעה" : lang === "es" ? "Mensaje" : "Message", hit.channel, hit.sender].filter(Boolean).join(" · ")}</span></button>)}
         <p className="text-sm text-slate-600">{searchHitCount ? (searchHitCount === 1 ? (lang === "he" ? "תוצאה אחת" : lang === "es" ? "1 resultado" : "1 result") : fill(t.results, { n: searchHitCount })) : parityCopy(lang).none}</p>
         {(searchFilter === "all" || searchFilter === "schedule") && results.map(({item, di, i, day}) => <button key={di + ":" + i} type="button" onClick={() => open(di,i)} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-start"><strong className="block text-sm">{isolateLatin(localizeTitle(item.title, lang), lang)}</strong><span className="text-xs text-slate-600">{[lang === "he" ? "לוח זמנים" : lang === "es" ? "Horario" : "Schedule", day, item.whenLabel || formatClock(item.time, lang), item.place].filter(Boolean).join(" · ")}</span></button>)}
         {(searchFilter === "all" || searchFilter === "schedule") && mineHits.map((m) => <p key={m.id} className="rounded-lg bg-slate-50 p-3 text-sm"><strong className="block">{m.title}</strong><span className="text-xs text-slate-600">{[m.place, m.start].filter(Boolean).join(" · ")}</span></p>)}
@@ -319,7 +327,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
     </section>
 
     <section aria-label={t.chooseDay}>
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-bold">{t.schedule}</h2>{tripCountdown(days, lang, countdownToday) && <span data-testid="trip-countdown" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="shrink-0 whitespace-nowrap rounded-full border border-[#9FD4B0] px-2.5 py-0.5 text-xs font-semibold text-[#1F5C3C]">{tripCountdown(days, lang, countdownToday)}</span>}<label className="ms-auto"><span className="sr-only">{t.allDays}</span><select aria-label={t.allDays} value={selected} onChange={e => select(Number(e.target.value))} className="min-h-11 min-w-[8.5rem] max-w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold"><option value={selected}>{t.allDays}</option>{days.map((d,i) => i !== selected ? <option key={i} value={i}>{dayOf(d).name}</option> : null)}</select></label><button type="button" onClick={() => select(today)} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-[#15204A] hover:bg-slate-200">{preview || finished || !days[today]?.today ? t.firstDay : t.today}</button></div>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-bold">{t.schedule}</h2>{tripCountdown(days, lang, countdownToday) && <span data-testid="trip-countdown" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="shrink-0 whitespace-nowrap rounded-full border border-[#9FD4B0] px-2.5 py-0.5 text-xs font-semibold text-[#1F5C3C]">{tripCountdown(days, lang, countdownToday)}</span>}<label className="ms-auto"><span className="sr-only">{t.allDays}</span><select aria-label={t.allDays} value={selected} onChange={e => select(Number(e.target.value))} className="min-h-11 min-w-[8.5rem] max-w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold"><option value={selected}>{t.allDays}</option>{days.map((d,i) => i !== selected ? <option key={i} value={i}>{dayOf(d).name}</option> : null)}</select></label>{selected !== today && <button type="button" onClick={() => select(today)} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-[#15204A] hover:bg-slate-200">{preview || finished || !days[today]?.today ? t.firstDay : t.today}</button>}</div>
       <div ref={dayStrip} className="relative flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
         {days.map((d, i) => hiddenState.hidden.includes(d.date ?? "") ? null : <button key={d.date ?? i} type="button" aria-label={dayOf(d).name} aria-pressed={i === selected} onClick={() => select(i)} className={`flex min-h-[68px] min-w-[60px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl border px-2 ${i === selected ? "border-[#15204A] bg-[#15204A] text-white" : "border-slate-200 bg-white text-[#15204A]"}`}><span className="text-xs font-medium">{dayOf(d).dow}</span><span className="text-xl font-bold leading-none">{d.dom}</span>{i === today && !preview && !finished && <span className="size-1.5 rounded-full bg-[#9FD4B0]" />}</button>)}
       </div>
@@ -347,14 +355,14 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
                 {item.cancelled && <span data-flight-cancelled="true" lang={lang} dir="auto" className="mt-1 inline-block rounded-full border border-red-800 bg-red-50 px-2 py-0.5 text-xs font-bold text-red-800">{lang === "he" ? "בוטלה" : lang === "es" ? "Cancelado" : "Canceled"}</span>}{item.place && <span dir="auto" className="mt-1 block text-sm leading-snug text-slate-600">{isolateLatin(place(item.place), lang)}</span>}
               </span><span aria-hidden="true" className="self-center text-xl text-slate-500 rtl:-scale-x-100">›</span>
             </button>
-            {item.kind === "travel" && item.arriveNote && !item.cancelled && (<>
+            {item.kind === "travel" && item.arriveNote && !item.cancelled && (<details className="px-4 pb-2"><summary className="min-h-11 cursor-pointer text-sm font-semibold">Adjust airport timing</summary>
               <label className="block px-4 pb-2 text-xs text-slate-600">Travel time to the airport (minutes)
                 <input type="number" min={0} max={600} value={travelMinutes} onChange={(event) => { const next = Math.max(0, Math.min(600, Number(event.target.value) || 0)); setTravelMinutes(next); window.localStorage.setItem("wgi-travel-minutes", String(next)); }} className="ml-2 min-h-11 w-20 rounded border border-stone-300 px-2" />
               </label>
               <label className="block px-4 pb-2 text-xs text-slate-600">Airport lead time (minutes)
                 <input type="number" min={30} max={600} value={leadMinutes} onChange={(event) => { const next = Math.max(30, Math.min(600, Math.round(Number(event.target.value) || 180))); setLeadMinutes(next); const code = quickAdd?.shareId; if (code) void fetch("/api/trip-group/airport-lead", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, leadMinutes: next }) }); }} className="ml-2 min-h-11 w-20 rounded border border-stone-300 px-2" />
               </label>
-            </>)}
+            </details>)}
 
             {links && <div className="border-t border-slate-100 px-4 py-1.5">{links}</div>}
           </article></div>;
@@ -416,6 +424,7 @@ export function FamilyAccount({ name, profileHref, preview, signedIn, onWallet, 
       {onAssistant && <button onClick={onAssistant} className={row}>{t.assistant} {chev}</button>}
     </div></div>
     <div id="packing">{(packingScope || preview) && <PersonalPackingChecklist key={packingScope ?? "sample"} scope={packingScope ?? "sample"} preview={preview} code={packingScope ? packingCode : undefined} />}</div>
+    {signedIn ? <AppSignOut /> : <Link href="/login?next=%2Fapp%3Fenter%3D1" className="flex min-h-12 items-center justify-center rounded-xl bg-[#15204A] font-semibold text-white">{t.signIn}</Link>}
     <div><h2 className="mb-2 text-sm font-bold text-slate-600">{t.help}</h2><div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
       <Link href="/contact?app=1" className={row}>{t.contact} {chev}</Link>
       <Link href="/contact?app=1&amp;reason=app-feedback" className={row}>{t.suggest} {chev}</Link>
@@ -423,7 +432,6 @@ export function FamilyAccount({ name, profileHref, preview, signedIn, onWallet, 
       <Link href="/terms?app=1" className={row}>{t.terms} {chev}</Link>
       {signedIn && <Link href="/app/settings" className={row}>{t.manage} {chev}</Link>}
     </div></div>
-    {signedIn ? <AppSignOut /> : <Link href="/login?next=%2Fapp%3Fenter%3D1" className="flex min-h-12 items-center justify-center rounded-xl bg-[#15204A] font-semibold text-white">{t.signIn}</Link>}
     <p className="text-xs leading-relaxed text-slate-600">{t.clearedNote}</p>
   </div>;
 }

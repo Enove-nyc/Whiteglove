@@ -393,7 +393,7 @@ function walletGroupsFor(itin: Itinerary): CompanionWalletGroup[] {
     title: `${f.from} → ${f.to}`,
     ref: f.confirmation ? `ref ${f.confirmation}` : "",
     ...(f.confirmation ? { refKind: "ref" as const, refCode: f.confirmation } : {}),
-    when: { date: f.date, time: f.departTime || undefined, tail: [f.airline].filter(Boolean) as string[] },
+    when: { date: f.date, time: f.departTime || undefined, endDate: flightArrivalDate(f) || undefined, arriveTime: f.arriveTime || undefined, tail: [f.airline, f.flightNo].filter(Boolean) as string[] },
     sub: [fmt(f.date, { weekday: "short", day: "numeric", month: "short" }), f.departTime, f.airline]
       .filter(Boolean)
       .join(" · "),
