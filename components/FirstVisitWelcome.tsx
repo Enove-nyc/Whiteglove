@@ -12,7 +12,7 @@ type Lang = "en" | "es" | "he";
 const COPY: Record<Lang, { title: string; close: string; signIn: string; code: string; plan: string; sample: string }> = {
   en: { title: "Welcome", close: "Close", signIn: "Sign in", code: "Enter a trip code or link", plan: "Plan a trip", sample: "See a sample" },
   es: { title: "Le damos la bienvenida", close: "Cerrar", signIn: "Iniciar sesión", code: "Ingresar un código o enlace de viaje", plan: "Planificar un viaje", sample: "Ver un ejemplo" },
-  he: { title: "ברוכים הבאים", close: "סגירה", signIn: "התחברות", code: "הזנת קוד או קישור לטיול", plan: "תכנון טיול", sample: "צפייה בדוגמה" },
+  he: { lang: "he", title: "ברוכים הבאים", close: "סגירה", signIn: "התחברות", code: "הזנת קוד או קישור לטיול", plan: "תכנון טיול", sample: "צפייה בדוגמה" },
 };
 
 const ROWS: { key: "signIn" | "code" | "plan" | "sample"; href: string; icon: IconName }[] = [
@@ -43,6 +43,12 @@ export default function FirstVisitWelcome() {
     setLang(pick);
     setShow(true);
   }, []);
+  useEffect(() => {
+    if (!show) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") dismiss(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [show]);
   const dismiss = () => {
     try { window.localStorage.setItem(KEY, "1"); } catch { /* storage blocked: still close */ }
     setShow(false);
@@ -56,8 +62,7 @@ export default function FirstVisitWelcome() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="first-visit-welcome-title"
-        lang={lang}
-        dir={lang === "he" ? "rtl" : "ltr"}
+        lang={lang} dir={lang === "he" ? "rtl" : "ltr"}
         className="w-full max-w-sm rounded-3xl border border-[#E2D9CC] bg-[#FFFDFC] p-4 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
