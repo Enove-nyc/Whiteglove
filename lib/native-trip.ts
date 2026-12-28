@@ -279,8 +279,20 @@ function sampleDemoMessages() {
   })));
 }
 
+const planCache = new WeakMap<Itinerary, ReturnType<typeof buildItineraryDays>>();
+
 function attachTravelAndConflicts(itin: Itinerary, trip: NativeTrip) {
-  const plan = buildItineraryDays(itin);
+  const safe = {
+    ...itin,
+    flights: itin.flights ?? [],
+    lodging: itin.lodging ?? [],
+    activities: itin.activities ?? [],
+  };
+  let plan = planCache.get(itin);
+  if (!plan) {
+    plan = buildItineraryDays(safe);
+    planCache.set(itin, plan);
+  }
   const byId = new Map(trip.items.map((item) => [item.id, item]));
   for (const day of plan) {
     day.activities.forEach((activity, index) => {
