@@ -471,6 +471,13 @@ export const PUBLIC_LANG_COPY: Record<"es" | "he", Record<string, string>> = {
     "Copy code": "Copiar código",
     "Copy link": "Copiar enlace",
     "Copied!": "¡Copiado!",
+    "None of this trip's countries could be looked up.": "No se pudo consultar ninguno de los países de este viaje.",
+    "From the": "De",
+    "US State Department": "Departamento de Estado de EE. UU.",
+    ", whose words these are. White Glove does not add to them or take anything away.": ", cuyas palabras son estas. White Glove no agrega ni quita nada.",
+    "Read it in full": "Leerlo completo",
+    "No stops on this trip yet.": "Todavía no hay paradas en este viaje.",
+
     "Changes on": "Cambios en",
     "Flight": "Vuelo",
     "Trip updated": "Viaje actualizado",
@@ -1107,6 +1114,13 @@ export const PUBLIC_LANG_COPY: Record<"es" | "he", Record<string, string>> = {
     "Copy code": "העתקת קוד",
     "Copy link": "העתקת קישור",
     "Copied!": "הועתק!",
+    "None of this trip's countries could be looked up.": "לא ניתן היה לבדוק אף אחת ממדינות הטיול.",
+    "From the": "מתוך",
+    "US State Department": "מחלקת המדינה של ארה״ב",
+    ", whose words these are. White Glove does not add to them or take anything away.": ", ואלה המילים שלה. White Glove לא מוסיף ולא גורע מהן.",
+    "Read it in full": "לקריאה המלאה",
+    "No stops on this trip yet.": "עדיין אין עצירות בטיול.",
+
     "Piazza del Duomo": "פיאצה דל דואומו",
     "Changes on": "שינויים ב-",
     "Flight": "טיסה",
@@ -1319,6 +1333,13 @@ export function translateDynamicPublicText(text: string, lang: "es" | "he"): str
   }
   if (text.includes(",") && / and /.test(text) && !/[\u0590-\u05FF]/.test(text)) {
     return lang === "he" ? text.replace(/ and /g, " ו-") : text.replace(/ and /g, " y ");
+  }
+  const gap = text.match(/^None of this trip's countries could be looked up\. (\d+) stops? (?:has|have) no country on them — so this is not the whole trip\.$/);
+  if (gap) {
+    const n = gap[1];
+    return lang === "he"
+      ? (n === "1" ? "לא ניתן היה לבדוק אף אחת ממדינות הטיול. לעצירה אחת אין מדינה — ולכן זה לא כל הטיול." : `לא ניתן היה לבדוק אף אחת ממדינות הטיול. ל-${n} עצירות אין מדינה — ולכן זה לא כל הטיול.`)
+      : (n === "1" ? "No se pudo consultar ninguno de los países de este viaje. 1 parada no tiene país, así que esto no es todo el viaje." : `No se pudo consultar ninguno de los países de este viaje. ${n} paradas no tienen país, así que esto no es todo el viaje.`);
   }
   const welcome = text.match(/^Welcome, (.+)\.$/);
   if (welcome) return lang === "he" ? `ברוכים הבאים, ${welcome[1]}.` : `Le damos la bienvenida, ${welcome[1]}.`;
