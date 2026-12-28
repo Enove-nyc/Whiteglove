@@ -7,6 +7,7 @@ import { buildDays, formatDateLong, type Itinerary } from "@/data/itinerary";
 import { buildPrintTimeline } from "@/data/itinerary-print";
 import type { CompanionTrip } from "@/data/companion-demo";
 import type { SiteBrand } from "@/lib/site-brand-core";
+import { localizeFlightLabel } from "@/lib/schedule-times";
 
 /**
  * The same week, in the three places a trip actually lives.
@@ -93,7 +94,7 @@ export default function SampleItineraryViews({
       </div>
 
       <div className="mt-8">
-        {view === "site" && <SiteView itin={itin} />}
+        {view === "site" && <SiteView itin={itin} lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />}
         {view === "app" && companion && (
           /* The client's side, and only that. advisorInbox is left off and the
              converted trip carries no `concierge` flag, so the advisor
@@ -116,11 +117,23 @@ export default function SampleItineraryViews({
  * nothing here to edit and no account behind it — it is what the planner
  * produces, which is the thing somebody is deciding about.
  */
-function SiteView({ itin }: { itin: Itinerary }) {
+
+function sampleFlightDetail(text: string, lang: string) {
+  const localized = localizeFlightLabel(text, lang === "es" || lang === "he" ? lang : "en");
+  if (lang !== "es" && lang !== "he") return localized;
+  return localized.replace(/\b(\d{1,2}):(\d{2})\s*(AM|PM)\b/g, (_, h, m, ap) => {
+    let n = Number(h);
+    if (ap === "PM" && n !== 12) n += 12;
+    if (ap === "AM" && n === 12) n = 0;
+    return String(n).padStart(2, "0") + ":" + m;
+  });
+}
+
+function SiteView({ itin, lang = "en", dir }: { itin: Itinerary; lang?: string; dir?: string }) {
   const days = buildDays(itin);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8" dir={dir}>
       {days.map((day) => {
         const entries = buildPrintTimeline(day);
         return (
@@ -155,7 +168,7 @@ function SiteView({ itin }: { itin: Itinerary }) {
                       {entry.secondaryTitle && (
                         <p className="text-sm leading-6 text-stone-700">{entry.secondaryTitle}</p>
                       )}
-                      {entry.detail && <p className="mt-0.5 text-sm leading-6 text-stone-700">{entry.detail}</p>}
+                      {entry.detail && <p className="mt-0.5 whitespace-pre-line text-sm leading-6 text-stone-700">{sampleFlightDetail(entry.detail, lang)}</p>}
                     </div>
                   </li>
                 ))}
