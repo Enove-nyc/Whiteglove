@@ -140,6 +140,7 @@ function sampleSiteText(text: string | undefined, lang: string) {
     const trimmed = value.trim();
     if (!trimmed) return value;
     if (dict[trimmed]) return dict[trimmed];
+    if (lang === "es" && trimmed === "Ferry") return "Ferri";
     if (extra[trimmed]) return extra[trimmed];
     let out = localizeNote(localizeFlightLabel(trimmed, lang), lang);
     if (extra[out]) return extra[out];
