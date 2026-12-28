@@ -61,7 +61,7 @@ export default function SupportForm() {
   const [diagnostics, setDiagnostics] = useState(true);
   const [review, setReview] = useState<{ deviceModel: string; osVersion: string } | null>(null);
   useEffect(() => { setReview(browserDiagnostics()); }, []);
-  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [state, setState] = useState<"idle" | "review" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
   // One id per message, kept across retries, so a retry never sends it twice.
   const clientMessageId = useRef<string | null>(null);
@@ -81,6 +81,7 @@ export default function SupportForm() {
     event.preventDefault();
     setError(null);
     if (!message.trim()) { setError("Write a message first."); return; }
+    if (state !== "review") { setState("review"); return; }
     clientMessageId.current ??= crypto.randomUUID();
     setState("sending");
     try {
@@ -158,9 +159,17 @@ export default function SupportForm() {
         </label>
         {diagnostics && review && <p className="text-sm text-stone-600">Included with this report: {review.deviceModel}, {review.osVersion}.</p>}
         {error ? <p role="alert" className="border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p> : null}
+        {state === "review" && <section className="border border-[var(--gold-light)] bg-white p-4 text-sm text-stone-700" data-testid="support-review">
+          <h2 className="font-semibold text-[var(--navy)]">Review before sending</h2>
+          <p className="mt-2"><span className="font-semibold">About:</span> {TYPES.find((item) => item.value === type)?.label ?? type}</p>
+          <p className="mt-1 whitespace-pre-wrap"><span className="font-semibold">Message:</span> {message.trim()}</p>
+          <p className="mt-1"><span className="font-semibold">Photo:</span> {photo ? photo.name : "None"}</p>
+          <p className="mt-1"><span className="font-semibold">Diagnostics:</span> {diagnostics && review ? `${review.deviceModel}, ${review.osVersion}` : "Not included"}</p>
+        </section>}
         <button type="submit" className="min-h-12 w-full bg-[var(--navy)] px-6 py-3 text-xs font-bold uppercase tracking-[0.16em] text-white transition hover:bg-[var(--navy-dark,#16213f)] disabled:opacity-60 sm:w-auto">
-          {state === "sending" ? "Sending…" : "Send to support"}
+          {state === "sending" ? "Sending…" : state === "review" ? "Send to support" : "Review report"}
         </button>
+        {state === "review" && <button type="button" onClick={() => setState("idle")} className="ms-3 min-h-12 px-4 text-sm font-semibold underline">Edit report</button>}
       </fieldset>
     </form>
   );

@@ -632,9 +632,10 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
         {draftStatus && <span>{draftStatus}</span>}
         {saveState === "saving" && <span>Saving…</span>}
         {saveState === "saved" && <span className="text-emerald-800">{guest ? "Saved in this browser" : "Saved to your account"}</span>}
-        {saveState === "error" && <><span className="text-red-800">Could not save. Your changes are still here.</span><button type="button" onClick={() => saveQueue.retry()} className="min-h-11 rounded-md border border-red-800 px-3 font-semibold text-red-800">Try again</button></>}
+        {saveState === "error" && <><span className="text-red-800">Could not save. Your changes are still here.</span><button type="button" onClick={() => saveQueue.retry()} className="min-h-11 rounded-md border border-red-800 px-3 font-semibold text-red-800">Try again</button><button type="button" onClick={() => { const blob = new Blob([JSON.stringify(itin, null, 2)], { type: "application/json" }); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "itinerary-draft.json"; a.click(); URL.revokeObjectURL(url); }} className="min-h-11 rounded-md border border-red-800 px-3 font-semibold text-red-800">Export</button></>}
         {itineraries && !guest && <PublishReview tripId={tripId} onPublish={() => void publishChanges()} disabled={saveState === "saving" || saveState === "error" || draftStatus === "Publishing…"} />}
-        {hasDates && <PreviewDialog showLabel label="Preview the whole itinerary" title={itin.title?.trim() || "This trip"}>
+        {hasDates && (() => { const missing = itin.activities.filter((a) => !/unplanned|free day|open time/i.test(a.name) && (!a.startTime || !(a.address || a.coordinates))); if (!missing.length) return null; return <section className="rounded-xl border border-[var(--gold-light)] bg-white p-4" data-testid="missing-information"><h2 className="text-base font-bold text-[var(--navy)]">Missing information</h2><ul className="mt-2 space-y-1 text-sm">{missing.map((a) => <li key={a.id}>{a.name}: {[!a.startTime ? "no time" : null, !(a.address || a.coordinates) ? "no location" : null].filter(Boolean).join(", ")}</li>)}</ul></section>; })()}
+      {hasDates && <PreviewDialog showLabel label="Preview the whole itinerary" title={itin.title?.trim() || "This trip"}>
           <PrintableItinerary itin={itin} burials={burials} siteBrand={itineraries ? "itineraries" : "kosher"} embedded />
         </PreviewDialog>}
       </div>

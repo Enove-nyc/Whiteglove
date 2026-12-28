@@ -117,13 +117,13 @@ export default function TripSetupPanel({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <h2 id="trip-setup-heading" className="font-[family-name:var(--font-display)] text-2xl leading-tight text-[var(--navy)]">
-            {progress.next ? "Trip setup" : "Ready to preview"}
+            {datesDone ? (progress.next ? "Trip setup" : "Ready to preview") : ""}
           </h2>
           {/* No "N of 5 basics done" counter: the checklist below already says
               what is done and what is next, one card at a time. */}
         </div>
         {datesDone && progress.next && <button type="button" onClick={() => onNext(progress.next!.id)} className="min-h-11 rounded-md bg-[var(--navy)] px-4 text-sm font-semibold text-white">{progress.next.id === "dates" ? "Set dates" : progress.next.id === "stay" ? "Add stay" : progress.next.id === "stops" ? "Add activity" : progress.next.id === "flights" ? "Add flight" : "Add travelers"}</button>}
-        <button
+        {datesDone && <button
           type="button"
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
@@ -131,7 +131,8 @@ export default function TripSetupPanel({
           className="inline-flex min-h-11 items-center rounded-md border border-[var(--gold-light)] px-4 text-xs font-bold uppercase tracking-[0.1em] text-[var(--navy)] transition hover:border-[var(--gold)] hover:bg-[var(--cream-deep)]"
         >
           {open ? "Hide trip setup" : "View trip setup"}
-        </button>
+        </button>}
+
       </div>
 
       {!datesDone && (
