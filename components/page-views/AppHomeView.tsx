@@ -7,6 +7,7 @@ import AppCodeEntry from "@/components/companion/AppCodeEntry";
 import ClientCodeMemory from "@/components/companion/ClientCodeMemory";
 import TripCompanionCode from "@/components/companion/TripCompanionCode";
 import MyTripsBrowser from "@/components/MyTripsBrowser";
+import ContinueDraft from "@/components/ContinueDraft";
 import type { getCurrentAccountSummary, getTrips, listTravelerInvites } from "@/lib/account-store";
 import { pageMetadata } from "@/lib/seo";
 
@@ -34,6 +35,7 @@ export default function AppHomeView({ account = null, itineraries, remembered = 
       </header>
       {remembered && !rememberedTrip && <ClientCodeMemory path={null} />}
       <div className="mx-auto max-w-lg space-y-5 px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-6">
+        <ContinueDraft />
         <div className={account ? "" : "rounded-2xl bg-[#15204A] p-5 text-white"}>
           <h1 className="text-3xl font-bold tracking-tight">{account ? "My trips" : "Welcome"}</h1>
           <p className={account ? "mt-2 text-sm leading-relaxed text-slate-600" : "mt-2 text-sm leading-relaxed text-white/85"}>{account ? "Your invitations and trips follow your account. You can sign in on any device." : "Your trip, messages and wallet, together in one place."}</p>{!account && <div className="mt-4 flex flex-wrap gap-2">{([{name:"Trip",icon:"list"},{name:"Messages",icon:"chat"},{name:"Wallet",icon:"wallet"}] as const).map(item=><div key={item.name} className="flex min-w-max flex-1 basis-[6.5rem] flex-col items-center gap-2 rounded-xl bg-white/10 p-3 text-center text-xs font-semibold"><Icon name={item.icon} className="size-6 text-[var(--accent-fill)]"/>{item.name}</div>)}</div>}
