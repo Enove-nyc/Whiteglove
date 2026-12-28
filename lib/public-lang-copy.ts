@@ -182,6 +182,7 @@ export const PUBLIC_LANG_COPY: Record<"es" | "he", Record<string, string>> = {
     "Royal parks, the river and the dinosaurs, with one main stop each morning.": "Parques reales, el río y los dinosaurios, con una parada principal cada mañana.",
     "3 days in Paris": "3 días en París",
     "A first visit to Paris with the historic centre, the Louvre, the Eiffel Tower and Montmartre.": "Una primera visita a París: el centro histórico, el Louvre, la Torre Eiffel y Montmartre.",
+    "A first visit to Paris with the historic center, the Louvre, the Eiffel Tower and Montmartre.": "Una primera visita a París: el centro histórico, el Louvre, la Torre Eiffel y Montmartre.",
     "Rome, Florence & Venice": "Roma, Florencia y Venecia",
     "7 days in Italy by train": "7 días en Italia en tren",
     "Ancient Rome, Florence’s Renaissance streets and the canals of Venice in one easy-to-customize week.": "La Roma antigua, las calles renacentistas de Florencia y los canales de Venecia, en una semana fácil de adaptar.",
@@ -190,6 +191,7 @@ export const PUBLIC_LANG_COPY: Record<"es" | "he", Record<string, string>> = {
     "Lake Lucerne, a scenic rail journey, Interlaken and the Lauterbrunnen valley with four nights in two bases.": "El lago de Lucerna, un tren panorámico, Interlaken y el valle de Lauterbrunnen, con cuatro noches en dos bases.",
     "Choose a destination and copy a ready-to-customize plan. Set your own dates or leave them undecided.": "Elija un destino y copie un plan listo para adaptar. Ponga sus fechas o déjelas sin decidir.",
     "Three full days, grouped so each one stays in one part of the city: the ancient centre, the Vatican, then the piazzas, Trastevere and the Tiber. Most of it is walkable from a stay near Piazza Navona or the Pantheon.": "Tres días completos, cada uno en una zona de la ciudad: el centro antiguo, el Vaticano, y luego las plazas, Trastevere y el Tíber. Casi todo se puede hacer a pie si se queda cerca de Piazza Navona o del Panteón.",
+    "Three full days, grouped so each one stays in one part of the city: the ancient center, the Vatican, then the piazzas, Trastevere and the Tiber. Most of it is walkable from a stay near Piazza Navona or the Pantheon.": "Tres días completos, cada uno en una zona de la ciudad: el centro antiguo, el Vaticano, y luego las plazas, Trastevere y el Tíber. Casi todo se puede hacer a pie si se queda cerca de Piazza Navona o del Panteón.",
     "planned days ·": "días planeados ·",
     "nights · Editable template": "noches · Plantilla editable",
     "Copy the plan and edit each day in your itinerary planner.": "Copie el plan y edite cada día en el planificador de itinerarios.",
@@ -198,6 +200,7 @@ export const PUBLIC_LANG_COPY: Record<"es" | "he", Record<string, string>> = {
     "Flights to": "Vuelos a",
     "Hotels in": "Hoteles en",
     "Rome historic centre": "Centro histórico de Roma",
+    "Rome historic center": "Centro histórico de Roma",
     "Tours and tickets": "Tours y entradas",
     "The Colosseum": "El Coliseo",
     "Timed entry; book ahead, and the combined ticket covers the Forum and the Palatine.": "Entrada con horario; reserve antes. La entrada combinada incluye el Foro y el Palatino.",
@@ -211,6 +214,7 @@ export const PUBLIC_LANG_COPY: Record<"es" | "he", Record<string, string>> = {
     "Free to enter; the climb to the dome is ticketed.": "La entrada es gratis; subir a la cúpula es de pago.",
     "Castel Sant'Angelo and the bridge of angels": "Castel Sant'Angelo y el puente de los ángeles",
     "Walk back towards the centre across Ponte Sant'Angelo.": "Vuelva hacia el centro cruzando el Ponte Sant'Angelo.",
+    "Walk back towards the center across Ponte Sant'Angelo.": "Vuelva hacia el centro cruzando el Ponte Sant'Angelo.",
     "The Pantheon": "El Panteón",
     "Ticketed entry; it opens early and is quietest first thing.": "Entrada de pago; abre temprano y está más tranquilo a primera hora.",
     "The Trevi Fountain": "La Fontana di Trevi",
@@ -351,6 +355,7 @@ export const PUBLIC_LANG_COPY: Record<"es" | "he", Record<string, string>> = {
     "— Bellagio, Lake Como": "— Bellagio, lago de Como",
     "The gardens of Villa Melzi": "Los jardines de Villa Melzi",
     "A level walk along the water from the centre of Bellagio, which is what makes it work with a four-year-old.": "Un paseo llano junto al agua desde el centro de Bellagio, y por eso funciona con un niño de cuatro años.",
+    "A level walk along the water from the center of Bellagio, which is what makes it work with a four-year-old.": "Un paseo llano junto al agua desde el centro de Bellagio, y por eso funciona con un niño de cuatro años.",
     "340 m · 0.2 mi": "340 m · 0.2 mi",
     "Lake Como by boat: Bellagio, Varenna and Menaggio": "El lago de Como en barco: Bellagio, Varenna y Menaggio",
     "Bellagio ferry pier": "Muelle del ferry de Bellagio",
@@ -369,8 +374,8 @@ export const PUBLIC_LANG_COPY: Record<"es" | "he", Record<string, string>> = {
     "Down to the airport with time in hand. The transfer sits here in your own itinerary, with its confirmation.": "Baje al aeropuerto con tiempo de sobra. El traslado aparece aquí en su itinerario, con su confirmación.",
     "A hotel on the lakefront in Bellagio": "Un hotel frente al lago en Bellagio",
     "Departs Central European Time · Departure 12:10 PM in Milan on June 20 · Arrival 3:00 PM in New York on June 20 (Eastern Time)": "Sale en hora de Europa Central · Salida a las 12:10 PM de Milán el 20 de junio · Llegada a las 3:00 PM a Nueva York el 20 de junio (hora del Este)",
-    "From the planning answers: • Kind of trip: Family trip • Destination: Lake Como • Travellers: 2 adults, 3 children (ages 4, 7 and 11) • Pace: Balanced • Access needs: Short walking distances • Must include: A day on the boats": "De las respuestas de planificación: • Tipo de viaje: viaje familiar • Destino: lago de Como • Viajeros: 2 adultos, 3 niños (de 4, 7 y 11 años) • Ritmo: equilibrado • Necesidades de acceso: distancias cortas a pie • Debe incluir: un día en los barcos",
-    "From the planning answers: • Kind of trip: Family trip • Destination: Lake Como • Travelers: 2 adults, 3 children (ages 4, 7 and 11) • Pace: Balanced • Access needs: Short walking distances • Must include: A day on the boats": "De las respuestas de planificación: • Tipo de viaje: viaje familiar • Destino: lago de Como • Viajeros: 2 adultos, 3 niños (de 4, 7 y 11 años) • Ritmo: equilibrado • Necesidades de acceso: distancias cortas a pie • Debe incluir: un día en los barcos",
+    "From the planning answers: • Kind of trip: Family trip • Destination: Lake Como • Travellers: 2 adults, 3 children (ages 4, 7 and 11) • Pace: Balanced • Access needs: Short walking distances • Must include: A day on the boats": "De las respuestas de planificación:\n• Tipo de viaje: viaje familiar\n• Destino: lago de Como\n• Viajeros: 2 adultos, 3 niños (de 4, 7 y 11 años)\n• Ritmo: equilibrado\n• Necesidades de acceso: distancias cortas a pie\n• Debe incluir: un día en los barcos",
+    "From the planning answers: • Kind of trip: Family trip • Destination: Lake Como • Travelers: 2 adults, 3 children (ages 4, 7 and 11) • Pace: Balanced • Access needs: Short walking distances • Must include: A day on the boats": "De las respuestas de planificación:\n• Tipo de viaje: viaje familiar\n• Destino: lago de Como\n• Viajeros: 2 adultos, 3 niños (de 4, 7 y 11 años)\n• Ritmo: equilibrado\n• Necesidades de acceso: distancias cortas a pie\n• Debe incluir: un día en los barcos",
     "QA preview: Lake Como": "Vista previa de QA: lago de Como",
     "Changes:": "Cambios:",
     "Campo de' Fiori": "Campo de' Fiori",
@@ -392,7 +397,81 @@ export const PUBLIC_LANG_COPY: Record<"es" | "he", Record<string, string>> = {
     "Airport code, e.g. FCO": "Código de aeropuerto, p. ej. FCO",
     "Rome, family trip": "Roma, viaje familiar",
     "Where from?": "¿Desde dónde?",
-    "Where to?": "¿Adónde?",
+    "Where to?": "¿Adónde?",    "Your itineraries": "Sus itinerarios",
+    "All itineraries": "Todos los itinerarios",
+    "New itinerary": "Nuevo itinerario",
+    "Press an itinerary to open and edit it. The others are kept exactly as you left them.": "Pulse un itinerario para abrirlo y editarlo. Los demás se guardan tal como los dejó.",
+    "Open": "Abrir",
+    "Rename": "Cambiar nombre",
+    "Make a copy": "Hacer una copia",
+    "Delete": "Eliminar",
+    "Save": "Guardar",
+    "Cancel": "Cancelar",
+    "Save as template": "Guardar como plantilla",
+    "Itineraries": "Itinerarios",
+    "Travel stats": "Estadísticas de viaje",
+    "Reminders": "Recordatorios",
+    "Currency converter": "Conversor de moneda",
+    "Sharing": "Compartir",
+    "Resend": "Reenviar",
+    "Revoke": "Revocar",
+    "View": "Ver",
+    "Edit": "Editar",
+    "Hide wallet": "Ocultar cartera",
+    "View-only link": "Enlace de solo lectura",
+    "More settings": "Más ajustes",
+    "Sign out": "Cerrar sesión",
+    "Free cancellation": "Cancelación gratuita",
+    "Pin": "Fijar",
+    "Unpin": "Dejar de fijar",
+    "Pinned": "Fijado",
+    "Link to item": "Vincular a un elemento",
+    "Link to itinerary item": "Vincular a un elemento del itinerario",
+    "General": "General",
+    "Hotels & rooms": "Hoteles y habitaciones",
+    "Trip plans": "Planes del viaje",
+    "Spend two nights in each city and travel between them by train. Choose accommodation near the center, leave time for travel on transfer days, and reserve only the tickets you want.": "Pase dos noches en cada ciudad y viaje entre ellas en tren. Elija alojamiento cerca del centro, deje tiempo para los traslados y reserve solo las entradas que quiera.",
+    "Spend two nights in each city and travel between them by train. Choose accommodation near the centre, leave time for travel on transfer days, and reserve only the tickets you want.": "Pase dos noches en cada ciudad y viaje entre ellas en tren. Elija alojamiento cerca del centro, deje tiempo para los traslados y reserve solo las entradas que quiera.",
+    "Florence historic center": "Centro histórico de Florencia",
+    "Florence historic centre": "Centro histórico de Florencia",
+    "Venice Santa Lucia": "Venecia Santa Lucia",
+    "Venice Santa Lucia area": "Zona de Venecia Santa Lucia",
+    "Your hotel in Rome": "Su hotel en Roma",
+    "Your hotel in Florence": "Su hotel en Florencia",
+    "Your hotel in Venice": "Su hotel en Venecia",
+    "Check the trip before you go →": "Revise el viaje antes de salir →",
+    "No itineraries yet.": "Todavía no hay itinerarios.",
+    "Packing list": "Lista de equipaje",
+    "Open packing list": "Abrir la lista de equipaje",
+    "Review your itinerary": "Revise su itinerario",
+    "Translate your itinerary": "Traduzca su itinerario",
+    "Travel preferences": "Preferencias de viaje",
+    "Details": "Detalles",
+    "The White Glove app": "La aplicación White Glove",
+    "Open the app": "Abrir la aplicación",
+    "Need help?": "¿Necesita ayuda?",
+    "Get help": "Obtener ayuda",
+    "Export my trips": "Exportar mis viajes",
+    "Delete account": "Eliminar cuenta",
+    "Request deletion of your account and data": "Solicitar la eliminación de su cuenta y sus datos",
+    "Saved": "Guardado",
+    "Invitation sent.": "Invitación enviada.",
+    "Access revoked.": "Acceso revocado.",
+    "Trips": "Viajes",
+    "Days": "Días",
+    "Stops": "Paradas",
+    "Amount": "Importe",
+    "Convert": "Convertir",
+    "Check-in": "Check-in",
+    "Hotel": "Hotel",
+    "Daily summary": "Resumen diario",
+    "Leave by": "Salir antes de",
+    "Starting…": "Iniciando…",
+    "Trip name": "Nombre del viaje",
+    "Copy code": "Copiar código",
+    "Copy link": "Copiar enlace",
+    "Copied!": "¡Copiado!",
+
   },
   he: {
   "Skip to content": "דילוג לתוכן",
@@ -578,6 +657,7 @@ export const PUBLIC_LANG_COPY: Record<"es" | "he", Record<string, string>> = {
     "Royal parks, the river and the dinosaurs, with one main stop each morning.": "פארקים מלכותיים, הנהר והדינוזאורים, עם עצירה עיקרית אחת בכל בוקר.",
     "3 days in Paris": "3 ימים בפריז",
     "A first visit to Paris with the historic centre, the Louvre, the Eiffel Tower and Montmartre.": "ביקור ראשון בפריז: המרכז ההיסטורי, הלובר, מגדל אייפל ומונמרטר.",
+    "A first visit to Paris with the historic center, the Louvre, the Eiffel Tower and Montmartre.": "ביקור ראשון בפריז: המרכז ההיסטורי, הלובר, מגדל אייפל ומונמרטר.",
     "Rome, Florence & Venice": "רומא, פירנצה וונציה",
     "7 days in Italy by train": "7 ימים באיטליה ברכבת",
     "Ancient Rome, Florence’s Renaissance streets and the canals of Venice in one easy-to-customize week.": "רומא העתיקה, רחובות הרנסנס של פירנצה ותעלות ונציה, בשבוע שקל להתאים.",
@@ -586,6 +666,7 @@ export const PUBLIC_LANG_COPY: Record<"es" | "he", Record<string, string>> = {
     "Lake Lucerne, a scenic rail journey, Interlaken and the Lauterbrunnen valley with four nights in two bases.": "אגם לוצרן, נסיעת רכבת נופית, אינטרלאקן ועמק לאוטרברונן, עם ארבעה לילות בשני בסיסים.",
     "Choose a destination and copy a ready-to-customize plan. Set your own dates or leave them undecided.": "בוחרים יעד ומעתיקים תוכנית מוכנה להתאמה. אפשר לקבוע תאריכים או להשאיר אותם פתוחים.",
     "Three full days, grouped so each one stays in one part of the city: the ancient centre, the Vatican, then the piazzas, Trastevere and the Tiber. Most of it is walkable from a stay near Piazza Navona or the Pantheon.": "שלושה ימים מלאים, כל אחד באזור אחד של העיר: המרכז העתיק, הוותיקן, ואז הכיכרות, טרסטוורה והטיבר. רוב המסלול בהליכה אם ישנים ליד פיאצה נבונה או הפנתאון.",
+    "Three full days, grouped so each one stays in one part of the city: the ancient center, the Vatican, then the piazzas, Trastevere and the Tiber. Most of it is walkable from a stay near Piazza Navona or the Pantheon.": "שלושה ימים מלאים, כל אחד באזור אחד של העיר: המרכז העתיק, הוותיקן, ואז הכיכרות, טרסטוורה והטיבר. רוב המסלול בהליכה אם ישנים ליד פיאצה נבונה או הפנתאון.",
     "planned days ·": "ימים מתוכננים ·",
     "nights · Editable template": "לילות · תבנית לעריכה",
     "Copy the plan and edit each day in your itinerary planner.": "מעתיקים את התוכנית ועורכים כל יום במתכנן המסלול.",
@@ -594,6 +675,7 @@ export const PUBLIC_LANG_COPY: Record<"es" | "he", Record<string, string>> = {
     "Flights to": "טיסות אל",
     "Hotels in": "מלונות ב",
     "Rome historic centre": "המרכז ההיסטורי של רומא",
+    "Rome historic center": "המרכז ההיסטורי של רומא",
     "Tours and tickets": "סיורים וכרטיסים",
     "The Colosseum": "הקולוסיאום",
     "Timed entry; book ahead, and the combined ticket covers the Forum and the Palatine.": "כניסה בשעה שנקבעה; כדאי להזמין מראש. הכרטיס המשולב כולל את הפורום ואת גבעת הפאלאטין.",
@@ -607,6 +689,7 @@ export const PUBLIC_LANG_COPY: Record<"es" | "he", Record<string, string>> = {
     "Free to enter; the climb to the dome is ticketed.": "הכניסה חינם; העלייה לכיפה בתשלום.",
     "Castel Sant'Angelo and the bridge of angels": "קסטל סנטאנג'לו וגשר המלאכים",
     "Walk back towards the centre across Ponte Sant'Angelo.": "חוזרים לכיוון המרכז דרך גשר סנטאנג'לו.",
+    "Walk back towards the center across Ponte Sant'Angelo.": "חוזרים לכיוון המרכז דרך גשר סנטאנג'לו.",
     "The Pantheon": "הפנתאון",
     "Ticketed entry; it opens early and is quietest first thing.": "הכניסה בתשלום; הוא נפתח מוקדם, והכי שקט מיד בפתיחה.",
     "The Trevi Fountain": "מזרקת טרווי",
@@ -747,6 +830,7 @@ export const PUBLIC_LANG_COPY: Record<"es" | "he", Record<string, string>> = {
     "— Bellagio, Lake Como": "— בלג'ו, אגם קומו",
     "The gardens of Villa Melzi": "הגנים של וילה מלצי",
     "A level walk along the water from the centre of Bellagio, which is what makes it work with a four-year-old.": "הליכה מישורית לאורך המים ממרכז בלג'ו, ולכן זה מתאים גם עם ילד בן ארבע.",
+    "A level walk along the water from the center of Bellagio, which is what makes it work with a four-year-old.": "הליכה מישורית לאורך המים ממרכז בלג'ו, ולכן זה מתאים גם עם ילד בן ארבע.",
     "340 m · 0.2 mi": "340 מ׳ · 0.2 מייל",
     "Lake Como by boat: Bellagio, Varenna and Menaggio": "אגם קומו בסירה: בלג'ו, ורנה ומנג'ו",
     "Bellagio ferry pier": "רציף המעבורת בבלג'ו",
@@ -765,8 +849,8 @@ export const PUBLIC_LANG_COPY: Record<"es" | "he", Record<string, string>> = {
     "Down to the airport with time in hand. The transfer sits here in your own itinerary, with its confirmation.": "יורדים לשדה התעופה עם זמן רזרבי. ההסעה מופיעה כאן במסלול שלכם, עם האישור שלה.",
     "A hotel on the lakefront in Bellagio": "מלון על חוף האגם בבלג'ו",
     "Departs Central European Time · Departure 12:10 PM in Milan on June 20 · Arrival 3:00 PM in New York on June 20 (Eastern Time)": "יציאה לפי שעון מרכז אירופה · יציאה ב-12:10 ממילאנו ב-20 ביוני · נחיתה ב-15:00 בניו יורק ב-20 ביוני (שעון החוף המזרחי)",
-    "From the planning answers: • Kind of trip: Family trip • Destination: Lake Como • Travellers: 2 adults, 3 children (ages 4, 7 and 11) • Pace: Balanced • Access needs: Short walking distances • Must include: A day on the boats": "מתשובות התכנון: • סוג הטיול: טיול משפחתי • יעד: אגם קומו • נוסעים: 2 מבוגרים, 3 ילדים (בני 4, 7 ו-11) • קצב: מאוזן • צורכי נגישות: מרחקי הליכה קצרים • חייב לכלול: יום על הסירות",
-    "From the planning answers: • Kind of trip: Family trip • Destination: Lake Como • Travelers: 2 adults, 3 children (ages 4, 7 and 11) • Pace: Balanced • Access needs: Short walking distances • Must include: A day on the boats": "מתשובות התכנון: • סוג הטיול: טיול משפחתי • יעד: אגם קומו • נוסעים: 2 מבוגרים, 3 ילדים (בני 4, 7 ו-11) • קצב: מאוזן • צורכי נגישות: מרחקי הליכה קצרים • חייב לכלול: יום על הסירות",
+    "From the planning answers: • Kind of trip: Family trip • Destination: Lake Como • Travellers: 2 adults, 3 children (ages 4, 7 and 11) • Pace: Balanced • Access needs: Short walking distances • Must include: A day on the boats": "מתשובות התכנון:\n• סוג הטיול: טיול משפחתי\n• יעד: אגם קומו\n• נוסעים: 2 מבוגרים, 3 ילדים (בני 4, 7 ו-11)\n• קצב: מאוזן\n• צורכי נגישות: מרחקי הליכה קצרים\n• חייב לכלול: יום על הסירות",
+    "From the planning answers: • Kind of trip: Family trip • Destination: Lake Como • Travelers: 2 adults, 3 children (ages 4, 7 and 11) • Pace: Balanced • Access needs: Short walking distances • Must include: A day on the boats": "מתשובות התכנון:\n• סוג הטיול: טיול משפחתי\n• יעד: אגם קומו\n• נוסעים: 2 מבוגרים, 3 ילדים (בני 4, 7 ו-11)\n• קצב: מאוזן\n• צורכי נגישות: מרחקי הליכה קצרים\n• חייב לכלול: יום על הסירות",
     "QA preview: Lake Como": "תצוגת QA: אגם קומו",
     "Changes:": "שינויים:",
     "Campo de' Fiori": "קמפו דה פיורי",
@@ -788,7 +872,81 @@ export const PUBLIC_LANG_COPY: Record<"es" | "he", Record<string, string>> = {
     "Airport code, e.g. FCO": "קוד שדה תעופה, לדוגמה FCO",
     "Rome, family trip": "רומא, טיול משפחתי",
     "Where from?": "מאיפה?",
-    "Where to?": "לאן?",
+    "Where to?": "לאן?",    "Your itineraries": "המסלולים שלכם",
+    "All itineraries": "כל המסלולים",
+    "New itinerary": "מסלול חדש",
+    "Press an itinerary to open and edit it. The others are kept exactly as you left them.": "לחצו על מסלול כדי לפתוח ולערוך אותו. האחרים נשמרים בדיוק כפי שהשארתם אותם.",
+    "Open": "פתיחה",
+    "Rename": "שינוי שם",
+    "Make a copy": "יצירת עותק",
+    "Delete": "מחיקה",
+    "Save": "שמירה",
+    "Cancel": "ביטול",
+    "Save as template": "שמירה כתבנית",
+    "Itineraries": "מסלולים",
+    "Travel stats": "סטטיסטיקת נסיעות",
+    "Reminders": "תזכורות",
+    "Currency converter": "מחשבון המרה",
+    "Sharing": "שיתוף",
+    "Resend": "שליחה מחדש",
+    "Revoke": "ביטול גישה",
+    "View": "צפייה",
+    "Edit": "עריכה",
+    "Hide wallet": "הסתרת הארנק",
+    "View-only link": "קישור לצפייה בלבד",
+    "More settings": "הגדרות נוספות",
+    "Sign out": "התנתקות",
+    "Free cancellation": "ביטול חינם",
+    "Pin": "הצמדה",
+    "Unpin": "ביטול הצמדה",
+    "Pinned": "מוצמד",
+    "Link to item": "קישור לפריט",
+    "Link to itinerary item": "קישור לפריט במסלול",
+    "General": "כללי",
+    "Hotels & rooms": "מלונות וחדרים",
+    "Trip plans": "תוכניות הטיול",
+    "Spend two nights in each city and travel between them by train. Choose accommodation near the center, leave time for travel on transfer days, and reserve only the tickets you want.": "שהו שני לילות בכל עיר ועברו ביניהן ברכבת. בחרו לינה ליד המרכז, השאירו זמן לנסיעה בימי המעבר, והזמינו רק את הכרטיסים שתרצו.",
+    "Spend two nights in each city and travel between them by train. Choose accommodation near the centre, leave time for travel on transfer days, and reserve only the tickets you want.": "שהו שני לילות בכל עיר ועברו ביניהן ברכבת. בחרו לינה ליד המרכז, השאירו זמן לנסיעה בימי המעבר, והזמינו רק את הכרטיסים שתרצו.",
+    "Florence historic center": "המרכז ההיסטורי של פירנצה",
+    "Florence historic centre": "המרכז ההיסטורי של פירנצה",
+    "Venice Santa Lucia": "ונציה סנטה לוצ'יה",
+    "Venice Santa Lucia area": "אזור ונציה סנטה לוצ'יה",
+    "Your hotel in Rome": "המלון שלכם ברומא",
+    "Your hotel in Florence": "המלון שלכם בפירנצה",
+    "Your hotel in Venice": "המלון שלכם בוונציה",
+    "Check the trip before you go →": "בדקו את הטיול לפני היציאה ←",
+    "No itineraries yet.": "עדיין אין מסלולים.",
+    "Packing list": "רשימת אריזה",
+    "Open packing list": "פתיחת רשימת האריזה",
+    "Review your itinerary": "סקירת המסלול",
+    "Translate your itinerary": "תרגום המסלול",
+    "Travel preferences": "העדפות נסיעה",
+    "Details": "פרטים",
+    "The White Glove app": "האפליקציה של White Glove",
+    "Open the app": "פתיחת האפליקציה",
+    "Need help?": "צריכים עזרה?",
+    "Get help": "קבלת עזרה",
+    "Export my trips": "ייצוא הטיולים שלי",
+    "Delete account": "מחיקת חשבון",
+    "Request deletion of your account and data": "בקשה למחיקת החשבון והנתונים שלכם",
+    "Saved": "נשמר",
+    "Invitation sent.": "ההזמנה נשלחה.",
+    "Access revoked.": "הגישה בוטלה.",
+    "Trips": "טיולים",
+    "Days": "ימים",
+    "Stops": "עצירות",
+    "Amount": "סכום",
+    "Convert": "המרה",
+    "Check-in": "צ'ק-אין",
+    "Hotel": "מלון",
+    "Daily summary": "סיכום יומי",
+    "Leave by": "יציאה עד",
+    "Starting…": "מתחילים…",
+    "Trip name": "שם הטיול",
+    "Copy code": "העתקת קוד",
+    "Copy link": "העתקת קישור",
+    "Copied!": "הועתק!",
+
   }
 };
 
@@ -809,3 +967,59 @@ export const NAV_CHROME = {
   es: { ask: "Preguntar a la IA", trips: "Mis viajes", signIn: "Iniciar sesión", itinerary: "Itinerario", open: "Abrir menú", close: "Cerrar menú" },
   he: { ask: "שאלו את הבינה", trips: "הטיולים שלי", signIn: "התחברות", itinerary: "מסלול", open: "פתיחת התפריט", close: "סגירת התפריט" },
 } as const;
+
+/** Translate dynamic signed-in lines that include a name or a count. */
+export function translateDynamicPublicText(text: string, lang: "es" | "he"): string | null {
+  const welcome = text.match(/^Welcome, (.+)\.$/);
+  if (welcome) return lang === "he" ? `ברוכים הבאים, ${welcome[1]}.` : `Le damos la bienvenida, ${welcome[1]}.`;
+  const signed = text.match(/^Signed in as (.+?)\.( Still waiting for its verification code\.)?$/);
+  if (signed) {
+    const extra = signed[2]
+      ? (lang === "he" ? " עדיין ממתינים לקוד האימות." : " Todavía se espera el código de verificación.")
+      : "";
+    return (lang === "he" ? `מחוברים בתור ${signed[1]}.` : `Sesión iniciada como ${signed[1]}.`) + extra;
+  }
+  if (!text.includes(" · ") && !/^(No dates yet|finished|tomorrow|client can open it)$/.test(text) && !/^\d+ (day|days|stop|stops)$/.test(text) && !/^in \d+ days?$/.test(text)) {
+    return null;
+  }
+  const parts = text.split(" · ");
+  let changed = false;
+  const out = parts.map((part) => {
+    const next = translateMetaPart(part, lang);
+    if (next !== part) changed = true;
+    return next;
+  });
+  return changed ? out.join(" · ") : null;
+}
+
+function translateMetaPart(part: string, lang: "es" | "he"): string {
+  const he = lang === "he";
+  if (part === "No dates yet") return he ? "עדיין אין תאריכים" : "Aún no hay fechas";
+  if (part === "finished") return he ? "הסתיים" : "terminado";
+  if (part === "tomorrow") return he ? "מחר" : "mañana";
+  if (part === "client can open it") return he ? "הלקוח יכול לפתוח אותו" : "el cliente puede abrirlo";
+  let m = part.match(/^(\d+) (day|days)$/);
+  if (m) return he ? `${m[1]} ${m[1] === "1" ? "יום" : "ימים"}` : `${m[1]} ${m[1] === "1" ? "día" : "días"}`;
+  m = part.match(/^(\d+) (stop|stops)$/);
+  if (m) return he ? `${m[1]} ${m[1] === "1" ? "עצירה" : "עצירות"}` : `${m[1]} ${m[1] === "1" ? "parada" : "paradas"}`;
+  m = part.match(/^in (\d+) (day|days)$/);
+  if (m) return he ? `בעוד ${m[1]} ${m[1] === "1" ? "יום" : "ימים"}` : `en ${m[1]} ${m[1] === "1" ? "día" : "días"}`;
+  m = part.match(/^on now — day (\d+) of (\d+)$/);
+  if (m) return he ? `עכשיו — יום ${m[1]} מתוך ${m[2]}` : `en curso — día ${m[1]} de ${m[2]}`;
+  return part;
+}
+
+export const FREE_CANCEL_COPY = {
+  en: { title: "Free cancellation", until: "until" },
+  es: { title: "Cancelación gratuita", until: "hasta" },
+  he: { title: "ביטול חינם", until: "עד" },
+} as const;
+
+export function freeCancelSoonText(raw: string, lang: "en" | "es" | "he"): string {
+  if (!raw || lang === "en") return raw;
+  const mapHe: Record<string, string> = { " · ended": " · הסתיים", " · ends today": " · מסתיים היום", " · ends tomorrow": " · מסתיים מחר" };
+  const mapEs: Record<string, string> = { " · ended": " · terminó", " · ends today": " · termina hoy", " · ends tomorrow": " · termina mañana" };
+  const m = raw.match(/^ · ends in (\d+) days$/);
+  if (m) return lang === "he" ? ` · מסתיים בעוד ${m[1]} ימים` : ` · termina en ${m[1]} días`;
+  return (lang === "he" ? mapHe : mapEs)[raw] ?? raw;
+}

@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { keptLang, withKeptLang } from "@/lib/keep-trip-lang";
-import { PUBLIC_LANG_COPY } from "@/lib/public-lang-copy";
+import { PUBLIC_LANG_COPY, translateDynamicPublicText } from "@/lib/public-lang-copy";
 
 /**
  * Keeps ?lang=es or ?lang=he when a visitor moves between public pages.
@@ -24,7 +24,7 @@ function translatePublicTree(root: ParentNode, dict: Record<string, string>, lan
   for (const node of nodes) {
     const raw = node.nodeValue ?? "";
     const trimmed = raw.trim();
-    const hit = dict[trimmed] ?? dict[trimmed.replace(/\s+/g, " ")];
+    const hit = dict[trimmed] ?? dict[trimmed.replace(/\s+/g, " ")] ?? translateDynamicPublicText(trimmed, lang) ?? undefined;
     if (hit && hit !== trimmed) node.nodeValue = raw.replace(trimmed, hit);
   }
   if (lang === "he") {

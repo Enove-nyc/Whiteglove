@@ -132,14 +132,14 @@ export default function AccountRoutePanel() {
         id="account-itineraries"
         title="Itineraries"
         action={
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex max-w-full flex-wrap items-center gap-3">
             {/* The way through to the planner's own list of itineraries, where
                 a trip is renamed, deleted, or handed to a client as a code.
                 ?list asks for the list even when there is only one — pressing
                 "All itineraries" and landing in an editor ignores the press. */}
             <Link
               href="/itinerary?list=1"
-              className="flex min-h-11 shrink-0 items-center border border-[var(--navy)] bg-[var(--navy)] px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] text-white transition hover:border-[var(--gold)] hover:bg-[var(--gold)]"
+              className="flex min-h-11 max-w-full items-center justify-center whitespace-normal break-words border border-[var(--navy)] bg-[var(--navy)] px-4 py-3 text-center text-xs font-bold uppercase tracking-[0.08em] text-white transition hover:border-[var(--gold)] hover:bg-[var(--gold)]"
             >
               All itineraries
             </Link>
@@ -147,7 +147,7 @@ export default function AccountRoutePanel() {
               type="button"
               onClick={newTrip}
               disabled={opening !== null}
-              className="min-h-11 shrink-0 border border-[var(--gold)] px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] text-[var(--navy)] transition hover:bg-[var(--navy)] hover:text-white disabled:opacity-50"
+              className="min-h-11 max-w-full whitespace-normal break-words border border-[var(--gold)] px-4 py-3 text-center text-xs font-bold uppercase tracking-[0.08em] text-[var(--navy)] transition hover:bg-[var(--navy)] hover:text-white disabled:opacity-50"
             >
               {opening === "new" ? "Starting…" : "New itinerary"}
             </button>

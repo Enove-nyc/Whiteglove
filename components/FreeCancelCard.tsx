@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSiteLang } from "@/components/GooglePlayBadge";
+import { FREE_CANCEL_COPY, freeCancelSoonText } from "@/lib/public-lang-copy";
 
 type Stay = { id: string; name: string; notes?: string; freeCancelUntil?: string; checkIn?: string };
 
@@ -37,12 +39,23 @@ export default function FreeCancelCard() {
       }));
     }).catch(() => undefined);
   }, []);
+  const lang = useSiteLang();
+  const title = FREE_CANCEL_COPY[lang].title;
+  const untilWord = FREE_CANCEL_COPY[lang].until;
   if (!rows.length) return null;
   return (
-    <section className="mt-6 rounded-2xl border border-stone-200 bg-white p-5" data-testid="free-cancel">
-      <h2 className="text-lg font-semibold">Free cancellation</h2>
+    <section className="mt-6 rounded-2xl border border-stone-200 bg-white p-5" data-testid="free-cancel" dir={lang === "he" ? "rtl" : undefined}>
+      <h2 className="text-lg font-semibold">{title}</h2>
       <ul className="mt-2 space-y-1 text-sm">
-        {rows.map((row) => <li key={row.id}>{row.name} · until {row.until}{soon(row.until)}</li>)}
+        {rows.map((row) => (
+          <li key={row.id}>
+            <bdi>{row.name}</bdi>
+            {" · "}
+            {untilWord}{" "}
+            <bdi dir="ltr">{row.until}</bdi>
+            {freeCancelSoonText(soon(row.until), lang)}
+          </li>
+        ))}
       </ul>
     </section>
   );

@@ -147,7 +147,7 @@ export const SAMPLE_ITINERARY: Itinerary = {
       startTime: "09:30",
       durationMins: 120,
       order: 1,
-      notes: "A level walk along the water from the centre of Bellagio, which is what makes it work with a four-year-old.",
+      notes: "A level walk along the water from the center of Bellagio, which is what makes it work with a four-year-old.",
     },
     {
       id: "sample-boat",
