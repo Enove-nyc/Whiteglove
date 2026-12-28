@@ -42,18 +42,22 @@ export default function SampleItineraryViews({
   companion,
   siteBrand,
   action,
+  lang = "en",
+  dir,
 }: {
   itin: Itinerary;
   /** Built on the server by the same conversion a real client link uses. Null when the trip has no dates. */
   companion: CompanionTrip | null;
   siteBrand: SiteBrand;
   action?: ReactNode;
+  lang?: string;
+  dir?: string;
 }) {
   const [view, setView] = useState<View>("site");
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3" dir={dir}>
       <fieldset>
         <legend className="sr-only">How would you like to see the sample?</legend>
         <div className="flex flex-wrap gap-2">
@@ -79,7 +83,7 @@ export default function SampleItineraryViews({
                   onChange={() => setView(tab.value)}
                   className="sr-only"
                 />
-                {tab.label}
+                {lang === "es" ? ({ site: "En el sitio", app: "En la app", print: "Impreso" }[tab.value]) : lang === "he" ? <span lang="he" dir="rtl">{({ site: "באתר", app: "באפליקציה", print: "להדפסה" }[tab.value])}</span> : tab.label}
               </label>
             );
           })}
@@ -99,7 +103,7 @@ export default function SampleItineraryViews({
             <CompanionApp trip={companion} travelerPreview personalWalletKey="sample:rome" />
           </div>
         )}
-        {view === "print" && <PrintableItinerary itin={itin} burials={{}} embedded siteBrand={siteBrand} />}
+        {view === "print" && <PrintableItinerary itin={itin} burials={{}} embedded siteBrand={siteBrand} lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />}
       </div>
     </>
   );

@@ -20,7 +20,7 @@ const HEBREW_BOOK = {
   hebrew: { book: "הזמנת טיסות ומלונות" } };
 import { Icon } from "@/components/icons/Icon";
 import { buildDays, emptyItinerary, flightArrivalDate, formatKm, travelerSummary } from "@/data/itinerary";
-import { flightArrivalDayLabel, flightJourneyLabel, staySchedule } from "@/lib/schedule-times";
+import { flightArrivalDayLabel, flightJourneyLabel, localizeFlightLabel, staySchedule } from "@/lib/schedule-times";
 import { accountCookieName, readSessionEmail, getSharedItineraryByShareId } from "@/lib/account-store";
 import { noteShareOpened } from "@/lib/share-open-recorder";
 import { sharedDisplayName, viewerIsOwner, withoutTravelerContact } from "@/lib/public-share-identity";
@@ -36,6 +36,18 @@ import { currentBrand } from "@/lib/site-brand";
 // A share link is given to somebody, not found. Indexing it would put a
 // stranger's trip — with their dates and their stops — into search results.
 // Brand-aware: /i is one of the itineraries domain's own pages too.
+
+function shareFlightText(text: string, lang: string) {
+  const localized = localizeFlightLabel(text, lang === "es" || lang === "he" ? lang : "en");
+  if (lang !== "es" && lang !== "he") return localized;
+  return localized.replace(/\b(\d{1,2}):(\d{2})\s*(AM|PM)\b/g, (_, h, m, ap) => {
+    let n = Number(h);
+    if (ap === "PM" && n !== 12) n += 12;
+    if (ap === "AM" && n === 12) n = 0;
+    return String(n).padStart(2, "0") + ":" + m;
+  });
+}
+
 export async function generateMetadata() {
   const itineraries = (await currentBrand()) === "itineraries";
   return pageMetadata({
@@ -192,7 +204,7 @@ export default async function SharedItineraryPage({ params, searchParams }: { pa
                   {day.flightsArriving.filter((f) => !day.flightsDeparting.some((d) => d.id === f.id)).map((f) => (
                     <p key={`a${f.id}`} className="flex items-start gap-1.5 text-[var(--navy)]">
                       <Icon name="plane" className="mt-0.5 h-4 w-4 shrink-0" />
-                      <span>{flightArrivalDate(f) !== f.date ? flightArrivalDayLabel(f) : flightJourneyLabel(f)}</span>
+                      <span className="whitespace-pre-line">{shareFlightText(flightArrivalDate(f) !== f.date ? flightArrivalDayLabel(f) : flightJourneyLabel(f), lang)}</span>
                     </p>
                   ))}
                   {day.activities.map((a) => (
@@ -222,7 +234,7 @@ export default async function SharedItineraryPage({ params, searchParams }: { pa
                   {day.flightsDeparting.map((f) => (
                     <p key={`d${f.id}`} className="flex items-start gap-1.5 text-[var(--navy)]">
                       <Icon name="plane" className="mt-0.5 h-4 w-4 shrink-0" />
-                      <span>{flightJourneyLabel(f)}</span>
+                      <span className="whitespace-pre-line">{shareFlightText(flightJourneyLabel(f), lang)}</span>
                     </p>
                   ))}
                   <p className="flex items-start gap-1.5 pt-1 text-stone-600">

@@ -88,6 +88,8 @@ export const SAMPLE_ITINERARY: Itinerary = {
       departTime: "18:30",
       arriveTime: "08:45",
       arriveDate: "2027-06-14",
+      arrivalTerminal: "1",
+      baggageBelt: "4",
       // No airline, no flight number, no confirmation — see the note at the
       // top of this file. A real itinerary carries all three, and this says
       // where they sit rather than inventing them.

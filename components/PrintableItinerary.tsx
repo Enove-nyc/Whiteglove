@@ -3,17 +3,29 @@
 import { SUMMARY_LABELS } from "@/lib/page-lang";
 import { PUBLIC_LANG_COPY } from "@/lib/public-lang-copy";
 import { localizeFlightLabel } from "@/lib/schedule-times";
-import { localizeNote } from "@/lib/trip-wallet-copy";
-import { PRINT_EXTRA_COPY } from "@/lib/print-extra-copy";
+import { formatTripRange, localizeNote } from "@/lib/trip-wallet-copy";
+import { PRINT_EXTRA_COPY, PRINT_TRAVELER_WORDS } from "@/lib/print-extra-copy";
 
 import Image from "next/image";
 import type { PrintBrand } from "@/lib/business-brand";
-import { buildDays, formatDateLong, travelerSummary, type Itinerary } from "@/data/itinerary";
+import { buildDays, formatDateLong, travelerSummary, travelersOf, type Itinerary } from "@/data/itinerary";
 import { BUILT_IN_ASSUMPTIONS, type PlannerAssumptions } from "@/data/planner-assumptions";
 import { buildPrintTimeline, coverDates, dayCountries, dayRouteEnglishTitle, dayRouteTitle, tripCountries } from "@/data/itinerary-print";
 import { BRAND_DOMAIN, BRAND_NAME, type SiteBrand } from "@/lib/site-brand-core";
 
 
+
+function printTravelers(itin: Itinerary, lang: string): string {
+  const people = travelersOf(itin);
+  const adults = people.filter((p) => (p.kind ?? "adult") === "adult").length;
+  const children = people.filter((p) => p.kind === "child").length;
+  const infants = people.filter((p) => p.kind === "infant").length;
+  const parts: string[] = [];
+  if (adults) parts.push(lang === "he" ? adults + " " + (adults === 1 ? PRINT_TRAVELER_WORDS.he.adult : PRINT_TRAVELER_WORDS.he.adults) : lang === "es" ? adults + (adults === 1 ? " adulto" : " adultos") : adults + (adults === 1 ? " adult" : " adults"));
+  if (children) parts.push(lang === "he" ? children + " " + (children === 1 ? PRINT_TRAVELER_WORDS.he.child : PRINT_TRAVELER_WORDS.he.children) : lang === "es" ? children + (children === 1 ? " niño" : " niños") : children + (children === 1 ? " child" : " children"));
+  if (infants) parts.push(lang === "he" ? infants + " " + (infants === 1 ? PRINT_TRAVELER_WORDS.he.infant : PRINT_TRAVELER_WORDS.he.infants) : lang === "es" ? infants + (infants === 1 ? " bebé" : " bebés") : infants + (infants === 1 ? " infant" : " infants"));
+  return parts.join(" · ");
+}
 function printClock(text: string, lang: string): string {
   if (!text || (lang !== "es" && lang !== "he")) return text;
   return text.replace(/\b(\d{1,2}):(\d{2})\s*(AM|PM)\b/g, (_, h, m, ap) => {
@@ -177,7 +189,7 @@ export default function PrintableItinerary({
   const days = itin.startDate && itin.endDate ? buildDays(itin, undefined, assume) : [];
   const title = itin.title || "Itinerary";
   const countries = tripCountries(itin);
-  const dates = coverDates(itin.startDate, itin.endDate);
+  const dates = lang === "es" || lang === "he" ? formatTripRange(itin.startDate, itin.endDate, lang) : coverDates(itin.startDate, itin.endDate);
   const year = itin.startDate.slice(0, 4);
   const month = dates ? dates.split(" ")[0] : "";
   const footerRight = [title, month && year ? `${month.charAt(0)}${month.slice(1).toLowerCase()} ${year}` : ""].filter(Boolean).join(" · ");
@@ -213,7 +225,7 @@ export default function PrintableItinerary({
     brand && preparedFor.trim() && { label: "Prepared for", value: preparedFor.trim() },
     dates && { label: "When", value: dates },
     countries && { label: "Where", value: countries },
-    travelerSummary(itin) && { label: "Traveling", value: travelerSummary(itin) },
+    travelerSummary(itin) && { label: "Traveling", value: printTravelers(itin, lang) },
     days.length > 0 && { label: "Days", value: `${days.length}` },
     itin.flights.length > 0 && { label: "Flights", value: `${itin.flights.length}` },
     itin.lodging.length > 0 && { label: "Where you sleep", value: (() => { const confirmed = itin.lodging.filter((stay) => Boolean(stay.confirmation?.trim()) || stay.bookedOnSite).length; return confirmed ? `${confirmed} booked` : `${itin.lodging.length} planned`; })() },
@@ -226,14 +238,14 @@ export default function PrintableItinerary({
 
       <div className="wg-toolbar">
         <p>
-          {translated ? (he ? L.hint : "Usa la impresión del navegador y luego Guardar como PDF.") : <>Use your browser&apos;s <strong>Print → Save as PDF</strong>. Choose <strong>Letter</strong>, margins{" "}
+          {translated ? (he ? <span lang="he" dir="rtl">השתמשו בהדפסה של הדפדפן ואז שמירה כ־<bdi>PDF</bdi>.</span> : <>Usa la impresión del navegador y luego Guardar como <bdi>PDF</bdi>.</>) : <>Use your browser&apos;s <strong>Print → Save as PDF</strong>. Choose <strong>Letter</strong>, margins{" "}
           <strong>None</strong>, and tick <strong>Background graphics</strong>.</>}
         </p>
         {/* 44px, like every other control on this site. It was 40 — invisible
             while this document only ever existed to be printed, and a finding
             at every phone width the moment it appeared on a public page. */}
         <button type="button" className="wg-print-button" onClick={() => window.print()}>
-          {translated ? (he ? L.button : "Imprimir / Guardar como PDF") : L.button}
+          {translated ? (he ? <span lang="he" dir="rtl">הדפסה / שמירה כ־<bdi>PDF</bdi></span> : "Imprimir / Guardar como PDF") : L.button}
         </button>
       </div>
 
