@@ -9,7 +9,7 @@ import { BRAND_NAME } from "@/lib/site-brand-core";
 
 export const sampleItinerariesMetadata = pageMetadata({
     title: `Free itinerary templates — city breaks and multi-city trips | ${BRAND_NAME.itineraries}`,
-    description: "Free customizable day-by-day travel itineraries for Paris, Italy, Switzerland, London, Barcelona and Lake Como. Copy a template and choose your own dates.",
+    description: "Free customizable day-by-day travel itineraries for Paris, France, Switzerland, London, Barcelona and Lake Como. Copy a template and choose your own dates.",
     path: "/sample-itineraries",
     brand: "itineraries",
 });
