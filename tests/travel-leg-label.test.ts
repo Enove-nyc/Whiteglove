@@ -20,7 +20,13 @@ describe("travel leg labels match the method", () => {
     const text = "≈43 min by ferry from A hotel on the lakefront in Bellagio";
     assert.match(localizeTravelLeg(text, "es"), /en ferry/);
     assert.match(localizeTravelLeg(text, "he"), /במעבורת/);
-    assert.equal(localizeTravelLeg(text, "en"), text);
+    assert.equal(localizeTravelLeg(text, "en"), "about 43 min by ferry from A hotel on the lakefront in Bellagio");
+    assert.match(localizeTravelLeg(text, "es"), /unos 43 min/);
+    assert.match(localizeTravelLeg(text, "es"), /un hotel frente al lago en Bellagio/);
+    assert.match(localizeTravelLeg(text, "he"), /כ־43/);
+    assert.match(localizeTravelLeg(text, "he"), /מלון על חוף האגם/);
+    assert.doesNotMatch(localizeTravelLeg(text, "he"), /≈/);
+    assert.doesNotMatch(localizeTravelLeg(text, "es"), /≈/);
   });
 
   it("keeps every Lake Como companion leg label aligned with the native travelMethod", () => {

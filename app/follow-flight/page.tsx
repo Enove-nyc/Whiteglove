@@ -18,13 +18,15 @@ export async function generateMetadata() {
   });
 }
 
-function showWhen(value: string) {
+function showWhen(value: string, lang: string = "en") {
   const m = value.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
   if (!m) return value;
   const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12));
-  const day = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" }).format(date);
+  const locale = lang === "he" ? "he-IL" : lang === "es" ? "es" : "en-US";
+  const day = new Intl.DateTimeFormat(locale, { month: "long", day: "numeric", timeZone: "UTC" }).format(date);
   if (!m[4]) return day;
   const hour = Number(m[4]);
+  if (lang === "es" || lang === "he") return day + ", " + String(hour).padStart(2, "0") + ":" + m[5];
   const suffix = hour >= 12 ? "PM" : "AM";
   const h12 = hour % 12 || 12;
   return day + ", " + h12 + ":" + m[5] + " " + suffix;
@@ -36,6 +38,7 @@ function clean(value: string | string[] | undefined, max = 80) {
 }
 
 import { FOLLOW_FLIGHT_COPY as COPY } from "@/lib/follow-flight-copy";
+import { localizeFlightLabel } from "@/lib/schedule-times";
 
 
 /** Share-link view of a flight. Uses the schedule times in the link. No live flight-status provider. */
@@ -52,17 +55,17 @@ export default async function FollowFlightPage({ searchParams }: { searchParams:
     <main lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="mx-auto min-h-dvh max-w-lg px-5 py-8 text-[var(--navy)]">
       <DocumentLang lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />
       <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--gold-ink)]">{copy.eyebrow}</p>
-      <h1 className="mt-2 text-2xl font-bold">{clean(params.friend, 8) === "1" ? copy.friend : (flight || copy.flight)}</h1>
+      <h1 className="mt-2 text-2xl font-bold">{clean(params.friend, 8) === "1" ? copy.friend : (flight && flight !== "Flight" ? flight : copy.flight)}</h1>
       <p className="mt-3 text-sm leading-6 text-stone-600">{copy.note}</p>
       <FollowFriendFlight pageLang={lang} />
       <dl className="mt-5 space-y-3 rounded-xl border border-[var(--gold-light)] bg-white p-4 text-sm">
-        {from && <div><dt className="text-xs uppercase tracking-wide text-stone-500">{copy.from}</dt><dd className="font-semibold">{from}</dd></div>}
-        {to && <div><dt className="text-xs uppercase tracking-wide text-stone-500">{copy.to}</dt><dd className="font-semibold">{to}</dd></div>}
-        {depart && <div><dt className="text-xs uppercase tracking-wide text-stone-500">{copy.depart}</dt><dd className="font-semibold">{showWhen(depart)}</dd></div>}
-        {arrive && <div><dt className="text-xs uppercase tracking-wide text-stone-500">{copy.arrive}</dt><dd className="font-semibold">{showWhen(arrive)}</dd></div>}
+        {from && <div><dt className="text-xs uppercase tracking-wide text-stone-500">{copy.from}</dt><dd className="font-semibold">{localizeFlightLabel(from, lang)}</dd></div>}
+        {to && <div><dt className="text-xs uppercase tracking-wide text-stone-500">{copy.to}</dt><dd className="font-semibold">{localizeFlightLabel(to, lang)}</dd></div>}
+        {depart && <div><dt className="text-xs uppercase tracking-wide text-stone-500">{copy.depart}</dt><dd className="font-semibold">{showWhen(depart, lang)}</dd></div>}
+        {arrive && <div><dt className="text-xs uppercase tracking-wide text-stone-500">{copy.arrive}</dt><dd className="font-semibold">{showWhen(arrive, lang)}</dd></div>}
         {!flight && !depart && <p>{copy.empty}</p>}
       </dl>
-      <p className="mt-6 text-sm"><Link href="/sample-itinerary" className="font-semibold underline">Back to the trip</Link></p>
+      <p className="mt-6 text-sm"><Link href="/sample-itinerary" className="font-semibold underline">{copy.back}</Link></p>
     </main>
   );
 }

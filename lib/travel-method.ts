@@ -1,3 +1,4 @@
+import { PUBLIC_LANG_COPY } from "@/lib/public-lang-copy";
 /**
  * How the traveler gets to a stop, from the same words the website uses.
  * Car means a driving estimate. Transfer and flight are reserved for legs that
@@ -75,13 +76,27 @@ const PHRASE: Record<TravelLang, Record<string, string>> = {
 
 /** Translate the method words in a leg line such as "≈43 min by ferry from ...". */
 export function localizeTravelLeg(text: string | undefined, lang: TravelLang): string {
-  if (!text || lang === "en") return text ?? "";
+  if (!text) return "";
   let out = text;
+  const approx = /^≈\s*/.exec(out);
+  if (approx) {
+    const rest = out.slice(approx[0].length);
+    if (lang === "he") out = "כ־" + rest;
+    else if (lang === "es") out = "unos " + rest;
+    else out = "about " + rest;
+  }
+  if (lang === "en") return out;
   const phrases = PHRASE[lang];
   for (const [en, translated] of Object.entries(phrases)) out = out.split(en).join(translated);
   if (lang === "he") out = out.replace(/\bmin\b/g, "דק׳");
   const from = /^(.+?) from (.+)$/.exec(out);
-  if (from && lang === "es") out = `${from[1]} desde ${from[2]}`;
-  if (from && lang === "he") out = `${from[1]} מ${from[2]}`;
+  if (from) {
+    const place = PUBLIC_LANG_COPY[lang][from[2]] ?? from[2];
+    if (lang === "es") out = `${from[1]} desde ${place.replace(/^Un /, "un ").replace(/^Una /, "una ")}`;
+    if (lang === "he") out = `${from[1]} מ${place}`;
+  } else {
+    const desde = /^(.+?) desde (.+)$/.exec(out);
+    if (desde && lang === "es") out = `${desde[1]} desde ${PUBLIC_LANG_COPY.es[desde[2]] ?? desde[2]}`;
+  }
   return out;
 }

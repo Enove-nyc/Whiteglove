@@ -24,6 +24,7 @@ function translatePublicTree(root: ParentNode, dict: Record<string, string>, lan
   for (const node of nodes) {
     const raw = node.nodeValue ?? "";
     const trimmed = raw.trim();
+    if (node.parentElement?.closest('script,style,noscript')) continue;
     if (node.parentElement?.closest('[translate="no"]')) continue;
     const hit = dict[trimmed] ?? dict[trimmed.replace(/\s+/g, " ")] ?? translateDynamicPublicText(trimmed, lang) ?? undefined;
     if (hit && hit !== trimmed) node.nodeValue = raw.replace(trimmed, hit);
