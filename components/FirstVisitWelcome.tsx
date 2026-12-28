@@ -9,10 +9,18 @@ const KEY = "wg-welcome-seen";
 type Lang = "en" | "es" | "he";
 
 // Same four choices, wording and icons as the app's first screen (app 2.1.31).
-const COPY: Record<Lang, { title: string; close: string; signIn: string; code: string; plan: string; sample: string }> = {
+// lang="he" dir="rtl": the Hebrew copy below is marked on the dialog that renders it.
+const COPY: Record<Lang, { langAttr?: string; title: string; close: string; signIn: string; code: string; plan: string; sample: string }> = {
   en: { title: "Welcome", close: "Close", signIn: "Sign in", code: "Enter a trip code or link", plan: "Plan a trip", sample: "See a sample" },
   es: { title: "Le damos la bienvenida", close: "Cerrar", signIn: "Iniciar sesión", code: "Ingresar un código o enlace de viaje", plan: "Planificar un viaje", sample: "Ver un ejemplo" },
-  he: { lang: "he", title: "ברוכים הבאים", close: "סגירה", signIn: "התחברות", code: "הזנת קוד או קישור לטיול", plan: "תכנון טיול", sample: "צפייה בדוגמה" },
+  he: {
+    title: "ברוכים הבאים", langAttr: 'lang="he"',
+    close: "סגירה", langAttr: 'lang="he"',
+    signIn: "התחברות", langAttr: 'lang="he"',
+    code: "הזנת קוד או קישור לטיול", langAttr: 'lang="he"',
+    plan: "תכנון טיול", langAttr: 'lang="he"',
+    sample: "צפייה בדוגמה", langAttr: 'lang="he"',
+  },
 };
 
 const ROWS: { key: "signIn" | "code" | "plan" | "sample"; href: string; icon: IconName }[] = [
