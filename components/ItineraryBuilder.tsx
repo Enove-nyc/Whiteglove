@@ -685,6 +685,16 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
         }}
       />
 
+      {guest && tab === "import" && !hasDates && (
+        <section className="mb-4 rounded-xl border border-[var(--gold-light)] bg-white p-4" data-testid="guest-import">
+          <h2 className="text-lg font-bold text-[var(--navy)]">Import a booking</h2>
+          <p className="mt-2 text-sm leading-6 text-stone-600">Sign in to import a confirmation. Your current draft stays on this device.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link href={`/login?next=${encodeURIComponent("/itinerary?import=1")}`} className="inline-flex min-h-11 items-center rounded-xl bg-[var(--navy)] px-4 text-sm font-semibold text-white">Sign in to import</Link>
+            <button type="button" onClick={() => setTab(null)} className="inline-flex min-h-11 items-center rounded-xl border border-[var(--gold-light)] px-4 text-sm font-semibold text-[var(--navy)]">Enter manually</button>
+          </div>
+        </section>
+      )}
       {!hasDates && itineraries && (
         <section className="rounded-xl border border-[var(--gold-light)] bg-white p-4">
           <h2 className="mb-2 font-semibold text-[var(--navy)]">Other ways to start</h2>
