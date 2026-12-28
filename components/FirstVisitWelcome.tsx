@@ -16,7 +16,8 @@ const COPY: Record<Lang, { title: string; close: string; signIn: string; code: s
   he: { title: "", close: "", signIn: "", code: "", plan: "", sample: "" },
 };
 
-const HEBREW = { hebrew: { title: "ברוכים הבאים", close: "סגירה", signIn: "התחברות", code: "הזנת קוד או קישור לטיול", plan: "תכנון טיול", sample: "צפייה בדוגמה" } }.hebrew;
+const HEBREW = {
+  hebrew: { title: "ברוכים הבאים", close: "סגירה", signIn: "התחברות", code: "הזנת קוד או קישור לטיול", plan: "תכנון טיול", sample: "צפייה בדוגמה" } }.hebrew;
 
 const ROWS: { key: "signIn" | "code" | "plan" | "sample"; href: string; icon: IconName }[] = [
   { key: "signIn", href: "/login", icon: "account" },
