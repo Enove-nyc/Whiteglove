@@ -1,4 +1,5 @@
 import Link from "next/link";
+import FormDateField from "@/components/FormDateField";
 import { ACTION_BUTTON_CLASS } from "@/lib/action-button";
 import { nextDay, today } from "@/lib/date-range";
 import type { StaySearch } from "@/lib/stay-search";
@@ -75,11 +76,11 @@ export default function StaySearchForm({
               can be a few days stale. It is still worth having: it never
               refuses a date that is genuinely available, and SearchMemory
               re-stamps both fields with the browser's own today on arrival. */}
-          <input id={`${id}-in`} name="in" type="date" min={today()} defaultValue={search?.checkIn ?? ""} className={field} />
+          <FormDateField id={`${id}-in`} name="in" min={today()} defaultValue={search?.checkIn ?? ""} className={field} />
         </label>
         <label className="block" htmlFor={`${id}-out`}>
           <span className={label}>Check out</span>
-          <input id={`${id}-out`} name="out" type="date" min={nextDay(today())} defaultValue={search?.checkOut ?? ""} className={field} />
+          <FormDateField id={`${id}-out`} name="out" min={nextDay(today())} defaultValue={search?.checkOut ?? ""} className={field} />
         </label>
 
         <label className="block" htmlFor={`${id}-adults`}>

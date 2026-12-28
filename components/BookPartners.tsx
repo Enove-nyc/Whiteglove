@@ -1032,10 +1032,10 @@ function CarsForm({ onAdd, onOpened, prefill }: { onAdd: AddFn; onOpened: (b: Pe
           <AirportAutocomplete value={place} onChange={setPlace} placeholder="Kraków" className={bareInput} />
         </Field>
         <Field label="Pick-up">
-          <input type="date" value={pickup} onChange={(e) => setPickup(e.target.value)} className={bareInput} />
+          <DateField ariaLabel="Pick-up" value={pickup} onChange={setPickup} className={bareInput} />
         </Field>
         <Field label="Drop-off">
-          <input type="date" value={dropoff} onChange={(e) => setDropoff(e.target.value)} className={bareInput} />
+          <DateField ariaLabel="Drop-off" value={dropoff} onChange={setDropoff} className={bareInput} />
         </Field>
         <div className="flex items-center bg-[#FAF8F3] px-4 py-2.5 sm:py-3">
           <button
