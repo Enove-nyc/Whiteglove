@@ -21,6 +21,8 @@ describe("next batch 6", () => {
     assert.match(store, /homeAirport/);
     assert.match(store, /seat/);
     assert.match(readFileSync("components/companion/FamilyTripShell.tsx", "utf8"), /joined-profile/);
+    assert.match(readFileSync("app/api/native/v1/profile/route.ts", "utf8"), /verifyAccessToken/);
+    assert.match(readFileSync("lib/native-profile.ts", "utf8"), /readTravelerProfile/);
   });
   it("links still-to-book rows to the affiliate book page", () => {
     const src = readFileSync("components/companion/FamilyTripShell.tsx", "utf8");

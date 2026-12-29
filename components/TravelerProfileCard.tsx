@@ -6,7 +6,7 @@ type Loyalty = { id: string; program: string; number: string };
 type Profile = { name: string; passportExpiry: string; loyalty: Loyalty[]; homeCity: string; homeAirport: string; seat: string; meal: string };
 
 const KEY = "wg-traveler-profile";
-const EMPTY: Profile = { name: "", passportExpiry: "", loyalty: [], homeCity: "", homeAirport: "", seat: "", meal: "" };
+const EMPTY: Profile = { name: "", passportExpiry: "", loyalty: [], homeCity: "", homeAirport: "", seat: "no-preference", meal: "no-preference" };
 
 /** Passport check: many countries ask for 6 months left after the trip. */
 function passportStatus(expiry: string): { text: string; warn: boolean } | null {
@@ -80,19 +80,21 @@ export default function TravelerProfileCard({ initial, localOnly = false }: { in
           <input disabled={!ready} className={field} value={profile.homeAirport} maxLength={8} autoComplete="off" onChange={(e) => { setSaved(false); setProfile({ ...profile, homeAirport: e.target.value.toUpperCase() }); }} />
         </label>
         <label className="block text-sm font-semibold text-[var(--navy)]">Seat
-          <select disabled={!ready} className={field} value={profile.seat} onChange={(e) => { setSaved(false); setProfile({ ...profile, seat: e.target.value }); }}>
-            <option value="">No preference</option>
+          <select disabled={!ready} className={field} value={profile.seat || "no-preference"} onChange={(e) => { setSaved(false); setProfile({ ...profile, seat: e.target.value }); }}>
+            <option value="no-preference">No preference</option>
             <option value="window">Window</option>
             <option value="aisle">Aisle</option>
-            <option value="middle">Middle</option>
           </select>
         </label>
         <label className="block text-sm font-semibold text-[var(--navy)]">Meal
-          <select disabled={!ready} className={field} value={profile.meal} onChange={(e) => { setSaved(false); setProfile({ ...profile, meal: e.target.value }); }}>
-            <option value="">No preference</option>
-            <option value="regular">Regular</option>
-            <option value="vegetarian">Vegetarian</option>
+          <select disabled={!ready} className={field} value={profile.meal || "no-preference"} onChange={(e) => { setSaved(false); setProfile({ ...profile, meal: e.target.value }); }}>
+            <option value="no-preference">No preference</option>
             <option value="kosher">Kosher</option>
+            <option value="vegetarian">Vegetarian</option>
+            <option value="vegan">Vegan</option>
+            <option value="halal">Halal</option>
+            <option value="gluten-free">Gluten-free</option>
+            <option value="child">Child</option>
           </select>
         </label>
       </div>

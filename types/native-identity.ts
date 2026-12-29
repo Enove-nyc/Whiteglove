@@ -6,6 +6,8 @@
  *   POST /api/native/v1/identity/refresh  NativeRefreshRequest -> NativeTokenResponse
  *   GET  /api/native/v1/identity/me       (Bearer)             -> NativeMeResponse
  *   POST /api/native/v1/identity/revoke   (Bearer) NativeRevokeRequest -> NativeRevokeResponse
+ *   GET  /api/native/v1/profile           (Bearer)             -> NativeProfile
+ *   PUT  /api/native/v1/profile           (Bearer) NativeProfile -> NativeProfile
  * Every error body is NativeIdentityError.
  */
 
@@ -54,6 +56,20 @@ export type NativeRefreshRequest = { refreshToken: string };
 export type NativeRevokeRequest = { allDevices?: boolean };
 export type NativeRevokeResponse = { revoked: number };
 export type NativeMeResponse = { participant: NativeParticipant; via: "code" | "email"; accessExpiresAt: string };
+
+/**
+ * Account traveler profile for the companion app. Same store as
+ * /api/account/traveler-profile. Email sign-in required (a personal-code
+ * token has no account). homeAirport is "" or a 3-letter IATA code.
+ * traveler ids must belong to the signed-in account.
+ */
+export type NativeProfileSeat = "no-preference" | "window" | "aisle";
+export type NativeProfileMeal = "no-preference" | "kosher" | "vegetarian" | "vegan" | "halal" | "gluten-free" | "child";
+export type NativeProfile = {
+  homeCity: string;
+  homeAirport: string;
+  travelers: { id: string; seat: NativeProfileSeat; meal: NativeProfileMeal }[];
+};
 
 export type NativeIdentityErrorCode =
   | "disabled"              // 404: the identity feature flag is off
