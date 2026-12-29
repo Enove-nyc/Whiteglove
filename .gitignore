@@ -60,3 +60,9 @@ scratch-*.mjs
 
 # Untracked browser-extension zip, not part of the site build.
 public/save-booking/
+
+# Generated browser-extension binaries. Rebuild with npm run build:extension
+# and node extension/store-screenshots.mjs.
+extension/icons/
+extension/dist-zip/
+extension/store-screenshots/

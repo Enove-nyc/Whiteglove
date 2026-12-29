@@ -33,3 +33,11 @@ activeTab: used only when the user clicks the toolbar button, so the popup can r
 - Nothing is read in the background.
 - The data is not sold, and it is not shared with third parties.
 - The extension does not collect selected text.
+
+## Rebuilding the package and screenshots
+
+The icon files, the store zip, and the store screenshots are generated locally and are not stored in git.
+
+- `npm run build:extension` runs `extension/build.mjs`. It writes `extension/icons/icon16.png`, `icon32.png`, `icon48.png`, and `icon128.png` from `public/icon-512.png`, then writes `extension/dist-zip/white-glove-itineraries-<version>.zip`.
+- `node extension/store-screenshots.mjs` writes `extension/store-screenshots/popup.png` at 1280x800 from the popup and the site icon.
+- `extension/store-screenshots/save-page.png` is a local capture of the signed-in Save to trip page. Run `SAVE_PAGE_URL=<signed-in /save URL> node extension/store-screenshots.mjs` on a machine with Chrome. It needs a signed-in session, so it is produced locally.

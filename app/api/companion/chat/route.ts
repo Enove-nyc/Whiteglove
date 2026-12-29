@@ -1,4 +1,3 @@
-import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import {
   accountCookieName,
@@ -103,10 +102,23 @@ const NOUN_FOR: Record<ChatMediaKind, string> = { image: "picture", video: "vide
  * `shareId` the caller sent stays exactly what it was, never upgraded or
  * echoed back as something more powerful than it is.
  */
+function accountCookieFrom(request: Request): string | undefined {
+  const name = accountCookieName();
+  for (const part of (request.headers.get("cookie") ?? "").split(";")) {
+    const i = part.indexOf("=");
+    if (i < 0) continue;
+    if (part.slice(0, i).trim() !== name) continue;
+    const raw = part.slice(i + 1).trim();
+    try { return decodeURIComponent(raw); } catch { return raw; }
+  }
+  return undefined;
+}
+
 async function sideFor(
   shareId: string,
+  request: Request,
 ): Promise<{ owner: string; side: CompanionChatSide; chatKey: string; privateInvite?: boolean; traveler?: { id: string; name?: string } } | null> {
-  const cookie = (await cookies()).get(accountCookieName())?.value;
+  const cookie = accountCookieFrom(request);
   const account = await getCurrentAccountData(cookie);
   const resolved = await resolveCompanionShare(shareId, account?.email);
   if (!resolved || resolved.privateInvite) return null;
@@ -135,13 +147,13 @@ async function sideFor(
 const otherSideOf = (side: CompanionChatSide): CompanionChatSide => (side === "advisor" ? "client" : "advisor");
 
 export async function GET(request: NextRequest) {
-  const shareId = request.nextUrl.searchParams.get("share")?.trim();
+  const shareId = new URL(request.url).searchParams.get("share")?.trim();
   if (!shareId) return NextResponse.json({ error: "Which trip?" }, { status: 400 });
-  const who = await sideFor(shareId);
+  const who = await sideFor(shareId, request);
   if (!who) return NextResponse.json({ error: "That link is not active." }, { status: 404 });
   // Which channel of this trip's conversation — General unless a real one is
   // asked for. A made-up id is never addressed: it must be one this trip has.
-  const channel = normalizeChannelId(request.nextUrl.searchParams.get("channel"));
+  const channel = normalizeChannelId(new URL(request.url).searchParams.get("channel"));
   if (!(await isKnownChannel(who.chatKey, channel))) {
     return NextResponse.json({ error: "That channel doesn't exist on this trip." }, { status: 404 });
   }
@@ -152,7 +164,7 @@ export async function GET(request: NextRequest) {
   // "peek" (?peek=1) — used only to badge the Messages tab before the
   // thread is actually opened — which must not silently mark a message read
   // that nobody has looked at yet.
-  const peek = request.nextUrl.searchParams.get("peek") === "1";
+  const peek = new URL(request.url).searchParams.get("peek") === "1";
   if (!peek) {
     const latest = messages[messages.length - 1];
     if (latest) await markRead(who.chatKey, who.side, latest.at, channel);
@@ -190,7 +202,7 @@ export async function PATCH(request: NextRequest) {
   if (!chatStoreAvailable()) {
     return NextResponse.json({ error: "Messaging needs the private store connected." }, { status: 503 });
   }
-  const who = await sideFor(shareId);
+  const who = await sideFor(shareId, request);
   if (!who) return NextResponse.json({ error: "That link is not active." }, { status: 404 });
   const channel = normalizeChannelId(body?.channel);
   if (!(await isKnownChannel(who.chatKey, channel))) {
@@ -220,7 +232,7 @@ export async function DELETE(request: NextRequest) {
   if (!chatStoreAvailable()) {
     return NextResponse.json({ error: "Messaging needs the private store connected." }, { status: 503 });
   }
-  const who = await sideFor(shareId);
+  const who = await sideFor(shareId, request);
   if (!who) return NextResponse.json({ error: "That link is not active." }, { status: 404 });
   const channel = normalizeChannelId(body?.channel);
   if (!(await isKnownChannel(who.chatKey, channel))) {
@@ -266,7 +278,7 @@ export async function POST(request: NextRequest) {
   // The link itself is the credential: who this is (advisor or client) is read
   // from it and the session, never from the body — so a picture or a place can
   // only be added to a thread by somebody who genuinely holds that trip's link.
-  const who = await sideFor(shareId);
+  const who = await sideFor(shareId, request);
   if (!who) return NextResponse.json({ error: "That link is not active." }, { status: 404 });
   // Which channel this message lands in — General unless a real one is named.
   // Both sides may write to any channel the trip has; only creating channels is
