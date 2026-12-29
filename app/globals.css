@@ -1626,3 +1626,12 @@ html[data-wg-text="larger"] #family-trip-search:placeholder-shown,
 html[data-wg-big-text="true"] #family-trip-search:placeholder-shown {
   min-height: 4.6rem;
 }
+
+/* The share comments selector is narrow at 200%. Shrink its text so the closed label is not cut off. */
+html[style*="200%"] #wg-share-comments select,
+html[data-wg-big-text="true"] #wg-share-comments select {
+  font-size: 0.55em;
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
