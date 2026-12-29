@@ -420,7 +420,7 @@ export function FamilyAccount({ name, profileHref, preview, signedIn, onWallet, 
     {(() => {
       const shown = preview ? t.sampleTraveler : name?.trim() || t.yourAccount;
       const inner = <><span aria-hidden="true" data-testid="you-avatar" className="grid size-14 shrink-0 place-items-center rounded-full bg-[#15204A] text-lg font-bold text-white">{preview || !name?.trim() ? <Icon name="account" className="size-7" /> : personInitials(name)}</span>
-        <span className="min-w-0 w-0 flex-1"><span dir="auto" data-testid="you-name" className="block max-w-full whitespace-normal break-normal font-serif text-2xl font-normal leading-tight text-[#15204A]">{shown}</span><span dir="auto" className="mt-0.5 block truncate text-sm text-slate-600">{profileHref ? t.editProfile : preview ? t.explore : signedIn ? t.signedIn : t.viewingShared}</span></span>
+        <span className="min-w-0 w-0 flex-1"><span dir="auto" data-testid="you-name" className="wg-you-name block max-w-full whitespace-normal break-normal font-serif text-2xl font-normal leading-tight text-[#15204A]">{shown}</span><span dir="auto" className="mt-0.5 block truncate text-sm text-slate-600">{profileHref ? t.editProfile : preview ? t.explore : signedIn ? t.signedIn : t.viewingShared}</span></span>
         {profileHref && chev}</>;
       const box = "flex min-h-[4.5rem] items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4";
       return profileHref ? <Link href={profileHref} prefetch={false} data-testid="you-profile" className={box + " hover:bg-[#F7F4EE]"}>{inner}</Link> : <section className={box}>{inner}</section>;

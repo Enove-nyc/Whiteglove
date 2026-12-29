@@ -178,7 +178,7 @@ export function ChatPinTag({
     <div
       data-testid="chat-pin-tag" data-no-localize="" translate="no"
       lang={lang} dir={dir ?? (lang === "he" ? "rtl" : "ltr")}
-      style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6, padding: "4px 8px", borderRadius: 999, background: "#FAF8F3", color: "#1F2E5C", fontSize: 12, fontWeight: 600, maxWidth: "100%", minWidth: 0, overflow: "hidden" }}
+      style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6, padding: "4px 8px", borderRadius: 999, background: "#FAF8F3", color: "#1F2E5C", fontSize: "0.75rem", fontWeight: 600, maxWidth: "100%", minWidth: 0, overflow: "visible" }}
     >
       <button
         type="button"
@@ -186,7 +186,7 @@ export function ChatPinTag({
         disabled={missing || !onOpen}
         aria-label={copy.open}
         title={label}
-        style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, flex: 1, overflow: "hidden", border: 0, background: "none", cursor: missing || !onOpen ? "default" : "pointer", color: "inherit", font: "inherit", padding: 0 }}
+        style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6, minWidth: 0, flex: 1, overflow: "visible", border: 0, background: "none", cursor: missing || !onOpen ? "default" : "pointer", color: "inherit", font: "inherit", padding: 0 }}
       >
         <Icon name="map-pin" className="h-3.5 w-3.5 shrink-0" />
         <span data-no-localize="" translate="no" dir="auto" className="min-w-0 flex-1 truncate">{itemRef.title}</span>

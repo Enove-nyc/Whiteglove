@@ -39,6 +39,12 @@ export function signedInItineraryHtml(shell: string, lang: "en" | "es" | "he"): 
     html = html.replace("</p></div></section><section class=\"mx-auto max-w-7xl px-4 py-5", "</p><a class=\"mt-3 inline-flex min-h-11 items-center font-semibold underline\" href=\"/itinerary/inbox\">" + chats + "</a></div></section><section class=\"mx-auto max-w-7xl px-4 py-5");
   }
   html = html.replace('<p role="status" class="py-10 text-sm text-stone-600">Loading your trip…</p>', '<p class="py-10 text-sm text-stone-500">Loading your itineraries…</p>');
+  // The guest flight payload stores the missing chats link as false. The HTML
+  // above inserts that link, so the payload must carry the same link or React
+  // hydrates without it and throws #418.
+  const link = '["$","$L31",null,{"href":"/itinerary/inbox","className":"mt-3 inline-flex min-h-11 items-center font-semibold underline","children":"' + chats + '"}]';
+  const escaped = link.replace(/"/g, "\\\"");
+  html = html.replace('}],false]}]}', '}],' + escaped + '}]}]}');
   html = html.split('guest\\":true').join('guest\\":false');
   html = html.split('"guest":true').join('"guest":false');
   return html;

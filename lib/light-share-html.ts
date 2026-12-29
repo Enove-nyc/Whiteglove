@@ -181,12 +181,19 @@ async function lightCrossingsAndAssumptions(prefetched?: Array<string | null>) {
   };
 }
 
+const shareShellCache = new Map<string, string>();
+
 export async function renderSignedOutShareHtml(shareId: string, lang: Lang, assets: AssetsLike, origin: string): Promise<string | null> {
   const loaded = await loadSignedOutShare(shareId);
   if (!loaded) return null;
-  const shellRes = await assets.fetch(new Request(new URL("/_wg-front-html/" + shellKey(lang) + ".bin", origin)));
-  if (!shellRes.ok) return null;
-  const shell = await shellRes.text();
+  const shellName = shellKey(lang);
+  let shell = shareShellCache.get(shellName);
+  if (!shell) {
+    const shellRes = await assets.fetch(new Request(new URL("/_wg-front-html/" + shellName + ".bin", origin)));
+    if (!shellRes.ok) return null;
+    shell = await shellRes.text();
+    shareShellCache.set(shellName, shell);
+  }
   const before = chromeBeforeBody(shell);
   const footer = footerOf(shell);
   if (!before || !footer) return null;
@@ -288,7 +295,7 @@ export async function renderSignedOutShareHtml(shareId: string, lang: Lang, asse
   // Drop the planner flight payload and its scripts. The visible dialogs stay.
   tail = tail.replace(/<script[\s\S]*?<\/script>/g, "");
   const payload = JSON.stringify(itin).replace(/</g, "\\u003c");
-  const script = "<script>(function(){var data=document.getElementById('wg-share-trip');var trip=data?JSON.parse(data.textContent||'{}'):{};var add=document.querySelector('button[disabled]');if(add){add.disabled=false;add.addEventListener('click',function(){fetch('/api/account/me',{cache:'no-store'}).then(function(r){return r.json().catch(function(){return null;});}).then(function(me){if(!me||!me.signedIn&&!me.email){location.href='/login?next='+encodeURIComponent(location.pathname+location.search);return;}return fetch('/api/account/trips',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'import',itinerary:trip,name:trip.title})}).then(function(r){return r.json().then(function(d){if(r.ok&&d&&d.ok)location.href='/itinerary';});});}).catch(function(){});});}var sign=document.querySelector('button[aria-label='Sign in']');if(sign){sign.addEventListener('click',function(){location.href='/login?next='+encodeURIComponent(location.pathname+location.search);});}})();</script>";
+  const script = "<script>(function(){var data=document.getElementById('wg-share-trip');var trip=data?JSON.parse(data.textContent||'{}'):{};var add=document.querySelector('button[disabled]');if(add){add.disabled=false;add.addEventListener('click',function(){fetch('/api/account/me',{cache:'no-store'}).then(function(r){return r.json().catch(function(){return null;});}).then(function(me){if(!me||!me.signedIn&&!me.email){location.href='/login?next='+encodeURIComponent(location.pathname+location.search);return;}return fetch('/api/account/trips',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'import',itinerary:trip,name:trip.title})}).then(function(r){return r.json().then(function(d){if(r.ok&&d&&d.ok)location.href='/itinerary';});});}).catch(function(){});});}var sign=document.querySelector('button[aria-label=\"Sign in\"]');if(sign){sign.addEventListener('click',function(){location.href='/login?next='+encodeURIComponent(location.pathname+location.search);});}})();</script>";
   const embed = '<script type="application/json" id="wg-share-trip">' + payload + '</script>';
   tail = tail.replace('</body>', embed + script + '</body>');
   const html = shareHead(shell) + before + body + footer + tail;

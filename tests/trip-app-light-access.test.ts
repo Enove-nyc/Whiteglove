@@ -71,7 +71,7 @@ test("trip app light access decisions", async () => {
     const signedOut = await decideTripApp(req("/t/" + DOOR_A + "/app"));
     assert.equal(signedOut.kind, "redirect");
     if (signedOut.kind === "redirect") assert.match(signedOut.location, /\/who/);
-    assert.deepEqual(await decideTripApp(req("/t/" + DOOR_A + "/app", STRANGER)), { kind: "shell", lang: "en", sample: false });
+    assert.deepEqual(await decideTripApp(req("/t/" + DOOR_A + "/app", STRANGER)), { kind: "shell", lang: "en", sample: false, status: 404 });
     const rsc = new Request(ORIGIN + "/t/" + DOOR_A + "/app", { headers: { host: "www.whitegloveitineraries.com", rsc: "1" } });
     assert.deepEqual(await decideTripApp(rsc), { kind: "fallback" });
   } finally {

@@ -75,7 +75,7 @@ export default function MobileBottomBar({ signedIn, brand }: { signedIn: boolean
             <span className="wg-bottom-label">{item.label}</span>
           </>
         );
-        const shared = `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
+        const shared = `flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 overflow-hidden px-0.5 text-[10px] font-semibold ${
           active ? "text-[var(--navy)]" : "text-stone-500"
         }`;
         // Signed out, Account opens the sign-in dialog rather than navigating,

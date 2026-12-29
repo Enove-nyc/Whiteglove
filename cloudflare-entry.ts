@@ -134,6 +134,14 @@ async function answerHotRoute(request: Request, env: unknown, ctx: Ctx): Promise
 
 export default {
   async fetch(request: Request, env: unknown, ctx: Ctx): Promise<Response> {
+    // Light routes below can load next/cache before cloudflare-worker.ts.
+    // Next caches a fake AsyncLocalStorage if it loads first, and later Next
+    // requests fail in routingHandler. Install the real one first.
+    const als = (globalThis as unknown as { AsyncLocalStorage?: unknown });
+    if (!als.AsyncLocalStorage) {
+      const hooks = await import("node:async_hooks");
+      als.AsyncLocalStorage ??= hooks.AsyncLocalStorage;
+    }
     try {
       const hot = await answerHotRoute(request, env, ctx);
       if (hot) return hot;

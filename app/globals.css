@@ -1530,3 +1530,43 @@ html[style*="200%"] .wg-family-shell [data-testid="header-trip"] {
   flex-shrink: 0;
   white-space: nowrap;
 }
+
+html[style*="200%"] .wg-you-name,
+html[data-wg-text="larger"] .wg-you-name,
+html[data-wg-big-text="true"] .wg-you-name {
+  overflow-wrap: anywhere;
+}
+
+/* At 200% text the trip screen must stay inside the phone width. */
+html[style*="200%"] .wg-family-shell,
+html[data-wg-text="larger"] .wg-family-shell,
+html[data-wg-big-text="true"] .wg-family-shell {
+  max-width: 100%;
+  overflow-x: clip;
+}
+html[style*="200%"] .wg-family-shell input,
+html[style*="200%"] .wg-family-shell select,
+html[style*="200%"] .wg-family-shell textarea,
+html[data-wg-text="larger"] .wg-family-shell input,
+html[data-wg-text="larger"] .wg-family-shell select,
+html[data-wg-text="larger"] .wg-family-shell textarea,
+html[data-wg-big-text="true"] .wg-family-shell input,
+html[data-wg-big-text="true"] .wg-family-shell select,
+html[data-wg-big-text="true"] .wg-family-shell textarea {
+  max-width: 100%;
+  min-width: 0;
+}
+html[style*="200%"] .wg-family-shell .whitespace-nowrap,
+html[data-wg-text="larger"] .wg-family-shell .whitespace-nowrap,
+html[data-wg-big-text="true"] .wg-family-shell .whitespace-nowrap {
+  white-space: normal;
+}
+
+html[style*="200%"] .wg-family-shell main,
+html[style*="200%"] .wg-family-shell section,
+html[style*="200%"] .wg-family-shell article,
+html[style*="200%"] .wg-family-shell li,
+html[style*="200%"] .wg-family-shell p {
+  max-width: 100%;
+  min-width: 0;
+}

@@ -50,7 +50,7 @@ type ShareRecord = { ownerEmail?: string; kind?: string };
 export type TripAppDecision =
   | { kind: "fallback" }
   | { kind: "redirect"; location: string }
-  | { kind: "shell"; lang: Lang; sample: boolean };
+  | { kind: "shell"; lang: Lang; sample: boolean; status?: 200 | 404 };
 
 const APP_PATH = /^\/(t|i)\/([^/]+)\/app\/?$/;
 
@@ -157,6 +157,21 @@ function viewerOf(request: Request): string | null {
   return readSessionEmail(jar.get(accountCookieName())?.value) || null;
 }
 
+
+const companionCache = new Map<string, unknown>();
+async function cachedCompanion(itinerary: Itinerary, options: Record<string, unknown>) {
+  const { buildCompanionFromItinerary } = await import("./companion-build");
+  const key = JSON.stringify([itinerary, options]);
+  const hit = companionCache.get(key);
+  if (hit) return structuredClone(hit) as Awaited<ReturnType<typeof buildCompanionFromItinerary>>;
+  const trip = await buildCompanionFromItinerary(itinerary, options as Parameters<typeof buildCompanionFromItinerary>[1]);
+  if (trip) {
+    if (companionCache.size > 40) companionCache.clear();
+    companionCache.set(key, structuredClone(trip));
+  }
+  return trip;
+}
+
 export function tripAppPath(url: URL): { kind: "t" | "i"; shareId: string } | null {
   const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : url.pathname;
   const match = APP_PATH.exec(path);
@@ -190,7 +205,7 @@ export async function decideTripApp(request: Request): Promise<TripAppDecision> 
         const next = `/t/${encodeURIComponent(route.shareId)}/app${screen === "messages" || screen === "alerts" ? `?screen=${screen}` : ""}`;
         return { kind: "redirect", location: `/login?next=${encodeURIComponent(next)}` };
       }
-      return { kind: "shell", lang, sample: false };
+      return { kind: "shell", lang, sample: false, status: 404 };
     }
     return { kind: "shell", lang, sample: false };
   }
@@ -229,7 +244,7 @@ export async function serveLightTripApp(request: Request, assets: AssetsLike | u
   if (!html.includes("wg-trip-app-shell")) return null;
   if (decision.lang !== "en") html = withDocumentLang(html, decision.lang);
   return new Response(html, {
-    status: 200,
+    status: decision.status ?? 200,
     headers: {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "private, no-store",
@@ -267,8 +282,7 @@ export async function serveTripAppBootstrap(request: Request, waitUntil?: (p: Pr
   const brand = brandFromRequestHeaders(request.headers);
 
   if (kind === "i" && shareId === SAMPLE_TRIP_CODE) {
-    const { buildCompanionFromItinerary } = await import("./companion-build");
-    const trip = await buildCompanionFromItinerary(SAMPLE_ITINERARY, {
+    const trip = await cachedCompanion(SAMPLE_ITINERARY, {
       today: SAMPLE_ITINERARY.startDate,
       tripName: SAMPLE_ITINERARY.title,
       kosher: brand !== "itineraries",
@@ -314,8 +328,7 @@ export async function serveTripAppBootstrap(request: Request, waitUntil?: (p: Pr
     }
     const redacted = redactForTraveler({ ...emptyItinerary(), ...shared.itinerary }, shared.traveler.id, { individual: true });
     const timeZone = tripTimeZone(redacted);
-    const { buildCompanionFromItinerary } = await import("./companion-build");
-    const trip = await buildCompanionFromItinerary(redacted, {
+    const trip = await cachedCompanion(redacted, {
       today: new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()),
       advisorName: shared.privateInvite ? undefined : shared.advisor || brandName || shared.ownerName,
       client: label,
@@ -384,8 +397,7 @@ export async function serveTripAppBootstrap(request: Request, waitUntil?: (p: Pr
   const organizer = Boolean(viewer && shared.tripId && shared.ownerEmail === viewer);
   const itinerary = { ...emptyItinerary(), ...shared.itinerary };
   const timeZone = tripTimeZone(itinerary);
-  const { buildCompanionFromItinerary } = await import("./companion-build");
-  const trip = await buildCompanionFromItinerary(itinerary, {
+  const trip = await cachedCompanion(itinerary, {
     today: new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()),
     kosher: brand === "kosher",
   });
