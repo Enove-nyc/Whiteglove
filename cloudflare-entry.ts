@@ -137,6 +137,8 @@ export default {
     // Light routes below can load next/cache before cloudflare-worker.ts.
     // Next caches a fake AsyncLocalStorage if it loads first, and later Next
     // requests fail in routingHandler. Install the real one first.
+    const previewGuard = await import("./lib/preview-store-guard");
+    previewGuard.installPreviewStoreGuard();
     const als = (globalThis as unknown as { AsyncLocalStorage?: unknown });
     if (!als.AsyncLocalStorage) {
       const hooks = await import("node:async_hooks");
@@ -293,6 +295,43 @@ export default {
             }
           }
           return fresh;
+        }
+      }
+    } catch {
+      /* the site worker answers instead */
+    }
+    // Answer prerendered public pages, the signed-in suggestions check and
+    // signed-in trips from this thin entry, before cloudflare-worker.ts and
+    // Next load. A cold isolate otherwise pays that load (hundreds of ms).
+    try {
+      const url = new URL(request.url);
+      const path = url.pathname;
+      if (request.method === "GET" && (path === "/api/trip-group/suggestions" || path === "/api/account/trips")) {
+        copyEnvToProcess(env as Record<string, unknown>);
+        const { guardAccountCookie, responseSetsAccountCookie, upgradedAccountCookie } = await import("./lib/account-session-revocation");
+        const guard = await guardAccountCookie(request);
+        const { serveLightTripApi } = await import("./lib/light-trip-api");
+        const light = await serveLightTripApi(guard.request, (p) => ctx.waitUntil(p));
+        if (light) {
+          if (guard.upgradeEmail && !responseSetsAccountCookie(light)) {
+            const cookie = await upgradedAccountCookie(guard.upgradeEmail);
+            if (cookie) {
+              const out = new Response(light.body, light);
+              out.headers.append("set-cookie", cookie);
+              return out;
+            }
+          }
+          return light;
+        }
+      }
+      if (request.method === "GET" || request.method === "HEAD") {
+        const cookie = request.headers.get("cookie") ?? "";
+        if (!/(?:^|;\s*)white_glove_account=/.test(cookie)) {
+          copyEnvToProcess(env as Record<string, unknown>);
+          const { servePrerendered } = await import("./lib/prerendered-front");
+          const envObj = env as { ASSETS?: { fetch(request: Request): Promise<Response> } };
+          const page = await servePrerendered(request, envObj as never);
+          if (page) return page;
         }
       }
     } catch {

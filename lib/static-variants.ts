@@ -97,7 +97,11 @@ export function staticVariantFor(request: RequestLike): string | null {
   // browser (the Play badge and the problem link, components/GooglePlayBadge.tsx):
   // the server renders these pages in English either way, so it is the same page.
   const allowed = path === "/app" ? ["_rsc", "enter", "lang"] : path === "/privacy" ? ["_rsc", "lang", "app"] : ["_rsc", "lang"];
+  // Campaign tags and the cold-load cache-buster do not change the HTML.
+  // Other unknown query keys still go to the page, as the existing tests require.
+  const ignorable = (key: string) => key === "cold";
   for (const [key, value] of url.searchParams) {
+    if (!allowed.includes(key) && ignorable(key)) continue;
     if (!allowed.includes(key) || (key === "enter" && value !== "1") || (key === "lang" && !SITE_LANGS.has(value))) return null;
   }
   if (url.searchParams.getAll("lang").length > 1) return null;

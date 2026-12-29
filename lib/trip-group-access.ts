@@ -12,7 +12,6 @@ import { getAccountRecord, normalizeId, readSessionEmail } from "@/lib/account-c
 import { accountCookieName } from "@/lib/account-session";
 import { tripChatInvite, tripChatOwned } from "@/lib/trip-chat-account-access";
 import { familyChatMember, type TripGroupMember } from "@/lib/trip-group-identity";
-import { readRosterNames, requestTraveler, travelerCodesEnabled } from "@/lib/traveler-identity";
 
 type RequestLike = {
   headers: { get(name: string): string | null };
@@ -70,7 +69,8 @@ async function resolveTripGroupAccessUncached(request: RequestLike, code: string
       family.ownerEmail, family.tripId, account.email,
       family.ownerEmail === account.email ? account.name || "Trip organizer" : personalInvite?.traveler.name || account.name || "Traveler",
     );
-  } else if (travelerCodesEnabled()) {
+  } else if ((process.env.WGI_TRAVELER_CODES === "1")) {
+    const { requestTraveler } = await import("@/lib/traveler-identity");
     const identified = await requestTraveler(request, code).catch(() => null);
     if (identified?.failure) return { ok: false, status: identified.failure.status, error: identified.failure.message, code: identified.failure.error };
     const t = identified?.traveler;
@@ -84,8 +84,9 @@ async function resolveTripGroupAccessUncached(request: RequestLike, code: string
   if (!family && !account) return { ok: false, status: 401, error: "Sign in with the email that received your personal trip invitation, or enter your personal code." };
   if (!family || !member) return { ok: false, status: 404, error: "Your personal trip invitation is not active. Ask the organizer for your own invitation." };
   let nameMap: Record<string, string> = {};
-  if (options.names !== false && travelerCodesEnabled()) {
+  if (options.names !== false && (process.env.WGI_TRAVELER_CODES === "1")) {
     // Names follow the trip's roster, so a rename shows everywhere at once.
+    const { readRosterNames } = await import("@/lib/traveler-identity");
     const names = await readRosterNames(member.group).catch(() => ({} as Record<string, { name: string }>));
     if (names[member.id]) member = { ...member, name: names[member.id].name };
     nameMap = Object.fromEntries(Object.entries(names).map(([id, row]) => [id, row.name]));
