@@ -1544,7 +1544,7 @@ html[data-wg-text="larger"] .wg-you-name,
 html[data-wg-big-text="true"] .wg-you-name {
   overflow-wrap: normal;
   word-break: normal;
-  font-size: clamp(1.15rem, 7vw, 1.5rem);
+  font-size: clamp(0.7rem, 5.5vw, 1.15rem);
 }
 
 /* At 200% text the trip screen must stay inside the phone width. */
@@ -1589,4 +1589,18 @@ html[data-wg-big-text="true"] select {
   min-width: 0;
   width: 100%;
   box-sizing: border-box;
+}
+
+/* At 200% the trip search field stays inside its card, and the placeholder can fit. */
+html[style*="200%"] #family-trip-search,
+html[data-wg-text="larger"] #family-trip-search,
+html[data-wg-big-text="true"] #family-trip-search {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 0.72em;
+}
+html[style*="200%"] .wg-family-shell label:has(> select[aria-label]),
+html[data-wg-big-text="true"] .wg-family-shell label:has(> select) {
+  min-width: 0;
+  max-width: 100%;
 }
