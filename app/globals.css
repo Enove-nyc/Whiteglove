@@ -1445,3 +1445,19 @@ html[style*="200%"] .wg-family-shell .h-full,
 html[data-wg-text="larger"] .wg-family-shell .h-full {
   height: auto;
 }
+
+
+/* Account large text: wrap between words, and let the action button take the row. */
+html[data-wg-big-text="true"] .wg-account h1,
+html[data-wg-big-text="true"] .wg-account h2,
+html[data-wg-big-text="true"] .wg-account h3,
+html[data-wg-big-text="true"] .wg-account button,
+html[data-wg-big-text="true"] .wg-account a {
+  overflow-wrap: normal;
+  word-break: keep-all;
+  hyphens: manual;
+}
+html[data-wg-big-text="true"] .wg-account button {
+  width: max-content;
+  max-width: 100%;
+}

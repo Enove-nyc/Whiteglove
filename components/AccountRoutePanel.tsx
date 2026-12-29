@@ -283,7 +283,7 @@ function TripList({ trips, empty, line, busy, onOpen }: {
             type="button"
             onClick={() => onOpen(trip.id)}
             disabled={busy !== null}
-            className="min-h-11 max-w-full shrink border border-[var(--gold-light)] px-4 py-2 text-center text-[11px] font-bold uppercase tracking-[0.12em] whitespace-normal break-words text-[var(--navy)] transition hover:border-[var(--gold)] hover:bg-[var(--cream-deep)] disabled:opacity-50"
+            className="min-h-11 max-w-full shrink border border-[var(--gold-light)] px-4 py-2 text-center text-[11px] font-bold uppercase tracking-[0.12em] whitespace-normal [overflow-wrap:normal] [word-break:keep-all] text-[var(--navy)] transition hover:border-[var(--gold)] hover:bg-[var(--cream-deep)] disabled:opacity-50"
           >
             {busy === trip.id ? "Opening…" : trip.active ? "Edit" : "Switch and edit"}
           </button>

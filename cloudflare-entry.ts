@@ -37,8 +37,95 @@ function copyEnvToProcess(env: Record<string, unknown>): void {
   }
 }
 
+type Guard = { request: Request; revoked: boolean; upgradeEmail: string | null };
+
+async function answerHotRoute(request: Request, env: unknown, ctx: Ctx): Promise<Response | null> {
+  copyEnvToProcess(env as Record<string, unknown>);
+  (globalThis as { __wgiWorkerEnv?: unknown }).__wgiWorkerEnv = env;
+  (globalThis as { __wgiRequestOrigin?: string }).__wgiRequestOrigin = new URL(request.url).origin;
+
+  let path = "";
+  try { path = new URL(request.url).pathname; } catch { return null; }
+  if (!path.startsWith("/api/")) return null;
+
+  const [{ isLightApiRequest, serveLightApi }, { isLightTripRequest, serveLightTripApi }] = await Promise.all([
+    import("./lib/light-api"),
+    import("./lib/light-trip-api"),
+  ]);
+  const lightApi = isLightApiRequest(request);
+  const lightTrip = isLightTripRequest(request);
+  if (!lightApi && !lightTrip) return null;
+
+  const { guardAccountCookie, responseSetsAccountCookie, upgradedAccountCookie } = await import("./lib/account-session-revocation");
+  const guard: Guard = await guardAccountCookie(request);
+  let response: Response | null = null;
+  if (lightApi) {
+    try {
+      response = await serveLightApi(guard.request.clone());
+    } catch {
+      response = null;
+    }
+  }
+  if (!response && lightTrip) {
+    try {
+      response = await serveLightTripApi(guard.request, (p) => ctx.waitUntil(p));
+    } catch {
+      response = null;
+    }
+  }
+  if (!response) return null;
+  if (guard.upgradeEmail && !responseSetsAccountCookie(response)) {
+    const cookie = await upgradedAccountCookie(guard.upgradeEmail);
+    if (cookie) {
+      const out = new Response(response.body, response);
+      out.headers.append("set-cookie", cookie);
+      return out;
+    }
+  }
+  return response;
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: Ctx): Promise<Response> {
+    try {
+      const hot = await answerHotRoute(request, env, ctx);
+      if (hot) return hot;
+    } catch {
+      /* the site worker answers instead */
+    }
+    try {
+      const path = new URL(request.url).pathname;
+      if (request.method === "GET" && (path === "/account" || path === "/itinerary" || path === "/app")) {
+        copyEnvToProcess(env as Record<string, unknown>);
+        const { guardAccountCookie, responseSetsAccountCookie, upgradedAccountCookie } = await import("./lib/account-session-revocation");
+        const guard = await guardAccountCookie(request);
+        const { serveAccountHtml } = await import("./lib/account-html-cache");
+        const envObj = env as { CF_VERSION_METADATA?: { id?: string }; ASSETS?: { fetch(request: Request): Promise<Response> } };
+        const cached = await serveAccountHtml(
+          guard.request,
+          ctx,
+          async () => {
+            const worker = await loadSiteWorker();
+            return worker.fetch(guard.request, env, ctx);
+          },
+          envObj.CF_VERSION_METADATA?.id ?? "",
+          envObj.ASSETS,
+        );
+        if (cached) {
+          if (guard.upgradeEmail && !responseSetsAccountCookie(cached)) {
+            const cookie = await upgradedAccountCookie(guard.upgradeEmail);
+            if (cookie) {
+              const out = new Response(cached.body, cached);
+              out.headers.append("set-cookie", cookie);
+              return out;
+            }
+          }
+          return cached;
+        }
+      }
+    } catch {
+      /* the site worker answers instead */
+    }
     const worker = await loadSiteWorker();
     return worker.fetch(request, env, ctx);
   },

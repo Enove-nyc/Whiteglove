@@ -62,7 +62,8 @@ export async function serveAccountHtml(
   if (request.method !== "GET") return null;
   const url = new URL(request.url);
   const appHome = url.pathname === "/app" && (!url.search || url.search === "?enter=1");
-  if ((url.pathname !== "/account" || url.search) && !appHome) return null;
+  const itinerary = url.pathname === "/itinerary";
+  if ((url.pathname !== "/account" || url.search) && !appHome && !itinerary) return null;
   if (request.headers.get("rsc") || request.headers.get("next-router-prefetch")) return null;
   const accept = request.headers.get("accept") ?? "";
   if (accept && !accept.includes("text/html") && !accept.includes("*/*")) return null;
