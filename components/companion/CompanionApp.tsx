@@ -2371,7 +2371,7 @@ export default function CompanionApp({
               </div>
             )}
             {destinations.map(({ day, index, title }) => (
-              <button key={`${day}-${index}`} type="button" onClick={() => openActivity(day, index)} className="min-h-11 self-start text-start text-sm font-semibold underline" translate="no">{fill(wc.viewTitle, { title })}</button>
+              <button key={`${day}-${index}`} type="button" onClick={() => openActivity(day, index)} className="min-h-11 self-start text-start text-sm font-semibold underline" translate="no" data-no-localize="">{fill(wc.viewTitle, { title })}</button>
             ))}
             {familyNavigation && destinations.length === 0 && <button type="button" onClick={() => go("home")} className="min-h-11 self-start text-sm font-semibold underline">{wc.openItinerary}</button>}
           </div>
@@ -2850,7 +2850,7 @@ export default function CompanionApp({
     body = groupMode ? (
       familyChatAccess === "invite-required" ? (
         <section className="m-4 space-y-3 rounded-xl bg-white p-5 text-[#15204A]"><h2 className="text-lg font-bold">Your personal invitation is needed</h2><p className="text-sm leading-6 text-slate-600">This shared itinerary does not give access to family chat. {whoHref ? "Enter the personal code the organizer gave you, or sign in with the email they invited." : "Ask the trip organizer to email your own invitation, then sign in with that email on any device."}</p>{whoHref ? <Link href={whoHref} className="inline-flex min-h-11 items-center rounded-xl bg-[#15204A] px-4 font-semibold text-white">Who are you?</Link> : null}<Link href="/app?enter=1" className="inline-flex min-h-11 items-center font-semibold underline">Find my trips</Link></section>
-      ) : <TripGroupChat key={groupCode} code={groupCode} preview={travelerPreview} family={accountFamilyChat} memberId={familyMemberId} initialChannel={plansChannel ? "plans" : "general"} />
+      ) : <TripGroupChat key={groupCode} code={groupCode} preview={travelerPreview} family={accountFamilyChat} memberId={familyMemberId} initialChannel={plansChannel ? "plans" : "general"} pinStops={pinStops} pinnedStop={st.chatPin} onOpenPinnedStop={openPinnedStop} pinReadOnly={travelerPreview} />
     ) : advisorInbox ? (
       <AdvisorInbox
         pendingShare={pendingShare}

@@ -25,7 +25,7 @@ function translatePublicTree(root: ParentNode, dict: Record<string, string>, lan
     const raw = node.nodeValue ?? "";
     const trimmed = raw.trim();
     if (node.parentElement?.closest('script,style,noscript')) continue;
-    if (node.parentElement?.closest('[translate="no"]')) continue;
+    if (node.parentElement?.closest('[translate="no"], [data-no-localize]')) continue;
     const hit = dict[trimmed] ?? dict[trimmed.replace(/\s+/g, " ")] ?? translateDynamicPublicText(trimmed, lang) ?? undefined;
     if (hit && hit !== trimmed) node.nodeValue = raw.replace(trimmed, hit);
   }
@@ -35,7 +35,7 @@ function translatePublicTree(root: ParentNode, dict: Record<string, string>, lan
       if (!text || /[\u0590-\u05FF]/.test(text) || !/[A-Za-z0-9@.]/.test(text)) continue;
       const parent = node.parentElement;
       if (!parent || parent.closest("script,style,noscript")) continue;
-      if (parent.closest('[translate="no"]')) continue;
+      if (parent.closest('[translate="no"], [data-no-localize]')) continue;
       if (parent.closest("bdi")) continue;
       if (parent.childNodes.length === 1 && parent.getAttribute("dir") === "auto") continue;
       const bdi = document.createElement("bdi");
@@ -53,7 +53,7 @@ function translatePublicTree(root: ParentNode, dict: Record<string, string>, lan
     }
   }
   for (const el of Array.from(root.querySelectorAll("[placeholder],[aria-label],[title]"))) {
-    if (el.closest('[translate="no"]')) continue;
+    if (el.closest('[translate="no"], [data-no-localize]')) continue;
     for (const attr of ["placeholder", "aria-label", "title"]) {
       const value = el.getAttribute(attr);
       if (value && dict[value] && dict[value] !== value) el.setAttribute(attr, dict[value]);
