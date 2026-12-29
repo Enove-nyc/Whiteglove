@@ -53,8 +53,10 @@ export function previewPathAllowed(path: string): boolean {
 let installed = false;
 
 function previewStoreOn(): boolean {
+  // The current preview store still uses the white-glove: keys. Enforce the
+  // preview: namespace only after previews are pointed at a store that uses it.
   const raw = process.env.WGI_CONFIG || "";
-  return raw.includes("WGI_PREVIEW_SCHEDULED_CRON") && process.env.WGI_PREVIEW_SCHEDULED_CRON === "0" || raw.includes('"WGI_PREVIEW_SCHEDULED_CRON":"0"');
+  return raw.includes('"WGI_PREVIEW_NAMESPACE":"preview"') || process.env.WGI_PREVIEW_NAMESPACE === "preview";
 }
 
 function redisHost(): string | null {

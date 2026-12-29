@@ -176,6 +176,7 @@ const NOT_A_CONNECTION = new Set([
   "WGI_PREVIEW_SCHEDULED_CRON",
   // One JSON blob of settings already described under their own names.
   "WGI_CONFIG",
+  "WGI_PREVIEW_NAMESPACE",
 ]);
 
 describe("nothing is invisible", () => {
