@@ -163,7 +163,7 @@ describe("credential check (validate_only)", () => {
   test("the check route fails closed and needs the cron secret", async () => {
     const { GET } = await import("@/app/api/cron/push-check/route");
     delete process.env.CRON_SECRET;
-    assert.equal((await GET(new NextRequest("https://www.whitegloveitineraries.com/api/cron/push-check"))).status, 503);
+    assert.equal((await GET(new NextRequest("https://www.whitegloveitineraries.com/api/cron/push-check"))).status, 403);
     process.env.CRON_SECRET = "cron-test-secret";
     assert.equal((await GET(new NextRequest("https://www.whitegloveitineraries.com/api/cron/push-check"))).status, 401);
     assert.equal((await GET(new NextRequest("https://www.whitegloveitineraries.com/api/cron/push-check", { headers: { authorization: "Bearer wrong" } }))).status, 401);

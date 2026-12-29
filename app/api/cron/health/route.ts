@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret) {
     console.error("[cron] health ran but CRON_SECRET is not set.");
-    return NextResponse.json({ error: "Not configured." }, { status: 500 });
+    return NextResponse.json({ error: "Not configured." }, { status: 403 });
   }
   if (!bearerMatches(request.headers.get("authorization"), secret)) {
     return NextResponse.json({ error: "Not authorized." }, { status: 401 });

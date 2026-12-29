@@ -1497,8 +1497,11 @@ a[href^="http"], a[href^="mailto:"] {
   display: block;
   max-width: 100%;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: normal;
+  line-height: 1.15;
+  text-align: center;
 }
 html[style*="200%"] .wg-bottom-label,
 html[data-wg-text="larger"] .wg-bottom-label,
