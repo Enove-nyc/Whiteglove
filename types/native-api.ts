@@ -68,6 +68,8 @@ export type NativeTrip = {
   timeZone: string;
   /** First names only. Never email, phone, notes or surnames. */
   travelers: NativeTraveler[];
+  /** Party line for the summary card, e.g. "2 adults · 3 children". */
+  familyMeta?: string;
   /** N-01: trip cover photo, /api/trip-file URL, only when the cover is a photo. */
   coverPhotoUrl?: string;
   /** Everything on the plan, in date/time order. */

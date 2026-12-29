@@ -408,20 +408,26 @@ export async function loginForNativeAccount(email: string, shareId?: string | nu
   }
   const account = identityKey(email);
   let target: { ownerEmail: string; tripId: string; travelerId?: string; share: string } | null = null;
+  let listed: { shareId: string; title: string }[] | undefined;
   if (shareId) {
     const share = await resolveTripShare(shareId);
     if (share) target = { ...share, share: shareId };
   } else {
     const options = await tripsForAccount(account);
-    if (options.length > 1) return { ok: false, status: 409, error: "choose-trip", message: "Choose which trip to open.", trips: options.map(({ share, title }) => ({ shareId: share, title })) };
-    target = options[0] ?? null;
+    if (options.length > 1) {
+      listed = options.map(({ share, title }) => ({ shareId: share, title }));
+      target = pickDefaultTrip(options);
+    } else {
+      target = options[0] ?? null;
+    }
   }
   if (!target) return fail(403, "not-on-trip", "This account isn't on that trip. Use your personal code, or ask the organizer.");
   const roster = await ensureRoster(target.ownerEmail, target.tripId);
   const member = roster ? await memberForAccount(roster, account, target.travelerId) : null;
   if (!roster || !member) return fail(403, "not-on-trip", "This account isn't on that trip. Use your personal code, or ask the organizer.");
   const travelerShareId = member.travelerId ? await ensurePersonalTravelerShare(roster.ownerEmail, roster.tripId, member.travelerId) : null;
-  return { ok: true, value: await tokenResponse({ group: roster.group, member, ownerEmail: roster.ownerEmail, tripId: roster.tripId, travelerShareId, share: target.share, via: "email", client: "native", accountEmail: account }, roster.trip) };
+  const value = await tokenResponse({ group: roster.group, member, ownerEmail: roster.ownerEmail, tripId: roster.tripId, travelerShareId, share: target.share, via: "email", client: "native", accountEmail: account }, roster.trip);
+  return { ok: true, value: listed ? { ...value, trips: listed } : value };
 }
 
 
@@ -445,9 +451,18 @@ async function listTravelerInvitesThin(email: string): Promise<{ invites: { shar
   return { invites: invites.filter((invite) => invite !== null) };
 }
 
-async function tripsForAccount(account: string): Promise<{ ownerEmail: string; tripId: string; travelerId?: string; share: string; title: string }[]> {
-  const owned = (await getAccountData(account)).trips ?? [];
-  const out = owned.filter((t) => t.shareId).map((t) => ({ ownerEmail: account, tripId: t.id, share: t.shareId!, title: t.itinerary?.title || t.name }));
+type AccountTripOption = { ownerEmail: string; tripId: string; travelerId?: string; share: string; title: string; updatedAt?: string; active?: boolean };
+
+function pickDefaultTrip(options: AccountTripOption[]): AccountTripOption | null {
+  const active = options.find((option) => option.active);
+  if (active) return active;
+  return [...options].sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""))[0] ?? null;
+}
+
+async function tripsForAccount(account: string): Promise<AccountTripOption[]> {
+  const data = await getAccountData(account);
+  const owned = data.trips ?? [];
+  const out: AccountTripOption[] = owned.filter((t) => t.shareId).map((t) => ({ ownerEmail: account, tripId: t.id, share: t.shareId!, title: t.itinerary?.title || t.name, updatedAt: t.updatedAt, active: t.id === data.activeTripId }));
   // Loaded only here, after a password has matched: private invites need the
   // full store's share redaction, which the thin core leaves out.
   const invites = await listTravelerInvitesThin(account).catch(() => ({ invites: [] as { shareId: string; title: string }[] }));
@@ -569,6 +584,22 @@ export async function getNativeTraveler(request: { headers: { get(name: string):
   } catch {
     return { ok: false, status: 503, error: "unavailable", message: "Please try again." };
   }
+}
+
+export async function switchTripForNative(token: string | null, shareId: string): Promise<Outcome<NativeTokenResponse>> {
+  const verified = await verifyAccessToken(token);
+  if (!verified.ok) return verified;
+  const account = verified.value.accountEmail;
+  if (!account) return fail(403, "forbidden", "This sign-in cannot switch trips.");
+  const options = await tripsForAccount(identityKey(account));
+  const target = options.find((option) => option.share === shareId);
+  if (!target) return fail(403, "forbidden", "forbidden");
+  const roster = await ensureRoster(target.ownerEmail, target.tripId);
+  const member = roster ? await memberForAccount(roster, identityKey(account), target.travelerId) : null;
+  if (!roster || !member) return fail(403, "forbidden", "forbidden");
+  const travelerShareId = member.travelerId ? await ensurePersonalTravelerShare(roster.ownerEmail, roster.tripId, member.travelerId) : null;
+  const value = await tokenResponse({ group: roster.group, member, ownerEmail: roster.ownerEmail, tripId: roster.tripId, travelerShareId, share: target.share, via: "email", client: "native", accountEmail: identityKey(account) }, roster.trip);
+  return { ok: true, value: { ...value, trips: options.map(({ share, title }) => ({ shareId: share, title })) } };
 }
 
 export async function revokeForNative(token: string | null, allDevices: boolean): Promise<Outcome<{ revoked: number }>> {

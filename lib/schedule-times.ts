@@ -9,7 +9,7 @@
 
 import { flightArrivalDate, type ItinActivity, type ItinFlight, type ItinLodging } from "@/data/itinerary";
 import { airportRecord, zoneForAirport } from "@/lib/native-trip-zones";
-import { zoneName } from "@/lib/trip-wallet-copy";
+import { zoneName } from "@/lib/zone-name";
 
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

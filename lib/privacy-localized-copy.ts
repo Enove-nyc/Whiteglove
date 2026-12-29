@@ -46,6 +46,7 @@ export const ES: Copy = {
       { label: "Estado de vuelos", text: "para los vuelos que sigue en un viaje guardado, el número y la fecha del vuelo se envían a un proveedor de datos de vuelos para revisar cambios." },
     ] },
     { title: "Su cuenta de White Glove", paras: ["Su cuenta y la información guardada que corresponda se comparten entre los productos participantes de White Glove. La información privada de su viaje sigue sujeta a los permisos que usted otorga."] },
+    { title: "Extensión y marcador Guardar en el viaje", paras: ["La extensión del navegador de White Glove Itineraries y el marcador Guardar en el viaje envían la URL de la página, el título de la página y el texto que usted haya seleccionado, y solo cuando usted hace clic. Guardan esa información en el viaje que usted elige. No se lee nada en segundo plano. No vendemos ni compartimos esta información."] },
     { title: "Cuánto tiempo la conservamos", paras: ["Conservamos su cuenta y sus viajes mientras su cuenta esté abierta. Los códigos de inicio de sesión y de restablecimiento vencen automáticamente. La conversación de grupo de cada viaje conserva sus mensajes más recientes, como se describe más abajo. Puede pedirnos que eliminemos su cuenta y sus datos en cualquier momento."] },
     { title: "Preferencias de viaje y el asistente de IA", paras: [
       "Si tiene una cuenta, puede guardar preferencias de viaje: el ritmo que le gusta, sus intereses, requisitos de kashrut y Shabat, dónde prefiere alojarse, cómo prefiere moverse y cualquier necesidad de acceso. Usted las elige en la página de su cuenta; no se agrega nada a partir de lo que busca, abre o pregunta.",
@@ -129,6 +130,7 @@ export const HE: Copy = {
       { label: "סטטוס טיסה", text: "עבור טיסות שאתם עוקבים אחריהן בטיול שמור, מספר הטיסה והתאריך נשלחים לספק נתוני טיסות כדי לבדוק שינויים." },
     ] },
     { title: "החשבון שלכם ב־White Glove", paras: ["החשבון שלכם והמידע השמור המתאים משותפים בין מוצרי White Glove המשתתפים. המידע הפרטי של הטיול שלכם נשאר כפוף להרשאות שאתם נותנים."] },
+    { title: "תוסף וסימנייה לשמירה לטיול", paras: ["תוסף הדפדפן של White Glove Itineraries והסימנייה לשמירה לטיול שולחים את כתובת הדף, את כותרת הדף ואת הטקסט שבחרתם, ורק כשאתם לוחצים. הם שומרים את המידע הזה בטיול שאתם בוחרים. שום דבר לא נקרא ברקע. אנחנו לא מוכרים ולא משתפים את המידע הזה."] },
     { title: "כמה זמן אנחנו שומרים אותו", paras: ["אנחנו שומרים את החשבון והטיולים שלכם כל עוד החשבון פתוח. קודי התחברות ואיפוס פגים אוטומטית. שיחת הקבוצה של כל טיול שומרת את ההודעות האחרונות שלה, כמתואר בהמשך. אתם יכולים לבקש מאיתנו למחוק את החשבון והנתונים שלכם בכל עת."] },
     { title: "העדפות נסיעה ועוזר ה־AI", paras: [
       "אם יש לכם חשבון, אתם יכולים לשמור העדפות נסיעה: הקצב שאתם אוהבים, תחומי העניין שלכם, דרישות כשרות ושבת, איפה אתם מעדיפים ללון, איך אתם מעדיפים להתנייד וכל צורך בנגישות. אתם בוחרים אותן בדף החשבון; שום דבר לא נוסף אליהן ממה שאתם מחפשים, פותחים או שואלים.",

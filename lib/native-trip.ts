@@ -213,6 +213,14 @@ export function buildNativeTrip(itin: Itinerary, ctx: NativeTripContext = {}): N
     travelers: nativeTravelers(itin, ctx.ownerEmail, ctx.shareId),
     items: withItemZones(nativeItems(itin, ctx.shareId)),
   };
+  const party = travelersOf(itin);
+  const partyAdults = party.filter((p) => (p.kind ?? "adult") === "adult").length;
+  const partyChildren = party.filter((p) => p.kind === "child").length;
+  const partyBits = [
+    partyAdults ? `${partyAdults} ${partyAdults === 1 ? "adult" : "adults"}` : "",
+    partyChildren ? `${partyChildren} ${partyChildren === 1 ? "child" : "children"}` : "",
+  ].filter(Boolean);
+  if (partyBits.length) trip.familyMeta = partyBits.join(" · ");
   const cover = itin.coverPhoto;
   if (ctx.shareId && cover?.kind === "photo" && cover.id && cover.shared !== false) trip.coverPhotoUrl = tripFileUrl(ctx.shareId, cover.id);
   const budget = normalizeTripBudget(itin.budget);
