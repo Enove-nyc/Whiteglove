@@ -127,6 +127,13 @@ function summaryRow(label: string, value: string): string {
   return '<div class="flex flex-wrap items-baseline gap-x-2 border-b border-[var(--gold-light)] pb-1.5"><dt class="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--gold-ink)]">' + esc(label) + '</dt><dd class="text-sm text-stone-600">' + esc(value) + "</dd></div>";
 }
 
+
+function shareDayLabel(date: string, lang: Lang): string {
+  if (lang === "en" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return "";
+  const locale = lang === "he" ? "he-IL" : "es";
+  return new Intl.DateTimeFormat(locale, { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(date + "T00:00:00Z"));
+}
+
 function progressHtml(itin: Itinerary, lang: Lang): string {
   const progress = tripProgress({ startDate: itin.startDate, endDate: itin.endDate, today: "" });
   if (progress.phase === "no-dates" && !progress.totalDays) return "";
@@ -136,7 +143,14 @@ function progressHtml(itin: Itinerary, lang: Lang): string {
     const m = /^(\d+) days?$/.exec(headline);
     if (m) headline = lang === "es" ? m[1] + (m[1] === "1" ? " día" : " días") : m[1] + " ימים";
   }
-  return '<div class="mt-6"><section class="rounded-2xl border p-4 shadow-[0_10px_30px_rgba(21,32,74,.06)] sm:p-6 border-[var(--gold-light)] bg-[var(--surface)]" aria-label="Where this trip stands"><div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2"><div class="min-w-0"><p class="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--gold-ink)]">' + heading + '</p><p class="mt-1 font-[family-name:var(--font-display)] text-3xl leading-tight text-[var(--navy)] sm:text-4xl">' + esc(headline) + "</p>" + (progress.detail ? '<p class="mt-1 text-sm leading-6 text-stone-600">' + esc(progress.detail) + "</p>" : "") + "</div></div></section></div>";
+  let detail = progress.detail;
+  if (detail && lang !== "en" && itin.startDate) {
+    const start = new Date(itin.startDate + "T00:00:00Z");
+    const locale = lang === "he" ? "he-IL" : "es";
+    const formatted = new Intl.DateTimeFormat(locale, { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(start);
+    detail = lang === "es" ? "Empieza el " + formatted + "." : "מתחיל ב" + formatted + ".";
+  }
+  return '<div class="mt-6"><section class="rounded-2xl border p-4 shadow-[0_10px_30px_rgba(21,32,74,.06)] sm:p-6 border-[var(--gold-light)] bg-[var(--surface)]" aria-label="Where this trip stands"><div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2"><div class="min-w-0"><p class="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--gold-ink)]">' + heading + '</p><p class="mt-1 font-[family-name:var(--font-display)] text-3xl leading-tight text-[var(--navy)] sm:text-4xl">' + esc(headline) + "</p>" + (detail ? '<p class="mt-1 text-sm leading-6 text-stone-600">' + esc(detail) + "</p>" : "") + "</div></div></section></div>";
 }
 
 
@@ -188,7 +202,10 @@ export async function renderSignedOutShareHtml(shareId: string, lang: Lang, asse
   if (itin.startDate && itin.endDate) summary.push({ label: SUMMARY_LABELS[lang].when, value: itin.startDate + " → " + itin.endDate });
   if (days.length) summary.push({ label: SUMMARY_LABELS[lang].days, value: String(days.length) });
   const traveling = travelerSummary(itin);
-  if (traveling) summary.push({ label: SUMMARY_LABELS[lang].traveling, value: traveling });
+  if (traveling) {
+    const joined = lang === "es" ? traveling.replace(/ and /g, " y ") : lang === "he" ? traveling.replace(/ and /g, " ו") : traveling;
+    summary.push({ label: SUMMARY_LABELS[lang].traveling, value: joined });
+  }
   if (itin.flights.length) summary.push({ label: SUMMARY_LABELS[lang].flights, value: String(itin.flights.length) });
   if (itin.activities.length) summary.push({ label: SUMMARY_LABELS[lang].stops, value: String(itin.activities.length) });
   const keverSlugs = itin.activities.map((a) => a.keverSlug ?? "").filter(Boolean);
@@ -204,7 +221,7 @@ export async function renderSignedOutShareHtml(shareId: string, lang: Lang, asse
   } else {
     body += '<div class="mt-6 space-y-5">';
     for (const day of days) {
-      body += '<article class="wg-card border border-[var(--gold-light)] bg-white p-6 p-6"><div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--gold-light)] pb-2"><h2 class="font-[family-name:var(--font-display)] text-2xl text-[var(--navy)]">Day <!-- -->' + (day.index + 1) + '</h2><p class="text-sm font-semibold text-stone-500">' + esc(day.label) + '</p></div><div class="mt-3 space-y-2 text-sm">';
+      body += '<article class="wg-card border border-[var(--gold-light)] bg-white p-6 p-6"><div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--gold-light)] pb-2"><h2 class="font-[family-name:var(--font-display)] text-2xl text-[var(--navy)]">' + (lang === "es" ? "Día" : lang === "he" ? "יום" : "Day") + ' <!-- -->' + (day.index + 1) + '</h2><p class="text-sm font-semibold text-stone-500">' + esc(lang === "en" ? day.label : (shareDayLabel(day.date, lang) || day.label)) + '</p></div><div class="mt-3 space-y-2 text-sm">';
       for (const f of day.flightsArriving.filter((flight) => !day.flightsDeparting.some((d) => d.id === flight.id))) {
         const text = shareFlightText(flightArrivalDate(f as ItinFlight) !== f.date ? flightArrivalDayLabel(f) : flightJourneyLabel(f), lang);
         body += '<p class="flex items-start gap-1.5 text-[var(--navy)]">' + PLANE + '<span class="whitespace-pre-line">' + esc(text) + "</span></p>";
@@ -213,7 +230,7 @@ export async function renderSignedOutShareHtml(shareId: string, lang: Lang, asse
         body += '<div class="border-t border-[var(--gold-light)] pt-2 first:border-t-0 first:pt-0">';
         if (a.distanceFromPrev !== null && a.distanceFromPrev !== undefined) {
           const km = formatKm(a.distanceFromPrev);
-          if (km) body += '<p class="text-[11px] uppercase tracking-wide text-stone-400">↓ ' + esc(km) + " from previous stop</p>";
+          if (km) body += '<p class="text-[11px] uppercase tracking-wide text-stone-400">↓ ' + esc(km) + " " + (lang === "es" ? "desde la parada anterior" : lang === "he" ? "מהעצירה הקודמת" : "from previous stop") + "</p>";
         }
         body += '<p class="text-base"><strong class="text-[var(--navy)]">' + (a.startTime ? '<bdi dir="ltr">' + esc(a.startTime) + "</bdi> · " : "") + "<bdi>" + esc(a.name) + "</bdi></strong>" + (a.yiddishName ? '<span class="text-stone-500"> · ' + esc(a.yiddishName) + "</span>" : "") + "</p>";
         if (a.address) body += '<p class="text-stone-600">' + esc(a.address) + "</p>";
@@ -224,18 +241,25 @@ export async function renderSignedOutShareHtml(shareId: string, lang: Lang, asse
         body += "</div>";
       }
       for (const stay of itin.lodging.filter((stay) => stay.checkOut === day.date && stay.type !== "overnight-transit")) {
-        body += '<p class="flex items-start gap-1.5 text-[var(--navy)]">' + BED + "<span>Check out · <!-- -->" + esc(stay.name) + "</span></p>";
+        body += '<p class="flex items-start gap-1.5 text-[var(--navy)]">' + BED + "<span>" + (lang === "es" ? "Salida · " : lang === "he" ? "יציאה · " : "Check out · ") + "<!-- -->" + esc(stay.name) + "</span></p>";
       }
       for (const f of day.flightsDeparting) {
         body += '<p class="flex items-start gap-1.5 text-[var(--navy)]">' + PLANE + '<span class="whitespace-pre-line">' + esc(shareFlightText(flightJourneyLabel(f), lang)) + "</span></p>";
       }
       const lodging = day.lodging;
-      let lodgingText = "— to be arranged —";
+      let lodgingText = lang === "es" ? "— por definir —" : lang === "he" ? "— ייקבע בהמשך —" : "— to be arranged —";
       if (lodging) {
         if (lodging.type === "overnight-transit") lodgingText = "Overnight " + (lodging.name || "bus/flight");
         else {
           const sched = staySchedule(lodging);
-          lodgingText = sched.stayingTonight + (lodging.address ? " — " + lodging.address : "") + " · " + sched.checkInLabel;
+          const stayName = sched.stayingTonight.replace(/^Staying tonight:\s*/, "");
+          const staying = lang === "es" ? "Esta noche: " + stayName : lang === "he" ? "לינה הלילה: " + stayName : sched.stayingTonight;
+          const checkIn = sched.checkInLabel === "Check-in time not provided"
+            ? (lang === "es" ? "Hora de check-in no indicada" : lang === "he" ? "שעת הצ׳ק-אין לא צוינה" : sched.checkInLabel)
+            : sched.checkInLabel.startsWith("Check-in ") && lang !== "en"
+              ? (lang === "he" ? "צ'ק-אין " : "Check-in ") + sched.checkInLabel.slice("Check-in ".length)
+              : sched.checkInLabel;
+          lodgingText = staying + (lodging.address ? " — " + lodging.address : "") + " · " + checkIn;
         }
         if (lodging.phone) lodgingText += " · " + lodging.phone;
       }
@@ -248,8 +272,8 @@ export async function renderSignedOutShareHtml(shareId: string, lang: Lang, asse
   if (itin.notes?.trim()) {
     body += '<div class="wg-card border border-[var(--gold-light)] bg-white p-6 mt-8 p-5 sm:p-6"><p class="text-xs font-bold uppercase tracking-[0.16em] text-[var(--gold-ink)]">' + esc(copy.notes) + '</p><p class="mt-2 whitespace-pre-wrap text-sm leading-7 text-stone-700">' + esc(itin.notes.trim()) + "</p></div>";
   }
-  body += '<p class="mt-8 text-center text-xs text-stone-400">Details are traveler-provided and gathered from public sources — please confirm bookings and access before you travel.</p>';
-  body += '<div class="mt-14"><div class="border-t border-[var(--gold-light)] pt-8"><div class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between"><div><p class="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.22em] text-[var(--gold-ink)]"><span aria-hidden="true" class="glove-mark shrink-0 h-4 w-4 "></span>Planned with White Glove</p><p class="mt-3 font-[family-name:var(--font-display)] text-2xl leading-tight text-[var(--navy)]">White Glove Itineraries</p><p class="mt-1 text-sm font-semibold text-[var(--navy)]">whitegloveitineraries.com</p></div><div class="grid w-full gap-3 lg:w-auto lg:shrink-0 sm:grid-cols-2"><a class="inline-flex min-h-11 w-full items-center justify-center whitespace-nowrap border border-[var(--navy)] bg-[var(--navy)] px-5 py-3 text-center text-xs font-bold uppercase tracking-[0.12em] text-white transition hover:border-[var(--gold)] hover:bg-[var(--gold)] lg:w-52" href="/itinerary">Plan a trip</a><a class="inline-flex min-h-11 w-full items-center justify-center whitespace-nowrap border border-[var(--gold)] px-5 py-3 text-center text-xs font-bold uppercase tracking-[0.12em] text-[var(--navy)] transition hover:bg-[var(--navy)] hover:text-white lg:w-52" href="/#search">Book travel</a></div></div></div></div></section>';
+  body += '<p class="mt-8 text-center text-xs text-stone-400">' + (lang === "es" ? "Los datos los dan los viajeros y se reúnen de fuentes públicas. Confirme reservas y acceso antes de viajar." : lang === "he" ? "הפרטים נמסרו על ידי הנוסעים ונאספו ממקורות ציבוריים. כדאי לאשר הזמנות וגישה לפני הנסיעה." : "Details are traveler-provided and gathered from public sources — please confirm bookings and access before you travel.") + "</p>";
+  body += '<div class="mt-14"><div class="border-t border-[var(--gold-light)] pt-8"><div class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between"><div><p class="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.22em] text-[var(--gold-ink)]"><span aria-hidden="true" class="glove-mark shrink-0 h-4 w-4 "></span>' + (lang === "es" ? "Planeado con White Glove" : lang === "he" ? "תוכנן עם White Glove" : "Planned with White Glove") + '</p><p class="mt-3 font-[family-name:var(--font-display)] text-2xl leading-tight text-[var(--navy)]">White Glove Itineraries</p><p class="mt-1 text-sm font-semibold text-[var(--navy)]">whitegloveitineraries.com</p></div><div class="grid w-full gap-3 lg:w-auto lg:shrink-0 sm:grid-cols-2"><a class="inline-flex min-h-11 w-full items-center justify-center whitespace-nowrap border border-[var(--navy)] bg-[var(--navy)] px-5 py-3 text-center text-xs font-bold uppercase tracking-[0.12em] text-white transition hover:border-[var(--gold)] hover:bg-[var(--gold)] lg:w-52" href="/itinerary">' + (lang === "es" ? "Planear un viaje" : lang === "he" ? "תכנון טיול" : "Plan a trip") + '</a><a class="inline-flex min-h-11 w-full items-center justify-center whitespace-nowrap border border-[var(--gold)] px-5 py-3 text-center text-xs font-bold uppercase tracking-[0.12em] text-[var(--navy)] transition hover:bg-[var(--navy)] hover:text-white lg:w-52" href="/#search">' + (lang === "es" ? "Reservar viaje" : lang === "he" ? "הזמנת נסיעה" : "Book travel") + '</a></div></div></div></div></section>';
 
   const dir = lang === "he" ? "rtl" : "ltr";
   const tailStart = shell.lastIndexOf("</footer>");
@@ -261,7 +285,44 @@ export async function renderSignedOutShareHtml(shareId: string, lang: Lang, asse
   const embed = '<script type="application/json" id="wg-share-trip">' + payload + '</script>';
   tail = tail.replace('</body>', embed + script + '</body>');
   const html = shareHead(shell) + before + body + footer + tail;
-  return html;
+  return lang === "en" ? html : localizeShareDocument(html, lang);
+}
+
+function decodeShareText(value: string): string {
+  return value.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+}
+
+/**
+ * The light share drops the page scripts, so the browser translator never runs.
+ * Apply the same public dictionary to text and labels, for Spanish and Hebrew only.
+ */
+async function localizeShareDocument(html: string, lang: "es" | "he"): Promise<string> {
+  const { PUBLIC_LANG_COPY, translateDynamicPublicText } = await import("@/lib/public-lang-copy");
+  const dict = PUBLIC_LANG_COPY[lang] as Record<string, string>;
+  const lookup = (value: string): string | undefined => {
+    const trimmed = value.trim();
+    if (!trimmed) return undefined;
+    const hit = dict[trimmed] ?? dict[trimmed.replace(/\s+/g, " ")] ?? translateDynamicPublicText(trimmed, lang) ?? undefined;
+    return hit && hit !== trimmed ? hit : undefined;
+  };
+  const parts = html.split(/(<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>)/i);
+  const out = parts.map((part, index) => {
+    if (index % 2 === 1) return part;
+    let next = part.replace(/>([^<]+)</g, (all, text: string) => {
+      const decoded = decodeShareText(text);
+      const hit = lookup(decoded);
+      if (!hit) return all;
+      const lead = decoded.match(/^\s*/)?.[0] ?? "";
+      const tail = decoded.match(/\s*$/)?.[0] ?? "";
+      return ">" + lead + esc(hit) + tail + "<";
+    });
+    next = next.replace(/\s(placeholder|aria-label|title)="([^"]*)"/g, (all, attr: string, value: string) => {
+      const hit = lookup(decodeShareText(value));
+      return hit ? " " + attr + '="' + esc(hit) + '"' : all;
+    });
+    return next;
+  });
+  return out.join("");
 }
 
 export async function serveLightShareMiss(request: Request, assets: AssetsLike | undefined): Promise<Response | null> {
