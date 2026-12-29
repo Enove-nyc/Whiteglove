@@ -141,7 +141,8 @@ export function ChatPinPicker({
               style={{ display: "flex", width: "100%", alignItems: "center", gap: 8, border: 0, background: "none", cursor: "pointer", textAlign: "start", padding: "8px 4px", fontSize: 13, color: "#1F2E5C" }}
             >
               <Icon name={stop.kind === "flight" ? "plane" : stop.kind === "lodging" ? "bed" : "map-pin"} className="h-4 w-4" />
-              <span data-no-localize="" translate="no" style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><bdi dir="auto">{stop.title}</bdi>{stop.time ? <> · <bdi dir="auto">{displayTime(stop.time)}</bdi></> : null}</span>
+              <span data-no-localize="" translate="no" dir="auto" className="min-w-0 flex-1 truncate">{stop.title}</span>
+              {stop.time ? <span data-no-localize="" translate="no" className="shrink-0 whitespace-nowrap">· {displayTime(stop.time)}</span> : null}
             </button>
           ))}
         </div>
@@ -177,7 +178,7 @@ export function ChatPinTag({
     <div
       data-testid="chat-pin-tag" data-no-localize="" translate="no"
       lang={lang} dir={dir ?? (lang === "he" ? "rtl" : "ltr")}
-      style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6, padding: "4px 8px", borderRadius: 999, background: "#FAF8F3", color: "#1F2E5C", fontSize: 12, fontWeight: 600, maxWidth: "100%" }}
+      style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6, padding: "4px 8px", borderRadius: 999, background: "#FAF8F3", color: "#1F2E5C", fontSize: 12, fontWeight: 600, maxWidth: "100%", minWidth: 0, overflow: "hidden" }}
     >
       <button
         type="button"
@@ -185,13 +186,14 @@ export function ChatPinTag({
         disabled={missing || !onOpen}
         aria-label={copy.open}
         title={label}
-        style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, border: 0, background: "none", cursor: missing || !onOpen ? "default" : "pointer", color: "inherit", font: "inherit", padding: 0 }}
+        style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, flex: 1, overflow: "hidden", border: 0, background: "none", cursor: missing || !onOpen ? "default" : "pointer", color: "inherit", font: "inherit", padding: 0 }}
       >
-        <Icon name="map-pin" className="h-3.5 w-3.5" />
-        <span data-no-localize="" translate="no" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><bdi dir="auto">{itemRef.title}</bdi>{when ? <> · <bdi dir="auto">{when}</bdi></> : null}</span>
+        <Icon name="map-pin" className="h-3.5 w-3.5 shrink-0" />
+        <span data-no-localize="" translate="no" dir="auto" className="min-w-0 flex-1 truncate">{itemRef.title}</span>
+        {when ? <span data-no-localize="" translate="no" className="shrink-0 whitespace-nowrap">· {when}</span> : null}
       </button>
       {removable && (
-        <button type="button" onClick={onRemove} aria-label={copy.remove} title={copy.remove} style={{ border: 0, background: "none", cursor: "pointer", color: "inherit", display: "flex", padding: 0 }}>
+        <button type="button" onClick={onRemove} aria-label={copy.remove} title={copy.remove} style={{ border: 0, background: "none", cursor: "pointer", color: "inherit", display: "flex", padding: 0, flexShrink: 0 }}>
           <Icon name="close" className="h-3.5 w-3.5" />
         </button>
       )}
