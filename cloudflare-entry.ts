@@ -152,6 +152,24 @@ export default {
       /* the site worker answers instead */
     }
     try {
+      const url = new URL(request.url);
+      const tripApp = /^\/(?:t|i)\/[^/]+\/app\/?$/.test(url.pathname);
+      if (request.method === "GET" && (tripApp || url.pathname === "/api/trip-app/bootstrap")) {
+        copyEnvToProcess(env as Record<string, unknown>);
+        const light = await import("./lib/trip-app-light");
+        if (url.pathname === "/api/trip-app/bootstrap") {
+          const boot = await light.serveTripAppBootstrap(request, (p) => ctx.waitUntil(p));
+          if (boot) return boot;
+        } else {
+          const envObj = env as { ASSETS?: { fetch(request: Request): Promise<Response> } };
+          const page = await light.serveLightTripApp(request, envObj.ASSETS, (p) => ctx.waitUntil(p));
+          if (page) return page;
+        }
+      }
+    } catch {
+      /* the site worker answers instead */
+    }
+    try {
       const path = new URL(request.url).pathname;
       if (request.method === "GET" && path === "/save") {
         const { serveSavePage } = await import("./lib/light-save-page");

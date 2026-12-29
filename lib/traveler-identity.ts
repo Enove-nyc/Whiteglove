@@ -414,11 +414,11 @@ export async function loginForNativeAccount(email: string, shareId?: string | nu
     if (share) target = { ...share, share: shareId };
   } else {
     const options = await tripsForAccount(account);
-    if (options.length > 1) {
+    if (options.length > 0) {
       listed = options.map(({ share, title }) => ({ shareId: share, title }));
-      target = pickDefaultTrip(options);
+      target = options.length > 1 ? pickDefaultTrip(options) : options[0];
     } else {
-      target = options[0] ?? null;
+      target = null;
     }
   }
   if (!target) return fail(403, "not-on-trip", "This account isn't on that trip. Use your personal code, or ask the organizer.");
@@ -592,7 +592,14 @@ export async function switchTripForNative(token: string | null, shareId: string)
   const account = verified.value.accountEmail;
   if (!account) return fail(403, "forbidden", "This sign-in cannot switch trips.");
   const options = await tripsForAccount(identityKey(account));
-  const target = options.find((option) => option.share === shareId);
+  let target = options.find((option) => option.share === shareId);
+  if (!target) {
+    for (const option of options) {
+      if (!option.travelerId) continue;
+      const trip = await getTripForIdentity(option.ownerEmail, option.tripId);
+      if (trip?.shareId === shareId) { target = option; break; }
+    }
+  }
   if (!target) return fail(403, "forbidden", "forbidden");
   const roster = await ensureRoster(target.ownerEmail, target.tripId);
   const member = roster ? await memberForAccount(roster, identityKey(account), target.travelerId) : null;
