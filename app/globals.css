@@ -1183,8 +1183,11 @@ html[data-wg-big-text="true"] .wg-family-shell header > div {
   flex-wrap: wrap;
 }
 html[data-wg-big-text="true"] .wg-family-shell [data-testid="header-trip"] {
-  flex: 1 1 100%;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 100%;
   min-width: 100%;
+  width: 100%;
 }
 html[data-wg-big-text="true"] .wg-family-shell [data-testid="header-trip-name"],
 html[data-wg-big-text="true"] .wg-family-shell [data-testid="header-trip-dates"] {
@@ -1214,8 +1217,11 @@ html[data-wg-text="large"] .wg-family-shell header > div {
 }
 html[data-wg-text="larger"] .wg-family-shell [data-testid="header-trip"],
 html[data-wg-text="large"] .wg-family-shell [data-testid="header-trip"] {
-  flex: 1 1 100%;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 100%;
   min-width: 100%;
+  width: 100%;
 }
 html[data-wg-text="larger"] .wg-family-shell [data-testid="header-trip-name"],
 html[data-wg-text="larger"] .wg-family-shell [data-testid="header-trip-dates"],
@@ -1338,8 +1344,11 @@ html[data-wg-big-text="true"] .wg-family-shell header > div {
 }
 html[style*="200%"] .wg-family-shell [data-testid="header-trip"],
 html[data-wg-text="larger"] .wg-family-shell [data-testid="header-trip"] {
-  flex: 1 1 100%;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 100%;
   min-width: 100%;
+  width: 100%;
   order: 3;
 }
 html[style*="200%"] .wg-family-shell header .size-12,
@@ -1659,7 +1668,8 @@ html[data-wg-text="larger"] .wg-family-shell article > button.flex {
 }
 html[style*="200%"] .wg-family-shell article > button.flex > .min-w-0.flex-1,
 html[data-wg-text="larger"] .wg-family-shell article > button.flex > .min-w-0.flex-1 {
-  flex: 1 1 12rem;
+  flex-grow: 1;
+  flex-basis: 12rem;
   min-width: min(100%, 12rem);
 }
 
@@ -1668,9 +1678,10 @@ html[style*="200%"] [data-testid="chat-pin-tag"] button,
 html[data-wg-text="larger"] [data-testid="chat-pin-tag"] button {
   flex-wrap: wrap;
 }
-html[style*="200%"] [data-testid="chat-pin-tag"] button > span.flex-1,
-html[data-wg-text="larger"] [data-testid="chat-pin-tag"] button > span.flex-1 {
-  flex: 1 1 100%;
+html[style*="200%"] [data-testid="chat-pin-tag"] button > span.min-w-0.flex-1,
+html[data-wg-text="larger"] [data-testid="chat-pin-tag"] button > span.min-w-0.flex-1 {
+  flex-basis: 100%;
+  width: 100%;
   min-width: 100%;
 }
 html[style*="200%"] [data-testid="chat-pin-tag"] .whitespace-nowrap,
