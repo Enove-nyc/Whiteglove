@@ -460,7 +460,8 @@ async function routeRequest(request: NextRequest) {
   //
   // NEVER on the admin host, and never for /admin itself: the admin has its
   // own sign-in below.
-  if (!onAdminHost && !pathname.startsWith("/admin") && !isPublicPage(pathname) && !(kosherHost && (isKosherDiscoveryPage(pathname) || isGuidePath(pathname) && !pathname.startsWith("/alerts"))) && !(await isOwner(request))) {
+  const previewReviewPage = pathname === "/private-booking/review" && isPreviewBookingHost(request.headers);
+  if (!previewReviewPage && !onAdminHost && !pathname.startsWith("/admin") && !isPublicPage(pathname) && !(kosherHost && (isKosherDiscoveryPage(pathname) || isGuidePath(pathname) && !pathname.startsWith("/alerts"))) && !(await isOwner(request))) {
     const answer = guideAnswer(pathname);
     if (answer?.kind === "redirect" && isPublicPage(answer.to)) {
       return NextResponse.redirect(new URL(answer.to + request.nextUrl.search, request.url), 307);
