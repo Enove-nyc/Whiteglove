@@ -1628,10 +1628,21 @@ html[data-wg-big-text="true"] #family-trip-search:placeholder-shown {
 }
 
 /* The share comments selector is narrow at 200%. Shrink its text so the closed label is not cut off. */
+html[style*="200%"] #wg-share-comments section,
+html[data-wg-big-text="true"] #wg-share-comments section {
+  padding-left: 0.6rem;
+  padding-right: 0.6rem;
+}
+html[style*="200%"] #wg-share-comments form > div,
+html[data-wg-big-text="true"] #wg-share-comments form > div {
+  display: block;
+}
 html[style*="200%"] #wg-share-comments select,
 html[data-wg-big-text="true"] #wg-share-comments select {
-  font-size: 0.55em;
+  display: block;
+  font-size: 0.5em;
   max-width: 100%;
   min-width: 0;
   width: 100%;
+  box-sizing: border-box;
 }

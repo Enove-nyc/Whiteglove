@@ -1,4 +1,5 @@
 "use client";
+import AddToGoogleWallet from "@/components/companion/AddToGoogleWallet";
 const HEBREW_TRIP_WORDS = {
   hebrew: { tomorrow: "מחר", inDays: "בעוד", days: "ימים", day: "יום", of: "מתוך", leaveBy: "לצאת עד" },
 };
@@ -374,6 +375,9 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
               </label>
             </details>)}
 
+            {quickAdd?.shareId && item.event && (item.event.kind === "flight" || item.event.kind === "lodging" || item.event.kind === "activity") && (
+              <div className="px-4 pb-2"><AddToGoogleWallet shareId={quickAdd.shareId} itemId={item.event.id} type={item.event.kind} locale={lang} /></div>
+            )}
             {links && <div className="border-t border-slate-100 px-4 py-1.5">{links}</div>}
           </article></div>;
         })}
