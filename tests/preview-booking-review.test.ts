@@ -7,7 +7,7 @@ const headers = (host: string) => new Headers({ host });
 
 test("the preview workers.dev alias can serve the booking review", () => {
   const host = "web-cold-start-whiteglove.whitegloveitineraries.workers.dev";
-  assert.equal(getBookingOrigin(headers(host)), `https://${host}`);
+  assert.equal(getBookingOrigin(headers(host)), null);
   assert.equal(isPreviewBookingHost(headers(host)), true);
 });
 

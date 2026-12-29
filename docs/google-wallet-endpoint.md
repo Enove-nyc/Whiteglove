@@ -12,7 +12,7 @@ If that block is missing or incomplete, the button is hidden and the endpoint re
 
 `GET /api/wallet/google`
 
-Auth: the signed-in account cookie `white_glove_account`, or the traveler door cookie for that trip. No separate API key.
+Auth: `Authorization: Bearer <native access token>` when `mayUseShare` allows that token for the `share` param. If the Bearer token is absent or does not allow the trip, the signed-in account cookie `white_glove_account` or the traveler door cookie for that trip is checked. The app sends `kind=t`. Response shapes are unchanged.
 
 Availability check (no JWT):
 

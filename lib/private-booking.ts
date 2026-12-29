@@ -23,16 +23,13 @@ export function getBookingOrigin(headers: HeadersLike) {
   if (host && host === previewHost && /^[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/.test(host)) {
     return `https://${host}`;
   }
-  // Preview aliases are workers.dev hosts. Production's own workers.dev host stays closed.
-  if (host && host.endsWith(".workers.dev") && host !== "whiteglove.whitegloveitineraries.workers.dev" && !host.endsWith(".whitegloveitineraries.com")) {
-    return `https://${host}`;
-  }
   return null;
 }
 
+/** Preview workers.dev hosts can open the booking review, but they are not booking-only hosts. */
 export function isPreviewBookingHost(headers: HeadersLike) {
   const host = headers.get("host")?.toLowerCase().split(":")[0] ?? "";
-  return host.endsWith(".workers.dev") && host !== "whiteglove.whitegloveitineraries.workers.dev" && !host.endsWith(".whitegloveitineraries.com") && getBookingOrigin(headers) !== null;
+  return host.endsWith(".workers.dev") && host !== "whiteglove.whitegloveitineraries.workers.dev" && !host.endsWith(".whitegloveitineraries.com");
 }
 
 export function isBookingHost(headers: HeadersLike) {

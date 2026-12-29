@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { accountCookieName } from "@/lib/account-session";
 import { getTripForIdentity, readSessionEmail, resolveTripShare } from "@/lib/account-core";
-import { tripAccessFor } from "@/lib/account-store";
-import { webTravelerForDoor } from "@/lib/traveler-identity";
+import { tripAccessByCode } from "@/lib/account-store";
+import { bearerOf, mayUseShare, verifyAccessToken, webTravelerForDoor } from "@/lib/traveler-identity";
 import { readWalletConfig, walletSaveUrl, type WalletItemType } from "@/lib/google-wallet";
 
 export const dynamic = "force-dynamic";
@@ -30,15 +30,20 @@ export async function GET(request: NextRequest) {
   const resolved = await resolveTripShare(share);
   if (!resolved) return NextResponse.json({ error: "That trip is not here." }, { status: 404 });
 
-  const email = readSessionEmail((await cookies()).get(accountCookieName())?.value);
   let allowed = false;
-  if (email) {
-    const access = await tripAccessFor(resolved.ownerEmail, email);
-    allowed = access.canView || email.trim().toLowerCase() === resolved.ownerEmail;
-    if (!allowed) {
-      const byCode = await import("@/lib/account-store").then((m) => m.tripAccessByCode(share, email));
-      allowed = Boolean(byCode?.access.canView);
+  const bearer = bearerOf(request);
+  if (bearer) {
+    const verified = await verifyAccessToken(bearer).catch(() => null);
+    if (verified?.ok) {
+      const { shareAtIssue, expiresAt: _expires, ...traveler } = verified.value;
+      void _expires;
+      allowed = await mayUseShare(traveler, share, shareAtIssue);
     }
+  }
+  const email = readSessionEmail((await cookies()).get(accountCookieName())?.value);
+  if (!allowed && email) {
+    const byCode = await tripAccessByCode(share, email);
+    allowed = Boolean(byCode?.access.canView);
   }
   if (!allowed) {
     const traveler = await webTravelerForDoor(cookieReader(request), share).catch(() => null);

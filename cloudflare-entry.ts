@@ -152,6 +152,11 @@ export default {
     }
     try {
       const url = new URL(request.url);
+      if (request.method === "GET" && url.pathname === "/api/wallet/google") {
+        copyEnvToProcess(env as Record<string, unknown>);
+        const { serveLightWallet } = await import("./lib/light-wallet");
+        return await serveLightWallet(request);
+      }
       if (request.method === "GET" && (url.pathname === "/signup" || url.pathname === "/signup/")) {
         const next = new URL("/login", url.origin);
         url.searchParams.forEach((value, key) => next.searchParams.append(key, value));

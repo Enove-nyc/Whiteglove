@@ -72,3 +72,16 @@ test("signSaveJwt does not include a private key", async () => {
   assert.equal(jwt.split(".").length, 3);
   assert.equal(jwt.includes("PRIVATE KEY"), false);
 });
+
+import { readFileSync as readWalletSource } from "node:fs";
+
+test("wallet access uses the trip membership check, not owner-wide collaborators", () => {
+  const route = readWalletSource(new URL("../app/api/wallet/google/route.ts", import.meta.url), "utf8");
+  const light = readWalletSource(new URL("../lib/light-wallet.ts", import.meta.url), "utf8");
+  assert.equal(route.includes("tripAccessFor"), false);
+  assert.match(route, /tripAccessByCode/);
+  assert.match(light, /trip\.collaborators/);
+  assert.match(light, /401/);
+  const entry = readWalletSource(new URL("../cloudflare-entry.ts", import.meta.url), "utf8");
+  assert.match(entry, /serveLightWallet/);
+});

@@ -556,7 +556,7 @@ export function bearerOf(request: { headers: { get(name: string): string | null 
 }
 
 /** Does this identity's trip own `shareId` (and, for a traveler, is it not someone else's door)? */
-async function mayUseShare(t: NativeTraveler, shareId: string, shareAtIssue: string): Promise<boolean> {
+export async function mayUseShare(t: NativeTraveler, shareId: string, shareAtIssue: string): Promise<boolean> {
   if (shareId === t.travelerShareId || shareId === shareAtIssue) return true;
   const share = await resolveTripShare(shareId);
   if (!share || share.ownerEmail !== t.ownerEmail || share.tripId !== t.tripId) return false;
