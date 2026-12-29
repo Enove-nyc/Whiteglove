@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
   const found = await whoAndWhat(request);
   if ("error" in found) return found.error;
   return NextResponse.json(
-    { comments: await readComments(found.owner), canComment: found.canComment, you: found.asker },
+    { comments: await readComments(found.owner), canComment: found.canComment, you: found.asker, viewerIsOwner: found.owner === found.asker },
     { headers: { "cache-control": "private, no-store" } },
   );
 }

@@ -20,3 +20,15 @@ test("production hosts cannot use the preview booking review or mock", () => {
   const review = readFileSync(new URL("../app/private-booking/(booking)/review/page.tsx", import.meta.url), "utf8");
   assert.match(review, /mock === "1" && isPreviewBookingHost/);
 });
+
+import { inspectConfiguredDuffelToken } from "@/lib/duffel-token";
+
+test("production book and www hosts never select the no-test-token wording", () => {
+  for (const host of ["book.whitegloveitineraries.com", "www.whitegloveitineraries.com"]) {
+    const view = inspectConfiguredDuffelToken(headers(host));
+    assert.equal(view.testOnly, false, host);
+  }
+  const banner = readFileSync(new URL("../components/DuffelModeBanner.tsx", import.meta.url), "utf8");
+  assert.match(banner, /label === "UNAVAILABLE" && mode\.testOnly/);
+  assert.match(banner, /No test token is selected for this page\. The live token is not used\./);
+});

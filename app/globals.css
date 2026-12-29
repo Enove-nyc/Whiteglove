@@ -1604,3 +1604,25 @@ html[data-wg-big-text="true"] .wg-family-shell label:has(> select) {
   min-width: 0;
   max-width: 100%;
 }
+
+/* At 200% the search placeholder wraps onto more than one line instead of being cut off. */
+html[style*="200%"] #family-trip-search::placeholder,
+html[data-wg-text="larger"] #family-trip-search::placeholder,
+html[data-wg-big-text="true"] #family-trip-search::placeholder {
+  color: transparent;
+}
+html[style*="200%"] #family-trip-search:placeholder-shown + .wg-search-placeholder,
+html[data-wg-text="larger"] #family-trip-search:placeholder-shown + .wg-search-placeholder,
+html[data-wg-big-text="true"] #family-trip-search:placeholder-shown + .wg-search-placeholder {
+  display: flex;
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+  line-height: 1.15;
+  font-size: 0.85em;
+}
+html[style*="200%"] #family-trip-search:placeholder-shown,
+html[data-wg-text="larger"] #family-trip-search:placeholder-shown,
+html[data-wg-big-text="true"] #family-trip-search:placeholder-shown {
+  min-height: 4.6rem;
+}
