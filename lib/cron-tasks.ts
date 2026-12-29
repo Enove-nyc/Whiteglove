@@ -1,3 +1,4 @@
+import { withoutQaTestAccounts } from "@/lib/qa-test-account";
 import { getPlan } from "@/lib/account-plan-store";
 import { mayServeCompanionClients } from "@/lib/account-limits";
 import { appendChat, type CompanionChatMessage } from "@/lib/companion-chat-store";
@@ -80,7 +81,7 @@ export async function runTripReminders(today: string): Promise<{ sent: number; p
   const nudge = async (email: string, tripId: string, push: ReminderPush) => {
     pushed += await pushToTripSubscribers(email, tripId, push);
   };
-  const accounts = await listAllAccounts();
+  const accounts = withoutQaTestAccounts(await listAllAccounts());
   for (const account of accounts.filter((a) => mayServeCompanionClients(a.plan))) {
     // listAllAccounts' `plan` is a snapshot from the scan — read it fresh here
     // too, since a lapsed subscription between the scan and now must not send.

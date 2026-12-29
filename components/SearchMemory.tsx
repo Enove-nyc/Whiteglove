@@ -57,6 +57,8 @@ export default function SearchMemory({ remember }: { remember?: StaySearch }) {
       for (const field of DATED) {
         const input = form.elements.namedItem(field);
         if (!(input instanceof HTMLInputElement) || input.type !== "date") continue;
+        const hotelTonight = input.name === "in" && input.form?.getAttribute("action") === "/hotels" && new Date().getHours() < 4;
+        if (hotelTonight) continue;
         if (!input.min || input.min < today) input.min = today;
       }
     }

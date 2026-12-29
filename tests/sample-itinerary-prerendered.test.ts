@@ -29,8 +29,8 @@ const req = (url: string, headers: Record<string, string> = {}, method = "GET") 
 describe("/sample-itinerary prerendered copy and admin tag busting", () => {
   it("routes signed-out GET/HEAD (plain or one ?lang) to the twin, never with cookies or other queries", () => {
     assert.equal(staticVariantFor(req(`${WWW}/sample-itinerary`)), "/static-variant/sample-itinerary");
-    assert.equal(staticVariantFor(req(`${WWW}/sample-itinerary?lang=he`)), "/static-variant/sample-itinerary");
-    assert.equal(staticVariantFor(req(`${WWW}/sample-itinerary?lang=es`)), "/static-variant/sample-itinerary");
+    assert.equal(staticVariantFor(req(`${WWW}/sample-itinerary?lang=he`)), null);
+    assert.equal(staticVariantFor(req(`${WWW}/sample-itinerary?lang=es`)), null);
     assert.equal(staticVariantFor(req(`${WWW}/sample-itinerary?utm_source=x`)), null);
     assert.equal(staticVariantFor(req(`${WWW}/sample-itinerary`, { cookie: "white_glove_account=x" })), null);
     assert.equal(staticVariantFor(req(`${WWW}/sample-itinerary`, {}, "POST")), null);

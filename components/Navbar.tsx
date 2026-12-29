@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useSiteLang } from "@/components/GooglePlayBadge";
+import { NAV_CHROME } from "@/lib/public-lang-copy";
 import { useRouter } from "next/navigation";
 import { usePublicPathname as usePathname } from "@/lib/use-public-pathname";
 import { useEffect, useRef, useState } from "react";
@@ -39,7 +41,11 @@ import { useBookingLink } from "@/components/BookingLinkProvider";
  * tools) and sign-out in place and drops only the four public categories.
  */
 
+
+
 export default function Navbar({ brand: brandProp, minimal = false, homeHref, bottomBar = true }: { brand?: "kosher" | "itineraries"; minimal?: boolean; homeHref?: string; /** Off on an app page: the app has its own bottom tabs, and a second fixed bar would sit on top of them. */ bottomBar?: boolean } = {}) {
+  const siteLang = useSiteLang();
+  const chrome = NAV_CHROME[siteLang];
   /**
    * WHICH BRAND THIS IS, DECIDED AS EARLY AS IT CAN BE.
    *
@@ -282,13 +288,13 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
           scrolled ? "min-h-16" : "min-h-20"
         }`}
       >
-        <div className={`mx-auto flex max-w-7xl items-center gap-2 px-5 transition-[min-height] sm:px-8 ${scrolled ? "min-h-16" : "min-h-20"}`}>
+        <div className={`mx-auto flex max-w-full flex-wrap items-center gap-2 px-5 transition-[min-height] sm:px-8 ${scrolled ? "min-h-16" : "min-h-20"}`}>
           {/* min-h-11 because it is a link, and the site's own name in the
               header is one of the most-pressed things on any page. Without it
               this measured 40px at every phone width and 36 at 320 — the
               kosher repository has carried the minimum since its own tap-target
               sweep and this copy never received it. */}
-          <Link href={logoHref} className="relative z-10 mr-2 flex min-h-11 shrink-0 items-center gap-2.5 sm:mr-4" aria-label={isItineraries ? "White Glove Itineraries home" : "White Glove Kosher Travel home"}>
+          <Link href={logoHref} className="relative z-10 mr-2 flex min-h-11 min-w-0 max-w-full shrink items-center gap-2.5 sm:mr-4" aria-label={isItineraries ? "White Glove Itineraries home" : "White Glove Kosher Travel home"}>
             {/* The hand, drawn from the logo's alpha so its color is CSS: navy
                 for everyone, gold for a paid member (see .header-glove). */}
             <span
@@ -299,7 +305,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
                 the site's own name there left the header as a bare mark. */}
             <span className="hidden flex-col leading-none min-[360px]:flex">
               <span className="font-[family-name:var(--font-display)] text-lg text-[var(--navy)]">White Glove{" "}</span>
-              <span className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--gold-ink)]">{isItineraries ? "Itineraries" : "Kosher Travel"}</span>
+              <span translate="no" className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--gold-ink)]">{isItineraries ? "Itineraries" : "Kosher Travel"}</span>
             </span>
           </Link>
 
@@ -406,7 +412,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
             })}
           </div>
 
-          <div className="ml-auto flex shrink-0 items-center gap-1">
+          <div className="ml-auto flex min-w-0 max-w-full shrink flex-wrap items-center justify-end gap-1">
             <div className="hidden items-center gap-1 sm:flex">
               {/* A BAR ACROSS THIS PAGE, NOT A PAGE OF ITS OWN. Searching used
                   to mean leaving whatever somebody was reading; the results
@@ -438,10 +444,10 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
                   className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--gold)] px-3.5 text-sm font-semibold text-[var(--navy)] transition hover:bg-[var(--navy)] hover:text-white"
                 >
                   <Icon name="sparkle" className="h-4 w-4" />
-                  Ask AI
+                  {chrome.ask}
                 </Link>
               )}
-              {isItineraries && !minimal ? <Link href="/app?enter=1" prefetch={false} className="inline-flex min-h-10 items-center whitespace-nowrap rounded-full px-3 text-sm font-semibold text-[var(--navy)] hover:bg-[var(--cream-deep)]">My trips</Link> : <IconLink icon="suitcase" label="Itinerary" href="/itinerary" />}
+              {isItineraries && !minimal ? <Link href="/app?enter=1" prefetch={false} className="inline-flex min-h-10 items-center whitespace-nowrap rounded-full px-3 text-sm font-semibold text-[var(--navy)] hover:bg-[var(--cream-deep)]">{chrome.trips}</Link> : <IconLink icon="suitcase" label={chrome.itinerary} href="/itinerary" />}
               {/* Signed in, the icon opens the four places an account has —
                   /account is a page holding all four, and somebody who wanted
                   their trips used to land on their own name and scroll. Signed
@@ -449,7 +455,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
               {signedIn ? (
                 <AccountMenu plan={plan} />
               ) : (
-                <IconLink icon="account" label="Sign in" href={signInHref()} onClick={() => openSignIn()} />
+                <IconLink icon="account" label={chrome.signIn} href={signInHref()} onClick={() => openSignIn()} />
               )}
             </div>
 
@@ -461,7 +467,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
               onClick={() => setMobileOpen((v) => !v)}
               aria-expanded={mobileOpen}
               aria-controls="mobile-menu"
-              aria-label={mobileOpen ? "Close menu" : "Open menu"}
+              aria-label={mobileOpen ? chrome.close : chrome.open}
               className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-[var(--gold-light)] text-[var(--navy)] transition hover:border-[var(--gold)] hover:bg-[var(--cream-deep)] lg:hidden"
             >
               <Icon name={mobileOpen ? "close" : "menu"} className="h-5 w-5" />

@@ -70,7 +70,10 @@ import DayForecast from "@/components/companion/DayForecast";
 import HomeCurrencyTotal from "@/components/companion/HomeCurrencyTotal";
 import { bookingGapLabel, findBookingGaps } from "@/lib/still-to-book";
 import { sanityFlags } from "@/lib/sanity-flags";
+import { travelLegLabel, localizeTravelLeg } from "@/lib/travel-method";
+import { localizeFlightLabel } from "@/lib/schedule-times";
 import { WALLET_COPY, localizeNote, localizeTitle, detailKindLabel, subtitleRepeatsRow, isolateLatin, localizeWalk, formatArriveNote, formatClock, formatClockAt, formatStamp, formatTripRange, walletRef, walletSub } from "@/lib/trip-wallet-copy";
+import { warmTripForOffline } from "@/lib/offline-trip-warm";
 import { removeDocumentOffline, readDocumentOffline, saveDocumentOffline, readMessagesOffline, saveMessagesOffline } from "@/lib/offline-trip-store";
 
 /** The blue the app already uses for its own accents — map notes, the
@@ -685,7 +688,8 @@ function WalletDocLink({
   explicitDownload?: boolean;
 }) {
   const [note, setNote] = useState("");
-  const wcl = WALLET_COPY[useTripLang()];
+  const docLang = useTripLang();
+  const wcl = WALLET_COPY[docLang];
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [document, setDocument] = useState<Blob | null>(null);
@@ -711,8 +715,7 @@ function WalletDocLink({
         if (!response.ok) throw new Error("Could not download this file. Check your access and connection.");
         const blob = await response.blob();
         if (blob.type === "application/pdf") await preparePdfViewer();
-        await saveDocumentOffline(fileId, blob);
-        if (!await readDocumentOffline(fileId)) throw new Error("This device could not save the file.");
+        if (!await saveDocumentOffline(fileId, blob) || !await readDocumentOffline(fileId)) throw new Error("This device could not save the file.");
       }
       setSaved(!saved);
       window.dispatchEvent(new Event("wg-wallet-offline-change"));
@@ -773,7 +776,7 @@ function WalletDocLink({
         onClick={(e) => void open(e)}
         style={{ ...TAP_INLINE, ...((label || explicitDownload) ? { minHeight: 44, display: "inline-flex", alignItems: "center", fontSize: 14 } : {}), fontSize: explicitDownload || label ? 14 : 12.5, fontWeight: 600, color: "#1F2E5C", textDecoration: "underline" }}
       >
-        {label ?? name}
+        {label ?? (name === "Sample boarding pass" ? (docLang === "es" ? "Tarjeta de embarque de ejemplo" : docLang === "he" ? <span lang="he" dir="rtl">כרטיס עלייה למטוס לדוגמה</span> : name) : name)}
       </a>
       {explicitDownload && offlineCapable && <>
         {/* One round icon: a download arrow to keep it on this device, a check once it is kept (tap again to remove the offline copy). */}
@@ -1076,6 +1079,16 @@ export default function CompanionApp({
   const [showDays, setShowDays] = useState(familyNavigation);
   const [monthView, setMonthView] = useState(false);
   const [plansChannel, setPlansChannel] = useState(false);
+  useEffect(() => {
+    const openMessage = (event: Event) => {
+      const detail = (event as CustomEvent<{ channel?: string; id?: string }>).detail || {};
+      setPlansChannel(detail.channel === "plans" || detail.channel === "Trip plans");
+      try { sessionStorage.setItem("wg-open-message", JSON.stringify(detail)); } catch { /* ignore */ }
+      go("messages");
+    };
+    window.addEventListener("wg-open-message", openMessage);
+    return () => window.removeEventListener("wg-open-message", openMessage);
+  });
   const [st, setSt] = useState<State>({
     // A shared-in place has nowhere to go but the Messages/Advisor tab, so
     // that's where a shared draft opens straight to — otherwise it would sit
@@ -1117,6 +1130,14 @@ export default function CompanionApp({
   // web app: a side rail of tabs and a wide content column. A phone, the
   // marketing demo, and the advisor-embedded view all keep the phone layout.
   const desktopWeb = useMediaQuery("(min-width: 768px)") && !embedded && !trip.concierge;
+  // A trip opened from inside the app (trip code, invitation, saved trip) came by
+  // client-side navigation, which the service worker never sees as a page; ask
+  // it to keep this trip page for an offline reload (BUG-006). No-op for a page
+  // loaded directly, which the worker already cached.
+  useEffect(() => {
+    if (embedded) return;
+    void warmTripForOffline();
+  }, [embedded]);
   // The OS/browser Back button steps back through the app's own screens (see
   // pushScreenHistory/go/back). A popstate restores the screen the popped entry
   // names, or the home screen at the base entry — at which point one more Back
@@ -1241,8 +1262,7 @@ export default function CompanionApp({
   const walletFileIds = trip.walletGroups
     .flatMap((g) => g.rows)
     .flatMap((r) => r.attachments ?? [])
-    .filter(a => !a.sampleUrl)
-    .map((a) => walletScope ? `${walletScope}:${a.id}` : a.id)
+    .map((a) => a.sampleUrl ? `sample:${a.id}` : (walletScope ? `${walletScope}:${a.id}` : a.id))
     .join("|");
   const [offlineDocs, setOfflineDocs] = useState<{ kept: number; total: number }>({ kept: 0, total: 0 });
   useEffect(() => {
@@ -1276,7 +1296,11 @@ export default function CompanionApp({
 
   const advisor = trip.advisorName;
   const firstName = advisor.split(" ")[0];
-  // The place, for the guide card — "The Cohens · Rome" → "Rome".
+  const familyLabel = trip.family?.trim() || "the family";
+  const familyAsObject = /^the\s/i.test(familyLabel)
+    ? familyLabel.charAt(0).toLowerCase() + familyLabel.slice(1)
+    : familyLabel;
+  // The place, for the guide card — "The Harpers · Rome" → "Rome".
   const placeName = trip.homeTitle.includes("·")
     ? trip.homeTitle.split("·").pop()!.trim()
     : trip.homeTitle;
@@ -1309,7 +1333,7 @@ export default function CompanionApp({
     if (hideWallet && screen === "wallet") screen = "home";
     if (st.screen === screen) return;
     if (screen !== "messages") setPlansChannel(false);
-    setSt((s) => ({ ...s, screen, prev: s.screen, selDay: screen === "home" && familyNavigation ? -1 : s.selDay }));
+    setSt((s) => ({ ...s, screen, prev: s.screen, selDay: s.selDay }));
     pushScreenHistory(screen);
   }
   function back() {
@@ -1627,7 +1651,7 @@ export default function CompanionApp({
   const actRows = [
     act.time ? { label: familyNavigation ? WALLET_COPY[callLang ?? "en"].when : "When", value: act.arriveNote ? `${formatClock(act.time, callLang ?? "en")} · ${formatArriveNote(act.arriveNote, callLang ?? "en")}` : formatClock(act.time, callLang ?? "en") } : null,
     act.place ? { label: familyNavigation ? WALLET_COPY[callLang ?? "en"].where : "Where", value: familyNavigation && act.place === "By air" ? TRIP_COPY[callLang ?? "en"].byAir : act.place, raw: act.place } : null,
-    act.walk ? { label: familyNavigation ? WALLET_COPY[callLang ?? "en"].onFoot : "On foot", value: familyNavigation ? localizeWalk(act.walk, callLang ?? "en") : act.walk } : null,
+    act.walk ? { label: travelLegLabel(act.travelMethod, act.walk, callLang ?? "en") === (callLang === "es" ? "A pie" : callLang === "he" ? WALLET_COPY.he.onFoot : "On foot") ? (familyNavigation ? WALLET_COPY[callLang ?? "en"].onFoot : "On foot") : travelLegLabel(act.travelMethod, act.walk, callLang ?? "en"), value: familyNavigation ? localizeTravelLeg(localizeWalk(act.walk, callLang ?? "en"), callLang ?? "en") : localizeTravelLeg(act.walk, callLang ?? "en") } : null,
   ].filter(Boolean) as { label: string; value: string; raw?: string }[];
   // Directions means walking to a real place — a flight's airline reference
   // or an open/Shabbos day's empty place is not one.
@@ -1651,7 +1675,7 @@ export default function CompanionApp({
   const rowsByEvent = new Map(trip.walletGroups.flatMap((group) => group.rows).map((row) => [`${row.stopKind}:${row.id}`, row]));
 
   const cardSafetyWarning = (
-    <p className="w-full text-xs leading-5 text-stone-600">White Glove and our partners never ask for card details by chat, text or WhatsApp. If someone does, don't pay; check with your trip organizer first.</p>
+    <p dir="auto" className="w-full text-xs leading-5 text-stone-600">{callLang === "es" ? "White Glove y nuestros socios nunca piden datos de la tarjeta por chat, mensaje o WhatsApp. Si alguien lo hace, no pague; consulte primero con quien organiza su viaje." : callLang === "he" ? <span lang="he" dir="rtl">White Glove והשותפים שלנו לעולם לא מבקשים פרטי כרטיס בצ׳אט, בהודעה או ב־WhatsApp. אם מישהו מבקש, אל תשלמו; בדקו קודם עם מי שמארגן את הטיול.</span> : "White Glove and our partners never ask for card details by chat, text or WhatsApp. If someone does, don't pay; check with your trip organizer first."}</p>
   );
 
   function eventActions(item: CompanionItem, includeWarning = false) {
@@ -1670,7 +1694,7 @@ export default function CompanionApp({
       {item.href && <a className="inline-flex min-h-11 items-center font-semibold" href={item.href} target="_blank" rel="noreferrer">{familyNavigation ? WALLET_COPY[callLang ?? "en"].confirmation : "Confirmation"}</a>}
       {address && <a className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`} target="_blank" rel="noreferrer">{familyNavigation ? WALLET_COPY[callLang ?? "en"].directions : "Directions"}</a>}
       {includeWarning && cardSafetyWarning}
-      {event?.kind === "lodging" && <details className="w-full"><summary className="min-h-11 cursor-pointer font-semibold">The hotel can't find my booking</summary><ol className="mt-1 list-decimal space-y-1 pl-5"><li>Show the hotel reference and the partner reference.</li><li>Ask them to search by the lead traveler's last name and the arrival date.</li><li>Ask them to check bookings from partner channels, not only direct ones.</li><li>If they still can't find it, show them the booking confirmation in Wallet.</li></ol></details>}
+      {event?.kind === "lodging" && <details className="w-full"><summary className="min-h-11 cursor-pointer font-semibold">{callLang === "es" ? "El hotel no encuentra mi reserva" : callLang === "he" ? <span lang="he" dir="rtl">המלון לא מוצא את ההזמנה שלי</span> : "The hotel can't find my booking"}</summary><ol className="mt-1 list-decimal space-y-1 pl-5"><li>{callLang === "es" ? "Muestre la referencia del hotel y la referencia del socio." : callLang === "he" ? <span lang="he" dir="rtl">הציגו את אסמכתת המלון ואת אסמכתת השותף.</span> : "Show the hotel reference and the partner reference."}</li><li>{callLang === "es" ? "Pida que busquen por el apellido del viajero principal y la fecha de llegada." : callLang === "he" ? <span lang="he" dir="rtl">בקשו שיחפשו לפי שם המשפחה של הנוסע הראשי ותאריך ההגעה.</span> : "Ask them to search by the lead traveler's last name and the arrival date."}</li><li>{callLang === "es" ? "Pida que revisen reservas de canales asociados, no solo las directas." : callLang === "he" ? <span lang="he" dir="rtl">בקשו שיבדקו הזמנות מערוצי שותפים, לא רק הזמנות ישירות.</span> : "Ask them to check bookings from partner channels, not only direct ones."}</li><li>{callLang === "es" ? "Si todavía no la encuentran, muéstreles la confirmación de la reserva en la billetera." : callLang === "he" ? <span lang="he" dir="rtl">אם עדיין לא מוצאים אותה, הציגו את אישור ההזמנה בארנק.</span> : "If they still can't find it, show them the booking confirmation in Wallet."}</li></ol></details>}
       {document && url && <WalletDocLink
         url={url}
         fileId={walletScope ? `${walletScope}:${document.id}` : document.id}
@@ -1842,10 +1866,10 @@ export default function CompanionApp({
       <div style={{ margin: "22px 14px 0", padding: "20px 18px", borderRadius: 20, background: "#ffffff", border: "1px solid rgba(21,32,74,.08)", display: "flex", flexDirection: "column", gap: 14 }}>
         <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
           <h3 style={{ margin: 0, font: `400 21px/1.1 ${serif}` }}>{sel.name}</h3>
-          <button onClick={() => go("day")} className="wg-link" style={{ border: 0, background: "none", cursor: "pointer", font: "600 12px/1 Inter,sans-serif", color: "var(--accent-text)", ...TAP_INLINE }}>Full day →</button>
+          <button onClick={() => go("day")} className="wg-link" style={{ border: 0, background: "none", cursor: "pointer", font: "600 12px/1 Inter,sans-serif", color: "var(--accent-text)", ...TAP_INLINE }}>{(callLang ?? "en") === "es" ? "Día completo →" : (callLang ?? "en") === "he" ? <span lang="he" dir="rtl">היום המלא ←</span> : "Full day →"}</button>
         </div>
         {items.length <= 2 && (
-          <a href="/book" className="text-sm font-semibold underline">Find tours and activities for this open day</a>
+          <a href="/book" className="text-sm font-semibold underline">{(callLang ?? "en") === "es" ? "Buscar tours y actividades para este día libre" : (callLang ?? "en") === "he" ? <span lang="he" dir="rtl">חיפוש סיורים ופעילויות ליום הפנוי הזה</span> : "Find tours and activities for this open day"}</a>
         )}
         {days[curDay + 1]?.items.find((item) => item.kind !== "rest") && (
           <p className="text-sm text-stone-600">Tomorrow: {days[curDay + 1].items.find((item) => item.kind !== "rest")!.title}{days[curDay + 1].items.find((item) => item.kind !== "rest")!.time ? " · " + days[curDay + 1].items.find((item) => item.kind !== "rest")!.time : ""}</p>
@@ -1912,6 +1936,16 @@ export default function CompanionApp({
           </button>
         </div>
       )}
+
+      {trip.payment && (
+        <div data-testid="booking-facts" style={{ margin: "14px 14px 0", padding: "17px 18px", borderRadius: 20, background: "#FAF8F3", border: "1px solid rgba(159, 212, 176,.28)", display: "flex", flexDirection: "column", gap: 6 }}>
+          <span style={kicker("var(--accent-text)")}>Booking facts</span>
+          <p style={{ margin: 0, fontSize: 14 }}>Paid {currencyFmt(trip.payment.currency).format(trip.payment.paidCents / 100)}</p>
+          <p style={{ margin: 0, fontSize: 14 }}>Due {currencyFmt(trip.payment.currency).format(trip.payment.remainingCents / 100)}{trip.payment.nextDue?.dueDate ? ` · ${trip.payment.nextDue.dueDate}` : ""}</p>
+          {trip.payment.nextDue?.label && <p style={{ margin: 0, fontSize: 14 }}>{/deposit/i.test(trip.payment.nextDue.label) ? "Deposit" : trip.payment.nextDue.label}: {currencyFmt(trip.payment.currency).format(trip.payment.nextDue.amountCents / 100)}</p>}
+        </div>
+      )}
+
 
       {trip.kosherTitle && (
         <div style={{ margin: "14px 14px 0", padding: 18, borderRadius: 20, background: "#FAF8F3", display: "flex", flexDirection: "column", gap: 7 }}>
@@ -2058,11 +2092,11 @@ export default function CompanionApp({
   const dayScreen = (
     <div style={{ padding: "16px 18px 28px", display: "flex", flexDirection: "column", gap: 16, animation: "wgIn .28s ease both" }}>
       {familyNavigation && <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-        <button type="button" onClick={() => stepDay(-1)} disabled={curDay <= 0} className="min-h-11 rounded-lg border border-stone-200 bg-white px-3 text-sm font-semibold disabled:opacity-40" aria-label="Previous day">← Prev</button>
-        <span className="text-sm text-stone-600">Day {curDay + 1} of {days.length}</span>
-        <button type="button" onClick={() => stepDay(1)} disabled={curDay >= days.length - 1} className="min-h-11 rounded-lg border border-stone-200 bg-white px-3 text-sm font-semibold disabled:opacity-40" aria-label="Next day">Next →</button>
+        <button type="button" onClick={() => stepDay(-1)} disabled={curDay <= 0} className="min-h-11 rounded-lg border border-stone-200 bg-white px-3 text-sm font-semibold disabled:opacity-40" aria-label={(callLang ?? "en") === "es" ? "Día anterior" : (callLang ?? "en") === "he" ? "היום הקודם" : "Previous day"}>{(callLang ?? "en") === "es" ? "→ Anterior" : (callLang ?? "en") === "he" ? <span lang="he" dir="rtl">הקודם →</span> : "← Prev"}</button>
+        <span className="text-sm text-stone-600">{(callLang ?? "en") === "es" ? `Día ${curDay + 1} de ${days.length}` : (callLang ?? "en") === "he" ? <span lang="he" dir="rtl">{`יום ${curDay + 1} מתוך ${days.length}`}</span> : `Day ${curDay + 1} of ${days.length}`}</span>
+        <button type="button" onClick={() => stepDay(1)} disabled={curDay >= days.length - 1} className="min-h-11 rounded-lg border border-stone-200 bg-white px-3 text-sm font-semibold disabled:opacity-40" aria-label={(callLang ?? "en") === "es" ? "Día siguiente" : (callLang ?? "en") === "he" ? "היום הבא" : "Next day"}>{(callLang ?? "en") === "es" ? "Siguiente →" : (callLang ?? "en") === "he" ? <span lang="he" dir="rtl">← הבא</span> : "Next →"}</button>
       </div>}
-      {familyNavigation && tripTimeZone && <p className="text-xs text-stone-600">Local schedule · {tripTimeZone.replaceAll("_", " ")}</p>}
+      {familyNavigation && tripTimeZone && <p className="text-xs text-stone-600">{(callLang ?? "en") === "es" ? "Horario local" : (callLang ?? "en") === "he" ? <span lang="he" dir="rtl">לוח זמנים מקומי</span> : "Local schedule"} · {tripTimeZone.replaceAll("_", " ")}</p>}
       {(sel.weather || sel.walk) && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           {sel.weather && <span style={{ font: "600 11.5px/1 Inter,sans-serif", background: "var(--color-surface-muted)", color: "#15204A", padding: "8px 12px", borderRadius: 14 }}>{sel.weather}</span>}
@@ -2095,18 +2129,38 @@ export default function CompanionApp({
       <div style={{ padding: "18px 20px 28px", display: "flex", flexDirection: "column", gap: 16 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <span style={kicker("var(--accent-text)")}>{(() => { const kindLabel = familyNavigation ? detailKindLabel(act, callLang ?? "en") : actKind.label; return !kindLabel ? (familyNavigation && act.time ? formatClock(act.time, callLang ?? "en") : "") : act.time ? `${familyNavigation ? formatClock(act.time, callLang ?? "en") : act.time} · ${kindLabel}` : kindLabel; })()}</span>
-          <h2 dir="auto" style={{ margin: 0, font: `400 27px/1.08 ${serif}`, letterSpacing: "-.02em" }}>{isolateLatin(familyNavigation ? localizeTitle(act.title, callLang ?? "en") : act.title, callLang ?? "en")}</h2>{act.cancelled && <CanceledBadge show lang={callLang ?? "en"} />}{act.whenLabel ? <p className="mt-2 text-sm font-semibold">{act.whenLabel}</p> : null}
-          {!subtitleRepeatsRow(act.place, actRows) && <span dir="auto" style={{ fontSize: 13.5, color: "#57534e" }}>{familyNavigation && act.place === "By air" ? TRIP_COPY[callLang ?? "en"].byAir : act.place}</span>}
+          <h2 dir="auto" style={{ margin: 0, font: `400 27px/1.08 ${serif}`, letterSpacing: "-.02em" }}>{isolateLatin(familyNavigation ? localizeTitle(act.title, callLang ?? "en") : act.title, callLang ?? "en")}</h2>{act.cancelled && <CanceledBadge show lang={callLang ?? "en"} />}{act.whenLabel ? <p className="mt-2 text-sm font-semibold">{localizeFlightLabel(act.whenLabel, callLang ?? "en")}</p> : null}
+          {!subtitleRepeatsRow(act.place, actRows) && <span dir="auto" style={{ fontSize: 13.5, color: "#57534e" }}>{familyNavigation && act.place === "By air" ? TRIP_COPY[callLang ?? "en"].byAir : localizeFlightLabel(act.place, callLang ?? "en")}</span>}
         </div>
         {act.note && <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.55, color: INK, textWrap: "pretty" }}>{isolateLatin(familyNavigation ? localizeNote(act.note, callLang ?? "en") : act.note, callLang ?? "en")}</p>}
         <div style={{ display: "flex", flexDirection: "column", gap: 1, borderRadius: 16, overflow: "hidden", border: "1px solid rgba(21,32,74,.09)" }}>
           {actRows.map((r, i) => (
             <div key={i} style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 14, padding: "14px 16px", background: "#ffffff" }}>
               <span style={{ flex: "none", font: "600 11px/1 Inter,sans-serif", letterSpacing: ".1em", textTransform: "uppercase", color: MUTED }}>{r.label}</span>
-              <span dir="auto" style={{ textAlign: "right", fontSize: 13.5, lineHeight: 1.4, color: INK }}>{isolateLatin(r.value, callLang ?? "en")}</span>
+              <span dir="auto" style={{ textAlign: "right", fontSize: 13.5, lineHeight: 1.4, color: INK }}>{isolateLatin(r.raw !== undefined ? localizeFlightLabel(r.value, callLang ?? "en") : r.value, callLang ?? "en")}</span>
             </div>
           ))}
         </div>
+        {(act.arrivalTerminal || act.baggageBelt) && (
+          <div data-testid="landing-details" className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm">
+            {act.arrivalTerminal && <p>{callLang === "es" ? "Terminal de llegada" : callLang === "he" ? <span lang="he" dir="rtl">טרמינל נחיתה</span> : "Arrival terminal"}: {act.arrivalTerminal}</p>}
+            {act.baggageBelt && <p>{callLang === "es" ? "Cinta de equipaje" : callLang === "he" ? <span lang="he" dir="rtl">מסוע כבודה</span> : "Baggage belt"}: {act.baggageBelt}</p>}
+          </div>
+        )}
+        {act.event?.kind === "lodging" && (act.stayNights || act.photoId) && (
+          <div data-testid="hotel-card" className="flex flex-col gap-2">
+            {act.stayNights ? (
+              <span data-testid="hotel-nights-pill" className="self-start rounded-full bg-[#F1E6CF] px-3 py-1 text-xs font-bold text-[#15204A]">
+                {act.stayNights === 1
+                  ? (callLang === "es" ? "1 noche" : callLang === "he" ? <span lang="he" dir="rtl">לילה אחד</span> : "1 night")
+                  : callLang === "es" ? `${act.stayNights} noches` : callLang === "he" ? <span lang="he" dir="rtl">{`${act.stayNights} לילות`}</span> : `${act.stayNights} nights`}
+              </span>
+            ) : null}
+            {act.photoId && groupCode ? (
+              <img data-testid="hotel-photo" src={`/api/trip-file/${encodeURIComponent(groupCode)}?id=${encodeURIComponent(act.photoId)}`} alt="" className="mt-1 max-h-44 w-full rounded-2xl object-cover" />
+            ) : null}
+          </div>
+        )}
         {/\b(delayed|delay|late)\b/i.test(act.title + " " + act.note) && (
           <div className="mb-3 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
             <p className="font-semibold">This delay can push later plans</p>
@@ -2138,6 +2192,7 @@ export default function CompanionApp({
           </div>
         )}
         <div style={{ display: "flex", gap: 9, flexWrap: "wrap" }}>
+          {act.kind === "travel" && /→/.test(act.place || "") && (() => { const [fromAp, toAp] = act.place.split("→").map((part) => part.trim()); return <span className="flex flex-wrap gap-2">{fromAp && <a className="inline-flex min-h-11 items-center font-semibold underline" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(fromAp + " airport")}`} target="_blank" rel="noopener noreferrer">{callLang === "es" ? "Indicaciones a " : callLang === "he" ? "הוראות הגעה אל " : "Directions to "}{localizeFlightLabel(fromAp, callLang ?? "en")}</a>}{toAp && <a className="inline-flex min-h-11 items-center font-semibold underline" href={`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(toAp + " airport")}`} target="_blank" rel="noopener noreferrer">{callLang === "es" ? "Indicaciones desde " : callLang === "he" ? "הוראות יציאה מ" : "Directions from "}{localizeFlightLabel(toAp, callLang ?? "en")}</a>}</span>; })()}
           {act.event ? eventActions(act, true) : actHasDirections && (
             <a
               href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(act.place)}`}
@@ -2174,20 +2229,19 @@ export default function CompanionApp({
               href={"/show-card?" + new URLSearchParams({
                 title: act.title || "",
                 address: act.place || "",
-                conf: (act.note || "").match(/^Reference\s+(.+?)\.?$/)?.[1] || "",
-                phone: act.phone || "",
+
               }).toString()}
               className="wg-warm"
               style={{ border: "1px solid rgba(21,32,74,.16)", background: "#ffffff", cursor: "pointer", font: `400 14px/1 ${serif}`, padding: "13px 20px", borderRadius: 14, color: INK, textDecoration: "none", display: "inline-flex", alignItems: "center" }}
             >
-              Show this screen
+              {callLang === "es" ? "Mostrar esta pantalla" : callLang === "he" ? <span lang="he" dir="rtl">הציגו את המסך הזה</span> : "Show this screen"}
             </a>
           )}
           {act.place && (
-            <>
-              <a href={"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("pharmacy near " + act.place)} target="_blank" rel="noopener noreferrer" className="wg-warm" style={{ border: "1px solid rgba(21,32,74,.16)", background: "#ffffff", cursor: "pointer", font: `400 14px/1 ${serif}`, padding: "13px 20px", borderRadius: 14, color: INK, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Nearby pharmacy</a>
-              <a href={"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("kosher food near " + act.place)} target="_blank" rel="noopener noreferrer" className="wg-warm" style={{ border: "1px solid rgba(21,32,74,.16)", background: "#ffffff", cursor: "pointer", font: `400 14px/1 ${serif}`, padding: "13px 20px", borderRadius: 14, color: INK, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Nearby kosher food</a>
-            </>
+            <details className="w-full"><summary className="min-h-11 cursor-pointer font-semibold">{callLang === "es" ? "Cerca" : callLang === "he" ? <span lang="he" dir="rtl">בסביבה</span> : "Nearby"}</summary><div className="flex flex-wrap gap-3">
+              <a href={"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("pharmacy near " + act.place)} target="_blank" rel="noopener noreferrer" className="wg-warm" style={{ border: "1px solid rgba(21,32,74,.16)", background: "#ffffff", cursor: "pointer", font: `400 14px/1 ${serif}`, padding: "13px 20px", borderRadius: 14, color: INK, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>{callLang === "es" ? "Farmacia cercana" : callLang === "he" ? <span lang="he" dir="rtl">בית מרקחת בסביבה</span> : "Nearby pharmacy"}</a>
+              <a href={"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("kosher food near " + act.place)} target="_blank" rel="noopener noreferrer" className="wg-warm" style={{ border: "1px solid rgba(21,32,74,.16)", background: "#ffffff", cursor: "pointer", font: `400 14px/1 ${serif}`, padding: "13px 20px", borderRadius: 14, color: INK, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>{callLang === "es" ? "Comida kosher cercana" : callLang === "he" ? <span lang="he" dir="rtl">אוכל כשר בסביבה</span> : "Nearby kosher food"}</a>
+            </div></details>
           )}
           <button
             onClick={() => {
@@ -2376,7 +2430,7 @@ export default function CompanionApp({
           );
         })}
         {st.typing && (
-          <div style={{ alignSelf: "flex-start", background: "#ffffff", borderRadius: "14px 14px 14px 4px", padding: "14px 18px", font: "400 12px/1 ui-monospace,Menlo,monospace", color: MUTED, animation: "wgPulse 1.2s ease-in-out infinite" }}>{(st.role === "advisor" ? "The Cohens are" : `${firstName} is`)} typing…</div>
+          <div style={{ alignSelf: "flex-start", background: "#ffffff", borderRadius: "14px 14px 14px 4px", padding: "14px 18px", font: "400 12px/1 ui-monospace,Menlo,monospace", color: MUTED, animation: "wgPulse 1.2s ease-in-out infinite" }}>{(st.role === "advisor" ? `${familyLabel} is` : `${firstName} is`)} typing…</div>
         )}
       </div>
       <div style={{ flexShrink: 0, position: "sticky", bottom: 0, background: CREAM, borderTop: "1px solid rgba(21,32,74,.08)", padding: "12px 14px 16px", display: "flex", flexDirection: "column", gap: 10 }}>
@@ -2400,7 +2454,7 @@ export default function CompanionApp({
               value={st.draft}
               onChange={(e) => setSt((s) => ({ ...s, draft: e.target.value }))}
               onKeyDown={(e) => { if (e.key === "Enter") send(); }}
-              placeholder={st.role === "advisor" ? "Reply to the Cohens…" : `Message ${firstName}…`}
+              placeholder={st.role === "advisor" ? `Reply to ${familyAsObject}…` : `Message ${firstName}…`}
               /* 16px, not 14: iOS Safari zooms the whole page into any input
                  under 16px the moment it is focused. */
               style={{ flex: 1, minWidth: 0, border: 0, background: "none", padding: "11px 6px 11px 8px", fontFamily: "Inter,sans-serif", fontSize: 16, lineHeight: 1.4, color: INK, outline: "none" }}
@@ -2450,7 +2504,7 @@ export default function CompanionApp({
       {/* My travel documents comes first (app 2.0.7), and every card on this screen has large rounded corners all the way round. */}
       {personalWalletKey && !hideWallet ? <PersonalTravelWallet key={personalWalletKey} tripKey={personalWalletKey} share={identityShare} /> : null}
       {familyNavigation && <section className="rounded-3xl bg-[#15204A] p-4 text-white"><div className="flex items-center gap-3"><Icon name="wallet" className="size-7 shrink-0 text-[var(--accent-fill)]" /><div><h2 className="text-lg font-bold">{wc.title}</h2><p className="mt-1 text-sm text-white/85">{wc.subtitle}</p></div></div></section>}
-      {familyNavigation && !travelerPreview && <OfflineReadinessCard lang={tripLang} heading={wc.readiness} infoLabel={wc.readinessInfo} advice={wc.saveTickets} countsText={fill(wc.docsKept, { kept: offlineDocs.kept, total: offlineDocs.total })} syncedAt={syncedAt} syncedTemplate={wc.syncedAt} noSyncText={wc.noSync} saveAllLabel="Save trip offline" onSaveAll={async () => {
+      {familyNavigation && <OfflineReadinessCard lang={tripLang} heading={wc.readiness} infoLabel={wc.readinessInfo} advice={wc.saveTickets} countsText={fill(wc.docsKept, { kept: offlineDocs.kept, total: offlineDocs.total })} syncedAt={syncedAt} syncedTemplate={wc.syncedAt} noSyncText={wc.noSync} saveAllLabel={tripLang === "es" ? "Guardar el viaje sin conexión" : tripLang === "he" ? "שמירת הטיול במכשיר" : "Save trip offline"} onSaveAll={async () => {
         const shareId = groupCode ?? liveChat?.shareId;
         const files = trip.walletGroups.flatMap((g) => g.rows).flatMap((r) => r.attachments ?? []).filter((a) => !a.sampleUrl);
         for (const file of files) {
@@ -2507,16 +2561,16 @@ export default function CompanionApp({
           {g.rows.map((r, i) => (
             <div key={i} style={{ padding: "16px 18px", borderRadius: 24, background: "#ffffff", border: "1px solid rgba(21,32,74,.08)", display: "flex", flexDirection: "column", gap: 5 }}>
               <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
-                <span dir="auto" style={{ fontSize: 15.5, fontWeight: 600, lineHeight: 1.25 }}><bdi>{isolateLatin(r.title === "Where you are staying" ? wc.whereStaying : r.title, tripLang)}</bdi></span>
+                <span dir="auto" style={{ fontSize: 15.5, fontWeight: 600, lineHeight: 1.25 }}><bdi>{isolateLatin(r.title === "Where you are staying" ? wc.whereStaying : localizeFlightLabel(localizeTitle(r.title, tripLang), tripLang), tripLang)}</bdi></span>
                 <span style={{ flex: "none", font: "400 11.5px/1 ui-monospace,Menlo,monospace", color: MUTED }}><bdi>{isolateLatin(walletRef(r, tripLang), tripLang)}</bdi></span>
               </div>
               {r.sub && <span dir="auto" style={{ fontSize: 12.5, lineHeight: 1.5, color: "#57534e", textWrap: "pretty" }}>{isolateLatin(walletSub(r, tripLang), tripLang)}</span>}
               {(r.refCode || r.stopKind === "lodging" || r.stopKind === "flight") && (
                 <div className="mt-1 flex flex-col gap-1 text-sm">
-                  {r.refCode && <span>Confirmation: {r.refCode}</span>}
-                  {r.stopKind === "lodging" && r.when?.date && r.when?.endDate && <span>Check-in {r.when.date} · Check-out {r.when.endDate}{(() => { const a = Date.parse(r.when.date + "T00:00:00Z"); const b = Date.parse(r.when.endDate + "T00:00:00Z"); const n = Math.round((b - a) / 86400000); return n > 0 ? " · " + n + (n === 1 ? " night" : " nights") : ""; })()}</span>}
-                  {r.stopKind === "flight" && (() => { const airline = airlineFor({ airline: r.when?.tail?.[0], flightNo: r.title }); const href = airline?.checkIn || airline?.website; return href ? <span className="flex flex-wrap gap-3"><a href={href} target="_blank" rel="noopener noreferrer" className="font-semibold underline">Online check-in{airline?.checkInOpensHoursBefore ? " · opens " + airline.checkInOpensHoursBefore + " hours before departure" : ""}</a>{airline?.baggage && <a href={airline.baggage} target="_blank" rel="noopener noreferrer" className="font-semibold underline">Baggage rules</a>}{airline?.manageBooking && <a href={airline.manageBooking} target="_blank" rel="noopener noreferrer" className="font-semibold underline">Manage booking</a>}{(airline?.help || airline?.website) && <a href={airline.help || airline.website} target="_blank" rel="noopener noreferrer" className="font-semibold underline">Who fixes this: {airline.name}</a>}<a href={"/follow-flight?" + new URLSearchParams({ flight: r.title || "Flight", from: r.address || "", depart: [r.when?.date, r.when?.time].filter(Boolean).join(" ") }).toString()} className="font-semibold underline">Follow this flight</a></span> : <a href={"/follow-flight?" + new URLSearchParams({ flight: r.title || "Flight", from: r.address || "", depart: [r.when?.date, r.when?.time].filter(Boolean).join(" ") }).toString()} className="font-semibold underline">Follow this flight</a>; })()}
-                  {r.stopKind === "lodging" && r.phone && <span>Who fixes this: the property{r.phone ? " · " + r.phone : ""}</span>}
+                  {r.refCode && <span>{tripLang === "es" ? "Confirmación: " : tripLang === "he" ? <span lang="he" dir="rtl">אישור: </span> : "Confirmation: "}{r.refCode}</span>}
+                  {r.stopKind === "lodging" && r.when?.date && r.when?.endDate && <span>{tripLang === "es" ? "Entrada " : tripLang === "he" ? <span lang="he" dir="rtl">צ׳ק-אין </span> : "Check-in "}{r.when.date} · {tripLang === "es" ? "Salida " : tripLang === "he" ? <span lang="he" dir="rtl">יציאה </span> : "Check-out "}{r.when.endDate}{(() => { const a = Date.parse(r.when.date + "T00:00:00Z"); const b = Date.parse(r.when.endDate + "T00:00:00Z"); const n = Math.round((b - a) / 86400000); return n > 0 ? " · " + n + (tripLang === "es" ? (n === 1 ? " noche" : " noches") : tripLang === "he" ? <span lang="he" dir="rtl">{n === 1 ? " לילה" : " לילות"}</span> : (n === 1 ? " night" : " nights")) : ""; })()}</span>}
+                  {r.stopKind === "flight" && (() => { const airline = airlineFor({ airline: r.when?.tail?.[0], flightNo: r.title }); const href = airline?.checkIn || airline?.website; return href ? <span className="flex flex-wrap gap-3"><a href={href} target="_blank" rel="noopener noreferrer" className="font-semibold underline">{(callLang ?? tripLang) === "es" ? "Check-in en línea" : (callLang ?? tripLang) === "he" ? <span lang="he" dir="rtl">צ׳ק-אין מקוון</span> : "Online check-in"}{airline?.checkInOpensHoursBefore ? ((callLang ?? tripLang) === "es" ? " · se abre " + airline.checkInOpensHoursBefore + " horas antes de la salida" : (callLang ?? tripLang) === "he" ? <span lang="he" dir="rtl">{" · נפתח " + airline.checkInOpensHoursBefore + " שעות לפני ההמראה"}</span> : " · opens " + airline.checkInOpensHoursBefore + " hours before departure") : ""}</a>{airline?.baggage && <a href={airline.baggage} target="_blank" rel="noopener noreferrer" className="font-semibold underline">{(callLang ?? tripLang) === "es" ? "Normas de equipaje" : (callLang ?? tripLang) === "he" ? <span lang="he" dir="rtl">כללי כבודה</span> : "Baggage rules"}</a>}{airline?.manageBooking && <a href={airline.manageBooking} target="_blank" rel="noopener noreferrer" className="font-semibold underline">{(callLang ?? tripLang) === "es" ? "Gestionar la reserva" : (callLang ?? tripLang) === "he" ? <span lang="he" dir="rtl">ניהול ההזמנה</span> : "Manage booking"}</a>}{(airline?.help || airline?.website) && <a href={airline.help || airline.website} target="_blank" rel="noopener noreferrer" className="font-semibold underline">{(callLang ?? tripLang) === "es" ? "Quién lo resuelve: " : (callLang ?? tripLang) === "he" ? <span lang="he" dir="rtl">מי מטפל בזה: </span> : "Who fixes this: "}{airline.name}</a>}<a href={"/follow-flight?" + new URLSearchParams({ from: (r.title || "").split(" → ")[0] || r.address || "", to: (r.title || "").split(" → ")[1] || "", depart: [r.when?.date, r.when?.time].filter(Boolean).join(" "), arrive: [r.when?.endDate, r.when?.arriveTime].filter(Boolean).join(" "), flight: [r.when?.tail?.[0], r.when?.tail?.[1]].filter(Boolean).join(" ") || "Flight" }).toString()} className="font-semibold underline">{(callLang ?? tripLang) === "es" ? "Detalles del vuelo programado" : (callLang ?? tripLang) === "he" ? <span lang="he" dir="rtl">פרטי הטיסה המתוכננת</span> : "Scheduled flight details"}</a></span> : <a href={"/follow-flight?" + new URLSearchParams({ from: (r.title || "").split(" → ")[0] || r.address || "", to: (r.title || "").split(" → ")[1] || "", depart: [r.when?.date, r.when?.time].filter(Boolean).join(" "), arrive: [r.when?.endDate, r.when?.arriveTime].filter(Boolean).join(" "), flight: [r.when?.tail?.[0], r.when?.tail?.[1]].filter(Boolean).join(" ") || "Flight" }).toString()} className="font-semibold underline">{(callLang ?? tripLang) === "es" ? "Detalles del vuelo programado" : (callLang ?? tripLang) === "he" ? <span lang="he" dir="rtl">פרטי הטיסה המתוכננת</span> : "Scheduled flight details"}</a>; })()}
+                  {r.stopKind === "lodging" && r.phone && <span>{tripLang === "es" ? "Quién lo resuelve: el alojamiento" : tripLang === "he" ? <span lang="he" dir="rtl">מי מטפל בזה: מקום הלינה</span> : "Who fixes this: the property"}{r.phone ? " · " + r.phone : ""}</span>}
                 </div>
               )}
               {(r.phone || r.address) && (
@@ -2695,7 +2749,7 @@ export default function CompanionApp({
         <span style={kicker("var(--accent-text)")}>{groupMode || liveChat?.side === "client" ? "Your trip" : "Signed in as"}</span>
         <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: "var(--accent-text)", textWrap: "pretty" }}>
           {travelerPreview
-            ? "This is a sample trip. Your own trip code opens your itinerary and group conversation."
+            ? "This is a sample trip. Your own trip code opens your itinerary. Family chat needs your individual invitation."
             : groupCode
             ? "You opened this trip with its code. Your group shares the itinerary and chat; personal wallet files stay private to each person."
             : liveChat?.side === "client"
@@ -2789,7 +2843,7 @@ export default function CompanionApp({
       hideWallet={hideWallet} onWallet={() => go(hideWallet ? "home" : "wallet")} onUpdates={() => go("alerts")} calendarHref={calendarHref} packingScope={accountFamilyChat ? personalWalletKey : undefined} packingCode={groupCode} personalCode={travelerInvite && liveChat?.side === "client" ? groupCode : undefined} />;
     const familyBody = st.screen === "home" || st.screen === "day" ? schedule : st.screen === "profile" ? account : body;
     return <><style>{COMPANION_CSS}</style><FamilyTripShell screen={st.screen} tripTitle={trip.tripTitle} dates={headerDates}
-      callCode={(accountFamilyChat || travelerInvite) && groupCode ? groupCode : undefined} callLang={callLang} shareId={groupCode ?? liveChat?.shareId}
+      callCode={(accountFamilyChat || travelerInvite) && groupCode ? groupCode : travelerPreview ? (groupCode || "12345678") : undefined} callLang={callLang} shareId={groupCode ?? liveChat?.shareId}
       preview={travelerPreview} offline={offline} unread={unread} updates={unreadAlerts.length > 0} go={go} back={back}
       scrollRef={screenScroll} hideTabs={composerUp && st.screen === "messages"} hideWallet={hideWallet} notice={topNotice}> {familyBody}</FamilyTripShell></>;
   }
@@ -5407,7 +5461,7 @@ export function AdvisorInbox({
   }
 
   // The advisor's OWN name for a conversation. Kept on the device, like the pin
-  // — it is the advisor's private label ("The Cohens — honeymoon"), never sent
+  // — it is the advisor's private label ("The Harpers — honeymoon"), never sent
   // anywhere, so the client always sees the advisor's own name on their side,
   // never whatever the advisor filed them under. Empty falls back to the
   // client's name, then the trip name.

@@ -283,7 +283,7 @@ export default function TravelSearch({
               {[
                 { t: "Return", on: !multi && !oneWay, pick: () => { setMulti(false); setOneWay(false); } },
                 { t: "One way", on: !multi && oneWay, pick: () => { setMulti(false); setOneWay(true); } },
-                { t: "Multi-city", on: multi, pick: () => { setMulti(true); setError(""); } },
+                { t: "Multi-city", on: multi, pick: () => { setMulti(true); setError(""); setLegs((rows) => { if (rows[0]?.from || rows[0]?.to || rows[0]?.date) return rows; const next = rows.map((row) => ({ ...row })); next[0] = { from, to, date: start }; if (next[1] && !next[1].from) next[1] = { ...next[1], from: to }; return next; }); } },
               ].map((option) => (
                 <button
                   key={option.t}
@@ -324,14 +324,14 @@ export default function TravelSearch({
                 <span className={label}>Flight {index + 1} · From</span>
                 <div className="relative mt-1">
                   <Icon name="map-pin" className={pin} />
-                  <AirportAutocomplete value={leg.from} onChange={(value) => setLeg(index, { from: value })} placeholder="Where from?" className={withPin} />
+                  <AirportAutocomplete ariaLabel={`Flight ${index + 1} From`} value={leg.from} onChange={(value) => setLeg(index, { from: value })} placeholder="Where from?" className={withPin} />
                 </div>
               </div>
               <div className="min-w-0 md:col-span-4">
                 <span className={label}>To</span>
                 <div className="relative mt-1">
                   <Icon name="map-pin" className={pin} />
-                  <AirportAutocomplete value={leg.to} onChange={(value) => setLeg(index, { to: value })} placeholder="Where to?" className={withPin} />
+                  <AirportAutocomplete ariaLabel={`Flight ${index + 1} To`} value={leg.to} onChange={(value) => setLeg(index, { to: value })} placeholder="Where to?" className={withPin} />
                 </div>
               </div>
               <div className="min-w-0 md:col-span-3">
@@ -370,14 +370,14 @@ export default function TravelSearch({
               <span className={label}>From</span>
               <div className="relative mt-1">
                 <Icon name="map-pin" className={pin} />
-                <AirportAutocomplete value={from} onChange={setFrom} placeholder="Where from?" className={withPin} />
+                <AirportAutocomplete ariaLabel="From" value={from} onChange={setFrom} placeholder="Where from?" className={withPin} />
               </div>
             </div>
             <div className="min-w-0 md:col-span-3">
               <span className={label}>To</span>
               <div className="relative mt-1">
                 <Icon name="map-pin" className={pin} />
-                <AirportAutocomplete value={to} onChange={setTo} placeholder="Where to?" className={withPin} />
+                <AirportAutocomplete ariaLabel="To" value={to} onChange={setTo} placeholder="Where to?" className={withPin} />
               </div>
             </div>
           </>
@@ -460,6 +460,10 @@ export default function TravelSearch({
             {SUBMIT[tab]}
           </button>
           {tab === "flights" && <button type="button" onClick={() => openSearch("kayak")} className="mt-2 min-h-11 w-full rounded-lg border border-[var(--gold)] px-3 text-sm font-semibold text-[var(--navy)]">Compare on Kayak</button>}
+          {tab === "flights" && <p className="mt-2 text-xs leading-5 text-stone-600">Search flights opens Aviasales in a new tab. Compare on Kayak opens Kayak in a new tab. Your search stays here when you come back.</p>}
+          {tab === "flights" && <p className="mt-2 text-sm"><a className="font-semibold underline" href={"/assistant?context=" + encodeURIComponent([from, to, start].filter(Boolean).join(" · ") || "this flight search")}>Ask AI about this search</a></p>}
+          {tab === "cars" && <p className="mt-2 text-xs leading-5 text-stone-600">Search cars opens the rental partner in a new tab. The partner asks for the driver details and shows the price there. This is not a complete quote.</p>}
+          {tab === "transfers" && <p className="mt-2 text-xs leading-5 text-stone-600">Find a transfer opens the transfer partner in a new tab. The partner asks for the pickup details and shows the price there. This is not a complete quote.</p>}
         </div>
       </div>
       )}

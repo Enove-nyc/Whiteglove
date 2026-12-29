@@ -161,7 +161,7 @@ export const GROUPS: Array<{ id: FieldGroup; title: string; note: string }> = [
   {
     id: "day",
     title: "How long a day is",
-    note: "Everything the planner says about a day being full or free is measured against this. It is the figure most worth getting right for the way your travellers actually move — a group that davens before it drives and wants to be off the road before maariv does not have a fourteen-hour day.",
+    note: "Everything the planner says about a day being full or free is measured against this. It is the figure most worth getting right for the way your travelers actually move — a group that davens before it drives and wants to be off the road before maariv does not have a fourteen-hour day.",
   },
   {
     id: "stops",

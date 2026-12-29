@@ -80,20 +80,31 @@ function hostIsOpen(request: NextRequest): boolean {
  * Brand-neutral: this is the general-travel domain and the reason the address
  * is gone is that it never belonged here.
  */
-function goneResponse(): NextResponse {
-  const body = `<!doctype html><html lang="en"><head><meta charset="utf-8">` +
+function goneResponse(lang: string | null = null): NextResponse {
+  const he = lang === "he";
+  const es = lang === "es";
+  const htmlLang = he ? "he" : es ? "es" : "en";
+  const dir = he ? ' dir="rtl"' : "";
+  const title = he ? "הדף לא זמין — White Glove Itineraries" : es ? "Página no disponible — White Glove Itineraries" : "Page not available — White Glove Itineraries";
+  const heading = he ? "הדף הזה לא זמין." : es ? "Esta página no está disponible." : "This page is not available.";
+  const bodyText = he ? "תכננו את הטיול במתכנן המסלול, או הזמינו דרך שותפי הנסיעות שלנו." : es ? "Planee su viaje en el planificador de itinerarios, o reserve con nuestros socios de viaje." : "Plan your trip in the itinerary planner, or book through our travel partners.";
+  const build = he ? "בניית טיול" : es ? "Armar un viaje" : "Build a trip";
+  const book = he ? "הזמנה" : es ? "Reservar" : "Book";
+  const home = he ? "דף הבית" : es ? "Inicio" : "Home";
+  const q = he || es ? `?lang=${htmlLang}` : "";
+  const body = `<!doctype html><html lang="${htmlLang}"${dir}><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width,initial-scale=1">` +
     `<meta name="robots" content="noindex,nofollow">` +
-    `<title>Page not available — White Glove Itineraries</title>` +
+    `<title>${title}</title>` +
     `<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;` +
     `background:#F7F4EE;color:#102F35;font:16px/1.6 Inter,system-ui,sans-serif;padding:24px}` +
     `main{max-width:34rem}h1{font:600 1.6rem/1.25 Georgia,serif;margin:0 0 .75rem}` +
     `p{margin:0 0 1.25rem;color:#57534e}a{display:inline-flex;min-height:44px;align-items:center;` +
     `padding:0 20px;margin:0 8px 8px 0;border-radius:999px;text-decoration:none;font-weight:600}` +
     `.p{background:#193F46;color:#FFFDFC}.s{border:1px solid #9FD4B0;color:#102F35}</style></head>` +
-    `<body><main><h1>This page is not available.</h1>` +
-    `<p>Plan your trip in the itinerary planner, or book through our travel partners.</p>` +
-    `<p><a class="p" href="/itinerary">Build a trip</a><a class="s" href="/book">Book</a><a class="s" href="/">Home</a></p>` +
+    `<body><main><h1>${heading}</h1>` +
+    `<p>${bodyText}</p>` +
+    `<p><a class="p" href="/itinerary${q}">${build}</a><a class="s" href="/book${q}">${book}</a><a class="s" href="/${q}">${home}</a></p>` +
     `</main></body></html>`;
   return new NextResponse(body, {
     status: 404,
@@ -456,7 +467,7 @@ async function routeRequest(request: NextRequest) {
     if (pathname === "/search" || pathname.startsWith("/search/")) {
       return NextResponse.redirect(new URL("/book" + request.nextUrl.search, request.url), 307);
     }
-    return goneResponse();
+    return goneResponse(request.nextUrl.searchParams.get("lang"));
   }
 
   // The one admin dashboard lives on this site (with its second factor);

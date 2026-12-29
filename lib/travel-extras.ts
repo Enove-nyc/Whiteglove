@@ -139,9 +139,9 @@ export function looksUnfinished(extra: TravelExtra): string | null {
 export function extraProblem(extra: TravelExtra): string | null {
   const name = extra.name.trim();
   const url = extra.url.trim();
-  if (!name) return "Give it a name — that is what travellers see.";
+  if (!name) return "Give it a name — that is what travelers see.";
   if (name.length > LIMITS.name) return `That name is too long for the card. Keep it under ${LIMITS.name} characters.`;
-  if (!url) return "Paste the link travellers should be sent to.";
+  if (!url) return "Paste the link travelers should be sent to.";
   if (!parse(url)) return "That is not a link. Paste the whole address, starting with https://.";
   if (extra.blurb.trim().length > LIMITS.blurb) return `That description is too long. Keep it under ${LIMITS.blurb} characters.`;
   if ((extra.cta ?? "").trim().length > LIMITS.cta) return `The button words are too long. Keep them under ${LIMITS.cta} characters.`;
@@ -157,7 +157,7 @@ export function listProblem(extras: TravelExtra[]): string | null {
   }
   const names = extras.map((e) => e.name.trim().toLowerCase());
   const twice = names.find((n, i) => names.indexOf(n) !== i);
-  if (twice) return `There are two called “${twice}”. Travellers would see the same name twice.`;
+  if (twice) return `There are two called “${twice}”. Travelers would see the same name twice.`;
   return null;
 }
 
@@ -208,7 +208,7 @@ export function describeExtra(extra: TravelExtra): string {
   const problem = extraProblem(extra);
   if (problem) return `Not shown — ${problem}`;
   const unfinished = looksUnfinished(extra);
-  if (unfinished) return `Saved, but not shown to travellers — ${unfinished}.`;
+  if (unfinished) return `Saved, but not shown to travelers — ${unfinished}.`;
   const id = idIn(extra.url);
   if (looksTracked(extra.url)) {
     return id
@@ -225,14 +225,14 @@ export function describeExtras(extras: TravelExtra[]): string {
   if (live.length === 0) {
     const waiting = saved.length - live.length;
     if (waiting > 0) {
-      return `Nothing is being offered on the booking page. ${waiting === 1 ? "One row is" : `${waiting} rows are`} saved but still unfinished — a row shows to travellers once it has a real partner name and a line saying what it is.`;
+      return `Nothing is being offered on the booking page. ${waiting === 1 ? "One row is" : `${waiting} rows are`} saved but still unfinished — a row shows to travelers once it has a real partner name and a line saying what it is.`;
     }
-    return "Nothing extra is being offered yet. An eSIM or travel insurance is the usual first one — a traveller who has just booked a flight is the person most likely to want it.";
+    return "Nothing extra is being offered yet. An eSIM or travel insurance is the usual first one — a traveler who has just booked a flight is the person most likely to want it.";
   }
   const earning = live.filter((e) => looksTracked(e.url)).length;
   const noun = live.length === 1 ? "One thing is" : `${live.length} things are`;
   const waiting = saved.length - live.length;
-  const held = waiting > 0 ? ` ${waiting === 1 ? "One more row is" : `${waiting} more rows are`} saved but still unfinished, so travellers do not see ${waiting === 1 ? "it" : "them"}.` : "";
+  const held = waiting > 0 ? ` ${waiting === 1 ? "One more row is" : `${waiting} more rows are`} saved but still unfinished, so travelers do not see ${waiting === 1 ? "it" : "them"}.` : "";
   if (earning === live.length) return `${noun} offered on the booking page, and every link is tracked.${held}`;
   if (earning === 0) return `${noun} offered on the booking page. None of the links is tracked, so none of them earns.${held}`;
   return `${noun} offered on the booking page. ${earning} of the links ${earning === 1 ? "is" : "are"} tracked; the rest earn nothing.${held}`;

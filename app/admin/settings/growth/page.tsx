@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getDashboardStats, getGrowthEventStats, getSampleTemplateStats } from "@/lib/site-analytics";
 import { hasAccountStorage, listAllAccounts } from "@/lib/account-store";
+import { withoutQaTestAccounts } from "@/lib/qa-test-account";
 import { PageHeader } from "@/components/ui/PageHeader";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ function Metric({ title, value }: { title: string; value: number | string | unde
 export default async function ItineraryGrowth() {
   const [traffic, events, templates, accounts] = await Promise.all([
     getDashboardStats().catch(() => null), getGrowthEventStats(7).catch(() => null), getSampleTemplateStats().catch(() => null),
-    hasAccountStorage() ? listAllAccounts().catch(() => null) : Promise.resolve(null),
+    hasAccountStorage() ? listAllAccounts().then((all) => withoutQaTestAccounts(all)).catch(() => null) : Promise.resolve(null),
   ]);
   const cutoff = new Date().getTime() - 7 * 86_400_000;
   const sources = events && [

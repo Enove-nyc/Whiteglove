@@ -1,6 +1,7 @@
 "use client";
 
 import { addUnknownDay, applyKnownDates, startDatesUnknown } from "@/lib/dates-unknown";
+import { leadingBlanks, pageWeekLang, rotateWeek, weekStartFor } from "@/lib/week-start";
 import { flightJourneyLabel, staySchedule } from "@/lib/schedule-times";
 
 import TripIdentityPanel from "@/components/identity/TripIdentityPanel";
@@ -13,6 +14,8 @@ import { tripBarDates } from "@/lib/trip-bar";
 import { useDebouncedSearch } from "@/components/useDebouncedSearch";
 import { useOnValueChange } from "@/components/useOnValueChange";
 import { useBookingLink } from "@/components/BookingLinkProvider";
+import { useSiteLang } from "@/components/GooglePlayBadge";
+import { PUBLIC_LANG_COPY } from "@/lib/public-lang-copy";
 import { bookingHref } from "@/lib/booking-access";
 import { Children, createContext, isValidElement, useContext, useEffect, useMemo, useRef, useState } from "react";
 import AddressAutocomplete from "@/components/AddressAutocomplete";
@@ -36,6 +39,8 @@ import PublishReview from "@/components/PublishReview";
 import TripBudget from "@/components/TripBudget";
 import TripPlacesMap from "@/components/TripPlacesMap";
 import TripSetupPanel from "@/components/TripSetupPanel";
+import SinceLastOpened from "@/components/SinceLastOpened";
+import DayMeetingPoint from "@/components/DayMeetingPoint";
 import type { Crossing } from "@/lib/border-crossings";
 import DayProgress from "@/components/DayProgress";
 import DayZmanim from "@/components/DayZmanim";
@@ -148,7 +153,9 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
   // Zmanim are shown where the product is kosher travel, or where a general
   // account has asked for them. Never merely because a trip holds the data.
   const showZmanimHere = !itineraries || kosher;
+  const siteLang = useSiteLang();
   const [itin, setItin] = useState<Itinerary>(emptyItinerary());
+  const shownTitle = siteLang !== "en" && itin.title === "My trip" ? (PUBLIC_LANG_COPY[siteLang]["My trip"] ?? itin.title) : itin.title;
   const [draftStatus, setDraftStatus] = useState("");
   const [browserDraft, setBrowserDraft] = useState<Itinerary | null>(null);
   const [savingBrowserDraft, setSavingBrowserDraft] = useState(false);
@@ -171,7 +178,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
   // Import straight away for a signed-in traveler. After mount, so the server
   // and the browser draw the same first frame.
   useEffect(() => {
-    if (guest || new URLSearchParams(window.location.search).get("import") !== "1") return;
+    if (new URLSearchParams(window.location.search).get("import") !== "1") return;
     const open = window.setTimeout(() => setTab("import"), 0);
     return () => window.clearTimeout(open);
   }, [guest]);
@@ -243,28 +250,43 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
   const askedForList = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("list");
   const openedImport = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("import");
   const openedSample = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("fromSample");
-  const [mode, setMode] = useState<"list" | "edit" | null>(guest ? "edit" : null);
+  const [mode, setMode] = useState<"list" | "edit" | "error" | null>(guest ? "edit" : null);
+  const [tripsRetry, setTripsRetry] = useState(0);
   useEffect(() => {
     if (guest) return;
     let active = true;
-    fetch("/api/account/trips", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!active) return;
-        if (!d?.trips) {
-          // Signed out or no store — behave as the single-editor it always was.
-          setMode((m) => m ?? "edit");
-          return;
+    (async () => {
+      let failed = false;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const r = await fetch("/api/account/trips", { cache: "no-store" });
+          if (!active) return;
+          if (r.status === 401) {
+            setMode((m) => m ?? "edit");
+            return;
+          }
+          if (r.ok) {
+            const d = await r.json();
+            if (!active) return;
+            if (!d?.trips) {
+              // Signed out or no store — behave as the single-editor it always was.
+              setMode((m) => m ?? "edit");
+              return;
+            }
+            setMode((m) => (m === null || m === "error" ? (askedForList || (d.trips.length >= 2 && !openedSample && !openedImport) ? "list" : "edit") : m));
+            return;
+          }
+          failed = true;
+        } catch {
+          failed = true;
         }
-        setMode((m) => (m === null ? (askedForList || (d.trips.length >= 2 && !openedSample && !openedImport) ? "list" : "edit") : m));
-      })
-      .catch(() => {
-        if (active) setMode((m) => m ?? "edit");
-      });
+      }
+      if (active && failed) setMode((m) => (m === null || m === "error" ? "error" : m));
+    })();
     return () => {
       active = false;
     };
-  }, [reloadKey, askedForList, guest, openedSample, openedImport]);
+  }, [reloadKey, askedForList, guest, openedSample, openedImport, tripsRetry]);
 
   // Load. A signed-in traveler's trip comes from their account and nowhere
   // else. A guest's comes from their own browser (GUEST_TRIP_KEY) — the owner's
@@ -578,6 +600,24 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
     return <p className="py-10 text-sm text-stone-500">Loading your itineraries…</p>;
   }
 
+  if (mode === "error") {
+    return (
+      <div role="alert" className="rounded-xl border border-red-200 bg-white p-5 text-sm text-red-900">
+        <p>Your itineraries could not be loaded.</p>
+        <button
+          type="button"
+          onClick={() => {
+            setMode(null);
+            setTripsRetry((n) => n + 1);
+          }}
+          className="mt-3 min-h-11 border border-[var(--navy)] px-4 py-2 text-xs font-bold uppercase tracking-[0.08em] text-[var(--navy)]"
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
+
   // The index: the list of itineraries by name. Pressing one drills into it.
   if (mode === "list") {
     return (
@@ -622,14 +662,16 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
         ← Back to all itineraries
       </button>}
       <div id="itinerary-save-status" role="status" aria-live="polite" className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--surface)] px-4 py-3 text-sm">
-        <span className="mr-auto font-semibold text-[var(--navy)]">{itin.title?.trim() || "Your trip"}{itin.datesUnknown ? " · Dates unknown" : itin.startDate ? " · " + tripBarDates({ startDate: itin.startDate, endDate: itin.endDate }) : ""} · Editing</span>
+        <span className="mr-auto font-semibold text-[var(--navy)]">{itin.title?.trim() || "Your trip"}{itin.datesUnknown ? " · Dates unknown" : itin.startDate ? " · " + tripBarDates({ startDate: itin.startDate, endDate: itin.endDate }) : ""}</span>
         {guest && <Link href="/login?next=%2Fitinerary" className="font-semibold underline">Sign in to save this browser draft</Link>}
         {draftStatus && <span>{draftStatus}</span>}
         {saveState === "saving" && <span>Saving…</span>}
         {saveState === "saved" && <span className="text-emerald-800">{guest ? "Saved in this browser" : "Saved to your account"}</span>}
-        {saveState === "error" && <><span className="text-red-800">Could not save. Your changes are still here.</span><button type="button" onClick={() => saveQueue.retry()} className="min-h-11 rounded-md border border-red-800 px-3 font-semibold text-red-800">Try again</button></>}
+        {saveState === "error" && <><span className="text-red-800">Could not save. Your changes are still here.</span><button type="button" onClick={() => saveQueue.retry()} className="min-h-11 rounded-md border border-red-800 px-3 font-semibold text-red-800">Try again</button><button type="button" onClick={() => { const blob = new Blob([JSON.stringify(itin, null, 2)], { type: "application/json" }); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "itinerary-draft.json"; a.click(); URL.revokeObjectURL(url); }} className="min-h-11 rounded-md border border-red-800 px-3 font-semibold text-red-800">Export</button></>}
         {itineraries && !guest && <PublishReview tripId={tripId} onPublish={() => void publishChanges()} disabled={saveState === "saving" || saveState === "error" || draftStatus === "Publishing…"} />}
-        {hasDates && <PreviewDialog showLabel label="Preview the whole itinerary" title={itin.title?.trim() || "This trip"}>
+        {hasDates && <SinceLastOpened itin={itin} tripId={tripId} guest={guest} />}
+        {hasDates && (() => { const missing = itin.activities.filter((a) => !/unplanned|free day|open time/i.test(a.name) && (!a.startTime || !(a.address || a.coordinates) || (a.bookedOnSite && !(a.attachments && a.attachments.length)))); if (!missing.length) return null; return <section className="rounded-xl border border-[var(--gold-light)] bg-white p-4" data-testid="missing-information"><h2 className="text-base font-bold text-[var(--navy)]">Missing information</h2><ul className="mt-2 space-y-1 text-sm">{missing.map((a) => <li key={a.id}><button type="button" className="text-left underline decoration-[var(--gold)] underline-offset-2" onClick={() => { const day = document.getElementById("trip-day-" + (a.date ?? "")); if (day instanceof HTMLDetailsElement) day.open = true; day?.scrollIntoView({ block: "start", behavior: "smooth" }); }}>{a.name}: {[!a.startTime ? "no time" : null, !(a.address || a.coordinates) ? "no location" : null, a.bookedOnSite && !(a.attachments && a.attachments.length) ? "no confirmation" : null].filter(Boolean).join(", ")}</button></li>)}</ul></section>; })()}
+      {hasDates && <PreviewDialog showLabel label="Preview the whole itinerary" title={itin.title?.trim() || "This trip"}>
           <PrintableItinerary itin={itin} burials={burials} siteBrand={itineraries ? "itineraries" : "kosher"} embedded />
         </PreviewDialog>}
       </div>
@@ -680,6 +722,16 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
         }}
       />
 
+      {guest && tab === "import" && !hasDates && (
+        <section className="mb-4 rounded-xl border border-[var(--gold-light)] bg-white p-4" data-testid="guest-import">
+          <h2 className="text-lg font-bold text-[var(--navy)]">Import a booking</h2>
+          <p className="mt-2 text-sm leading-6 text-stone-600">Sign in to import a confirmation. Your current draft stays on this device.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link href={`/login?next=${encodeURIComponent("/itinerary?import=1")}`} className="inline-flex min-h-11 items-center rounded-xl bg-[var(--navy)] px-4 text-sm font-semibold text-white">Sign in to import</Link>
+            <button type="button" onClick={() => setTab(null)} className="inline-flex min-h-11 items-center rounded-xl border border-[var(--gold-light)] px-4 text-sm font-semibold text-[var(--navy)]">Enter manually</button>
+          </div>
+        </section>
+      )}
       {!hasDates && itineraries && (
         <section className="rounded-xl border border-[var(--gold-light)] bg-white p-4">
           <h2 className="mb-2 font-semibold text-[var(--navy)]">Other ways to start</h2>
@@ -720,7 +772,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
           </summary>
           <div className="pt-4">
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
-            <label className="block"><span className={caption}>Trip name</span><input className={inputClass} value={itin.title} onChange={(e) => set({ title: e.target.value })} /></label>
+            <label className="block"><span className={caption}>Trip name</span><input className={inputClass} value={shownTitle} onChange={(e) => set({ title: e.target.value })} /></label>
             <div className="grid gap-3 sm:grid-cols-3">
               <label className="block"><span className={caption}>Start date</span><DateField ariaLabel="Trip start date" className={inputClass} value={itin.datesUnknown ? "" : itin.startDate} onChange={(startDate) => {
                 // Moving the start past the end takes the end with it, rather
@@ -817,6 +869,14 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
           />
         )}
         {tab === "activity" && <ActivityForm startDate={itin.startDate} units={units} onAdd={async (a) => { if (!await addActivity(a)) return false; setTab(null); }} itineraries={itineraries} />}
+        {guest && tab === "import" && <section className="mt-4 rounded-xl border border-[var(--gold-light)] bg-white p-4" data-testid="guest-import">
+          <h2 className="text-lg font-bold text-[var(--navy)]">Import a booking</h2>
+          <p className="mt-2 text-sm leading-6 text-stone-600">Sign in to import a confirmation. Your current draft stays on this device.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link href={`/login?next=${encodeURIComponent("/itinerary?import=1")}`} className="inline-flex min-h-11 items-center rounded-xl bg-[var(--navy)] px-4 text-sm font-semibold text-white">Sign in to import</Link>
+            <button type="button" onClick={() => setTab(null)} className="inline-flex min-h-11 items-center rounded-xl border border-[var(--gold-light)] px-4 text-sm font-semibold text-[var(--navy)]">Enter manually</button>
+          </div>
+        </section>}
         {!guest && tab === "import" && <SmartImportPanel tripTitle={itin.title} onImport={importSmartImportItems} onCancel={() => setTab(null)} />}
         </div>
       </section>
@@ -971,6 +1031,13 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
                   onUpdateFlight={updateFlight}
                   onRemoveFlight={removeFlight}
                   allDates={days.map((d) => ({ date: d.date, label: d.label }))}
+                  meetingPoint={itin.meetingPoints?.[day.date] ?? ""}
+                  onMeetingPoint={(value) => {
+                    const next = { ...(itin.meetingPoints ?? {}) };
+                    if (value) next[day.date] = value; else delete next[day.date];
+                    set({ meetingPoints: next });
+                  }}
+                  askDay={`Day ${day.index + 1}, ${day.label}${itin.title ? ` of ${itin.title}` : ""}`}
                 />
               ))}
             </div>
@@ -1083,8 +1150,9 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
 
 function CalendarView({ days }: { days: ReturnType<typeof buildDays> }) {
   const firstDate = days[0]?.date ? new Date(`${days[0].date}T12:00:00Z`) : null;
-  const leading = firstDate ? firstDate.getUTCDay() : 0;
-  const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const weekStart = weekStartFor(pageWeekLang());
+  const leading = firstDate ? leadingBlanks(firstDate.getUTCDay(), weekStart) : 0;
+  const weekdays = rotateWeek(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], weekStart);
 
   return (
     <section className="rounded-2xl border border-[var(--gold-light)] bg-[#FAF8F3] p-3 sm:p-4">
@@ -1131,7 +1199,7 @@ function clockMins(t?: string): number | null {
 const OPENS_THE_DAY = -1;
 const CLOSES_THE_DAY = 100000;
 
-function DayCard({ day, isToday, defaultOpen, adjustments, zmanim, onRecordAdjustment, onClearAdjustments, burials, itineraries = false, signedIn, walletTravelers, onMove, onUpdate, onSetAttachments, onRemove, onAddStop, onSaveLodging, onRemoveLodging, onAddFlight, onUpdateFlight, onRemoveFlight, allDates, units }: {
+function DayCard({ day, isToday, defaultOpen, adjustments, zmanim, onRecordAdjustment, onClearAdjustments, burials, itineraries = false, signedIn, walletTravelers, onMove, onUpdate, onSetAttachments, onRemove, onAddStop, onSaveLodging, onRemoveLodging, onAddFlight, onUpdateFlight, onRemoveFlight, allDates, units, meetingPoint = "", onMeetingPoint, askDay }: {
   day: ReturnType<typeof buildDays>[number];
   /** Today, on the traveler's own device. Marked, and opened. */
   isToday?: boolean;
@@ -1170,6 +1238,9 @@ function DayCard({ day, isToday, defaultOpen, adjustments, zmanim, onRecordAdjus
   allDates: Array<{ date: string; label: string }>;
   /** Every distinct unit on the trip — see ItineraryBuilder's own comment. */
   units: Array<{ unitKey: string; label: string }>;
+  meetingPoint?: string;
+  onMeetingPoint?: (value: string) => void;
+  askDay?: string;
 }) {
   const guest = useContext(GuestContext);
   const [adding, setAdding] = useState<"stop" | "hotel" | "flight" | null>(null);
@@ -1495,6 +1566,8 @@ function DayCard({ day, isToday, defaultOpen, adjustments, zmanim, onRecordAdjus
       </summary>
 
       <div className="border-t border-[var(--gold-light)] px-4 pb-5 sm:px-5">
+        {onMeetingPoint && <DayMeetingPoint value={meetingPoint ?? ""} onSave={onMeetingPoint} />}
+        {askDay && <p className="mt-2 text-sm"><a className="font-semibold underline" href={"/assistant?context=" + encodeURIComponent("About " + askDay + ". Use only this day. Do not include private documents or messages.")}>Ask AI about this day</a></p>}
         {/* Only on the day itself. A trip three weeks away has nothing to say
             about how it is going, and a row of "are you running late?" buttons
             on every day of a fortnight would be noise on thirteen of them. */}
@@ -2054,6 +2127,8 @@ function FlightForm({ startDate, initial, units, onAdd, onRemove, onCancel }: {
       <Field label="Arrives"><input type="time" className={inputClass} value={f.arriveTime ?? ""} onChange={(e) => setF({ ...f, arriveTime: e.target.value })} /></Field>
       <Field label="Landing date"><DateField ariaLabel="Landing date" className={inputClass} min={f.date} value={f.arriveDate ?? ""} onChange={(arriveDate) => setF({ ...f, arriveDate })} /></Field>
       <Field label="Booking reference"><input className={inputClass} value={f.confirmation ?? ""} onChange={(e) => setF({ ...f, confirmation: e.target.value })} placeholder="e.g. XR4K9T" /></Field>
+      <Field label="Arrival terminal"><input className={inputClass} value={f.arrivalTerminal ?? ""} onChange={(e) => setF({ ...f, arrivalTerminal: e.target.value })} placeholder="e.g. 1" /></Field>
+      <Field label="Baggage belt"><input className={inputClass} value={f.baggageBelt ?? ""} onChange={(e) => setF({ ...f, baggageBelt: e.target.value })} placeholder="When known" /></Field>
       <label className="sm:col-span-2 lg:col-span-3 flex items-center gap-2 text-sm text-[var(--navy)]">
         <input type="checkbox" checked={f.cancelled === true} onChange={(e) => setF({ ...f, cancelled: e.target.checked })} className="h-4 w-4 accent-[var(--navy)]" />
         This flight is canceled

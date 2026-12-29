@@ -89,7 +89,7 @@ export default async function TermsView({ brand, inApp = false }: { brand: SiteB
         </Section>
 
         <Section title="Trip codes and group conversations">
-          <p>A public trip link opens the shared itinerary. Family conversation access requires an individual invitation and the matching signed-in account. The person who shared a trip can withdraw its code at any time.</p>
+          <p>A public trip link or trip code opens the shared itinerary only. It does not open family chat. Family conversation access requires an individual invitation and the matching signed-in account, or the personal code the organizer gave that traveler. The person who shared a trip can withdraw its code at any time.</p>
           <p>You are responsible for what you post in a group conversation. Conversation identity is tied to the signed-in account. Do not post anything unlawful, abusive, or that you do not have the right to share, and do not post anyone else&rsquo;s personal or payment details.</p>
         </Section>
 

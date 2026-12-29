@@ -146,7 +146,7 @@ describe("a planner trip, wired into the app", () => {
     const wired = itineraryToCompanionTrip(oneFlight, oneDays, { today: "2026-06-01" });
     const flightItem = wired.days[0].items.find((it) => it.title === "Rome (FCO) → New York (JFK)");
     assert.ok(flightItem, "the departing flight is on the day");
-    assert.equal(flightItem!.place, "El Al 007", "Where holds the flight, not a landing time");
+    assert.equal(flightItem!.place, "Rome (FCO) → New York (JFK)", "Where holds the airports, not a landing time");
     assert.equal(flightItem!.arriveNote, "Lands 15:10 next day");
     assert.doesNotMatch(flightItem!.place, /Lands/);
   });

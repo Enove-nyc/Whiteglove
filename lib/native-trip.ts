@@ -19,7 +19,11 @@
 
 import { coordinatesToPoint } from "@/data/route-utils";
 import { budgetTotals, normalizeTripBudget } from "@/data/trip-budget";
-import { flightArrivalDate, travelersOf, type Itinerary } from "@/data/itinerary";
+import { buildDays as buildItineraryDays, flightArrivalDate, travelersOf, type Itinerary } from "@/data/itinerary";
+import { SAMPLE_TRIP_CODE } from "@/data/sample-itinerary";
+import { TRIP_COPY } from "@/lib/trip-page-copy";
+import { travelMethodOf, type TravelMethod } from "@/lib/travel-method";
+import { closedDaysFor, closedDayWarningFor } from "@/lib/closed-days";
 import { buildTripMap } from "@/lib/native-trip-map";
 import { CANONICAL_ORIGIN } from "@/lib/canonical-origin";
 import { buildDays, buildNextItem, withItemZones } from "@/lib/native-trip-days";
@@ -124,6 +128,8 @@ export function nativeItems(itin: Itinerary, shareId?: string): NativeItem[] {
       flightNo,
       bookedOnSite: f.bookedOnSite ? true : undefined,
       cancelled: typeof f.cancelled === "boolean" ? f.cancelled : undefined,
+      arrivalTerminal: text(f.arrivalTerminal, 40),
+      baggageBelt: text(f.baggageBelt, 40),
       freeCancelUntil: freeCancel((f as { freeCancelUntil?: string }).freeCancelUntil),
     }));
   }
@@ -224,6 +230,8 @@ export function buildNativeTrip(itin: Itinerary, ctx: NativeTripContext = {}): N
   if (isKnownZone(ctx.homeTimeZone)) trip.homeTimeZone = ctx.homeTimeZone;
   const liveStatus = nativeFlightLiveStatus(trip.items, itin.updatedAt);
   if (liveStatus) trip.liveStatus = liveStatus;
+  attachTravelAndConflicts(itin, trip);
+  if (ctx.shareId === SAMPLE_TRIP_CODE) trip.sampleMessages = sampleDemoMessages();
   const days = buildDays(itin, trip.items);
   if (days) trip.days = days;
   if (ctx.shareId) {
@@ -262,4 +270,74 @@ export function nativeFlightLiveStatus(items: NativeItem[], updatedAt?: string):
     });
   }
   return Object.keys(out).length ? out : undefined;
+}
+
+function sampleDemoMessages() {
+  const samples = TRIP_COPY.en.samples;
+  return Object.entries(samples).flatMap(([channel, lines]) => lines.map((text, index) => ({
+    id: channel + ":" + index,
+    text,
+    channel,
+    sender: index === 0 ? "Miriam" : "David",
+  })));
+}
+
+const planCache = new WeakMap<Itinerary, ReturnType<typeof buildItineraryDays>>();
+
+function attachTravelAndConflicts(itin: Itinerary, trip: NativeTrip) {
+  const safe = {
+    ...itin,
+    flights: itin.flights ?? [],
+    lodging: itin.lodging ?? [],
+    activities: itin.activities ?? [],
+  };
+  let plan = planCache.get(itin);
+  if (!plan) {
+    plan = buildItineraryDays(safe);
+    planCache.set(itin, plan);
+  }
+  const byId = new Map(trip.items.map((item) => [item.id, item]));
+  for (const day of plan) {
+    day.activities.forEach((activity, index) => {
+      const item = byId.get(activity.id);
+      if (!item) return;
+      const closedDays = closedDaysFor(activity.name);
+      if (closedDays) item.closedDays = closedDays;
+      const closedDayWarning = closedDayWarningFor(activity.name, activity.date);
+      if (closedDayWarning) item.closedDayWarning = closedDayWarning;
+      const method = travelMethodOf(activity);
+      const previous = index > 0 ? day.activities[index - 1] : undefined;
+      const minutes = activity.travelMinutesFromPrev && activity.travelMinutesFromPrev > 0 ? Math.round(activity.travelMinutesFromPrev) : undefined;
+      const opening = index === 0 ? day.travelLegs.find((leg) => leg.kind === "arrive-airport" || leg.kind === "from-lodging") : undefined;
+      item.travelMethod = minutes || opening ? method : "unknown";
+      const legs: NonNullable<NativeItem["travelLegs"]> = [];
+      if (minutes && previous) {
+        legs.push({
+          method,
+          minutes,
+          from: previous.name,
+          to: activity.name,
+          ...(previous.departureTime ? { departTime: previous.departureTime } : {}),
+        });
+      } else if (opening) {
+        legs.push({
+          method: opening.kind === "arrive-airport" ? method : method,
+          minutes: Math.round(opening.minutes),
+          from: day.startsFrom || opening.label.split("→")[0].trim(),
+          to: activity.name,
+          ...(day.startTime ? { departTime: day.startTime } : {}),
+        });
+      }
+      if (legs.length) item.travelLegs = legs;
+      if (activity.arrivesLate && activity.startTime && activity.arrivalTime) {
+        item.conflict = { late: true, scheduledStart: activity.startTime, estimatedArrival: activity.arrivalTime };
+        item.estimatedArrival = activity.arrivalTime;
+      } else if (activity.arrivalTime) {
+        item.estimatedArrival = activity.arrivalTime;
+      }
+    });
+  }
+  for (const item of trip.items) {
+    if (item.kind === "flight" && !item.travelMethod) item.travelMethod = "flight";
+  }
 }

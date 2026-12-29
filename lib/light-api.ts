@@ -25,7 +25,7 @@
 import { hostMayUsePrerendered } from "./prerendered-front";
 import { applySiteResponseHeaders, NEXT_ROUTER_VARY } from "./response-headers";
 
-export const LIGHT_API_PATHS = new Set(["/api/account/me", "/api/analytics", "/api/promotions", "/api/airports"]);
+export const LIGHT_API_PATHS = new Set(["/api/account/me", "/api/analytics", "/api/promotions", "/api/airports", "/api/connection"]);
 
 function json(body: unknown, init: { status?: number; headers?: Record<string, string> } = {}): Response {
   const headers = new Headers({ "content-type": "application/json" });
@@ -51,6 +51,8 @@ export function isLightApiRequest(request: { method: string; url: string; header
   switch (url.pathname) {
     case "/api/account/me":
       return request.method === "GET" && !/(^|;\s*)white_glove_account=/.test(request.headers.get("cookie") ?? "");
+    case "/api/connection":
+      return request.method === "GET" || request.method === "HEAD";
     case "/api/analytics":
       return request.method === "POST";
     default:
@@ -86,6 +88,14 @@ export async function serveLightApi(request: Request): Promise<Response | null> 
       return airports();
     case "/api/analytics":
       return analytics(request);
+    case "/api/connection":
+      if (request.method === "HEAD") {
+        const headers = new Headers({ "cache-control": "no-store" });
+        applySiteResponseHeaders(headers);
+        headers.set("vary", NEXT_ROUTER_VARY);
+        return new Response(null, { status: 200, headers });
+      }
+      return json({ ok: true, now: new Date().toISOString() }, { headers: { "cache-control": "no-store" } });
     default:
       return null;
   }

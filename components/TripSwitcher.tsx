@@ -67,6 +67,8 @@ export default function TripSwitcher({
   onOpen?: (id: string) => void;
 }) {
   const [trips, setTrips] = useState<Trip[] | null>(null);
+  const [tripsFailed, setTripsFailed] = useState(false);
+  const [tripsReload, setTripsReload] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -106,14 +108,30 @@ export default function TripSwitcher({
 
   useEffect(() => {
     let live = true;
-    fetch("/api/account/trips", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => live && d?.trips && setTrips(d.trips))
-      .catch(() => undefined);
+    setTripsFailed(false);
+    (async () => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const r = await fetch("/api/account/trips", { cache: "no-store" });
+          if (r.status === 401) return;
+          if (r.ok) {
+            const d = await r.json();
+            if (!live) return;
+            if (d?.trips) {
+              setTrips(d.trips);
+              return;
+            }
+          }
+        } catch {
+          /* retry once, then show the error */
+        }
+      }
+      if (live) setTripsFailed(true);
+    })();
     return () => {
       live = false;
     };
-  }, []);
+  }, [tripsReload]);
 
   useEffect(() => {
     let live = true;
@@ -250,6 +268,21 @@ export default function TripSwitcher({
       })
       .catch(() => undefined);
   }, []);
+
+  if (!trips && tripsFailed) {
+    return (
+      <div role="alert" className="mt-3 rounded-2xl border border-red-200 bg-white p-5 text-sm text-red-900">
+        <p>Your itineraries could not be loaded.</p>
+        <button
+          type="button"
+          onClick={() => setTripsReload((n) => n + 1)}
+          className="mt-3 min-h-11 border border-[var(--navy)] px-4 py-2 text-xs font-bold uppercase tracking-[0.08em] text-[var(--navy)]"
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
 
   // Not signed in, or the account store is not connected. Say nothing.
   if (!trips) return null;

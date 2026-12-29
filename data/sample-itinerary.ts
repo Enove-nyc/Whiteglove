@@ -68,7 +68,7 @@ export const SAMPLE_NOTICE =
 export const SAMPLE_TRIP_CODE = "12345678";
 
 export const SAMPLE_ITINERARY: Itinerary = {
-  title: "Lake Como — a week, family of five",
+  title: "Lake Como",
   startDate: "2027-06-13",
   endDate: "2027-06-20",
   dayStartTime: "09:00",
@@ -88,6 +88,8 @@ export const SAMPLE_ITINERARY: Itinerary = {
       departTime: "18:30",
       arriveTime: "08:45",
       arriveDate: "2027-06-14",
+      arrivalTerminal: "1",
+      baggageBelt: "4",
       // No airline, no flight number, no confirmation — see the note at the
       // top of this file. A real itinerary carries all three, and this says
       // where they sit rather than inventing them.
@@ -147,7 +149,7 @@ export const SAMPLE_ITINERARY: Itinerary = {
       startTime: "09:30",
       durationMins: 120,
       order: 1,
-      notes: "A level walk along the water from the centre of Bellagio, which is what makes it work with a four-year-old.",
+      notes: "A level walk along the water from the center of Bellagio, which is what makes it work with a four-year-old.",
     },
     {
       id: "sample-boat",
@@ -169,7 +171,7 @@ export const SAMPLE_ITINERARY: Itinerary = {
       startTime: "10:00",
       durationMins: 180,
       order: 1,
-      notes: "Reached by water taxi from Lenno or on foot along a wooded path. Check the opening days and book the house tour ahead.",
+      notes: "Take the ferry from Bellagio to Lenno, then a water taxi or the wooded path on foot. The villa is not reachable by car. Check the opening days and book the house tour ahead.",
     },
     {
       id: "sample-free",
@@ -215,7 +217,7 @@ export const SAMPLE_ITINERARY: Itinerary = {
     },
   ],
   notes:
-    "From the planning answers:\n• Kind of trip: Family trip\n• Destination: Lake Como\n• Travellers: 2 adults, 3 children (ages 4, 7 and 11)\n• Pace: Balanced\n• Access needs: Short walking distances\n• Must include: A day on the boats",
+    "From the planning answers:\n• Kind of trip: Family trip\n• Destination: Lake Como\n• Travelers: 2 adults, 3 children (ages 4, 7 and 11)\n• Pace: Balanced\n• Access needs: Short walking distances\n• Must include: A day on the boats",
 };
 
 /**

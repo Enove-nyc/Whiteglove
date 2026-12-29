@@ -202,7 +202,7 @@ describe("what a visitor is shown", () => {
   it("SAVES THE UNFINISHED ROW ANYWAY, and says why it is not on the page", () => {
     // Nothing the owner typed is thrown away — it simply does not go live.
     assert.equal(extraProblem(row({ name: "Option 1", blurb: "" })), null);
-    assert.match(describeExtra(row({ name: "Option 1" })), /not shown to travellers/i);
+    assert.match(describeExtra(row({ name: "Option 1" })), /not shown to travelers/i);
     assert.match(describeExtra(row({ blurb: "" })), /no line under the name/i);
     assert.match(
       describeExtras([row({ name: "Option 1", blurb: "" }), row({ id: "b", name: "Option 2", blurb: "" })]),

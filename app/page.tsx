@@ -129,7 +129,9 @@ export default async function Home({
     const who = askingForSearch ? "" : account?.email || readSessionEmail(cookie) || "";
     if (who) {
       const plan = await getPlan(who).catch(() => "free" as const);
-      redirect(ADVISER_SCREENS_ARE_PUBLIC && mayServeCompanionClients(plan) ? "/advisor" : "/itinerary");
+      const dest = ADVISER_SCREENS_ARE_PUBLIC && mayServeCompanionClients(plan) ? "/advisor" : "/itinerary";
+      const lang = first("lang");
+      redirect(lang === "es" || lang === "he" ? dest + "?lang=" + lang : dest);
     }
     return <ItinerariesHomeView initialTab={initialTab} prefill={prefill} />;
   }

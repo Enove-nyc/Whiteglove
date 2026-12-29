@@ -288,7 +288,8 @@ describe("the hand-off carries the question", () => {
 
   it("reads it on the server, so the panel does not flicker open", () => {
     const page = pageSource("app/assistant/page.tsx");
-    assert.match(page, /searchParams: Promise<\{ ask\?: string \| string\[\] \}>/);
+    // context is the route, dates, or day handed to Ask AI. ask is still read on the server.
+    assert.match(page, /searchParams: Promise<\{ ask\?: string \| string\[\]; context\?: string \| string\[\] \}>/);
     assert.match(page, /<TravelAssistantBox initialAsk=\{initialAsk\}/);
     // A repeated ?ask= arrives as an array, which would render as one string.
     assert.match(page, /Array\.isArray\(asked\.ask\)/);
@@ -350,7 +351,7 @@ describe("signing in does not take you off the page", () => {
     // Signed in the icon is now a menu of the four places an account has, so
     // the sign-in branch is the signed-OUT one rather than a prop on a shared
     // icon. See tests/account-menu.test.ts.
-    assert.match(nav, /<IconLink icon="account" label="Sign in"[\s\S]{0,120}onClick=\{\(\) => openSignIn\(\)\}/);
+    assert.match(nav, /<IconLink icon="account" label={chrome.signIn}[\s\S]{0,120}onClick=\{\(\) => openSignIn\(\)\}/);
     const bar = readFileSync("components/MobileBottomBar.tsx", "utf8");
     assert.match(bar, /onPress: signedIn \? undefined : \(\) => openSignIn\(\)/);
   });

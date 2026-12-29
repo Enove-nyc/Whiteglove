@@ -20,7 +20,7 @@ const HEBREW_BOOK = {
   hebrew: { book: "הזמנת טיסות ומלונות" } };
 import { Icon } from "@/components/icons/Icon";
 import { buildDays, emptyItinerary, flightArrivalDate, formatKm, travelerSummary } from "@/data/itinerary";
-import { flightArrivalDayLabel, flightJourneyLabel, staySchedule } from "@/lib/schedule-times";
+import { flightArrivalDayLabel, flightJourneyLabel, localizeFlightLabel, staySchedule } from "@/lib/schedule-times";
 import { accountCookieName, readSessionEmail, getSharedItineraryByShareId } from "@/lib/account-store";
 import { noteShareOpened } from "@/lib/share-open-recorder";
 import { sharedDisplayName, viewerIsOwner, withoutTravelerContact } from "@/lib/public-share-identity";
@@ -36,6 +36,18 @@ import { currentBrand } from "@/lib/site-brand";
 // A share link is given to somebody, not found. Indexing it would put a
 // stranger's trip — with their dates and their stops — into search results.
 // Brand-aware: /i is one of the itineraries domain's own pages too.
+
+function shareFlightText(text: string, lang: string) {
+  const localized = localizeFlightLabel(text, lang === "es" || lang === "he" ? lang : "en");
+  if (lang !== "es" && lang !== "he") return localized;
+  return localized.replace(/\b(\d{1,2}):(\d{2})\s*(AM|PM)\b/g, (_, h, m, ap) => {
+    let n = Number(h);
+    if (ap === "PM" && n !== 12) n += 12;
+    if (ap === "AM" && n === 12) n = 0;
+    return String(n).padStart(2, "0") + ":" + m;
+  });
+}
+
 export async function generateMetadata() {
   const itineraries = (await currentBrand()) === "itineraries";
   return pageMetadata({
@@ -53,7 +65,7 @@ export default async function SharedItineraryPage({ params, searchParams }: { pa
   const copy = SHARE_COPY[lang];
   const { shareId } = await params;
   // The published Lake Como sample is not a stored share. Send its link to the sample page.
-  if (shareId === SAMPLE_TRIP_CODE) redirect("/sample-itinerary");
+  if (shareId === SAMPLE_TRIP_CODE) redirect(lang === "es" || lang === "he" ? `/sample-itinerary?lang=${lang}` : "/sample-itinerary");
   const viewerEmail = readSessionEmail((await cookies()).get(accountCookieName())?.value);
   const shared = await getSharedItineraryByShareId(shareId, viewerEmail);
 
@@ -192,13 +204,13 @@ export default async function SharedItineraryPage({ params, searchParams }: { pa
                   {day.flightsArriving.filter((f) => !day.flightsDeparting.some((d) => d.id === f.id)).map((f) => (
                     <p key={`a${f.id}`} className="flex items-start gap-1.5 text-[var(--navy)]">
                       <Icon name="plane" className="mt-0.5 h-4 w-4 shrink-0" />
-                      <span>{flightArrivalDate(f) !== f.date ? flightArrivalDayLabel(f) : flightJourneyLabel(f)}</span>
+                      <span className="whitespace-pre-line">{shareFlightText(flightArrivalDate(f) !== f.date ? flightArrivalDayLabel(f) : flightJourneyLabel(f), lang)}</span>
                     </p>
                   ))}
                   {day.activities.map((a) => (
                     <div key={a.id} className="border-t border-[var(--gold-light)] pt-2 first:border-t-0 first:pt-0">
                       {a.distanceFromPrev !== null && <p className="text-[11px] uppercase tracking-wide text-stone-400">↓ {formatKm(a.distanceFromPrev)} from previous stop</p>}
-                      <p className="text-base"><strong className="text-[var(--navy)]">{a.startTime ? `${a.startTime} · ` : ""}{a.name}</strong>{a.yiddishName ? <span className="text-stone-500"> · {a.yiddishName}</span> : null}</p>
+                      <p className="text-base"><strong className="text-[var(--navy)]">{a.startTime ? <><bdi dir="ltr">{a.startTime}</bdi>{" · "}</> : null}<bdi>{a.name}</bdi></strong>{a.yiddishName ? <span className="text-stone-500"> · {a.yiddishName}</span> : null}</p>
                       {a.address ? <p className="text-stone-600">{a.address}</p> : null}
                       {a.keverSlug && burials[a.keverSlug]?.length ? (
                         <p className="text-stone-700"><span className="font-semibold text-[var(--gold-ink)]">Buried here: </span>{burials[a.keverSlug].join(" · ")}</p>
@@ -222,7 +234,7 @@ export default async function SharedItineraryPage({ params, searchParams }: { pa
                   {day.flightsDeparting.map((f) => (
                     <p key={`d${f.id}`} className="flex items-start gap-1.5 text-[var(--navy)]">
                       <Icon name="plane" className="mt-0.5 h-4 w-4 shrink-0" />
-                      <span>{flightJourneyLabel(f)}</span>
+                      <span className="whitespace-pre-line">{shareFlightText(flightJourneyLabel(f), lang)}</span>
                     </p>
                   ))}
                   <p className="flex items-start gap-1.5 pt-1 text-stone-600">

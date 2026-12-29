@@ -1,13 +1,67 @@
 "use client";
 
 import { SUMMARY_LABELS } from "@/lib/page-lang";
+import { PUBLIC_LANG_COPY } from "@/lib/public-lang-copy";
+import { localizeFlightLabel } from "@/lib/schedule-times";
+import { formatTripRange, localizeNote } from "@/lib/trip-wallet-copy";
+import { PRINT_EXTRA_COPY, PRINT_TRAVELER_WORDS } from "@/lib/print-extra-copy";
 
 import Image from "next/image";
 import type { PrintBrand } from "@/lib/business-brand";
-import { buildDays, formatDateLong, travelerSummary, type Itinerary } from "@/data/itinerary";
+import { buildDays, formatDateLong, travelerSummary, travelersOf, type Itinerary } from "@/data/itinerary";
 import { BUILT_IN_ASSUMPTIONS, type PlannerAssumptions } from "@/data/planner-assumptions";
 import { buildPrintTimeline, coverDates, dayCountries, dayRouteEnglishTitle, dayRouteTitle, tripCountries } from "@/data/itinerary-print";
 import { BRAND_DOMAIN, BRAND_NAME, type SiteBrand } from "@/lib/site-brand-core";
+
+
+
+function printTravelers(itin: Itinerary, lang: string): string {
+  const people = travelersOf(itin);
+  const adults = people.filter((p) => (p.kind ?? "adult") === "adult").length;
+  const children = people.filter((p) => p.kind === "child").length;
+  const infants = people.filter((p) => p.kind === "infant").length;
+  const parts: string[] = [];
+  if (adults) parts.push(lang === "he" ? adults + " " + (adults === 1 ? PRINT_TRAVELER_WORDS.he.adult : PRINT_TRAVELER_WORDS.he.adults) : lang === "es" ? adults + (adults === 1 ? " adulto" : " adultos") : adults + (adults === 1 ? " adult" : " adults"));
+  if (children) parts.push(lang === "he" ? children + " " + (children === 1 ? PRINT_TRAVELER_WORDS.he.child : PRINT_TRAVELER_WORDS.he.children) : lang === "es" ? children + (children === 1 ? " niño" : " niños") : children + (children === 1 ? " child" : " children"));
+  if (infants) parts.push(lang === "he" ? infants + " " + (infants === 1 ? PRINT_TRAVELER_WORDS.he.infant : PRINT_TRAVELER_WORDS.he.infants) : lang === "es" ? infants + (infants === 1 ? " bebé" : " bebés") : infants + (infants === 1 ? " infant" : " infants"));
+  return parts.join(" · ");
+}
+function printClock(text: string, lang: string): string {
+  if (!text || (lang !== "es" && lang !== "he")) return text;
+  return text.replace(/\b(\d{1,2}):(\d{2})\s*(AM|PM)\b/g, (_, h, m, ap) => {
+    let n = Number(h);
+    if (ap === "PM" && n !== 12) n += 12;
+    if (ap === "AM" && n === 12) n = 0;
+    return String(n).padStart(2, "0") + ":" + m;
+  });
+}
+function printNotes(text: string, lang: string): string {
+  if (lang !== "es" && lang !== "he") return text;
+  const flat = text.replace(/\s+/g, " ").trim();
+  const dict = PUBLIC_LANG_COPY[lang as "es" | "he"];
+  return dict[flat] ?? printText(text, lang);
+}
+function printText(text: string | undefined, lang: string): string {
+  if (!text || (lang !== "es" && lang !== "he")) return text ?? "";
+  const dict = PUBLIC_LANG_COPY[lang];
+  if (dict[text]) return lang === "he" ? dict[text].replaceAll("→", "←") : dict[text];
+  const parts = text.split(/(\s*(?:→|—)\s*)/);
+  if (parts.length > 1) {
+    const joined = parts.map((part) => (part.includes("→") || part.includes("—") ? part : printPhrase(dict[part.trim()] ?? part.trim(), lang))).join("");
+    return lang === "he" ? joined.replaceAll("→", "←") : joined;
+  }
+  const phrase = printPhrase(text, lang);
+  return lang === "he" ? phrase.replaceAll("→", "←") : phrase;
+}
+function printPhrase(text: string, lang: string): string {
+  if (lang !== "es" && lang !== "he") return text;
+  let out = localizeNote(localizeFlightLabel(text, lang), lang);
+  const extra = PRINT_EXTRA_COPY;
+  const map = extra[lang] ?? {};
+  if (map[out]) return map[out];
+  for (const [en, translated] of Object.entries(map)) out = out.split(en).join(translated);
+  return out;
+}
 
 // The printed itinerary — a keepsake document, not a screen dump.
 //
@@ -135,9 +189,10 @@ export default function PrintableItinerary({
   const days = itin.startDate && itin.endDate ? buildDays(itin, undefined, assume) : [];
   const title = itin.title || "Itinerary";
   const countries = tripCountries(itin);
-  const dates = coverDates(itin.startDate, itin.endDate);
+  const dates = lang === "es" || lang === "he" ? formatTripRange(itin.startDate, itin.endDate, lang) : coverDates(itin.startDate, itin.endDate);
   const year = itin.startDate.slice(0, 4);
-  const month = dates ? dates.split(" ")[0] : "";
+  const monthSource = coverDates(itin.startDate, itin.endDate);
+  const month = monthSource ? monthSource.split(" ")[0] : "";
   const footerRight = [title, month && year ? `${month.charAt(0)}${month.slice(1).toLowerCase()} ${year}` : ""].filter(Boolean).join(" · ");
 
   // The cover used to say all of this in large type down the middle of the
@@ -171,10 +226,10 @@ export default function PrintableItinerary({
     brand && preparedFor.trim() && { label: "Prepared for", value: preparedFor.trim() },
     dates && { label: "When", value: dates },
     countries && { label: "Where", value: countries },
-    travelerSummary(itin) && { label: "Traveling", value: travelerSummary(itin) },
+    travelerSummary(itin) && { label: "Traveling", value: printTravelers(itin, lang) },
     days.length > 0 && { label: "Days", value: `${days.length}` },
     itin.flights.length > 0 && { label: "Flights", value: `${itin.flights.length}` },
-    itin.lodging.length > 0 && { label: "Where you sleep", value: `${itin.lodging.length} booked` },
+    itin.lodging.length > 0 && { label: "Where you sleep", value: (() => { const confirmed = itin.lodging.filter((stay) => Boolean(stay.confirmation?.trim()) || stay.bookedOnSite).length; return confirmed ? `${confirmed} booked` : `${itin.lodging.length} planned`; })() },
     sharedBy && { label: "Shared by", value: sharedBy },
   ].filter(Boolean) as Array<{ label: string; value: string }>;
 
@@ -184,14 +239,14 @@ export default function PrintableItinerary({
 
       <div className="wg-toolbar">
         <p>
-          {translated ? (he ? L.hint : "Usa la impresión del navegador y luego Guardar como PDF.") : <>Use your browser&apos;s <strong>Print → Save as PDF</strong>. Choose <strong>Letter</strong>, margins{" "}
+          {translated ? (he ? <span lang="he" dir="rtl">השתמשו בהדפסה של הדפדפן ואז שמירה כ־<bdi>PDF</bdi>.</span> : <>Usa la impresión del navegador y luego Guardar como <bdi>PDF</bdi>.</>) : <>Use your browser&apos;s <strong>Print → Save as PDF</strong>. Choose <strong>Letter</strong>, margins{" "}
           <strong>None</strong>, and tick <strong>Background graphics</strong>.</>}
         </p>
         {/* 44px, like every other control on this site. It was 40 — invisible
             while this document only ever existed to be printed, and a finding
             at every phone width the moment it appeared on a public page. */}
         <button type="button" className="wg-print-button" onClick={() => window.print()}>
-          {translated ? (he ? L.button : "Imprimir / Guardar como PDF") : L.button}
+          {translated ? (he ? <span lang="he" dir="rtl">הדפסה / שמירה כ־<bdi>PDF</bdi></span> : "Imprimir / Guardar como PDF") : L.button}
         </button>
       </div>
 
@@ -226,16 +281,16 @@ export default function PrintableItinerary({
               <p className="wg-crest-wordmark-sub">{siteBrand === "itineraries" ? "Itineraries" : "Kosher Travel"}</p>
             </>
           )}
-          <p className="wg-cover-eyebrow">{brand ? `Prepared by ${brand.name}` : `A ${brandName} journey`}</p>
+          <p className="wg-cover-eyebrow">{brand ? `Prepared by ${brand.name}` : printText(`A ${brandName} journey`, lang)}</p>
           {brand?.contactLine && <p className="wg-cover-contact">{brand.contactLine}</p>}
-          <CoverHeading className="wg-cover-title">{title}</CoverHeading>
+          <CoverHeading className="wg-cover-title">{printText(title, lang)}</CoverHeading>
           <div className="wg-cover-rule" />
           {summary.length > 0 && (
             <ul className="wg-cover-summary">
               {summary.map((item) => (
                 <li key={item.label}>
                   <span className="wg-sum-label">{translated ? ({"Prepared for": S.prepared, When: S.when, Where: S.where, Traveling: S.traveling, Days: S.days, Flights: S.flights, "Where you sleep": S.sleep, "Shared by": S.shared}[item.label] ?? item.label) : item.label}</span>
-                  <span className="wg-sum-value">{translated && item.value.endsWith(" booked") ? item.value.replace(/ booked$/, " " + S.booked) : item.value}</span>
+                  <span className="wg-sum-value">{printText(translated && item.value.endsWith(" booked") ? item.value.replace(/ booked$/, " " + S.booked) : item.value, lang)}</span>
                 </li>
               ))}
             </ul>
@@ -243,7 +298,7 @@ export default function PrintableItinerary({
         </div>
 
         <p className="wg-cover-foot">
-          {brand ? brand.name : "Thoughtfully arranged · meaningfully traveled"}
+          {brand ? brand.name : (lang === "es" ? "Organizado con cuidado · viajado con sentido" : lang === "he" ? <span lang="he" dir="rtl">מסודר בקפידה · נסיעה עם משמעות</span> : "Thoughtfully arranged · meaningfully traveled")}
           <span className="wg-cover-site">{brand ? `Planned with ${brandDomain}` : brandDomain}</span>
         </p>
       </section>
@@ -260,21 +315,21 @@ export default function PrintableItinerary({
               ) : brand ? null : (
                 <Image src="/logo-hand-navy.png" alt="" width={355} height={460} className="wg-head-mark" />
               )}
-              <span className="wg-head-name">{brand ? brand.name : brandName} · {title}</span>
-              <span className="wg-head-day">Day {String(index + 1).padStart(2, "0")}</span>
+              <span className="wg-head-name">{brand ? brand.name : brandName} · {printText(title, lang)}</span>
+              <span className="wg-head-day">{lang === "he" ? <span lang="he" dir="rtl">יום</span> : lang === "es" ? "Día" : "Day"} {String(index + 1).padStart(2, "0")}</span>
             </header>
 
             <div className="wg-titleblock">
               <div>
-                <p className="wg-eyebrow">{formatDateLong(day.date)}</p>
+                <p className="wg-eyebrow">{printText(formatDateLong(day.date), lang)}</p>
                 <DayHeading
                   className="wg-daytitle"
                   dir={day.activities.some((activity) => activity.yiddishName) ? "rtl" : undefined}
                   lang={day.activities.some((activity) => activity.yiddishName) ? "yi" : undefined}
                 >
-                  {dayRouteTitle(day)}
+                  {printClock(printText(dayRouteTitle(day), lang), lang)}
                 </DayHeading>
-                {dayRouteEnglishTitle(day) && <p className="wg-daytitle-en">{dayRouteEnglishTitle(day)}</p>}
+                {dayRouteEnglishTitle(day) && dayRouteEnglishTitle(day) !== dayRouteTitle(day) && <p className="wg-daytitle-en">{dayRouteEnglishTitle(day)}</p>}
               </div>
               {dayCountries(day) && <p className="wg-daymeta">{dayCountries(day)}</p>}
             </div>
@@ -287,13 +342,13 @@ export default function PrintableItinerary({
               <ol className="wg-timeline">
                 {timeline.map((e, i) => (
                   <li key={i}>
-                    <span className="wg-time">{e.time}</span>
+                    <span className="wg-time">{printClock(e.time, lang)}</span>
                     <span className="wg-dot" aria-hidden="true" />
                     <span className="wg-entry">
-                      <span className="wg-kind">{e.kind}</span>
-                      <span className="wg-what" dir={e.secondaryTitle ? "rtl" : undefined} lang={e.secondaryTitle ? "yi" : undefined}>{e.title}</span>
+                      <span className="wg-kind">{printText(e.kind, lang)}</span>
+                      <span className="wg-what" dir={e.secondaryTitle ? "rtl" : undefined} lang={e.secondaryTitle ? "yi" : undefined}>{printText(e.title, lang)}</span>
                       {e.secondaryTitle && <span className="wg-secondary">{e.secondaryTitle}</span>}
-                      {e.detail && <span className="wg-detail">{e.detail}</span>}
+                      {e.detail && <span className="wg-detail">{printClock(printText(e.detail, lang), lang)}</span>}
                     </span>
                   </li>
                 ))}
@@ -304,7 +359,7 @@ export default function PrintableItinerary({
               {/* The credit line. On a branded document this is the only thing
                   on the page that is not the business's own, and it stays. */}
               <span>{brand ? `${brand.name} · planned with ${brandDomain}` : `${brandName} · ${brandDomain}`}</span>
-              <span>{footerRight}</span>
+              <span>{printText(footerRight, lang)}</span>
             </footer>
           </section>
         );
@@ -322,9 +377,9 @@ export default function PrintableItinerary({
       {itin.notes?.trim() && (
         <section className="wg-page wg-day">
           <header className="wg-day-head">
-            <p className="wg-day-eyebrow">Your notes</p>
+            <p className="wg-day-eyebrow">{lang === "es" ? "Sus notas" : lang === "he" ? <span lang="he" dir="rtl">ההערות שלכם</span> : "Your notes"}</p>
           </header>
-          <p className="wg-notes">{itin.notes.trim()}</p>
+          <p className="wg-notes">{printNotes(itin.notes.trim(), lang)}</p>
         </section>
       )}
     </>
@@ -460,7 +515,7 @@ const css = `
   .wg-kind { display: block; font-size: 8px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: ${GOLD_INK}; }
   .wg-what { display: block; margin-top: 3px; font-family: Georgia, "Times New Roman", serif; font-weight: 700; font-size: 15.5px; color: ${INK}; }
   .wg-secondary { display: block; margin-top: 2px; font-size: 9.5px; line-height: 1.4; color: ${BODY}; }
-  .wg-detail { display: block; margin-top: 3px; font-size: 10.5px; line-height: 1.5; color: ${BODY}; }
+  .wg-detail { display: block; margin-top: 3px; font-size: 10.5px; line-height: 1.5; color: ${BODY}; white-space: pre-line; }
 
   .wg-empty { margin-top: 40px; font-size: 12px; color: ${BODY}; }
 

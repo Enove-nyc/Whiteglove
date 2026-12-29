@@ -9,7 +9,7 @@ type Note = "offline" | "notYet" | "busy" | "checkFailed" | "signin" | "failed" 
 type Call = { id: string; state: "ringing" | "active" | "ended" | "declined"; incoming: boolean; expiresAt: string };
 type Connection = { url: string; token: string; expiresAt: string };
 type Phase = "checking" | "ready" | "incoming" | "connecting" | "inCall" | "off";
-type LiveRoom = { disconnect: () => Promise<void>; localParticipant: { setMicrophoneEnabled: (on: boolean) => Promise<unknown> }; remoteParticipants: Map<string, unknown>; switchActiveDevice: (kind: MediaDeviceKind, id: string) => Promise<unknown>; startAudio: () => Promise<void> };
+type LiveRoom = { disconnect: () => Promise<void>; localParticipant: { setMicrophoneEnabled: (on: boolean) => Promise<unknown>; setCameraEnabled: (on: boolean) => Promise<unknown>; videoTrackPublications: Map<string, { track?: { attach: () => HTMLMediaElement } }> }; remoteParticipants: Map<string, unknown>; switchActiveDevice: (kind: MediaDeviceKind, id: string) => Promise<unknown>; startAudio: () => Promise<void> };
 
 /** App 2.0.5 parity (NAT-021): which note a call answer gets. null = the request never reached the server (offline). */
 export function callNoteFor(status: number | null): "offline" | "notYet" | "busy" | "ready" | "checkFailed" | "signin" | "failed" {
@@ -67,6 +67,8 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
   const [note, setNote] = useState<Note | null>(null);
   const [call, setCall] = useState<Call | null>(null);
   const [muted, setMuted] = useState(false);
+  const [cameraOn, setCameraOn] = useState(false);
+  const video = useRef<HTMLDivElement | null>(null);
   const [others, setOthers] = useState(0);
   const [outputs, setOutputs] = useState<{ id: string; label: string }[]>([]);
   const [output, setOutput] = useState("");
@@ -138,6 +140,8 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
         setPhase("ready"); setCall(null); setOthers(0); setOutputs([]); setNote(declined ? "declined" : "noAnswer");
         if (lr) await lr.disconnect().catch(() => undefined);
         audio.current?.replaceChildren();
+        video.current?.replaceChildren();
+        setCameraOn(false);
         void request("end", id);
       })();
     }, RING_POLL_MS);
@@ -165,7 +169,7 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
       if (n > 0) { S().stopRingback(); if (lastOthers.current === 0) S().connect(); }
       lastOthers.current = n;
     };
-    r.on(lk.RoomEvent.TrackSubscribed, (track) => { if (track.kind === lk.Track.Kind.Audio) { const el = track.attach(); el.dataset.wgCallAudio = "1"; audio.current?.appendChild(el); } });
+    r.on(lk.RoomEvent.TrackSubscribed, (track) => { if (track.kind === lk.Track.Kind.Audio) { const el = track.attach(); el.dataset.wgCallAudio = "1"; audio.current?.appendChild(el); } if (track.kind === lk.Track.Kind.Video) { const el = track.attach(); el.dataset.wgCallVideo = "1"; el.setAttribute("playsinline", "true"); video.current?.appendChild(el); } });
     r.on(lk.RoomEvent.TrackUnsubscribed, (track) => { track.detach().forEach(el => el.remove()); });
     lostRef.current = false; setPeerLost(false); clearGone();
     r.on(lk.RoomEvent.ParticipantConnected, () => { clearGone(); lostRef.current = false; setPeerLost(false); count(); });
@@ -191,6 +195,8 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
     await r.connect(join.url, join.token);
     room.current = r as unknown as LiveRoom;
     await r.localParticipant.setMicrophoneEnabled(true);
+    setCameraOn(false);
+    video.current?.replaceChildren();
     await r.startAudio().catch(() => undefined);
     count();
     // Nobody else is here yet: the caller hears ringback until someone joins (it stops on join, hang up, no answer or page hide).
@@ -238,11 +244,36 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
     setPhase("ready"); setCall(null); setOthers(0); setOutputs([]); setNote(reason ?? null);
     if (r) await r.disconnect().catch(() => undefined);
     audio.current?.replaceChildren();
+    video.current?.replaceChildren();
+    setCameraOn(false);
     if (id) await request("end", id);
   }
 
   async function decline() { if (call) await request("decline", call.id); setCall(null); setPhase("ready"); }
   async function toggleMute() { const r = room.current; if (!r) return; await r.localParticipant.setMicrophoneEnabled(muted).catch(() => undefined); setMuted(!muted); }
+  async function toggleCamera() {
+    const r = room.current;
+    if (!r) return;
+    const next = !cameraOn;
+    try {
+      await r.localParticipant.setCameraEnabled(next);
+      setCameraOn(next);
+      video.current?.querySelectorAll("[data-wg-call-local-video]").forEach((el) => el.remove());
+      if (next) {
+        const publication = [...r.localParticipant.videoTrackPublications.values()][0];
+        const track = publication?.track;
+        if (track) {
+          const el = track.attach();
+          el.dataset.wgCallLocalVideo = "1";
+          el.setAttribute("playsinline", "true");
+          el.muted = true;
+          video.current?.appendChild(el);
+        }
+      }
+    } catch {
+      setCameraOn(false);
+    }
+  }
   async function chooseOutput(id: string) { setOutput(id); S().setSink(id); await room.current?.switchActiveDevice("audiooutput", id).catch(() => undefined); }
 
   // Compact speaker toggle (app 2.0.9 "Call sounds"): saved per device, aria-pressed says whether the sounds are on.
@@ -254,6 +285,7 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
       {others > 0 && <span className="text-xs text-slate-600">{fill(c.others, { n: others + 1 })}</span>}
       <div className="ms-auto flex flex-wrap items-center gap-2">
         {soundsToggle}
+        <button type="button" data-testid="web-call-camera" aria-pressed={cameraOn} onClick={() => void toggleCamera()} className={pill + (cameraOn ? " border-emerald-700 bg-emerald-50 text-emerald-900" : " border-slate-300 text-[#15204A]")}>{cameraOn ? (lang === "es" ? "Apagar cámara" : lang === "he" ? <span lang="he" dir="rtl">כבה מצלמה</span> : "Camera off") : (lang === "es" ? "Encender cámara" : lang === "he" ? <span lang="he" dir="rtl">הפעל מצלמה</span> : "Camera on")}</button>
         <button type="button" data-testid="web-call-mute" aria-pressed={muted} onClick={() => void toggleMute()} className={pill + (muted ? " border-amber-400 bg-amber-50 text-amber-900" : " border-slate-300 text-[#15204A]")}><Icon name="microphone" className="size-[18px]" /> {muted ? c.unmute : c.mute}</button>
         {outputs.length > 1 && <label className="text-xs"><span className="sr-only">{c.output}</span><select aria-label={c.output} value={output} onChange={e => void chooseOutput(e.target.value)} className="min-h-11 max-w-[11rem] rounded-full border border-slate-300 bg-white px-3 text-sm">{outputs.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}</select></label>}
         <button type="button" data-testid="web-call-hangup" onClick={() => void hangUp()} className={pill + " border-red-700 bg-red-700 text-white"}><Icon name="phone" className="size-[18px] rotate-[135deg]" /> {c.hangUp}</button>
@@ -266,9 +298,12 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
         <Icon name="phone" className="size-5" />
       </button>}
       {soundsToggle}
+      
       <p role="status" dir="auto" className="min-w-0 flex-1 text-[13px] text-slate-600">{phase === "connecting" ? c.working : note ? c[note] : phase === "ready" ? c.ready : ""}</p>
+      {<button type="button" data-testid="web-call-camera" disabled aria-disabled="true" aria-label={lang === "es" ? "Cámara, no disponible hasta que empiece una llamada" : lang === "he" ? "מצלמה, לא זמינה עד שמתחילה שיחה" : "Camera, unavailable until a call starts"} title={lang === "es" ? "Cámara, no disponible hasta que empiece una llamada" : lang === "he" ? "מצלמה, לא זמינה עד שמתחילה שיחה" : "Camera, unavailable until a call starts"} className={pill + " border-slate-300 text-slate-500"}>{lang === "es" ? "Cámara" : lang === "he" ? <span lang="he" dir="rtl">מצלמה</span> : "Camera"}</button>}
       {(note === "declined" || note === "noAnswer") && phase === "ready" ? <button type="button" data-testid="web-call-retry" onClick={() => void begin()} className={pill + " border-slate-300 text-[#15204A]"}>{c.tryAgain}</button> : null}
     </div>}
     <div ref={audio} hidden aria-hidden="true" />
+    <div ref={video} data-testid="web-call-video" className={phase === "inCall" && cameraOn ? "mt-2 grid gap-2" : "mt-2 grid gap-2"} />
   </div>;
 }

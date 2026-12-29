@@ -8,6 +8,8 @@ import { TRAVEL_TABS, type TravelTab } from "@/lib/travel-tabs";
 import { SAMPLE_ITINERARIES } from "@/data/sample-itineraries";
 import { Icon, type IconName } from "@/components/icons/Icon";
 import ContinueDraft from "@/components/ContinueDraft";
+import { discoveryPhotos } from "@/data/discovery-photos.generated";
+import FirstVisitWelcome from "@/components/FirstVisitWelcome";
 
 const starts: { title: string; body: string; href: string; icon: IconName; label: string }[] = [
   { title: "Import a booking", body: "Already booked something? Bring in the details from your confirmation.", href: "/itinerary?import=1", icon: "paperclip", label: "Import booking" },
@@ -19,6 +21,7 @@ export default function ItinerariesHome({ initialTab, prefill }: { initialTab?: 
   const asked = Boolean(initialTab || (prefill && Object.values(prefill).some(Boolean)));
   return <main className="wg-itineraries-home min-h-screen bg-[#faf9f6] text-[#15204A]">
     <Navbar brand="itineraries" />
+    <FirstVisitWelcome />
     {asked ? <section id="search" className="mx-auto max-w-6xl px-4 py-8 sm:px-6"><h1 className="mb-5 text-3xl font-bold">Find travel</h1><TravelSearch key={initialTab ?? "flights"} initialTab={initialTab} prefill={prefill}/></section> : <>
     <section className="mx-auto grid max-w-7xl gap-5 px-5 pt-7 sm:px-8 lg:grid-cols-[1fr_1fr] lg:items-center lg:gap-12 lg:py-12">
       <div>
@@ -39,8 +42,9 @@ export default function ItinerariesHome({ initialTab, prefill }: { initialTab?: 
           <div className="flex items-center justify-between"><span className="text-xs font-bold text-[var(--accent-text)]">TRIP PREVIEW</span><Icon name="suitcase" className="size-5"/></div>
           <p className="mt-2 text-xl font-bold">Lake Como</p><p className="mt-1 text-xs text-slate-600">8 days / 7 nights</p>
           <div className="mt-3 space-y-2">{([{ icon: "plane", title: "Flight to Milan" }, { icon: "bed", title: "Stay in Bellagio" }, { icon: "map-pin", title: "Explore the lake" }] as {icon:IconName;title:string}[]).map(x=><div key={x.title} className="flex items-center gap-2 rounded-lg bg-[#f2f4f8] p-2.5 text-sm font-semibold"><Icon name={x.icon} className="size-4"/>{x.title}</div>)}</div>
-          <p className="mt-3 text-xs font-semibold">Open the traveler app →</p>
+          <p className="mt-3 text-xs font-semibold">View sample trip →</p>
         </Link>
+        <Link href="/i/12345678/app" className="absolute bottom-7 left-7 rounded-xl bg-white/90 px-3 py-2 text-xs font-semibold text-[#15204A]">Try the app demo</Link>
               </div>
     </section>
     <section aria-labelledby="start-heading" className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
@@ -55,12 +59,12 @@ export default function ItinerariesHome({ initialTab, prefill }: { initialTab?: 
         <div className="hidden md:block"><TravelSearch initialTab={initialTab} prefill={prefill}/></div>
       </div>
     </section>
-    <section className="mx-auto max-w-7xl px-5 pt-6 sm:px-8 lg:hidden"><div className="relative flex min-h-40 items-end overflow-hidden rounded-2xl bg-[#15204A] p-4 text-white"><Image src="/photos/home-lake-como.webp" alt="Lake Como waterfront" fill sizes="100vw" className="object-cover"/><div className="absolute inset-0 bg-gradient-to-r from-[#15204A]/90 to-transparent"/><Link href="/sample-itinerary" className="relative flex min-h-12 flex-col justify-center"><span className="text-xs font-bold text-[var(--accent-fill)]">Sample trip</span><span className="mt-1 text-xl font-bold">Lake Como, Italy</span><span className="mt-1 text-sm font-semibold">Explore the traveler app →</span></Link></div></section>
+    <section className="mx-auto max-w-7xl px-5 pt-6 sm:px-8 lg:hidden"><div className="relative flex min-h-40 items-end overflow-hidden rounded-2xl bg-[#15204A] p-4 text-white"><Image src="/photos/home-lake-como.webp" alt="Lake Como waterfront" fill sizes="100vw" className="object-cover"/><div className="absolute inset-0 bg-gradient-to-r from-[#15204A]/90 to-transparent"/><Link href="/sample-itinerary" className="relative flex min-h-12 flex-col justify-center"><span className="text-xs font-bold text-[var(--accent-fill)]">Sample trip</span><span className="mt-1 text-xl font-bold">Lake Como, Italy</span><span className="mt-1 text-sm font-semibold">View sample trip →</span></Link></div></section>
 
     <section className="border-y border-[#e5e1d8] bg-white">
       <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
         <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-[var(--accent-text)]">A little inspiration</p><h2 className="mt-2 font-[family-name:var(--font-display)] text-3xl font-semibold sm:text-4xl">Explore itinerary templates</h2></div><Link href="/sample-itineraries" className="flex min-h-11 items-center font-semibold">View all templates →</Link></div>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{SAMPLE_ITINERARIES.slice(0,4).map(x=><Link key={x.slug} href={`/sample-itineraries/${x.slug}`} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:shadow-lg"><div className="flex h-24 items-end gap-3 bg-gradient-to-br from-[#e6eaf5] to-[var(--accent-tint)] p-4"><Icon name="map-pin" className="size-6"/><span className="text-xl font-bold">{x.city}</span></div><div className="p-4"><p className="text-xs font-semibold text-[var(--accent-text)]">{x.country}</p><h3 className="mt-1 text-lg font-bold">{x.title}</h3><p className="mt-2 text-sm leading-relaxed text-slate-600">{x.summary}</p><p className="mt-3 text-sm font-semibold">View & customize →</p></div></Link>)}</div>
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{SAMPLE_ITINERARIES.slice(0,4).map(x=><Link key={x.slug} href={`/sample-itineraries/${x.slug}`} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:shadow-lg"><div className="relative flex h-32 items-end gap-3 overflow-hidden bg-gradient-to-br from-[#e6eaf5] to-[var(--accent-tint)] p-4">{(() => { const photo = discoveryPhotos.city[`${x.city.toLowerCase().split(/,| & /)[0]}|${x.country.toLowerCase()}`]; return photo ? <Image src={photo.src} alt={photo.alt} fill sizes="(max-width: 640px) 100vw, 25vw" unoptimized className="object-cover" /> : <Icon name="map-pin" className="size-6" />; })()}<span className="relative text-xl font-bold text-white drop-shadow">{x.city}</span></div><div className="p-4"><p className="text-xs font-semibold text-[var(--accent-text)]">{x.country}</p><h3 className="mt-1 text-lg font-bold">{x.title}</h3><p className="mt-2 text-sm leading-relaxed text-slate-600">{x.summary}</p><p className="mt-3 text-sm font-semibold">View & customize →</p></div></Link>)}</div>
       </div>
     </section>
     <section className="mx-auto grid max-w-7xl gap-6 px-5 py-10 sm:px-8 sm:py-14 lg:grid-cols-2 lg:items-center">

@@ -59,7 +59,7 @@ export function sampleItineraryPageMetadata(brand: SiteBrand) {
  * this page does not invent one. What it offers instead is the strongest proof
  * available, which is the work itself.
  */
-export default async function SampleItineraryView({ siteBrand }: { siteBrand: SiteBrand }) {
+export default async function SampleItineraryView({ siteBrand, lang = "en", dir }: { siteBrand: SiteBrand; lang?: string; dir?: string }) {
   /**
    * The app view of the same week, through the conversion a real client link
    * goes through — not a mock-up of a screen.
@@ -84,6 +84,18 @@ export default async function SampleItineraryView({ siteBrand }: { siteBrand: Si
     }).catch(() => null),
     resolvePage("sample-itinerary"),
   ]);
+  const embeddedPass = companion?.walletGroups.flatMap((group) => group.rows).find((row) => row.id === "sample-out");
+  if (embeddedPass && !(embeddedPass.attachments ?? []).some((file) => file.id === "lake-como-demo-pass")) {
+    embeddedPass.attachments = [...(embeddedPass.attachments ?? []), {
+      id: "lake-como-demo-pass",
+      kind: "boarding-pass",
+      name: "Sample boarding pass",
+      bytes: 0,
+      contentType: "image/svg+xml",
+      addedAt: "2026-01-01T00:00:00Z",
+      sampleUrl: "/samples/lake-como-boarding-pass.svg",
+    }];
+  }
   const itineraries = brand === "itineraries";
 
   return (
@@ -102,9 +114,9 @@ export default async function SampleItineraryView({ siteBrand }: { siteBrand: Si
       ) : (
         <section className="wg-page-hero border-b border-[var(--gold-light)] px-5 py-12 sm:px-8 sm:py-16">
           <div className="mx-auto max-w-7xl">
-            <p className="text-xs font-bold uppercase tracking-[0.26em] text-[var(--gold-ink)]">Sample itinerary</p>
+            <p className="text-xs font-bold uppercase tracking-[0.26em] text-[var(--gold-ink)]">{lang === "es" ? "Itinerario de ejemplo" : lang === "he" ? <span lang="he" dir="rtl">מסלול לדוגמה</span> : "Sample itinerary"}</p>
             <h1 className="mt-5 max-w-4xl font-[family-name:var(--font-display)] text-[clamp(2.25rem,6vw,3.75rem)] leading-[1.08] text-[var(--navy)]">
-              A week on Lake Como.
+              {lang === "es" ? "Una semana en el lago de Como." : lang === "he" ? <span lang="he" dir="rtl">שבוע באגם קומו.</span> : "A week on Lake Como."}
             </h1>
             {/* White Glove Itineraries: the title, then the sample (owner, 22 November 2026). */}
             {!itineraries && (<>
@@ -159,8 +171,8 @@ export default async function SampleItineraryView({ siteBrand }: { siteBrand: Si
               whichever site is showing it. Left unset, the cover, the footer
               and every day's running head said White Glove Kosher Travel on
               the site that sells this. */}
-          <div className={itineraries ? "" : "mt-8"}>
-            <SampleItineraryViews itin={SAMPLE_ITINERARY} companion={companion} siteBrand={brand} action={itineraries ? <SampleCopyButton itinerary={SAMPLE_ITINERARY} templatePath="/sample-itinerary" besideViews /> : undefined} />
+          <div className={itineraries ? "" : "mt-8"} dir={dir}>
+            <SampleItineraryViews itin={SAMPLE_ITINERARY} companion={companion} siteBrand={brand} lang={lang} dir={lang === "he" ? "rtl" : "ltr"} action={itineraries ? <SampleCopyButton itinerary={SAMPLE_ITINERARY} templatePath="/sample-itinerary" besideViews /> : undefined} />
           </div>
         </div>
       </section>

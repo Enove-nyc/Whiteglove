@@ -9,6 +9,8 @@ import { isCurrent } from "@/lib/navigation";
 import { useOpenSignIn } from "@/components/SignInGate";
 import { signInHref } from "@/lib/use-signed-in";
 import type { SiteBrand } from "@/lib/site-brand-core";
+import { useSiteLang } from "@/components/GooglePlayBadge";
+import { NAV_COPY } from "@/lib/public-lang-copy";
 
 /**
  * The compact bottom bar for phones — Search, Route, Itinerary, Account.
@@ -25,7 +27,11 @@ const ITEMS: Array<{ key: string; icon: IconName; label: string; href: string }>
   { key: "itinerary", icon: "suitcase", label: "Itinerary", href: "/itinerary" },
 ];
 
+
+
 export default function MobileBottomBar({ signedIn, brand }: { signedIn: boolean; brand?: SiteBrand }) {
+  const lang = useSiteLang();
+  const navCopy = NAV_COPY[lang];
   const pathname = usePathname();
   const booking = useBookingLink();
   const openTravelAssistant = useOpenTravelAssistant();
@@ -35,12 +41,12 @@ export default function MobileBottomBar({ signedIn, brand }: { signedIn: boolean
     // result bounces to the kosher domain, so a "search here" door that always
     // leads away is dropped rather than kept.
     // No search and no Route on Itineraries (Route came off at the owner's word, 18 November 2026).
-    ...ITEMS.filter((item) => !((item.key === "search" || item.key === "route") && brand === "itineraries")),
+    ...ITEMS.filter((item) => !((item.key === "search" || item.key === "route") && brand === "itineraries")).map((item) => item.key === "itinerary" ? { ...item, label: navCopy.itinerary } : item),
     // The travel assistant, on the phone too (owner, 20 November 2026).
     ...(brand === "itineraries" ? [
-      { key: "templates", icon: "list" as IconName, label: "Templates", href: "/sample-itineraries" },
-      { key: "booking", icon: "plane" as IconName, label: "Find travel", href: booking.searchIsPublic ? "/find/flights" : booking.href },
-      { key: "assistant", icon: "sparkle" as IconName, label: "Ask AI", href: "/assistant" },
+      { key: "templates", icon: "list" as IconName, label: navCopy.templates, href: "/sample-itineraries" },
+      { key: "booking", icon: "plane" as IconName, label: navCopy.booking, href: booking.searchIsPublic ? "/find/flights" : booking.href },
+      { key: "assistant", icon: "sparkle" as IconName, label: navCopy.assistant, href: "/assistant" },
     ] : []),
     {
       key: "account",
@@ -48,7 +54,7 @@ export default function MobileBottomBar({ signedIn, brand }: { signedIn: boolean
       // The label follows the signed-in state, exactly as the desktop icon row
       // does. It said "Account" in both states, so the bar offered somebody
       // with no account a door to one they did not have.
-      label: signedIn ? "Account" : "Sign in",
+      label: signedIn ? navCopy.account : navCopy.signIn,
       href: signedIn ? "/account" : signInHref(),
       // Signed out, the bar opens the sign-in dialog instead of navigating, so
       // somebody reading a destination page stays on it. See useOpenSignIn.
@@ -58,7 +64,7 @@ export default function MobileBottomBar({ signedIn, brand }: { signedIn: boolean
 
   return (
     <nav
-      aria-label="Quick links"
+      aria-label={navCopy.quick}
       className="fixed inset-x-0 bottom-0 z-[var(--wg-z-header)] flex border-t border-[var(--gold-light)] bg-[#FAF8F3] pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(23,45,82,.08)] sm:hidden"
     >
       {items.map((item) => {

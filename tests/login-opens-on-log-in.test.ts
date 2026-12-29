@@ -12,7 +12,8 @@ describe("the login page, with sign-up open", () => {
   it("offers account creation to anyone, from the login page", () => {
     // Sign-up is open (owner, 19 November 2026: "we should let new people sign
     // up"). The page still opens on login; "Create an account" switches to it.
-    assert.match(FORM, /Create an account/);
+    assert.match(FORM, /copy\.createAnAccount/);
+    assert.match(readFileSync("lib/login-copy.ts", "utf8"), /Create an account/);
     assert.doesNotMatch(FORM, /New accounts require an invitation/);
     assert.match(FORM, /phone: contactPhone, invitationToken/);
     const register = readFileSync("app/api/account/register/route.ts", "utf8");

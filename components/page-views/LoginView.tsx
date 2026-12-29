@@ -63,7 +63,7 @@ export default function LoginView({ itineraries, travelerLogin, appHome, phoneSi
         <div className={travelerLogin ? "rounded-2xl border border-slate-200 bg-white p-5" : "wg-card border border-[var(--gold-light)] bg-[#FAF8F3] p-6 sm:p-10 lg:col-start-2 lg:row-start-1"}>
           {/* White Glove Itineraries: just "Log in" and the form (owner, 22 November 2026: "the least wording possible"). */}
           {!itineraries && <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--gold-ink)]">Log in</p>}
-          <h1 id="login-title" className={`${itineraries ? "" : "mt-3 "}font-[family-name:var(--font-display)] text-3xl leading-tight text-[var(--navy)] sm:text-4xl`}>{itineraries ? "Log in" : "Your personal travel book."}</h1>
+          {!itineraries && <h1 id="login-title" className="mt-3 font-[family-name:var(--font-display)] text-3xl leading-tight text-[var(--navy)] sm:text-4xl">Your personal travel book.</h1>}
           {!itineraries && <p className="mt-2 text-sm text-stone-600">Log in to your account to keep your trip together on every device.</p>}
           <LoginForm
             // This page is called log in. A returning visitor was landing on
@@ -72,6 +72,7 @@ export default function LoginView({ itineraries, travelerLogin, appHome, phoneSi
             // was a screen further away than it looked. Creating an account
             // is one tap, and the eyebrow above still offers it.
             initialMode="login"
+            pageHeading={itineraries}
             phoneSignupAvailable={phoneSignupAvailable}
             next={back}
             googleAvailable={googleAvailable}

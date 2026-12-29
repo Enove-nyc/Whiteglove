@@ -31,7 +31,7 @@ const BADGE: Record<SiteLang, { src: string; alt: string }> = {
 
 /** Where "Found a problem? Tell us" goes: /contact, keeping ?lang=he or ?lang=es so the contact page's footer row stays in that language. */
 export function problemContactHref(locale: SiteLang): string {
-  return locale === "en" ? "/contact" : `/contact?lang=${locale}`;
+  return locale === "en" ? "/contact/support" : `/contact/support?lang=${locale}`;
 }
 
 export const PROBLEM_LINK: Record<SiteLang, string> = {

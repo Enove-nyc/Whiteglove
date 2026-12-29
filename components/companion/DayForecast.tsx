@@ -30,5 +30,10 @@ export default function DayForecast({ coordinates, date }: { coordinates?: strin
     };
   }, [coordinates, date]);
   if (!text) return null;
-  return <span className="text-sm font-semibold">{text}</span>;
+  const lang = typeof document !== "undefined" ? document.documentElement.lang : "en";
+  const creditCopy = {
+    hebrew: "מזג אוויר: MET Norway (CC BY 4.0)",
+  };
+  const credit = lang.startsWith("he") ? creditCopy.hebrew : lang.startsWith("es") ? "Clima: MET Norway (CC BY 4.0)" : "Weather: MET Norway (CC BY 4.0)";
+  return <span className="text-sm font-semibold">{text}<span lang={lang.startsWith("he") ? "he" : lang.startsWith("es") ? "es" : "en"} dir={lang.startsWith("he") ? "rtl" : "ltr"} className="mt-0.5 block text-xs font-normal text-stone-500">{credit}</span></span>;
 }

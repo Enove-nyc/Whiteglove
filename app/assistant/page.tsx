@@ -15,9 +15,10 @@ export default async function AssistantPage({
   // Read here on the server so the panel opens already asking it — one render,
   // no flicker, and no difference between what the server drew and what the
   // browser draws.
-  searchParams: Promise<{ ask?: string | string[] }>;
+  searchParams: Promise<{ ask?: string | string[]; context?: string | string[] }>;
 }) {
   const [asked, brand] = await Promise.all([searchParams, currentBrand()]);
   const initialAsk = (Array.isArray(asked.ask) ? asked.ask[0] : asked.ask ?? "").replace(/\s+/g, " ").trim().slice(0, 500);
-  return <AssistantView brand={brand} initialAsk={initialAsk} />;
+  const context = (Array.isArray(asked.context) ? asked.context[0] : asked.context ?? "").replace(/\s+/g, " ").trim().slice(0, 500);
+  return <AssistantView brand={brand} initialAsk={initialAsk} context={context} />;
 }

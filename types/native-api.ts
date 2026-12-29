@@ -72,6 +72,8 @@ export type NativeTrip = {
   coverPhotoUrl?: string;
   /** Everything on the plan, in date/time order. */
   items: NativeItem[];
+  /** Sample trip only: the demo chat, so the app can search the same messages as the website. */
+  sampleMessages?: { id: string; text: string; channel: string; sender: string }[];
   /** Read-only budget totals per currency, only when the organizer entered a budget. */
   budgetTotals?: NativeBudgetTotal[];
   /** F-032 / F-033. Only stops with coordinates we already hold. */
@@ -239,6 +241,10 @@ export type NativeItem = {
    * Absent: never marked, which says nothing either way.
    */
   cancelled?: boolean;
+  /** F-030: arrival terminal, when known. */
+  arrivalTerminal?: string;
+  /** F-030: baggage belt, when known. */
+  baggageBelt?: string;
   /**
    * F-039. IANA zone of the place the item STARTS: the departure airport for a
    * flight, the property for a stay, the stop for an activity. Taken only from
@@ -269,6 +275,14 @@ export type NativeItem = {
   checkInTime?: string | null;
   isEstimate?: boolean;
   conflict?: { late: boolean; scheduledStart: string; estimatedArrival: string } | null;
+  /** How the traveler reaches this stop. Car is a driving estimate. */
+  travelMethod?: "walk" | "ferry" | "train" | "car" | "transfer" | "flight" | "unknown";
+  /** Weekdays this place is closed, 0 = Sunday through 6 = Saturday. Absent when unknown. */
+  closedDays?: number[];
+  /** Present when this item's date is one of its closed days. */
+  closedDayWarning?: { text: string; day: string; reason: string };
+  /** Legs into this stop, from the same day plan the website reads. */
+  travelLegs?: { method: "walk" | "ferry" | "train" | "car" | "transfer" | "flight" | "unknown"; minutes: number; from: string; to: string; departTime?: string }[];
   start?: { date: string; time: string | null; timeZone?: string; dayOffset: number; nextDay: boolean };
   end?: { date: string; time: string | null; timeZone?: string; dayOffset: number; nextDay: boolean } | null;
   airportReminder?: {

@@ -13,6 +13,7 @@ import { pushableAlerts, tripAlerts, type TripAlert } from "@/lib/trip-alerts";
 import { daysUntil } from "@/lib/command-center";
 import { sendTripAlertsEmail } from "@/lib/email";
 import { isPhoneIdentity } from "@/lib/identity";
+import { withoutQaTestAccounts } from "@/lib/qa-test-account";
 
 export const dynamic = "force-dynamic";
 
@@ -97,7 +98,7 @@ export async function GET(request: NextRequest) {
   let pushed = 0;
   let emailed = 0;
 
-  for (const account of await listAllAccounts()) {
+  for (const account of withoutQaTestAccounts(await listAllAccounts())) {
     const data = await getAccountData(account.email);
     /**
      * No way to reach them at all. Skip before doing any of the work below —

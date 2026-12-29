@@ -37,7 +37,9 @@ const CONTROL = readFileSync("components/OfflineDocuments.tsx", "utf8");
 describe("nothing is cached that was not asked for", () => {
   it("the attachments route is served from the network first, always", () => {
     const branch = SW.slice(SW.indexOf("if (url.pathname === ATTACHMENTS)"), SW.indexOf("if (url.pathname.startsWith(\"/api/\")"));
-    assert.match(branch, /fetch\(req\)\.catch\(/);
+    // Network first; a thrown fetch (and now a 5xx) falls back to the kept copy.
+    assert.match(branch, /fetch\(req\)/);
+    assert.match(branch, /\.catch\(/);
   });
 
   it("a fetched document is never written to the cache by the fetch handler", () => {

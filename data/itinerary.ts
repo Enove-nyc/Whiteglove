@@ -134,6 +134,10 @@ export type ItinFlight = {
    * Absent: never marked. Only a real boolean is ever stored.
    */
   cancelled?: boolean;
+  /** Arrival terminal, when the organizer knows it. */
+  arrivalTerminal?: string;
+  /** Baggage belt, when it is known. */
+  baggageBelt?: string;
   /**
    * Boarding passes, tickets, booking confirmations.
    *
@@ -333,6 +337,8 @@ export type Itinerary = {
    * — see lib/app-prefs-store.ts and lib/companion-trip.ts — not part of this.
    */
   guideNotes?: Record<string, string>;
+  /** A meeting point pinned to one day, keyed by that day's date. */
+  meetingPoints?: Record<string, string>;
   updatedAt?: string;
 };
 

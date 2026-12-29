@@ -22,7 +22,7 @@ describe("the mobile bottom bar", () => {
     // met a sign-in box. The desktop icon row has always got this right
     // (Navbar: label={signedIn ? "Account" : "Sign in"}); this is the same
     // expression, reading the same prop, going to the same two places.
-    assert.match(BAR_CODE, /label:\s*signedIn\s*\?\s*"Account"\s*:\s*"Sign in"/, "the account label ignores the signed-in state");
+    assert.match(BAR_CODE, /label:\s*signedIn\s*\?\s*navCopy\.account\s*:\s*navCopy\.signIn/, "the account label ignores the signed-in state");
     assert.match(BAR_CODE, /href:\s*signedIn\s*\?\s*"\/account"\s*:\s*signInHref\(\)/, "the account destination changed");
     // One source of truth for that state: the bar is told, it does not ask.
     // It also takes the brand as a prop (to drop Search on itineraries), so the

@@ -33,6 +33,8 @@ type Trip = {
   startDate: string;
   endDate: string;
   shared: boolean;
+  cover?: string;
+  members?: string[];
 };
 
 /** "2 – 9 August 2026", or "Dates not set yet". */
@@ -132,14 +134,14 @@ export default function AccountRoutePanel() {
         id="account-itineraries"
         title="Itineraries"
         action={
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex max-w-full flex-wrap items-center gap-3">
             {/* The way through to the planner's own list of itineraries, where
                 a trip is renamed, deleted, or handed to a client as a code.
                 ?list asks for the list even when there is only one — pressing
                 "All itineraries" and landing in an editor ignores the press. */}
             <Link
               href="/itinerary?list=1"
-              className="flex min-h-11 shrink-0 items-center border border-[var(--navy)] bg-[var(--navy)] px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] text-white transition hover:border-[var(--gold)] hover:bg-[var(--gold)]"
+              className="flex min-h-11 max-w-full items-center justify-center whitespace-normal break-words border border-[var(--navy)] bg-[var(--navy)] px-4 py-3 text-center text-xs font-bold uppercase tracking-[0.08em] text-white transition hover:border-[var(--gold)] hover:bg-[var(--gold)]"
             >
               All itineraries
             </Link>
@@ -147,7 +149,7 @@ export default function AccountRoutePanel() {
               type="button"
               onClick={newTrip}
               disabled={opening !== null}
-              className="min-h-11 shrink-0 border border-[var(--gold)] px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] text-[var(--navy)] transition hover:bg-[var(--navy)] hover:text-white disabled:opacity-50"
+              className="min-h-11 max-w-full whitespace-normal break-words border border-[var(--gold)] px-4 py-3 text-center text-xs font-bold uppercase tracking-[0.08em] text-[var(--navy)] transition hover:bg-[var(--navy)] hover:text-white disabled:opacity-50"
             >
               {opening === "new" ? "Starting…" : "New itinerary"}
             </button>
@@ -267,6 +269,7 @@ function TripList({ trips, empty, line, busy, onOpen }: {
     <ul className="mt-4 divide-y divide-[var(--gold-light)] border-t border-[var(--gold-light)]">
       {trips.map((trip) => (
         <li key={trip.id} className="flex flex-wrap items-center justify-between gap-4 py-4">
+          {trip.cover ? <img src={trip.cover} alt="" className="h-16 w-20 shrink-0 rounded-lg object-cover" /> : <span aria-hidden="true" className="grid h-16 w-20 shrink-0 place-items-center rounded-lg bg-[#e6eaf5] text-xs font-semibold text-[var(--navy)]">{(trip.name || "Trip").slice(0, 18)}</span>}
           <div className="min-w-0">
             <p className="font-[family-name:var(--font-display)] text-xl text-[var(--navy)]">
               {trip.name}
@@ -274,12 +277,13 @@ function TripList({ trips, empty, line, busy, onOpen }: {
               {trip.shared && <span className="ml-2 align-middle text-[10px] font-bold uppercase tracking-[0.14em] text-stone-400">Shared</span>}
             </p>
             <p className="mt-1 text-sm text-stone-600">{line(trip)}</p>
+            {trip.members && trip.members.length > 0 && <p className="mt-1 flex flex-wrap gap-1" aria-label="Trip members">{trip.members.map((name) => <span key={name} className="inline-flex min-h-7 items-center rounded-full bg-[#e6eaf5] px-2 text-xs font-semibold text-[var(--navy)]">{name.slice(0, 1).toUpperCase()} {name}</span>)}</p>}
           </div>
           <button
             type="button"
             onClick={() => onOpen(trip.id)}
             disabled={busy !== null}
-            className="min-h-11 shrink-0 border border-[var(--gold-light)] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--navy)] transition hover:border-[var(--gold)] hover:bg-[var(--cream-deep)] disabled:opacity-50"
+            className="min-h-11 max-w-full shrink border border-[var(--gold-light)] px-4 py-2 text-center text-[11px] font-bold uppercase tracking-[0.12em] whitespace-normal break-words text-[var(--navy)] transition hover:border-[var(--gold)] hover:bg-[var(--cream-deep)] disabled:opacity-50"
           >
             {busy === trip.id ? "Opening…" : trip.active ? "Edit" : "Switch and edit"}
           </button>

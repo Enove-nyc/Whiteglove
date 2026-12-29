@@ -136,6 +136,9 @@ export function staticVariantFor(request: RequestLike): string | null {
     const lang = url.searchParams.get("lang");
     return lang === "es" || lang === "he" ? STATIC_VARIANT_PREFIX + "/delete-account/" + lang : STATIC_VARIANT_PREFIX + "/delete-account";
   }
+  // The Lake Como sample is rendered in the requested language on the server.
+  // Its prerendered twin is English only, so Spanish and Hebrew must not use it.
+  if (path === "/sample-itinerary" && (url.searchParams.get("lang") === "es" || url.searchParams.get("lang") === "he")) return null;
   if (PLAIN_PATHS.has(path)) return `${STATIC_VARIANT_PREFIX}${path}`;
   const find = /^\/find\/([a-z-]+)$/.exec(path);
   if (find && FIND_SLUGS.has(find[1])) return `${STATIC_VARIANT_PREFIX}${path}`;

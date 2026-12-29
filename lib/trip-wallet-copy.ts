@@ -1,3 +1,4 @@
+import { localizeFlightLabel } from "@/lib/schedule-times";
 /**
  * Wallet, packing checklist, updates and date copy for the trip page in EN/ES/HE.
  * Kept in lib/ as data (the Hebrew lives here, not in components). App 2.0.5 strings are used where the app has them:
@@ -5,6 +6,7 @@
  * trip-plans shortcut exist only on the web, so those are written to match the app's wording and tone.
  */
 import { TRIP_COPY, type CallLang } from "@/lib/trip-page-copy";
+import { PUBLIC_LANG_COPY } from "@/lib/public-lang-copy";
 
 export type WalletCopy = {
   title: string; subtitle: string; readiness: string; readinessInfo: string; syncedAt: string; noSync: string; docsKept: string; saveTickets: string; emptyTrip: string; emptyShared: string;
@@ -69,7 +71,7 @@ export const WALLET_COPY: Record<CallLang, WalletCopy> = {
     docsKept: "נשמרו ללא חיבור: {kept} מתוך {total}",
     saveTickets: "שמרו את הכרטיסים לפני שיוצאים לדרך בלי חיבור. קבצי הארנק האישי שלכם מופיעים בנפרד. קבצים פרטיים גלויים רק לכם.",
     emptyTrip: "כרטיסי העלייה למטוס, הכרטיסים והאישורים שלכם יופיעו כאן כשיתווספו.", emptyShared: "טיסות, מקומות לינה והזמנות יופיעו כאן כשיתווספו לטיול.",
-    groups: { "Flights": "טיסות", "Where you are staying": "איפה שוהים", "Held for you": "שמור עבורכם" }, call: "התקשרות", directions: "הוראות הגעה", confirmation: "אישור ההזמנה", askAbout: "שאל על", openItinerary: "פתח מסלול", lands: "נוחתת", nextDay: "למחרת", when: "מתי", where: "איפה", onFoot: "ברגל", kindsOfStop: { travel: "נסיעה", sight: "ברגל", meal: "אוכל", rest: "לא מתוכנן דבר", shabbos: "שבת" }, landAt: "נחיתה ב{place}", checkInAt: "צ׳ק־אין · {name}", openDay: "יום פנוי", refNote: "אסמכתה {ref}.", walkFrom: "{prefix}{n} דק׳ מהעצירה הקודמת", nothingScheduled: "לא מתוכנן דבר.", nothingPlanned: "עדיין לא מתוכנן דבר.", refWord: "אסמכתה", confWord: "אישור", booked: "הוזמן", whereStaying: "איפה שוהים",
+    groups: { "Flights": "טיסות", "Where you are staying": "איפה שוהים", "Held for you": "שמור עבורכם" }, call: "התקשרות", directions: "הוראות הגעה", confirmation: "אישור ההזמנה", askAbout: "שאלו על זה", openItinerary: "פתח מסלול", lands: "נוחתת", nextDay: "למחרת", when: "מתי", where: "איפה", onFoot: "ברגל", kindsOfStop: { travel: "נסיעה", sight: "ברגל", meal: "אוכל", rest: "לא מתוכנן דבר", shabbos: "שבת" }, landAt: "נחיתה ב{place}", checkInAt: "צ׳ק־אין · {name}", openDay: "יום פנוי", refNote: "אסמכתה {ref}.", walkFrom: "{prefix}{n} דק׳ מהעצירה הקודמת", nothingScheduled: "לא מתוכנן דבר.", nothingPlanned: "עדיין לא מתוכנן דבר.", refWord: "אסמכתה", confWord: "אישור", booked: "הוזמן", whereStaying: "איפה שוהים",
     personal: "מסמכי הנסיעה שלי", addDoc: "הוספת מסמך", removeNamed: "הסרת {name}", offlineSave: "שמירה לשימוש ללא חיבור", offlineSaved: "נשמר לשימוש ללא חיבור. הקישו כדי להסיר את העותק.", working: "עובד…", refresh: "רענון", descAccount: "פרטיים. נשמרים כאן ובחשבון שלכם.",
     descDevice: "פרטיים. נשמרים במכשיר הזה.", logIn: "התחברו", logInTail: " כדי לשמור אותם בחשבון שלכם.", docType: "סוג המסמך",
     kinds: { "Boarding pass": "כרטיס עלייה למטוס", "Hotel confirmation": "אישור הזמנת מלון", "Entry ticket": "כרטיס כניסה", "Other travel document": "מסמך נסיעה אחר" },
@@ -274,12 +276,25 @@ export function localizeTitle(title: string, lang: CallLang): string {
   if (lang === "en" || !title) return title;
   const c = WALLET_COPY[lang];
   let m = /^Land at (.+)$/.exec(title);
-  if (m) return isolateLatin(fillCopy(c.landAt, { place: m[1] }), lang);
+  if (m) return isolateLatin(fillCopy(c.landAt, { place: localizeFlightLabel(m[1], lang) }), lang);
   m = /^Check in · (.+)$/.exec(title);
   if (m) return isolateLatin(fillCopy(c.checkInAt, { name: m[1] === "Where you are staying" ? c.whereStaying : m[1] }), lang);
-  if (title === "An open day") return isolateLatin(c.openDay, lang);
+  if (title === "An open day" || title === "Free day") return isolateLatin(lang === "he" ? "יום פנוי" : "Día libre", lang);
+  if (title.startsWith("Check out · ")) {
+    const name = title.slice("Check out · ".length);
+    const shown = (PUBLIC_LANG_COPY[lang][name] ?? name).replace(/^Un /, "un ").replace(/^Una /, "una ");
+    return isolateLatin((lang === "he" ? "יציאה · " : "Salida · ") + shown, lang);
+  }
+  if (PUBLIC_LANG_COPY[lang][title]) return isolateLatin(PUBLIC_LANG_COPY[lang][title], lang);
   if (title === "Shabbos") return isolateLatin(c.kindsOfStop.shabbos, lang);
-  return isolateLatin(title, lang);
+  return isolateLatin(localizeFlightLabel(title, lang), lang);
+}
+
+/** Notes the site writes itself (a flight reference, an empty day) and the walking line, in the page's language. Other text is returned unchanged. */
+function translateSampleSentence(sentence: string, lang: CallLang): string {
+  if (lang === "en") return sentence;
+  const dict = PUBLIC_LANG_COPY[lang];
+  return dict[sentence] ?? dict[sentence.replace(/\s+/g, " ")] ?? sentence;
 }
 
 /** Notes the site writes itself (a flight reference, an empty day) and the walking line, in the page's language. Other text is returned unchanged. */
@@ -290,7 +305,32 @@ export function localizeNote(note: string | undefined, lang: CallLang): string {
   if (m) return isolateLatin(fillCopy(c.refNote, { ref: m[1] }), lang);
   if (note === "Nothing scheduled.") return c.nothingScheduled;
   if (note === "Nothing planned yet.") return c.nothingPlanned;
-  return isolateLatin(note, lang);
+  const conflict = /^Timing conflict: estimated arrival (\d{1,2}:\d{2}), later than the (\d{1,2}:\d{2}) start\.\s*(.*)$/.exec(note);
+  if (conflict) {
+    const arrival = formatClock(conflict[1], lang);
+    const start = formatClock(conflict[2], lang);
+    const head = lang === "es"
+      ? `Conflicto de horario: llegada estimada ${arrival}, después del inicio de las ${start}.`
+      : `התנגשות בזמנים: הגעה משוערת ${arrival}, אחרי תחילת ${start}.`;
+    const rest = conflict[3].trim();
+    const tail = rest ? " " + translateSampleText(rest, lang) : "";
+    return isolateLatin(head + tail, lang);
+  }
+  const checkin = /^Check-in time not provided\s+(.*)$/.exec(note);
+  if (checkin) {
+    const prefix = lang === "he" ? "שעת הצ׳ק-אין לא צוינה" : "Hora de check-in no indicada";
+    return isolateLatin(prefix + " " + translateSampleText(checkin[1], lang), lang);
+  }
+  return isolateLatin(translateSampleText(note, lang), lang);
+}
+
+function translateSampleText(text: string, lang: CallLang): string {
+  if (lang === "en" || !text) return text;
+  const dict = PUBLIC_LANG_COPY[lang];
+  if (dict[text]) return dict[text];
+  const parts = text.split(/(?<=\.)\s+/);
+  if (parts.length < 2) return translateSampleSentence(text, lang);
+  return parts.map((part) => translateSampleSentence(part, lang)).join(" ");
 }
 
 /** "≈8 min from the last stop" in the page's language. */

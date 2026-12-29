@@ -51,7 +51,7 @@ describe("which requests get a prebuilt copy (lib/static-variants.ts)", () => {
   });
   it("/sample-itinerary now has a timed copy, retired via D1 tags on planner/border/page edits", () => {
     assert.equal(staticVariantFor(req(`${WWW}/sample-itinerary`)), "/static-variant/sample-itinerary");
-    assert.equal(staticVariantFor(req(`${WWW}/sample-itinerary?lang=he`)), "/static-variant/sample-itinerary");
+    assert.equal(staticVariantFor(req(`${WWW}/sample-itinerary?lang=he`)), null); // Hebrew is rendered by the page, not the English twin
     assert.equal(existsSync("app/static-variant/sample-itinerary/page.tsx"), true);
   });
   it("/join: one copy for personal codes on, one for off; anything in the query is the page's", () => {

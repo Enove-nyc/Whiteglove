@@ -392,10 +392,9 @@ export async function serveFreshHtml(
   const nowMs = deps.now ? deps.now() : Date.now();
   const day = new Date(nowMs).toISOString().slice(0, 10);
   // Shares stay reusable while their fingerprint is unchanged. No 15-minute or
-  // daily expiry. The deploy id is not part of the share key: a deploy that
-  // does not change share markup keeps the copy. Public pages still key on the
-  // deploy and the UTC day, because the planner prints today's date.
-  const shareMarkup = "share-markup-1";
+  // daily expiry. The share key includes this build's id, so a release never
+  // keeps serving share HTML rendered by an earlier build. Public pages also
+  // key on the deploy and the UTC day, because the planner prints today's date.
   let buildId = version;
   if (deps.assets) {
     const { loadPrerenderedManifest } = await import("./prerendered-front");
@@ -404,7 +403,7 @@ export async function serveFreshHtml(
   }
   const entryKey = FRESH_HTML_PREFIX + (await sha256(
     target.kind === "share"
-      ? [target.kind, target.path, target.search, target.shareId, target.locale, shareMarkup].join("\n")
+      ? [target.kind, target.path, target.search, target.shareId, target.locale, version, buildId].join("\n")
       : [target.kind, target.path, target.search, target.shareId, target.locale, version, buildId, day].join("\n"),
   ));
 
@@ -432,7 +431,7 @@ export async function serveFreshHtml(
 
   const read = await readFingerprint(pipeline, keys, [["GET", entryKey]]);
   if (!read) return renderWithoutKeeping(request, render);
-  const fp = await sha256([(target.kind === "share" ? shareMarkup : version), (target.kind === "share" ? "" : day), target.kind, read.fingerprint].join("\n"));
+  const fp = await sha256([(target.kind === "share" ? buildId : version), (target.kind === "share" ? "" : day), target.kind, read.fingerprint].join("\n"));
   const entry = parseEntry(read.extra[0]);
   const freshEnough = Boolean(entry) && (target.kind === "share" || (nowMs >= entry!.at && nowMs - entry!.at <= FRESH_HTML_TTL_S * 1000));
   if (entry && entry.fp === fp && entry.status === 200 && freshEnough) {

@@ -56,14 +56,14 @@ export const SAMPLE_ITINERARIES: SampleItinerary[] = [
     slug: "three-days-in-rome",
     city: "Rome",
     country: "Italy",
-    title: "Rome · 4 days / 3 nights",
+    title: "Rome",
     summary: "Three full days plus departure morning.",
     intro:
-      "Three full days, grouped so each one stays in one part of the city: the ancient centre, the Vatican, then the piazzas, Trastevere and the Jewish Quarter. Most of it is walkable from a stay near Piazza Navona or the Pantheon.",
-    stayArea: "Rome historic centre",
+      "Three full days, grouped so each one stays in one part of the city: the ancient center, the Vatican, then the piazzas, Trastevere and the Tiber. Most of it is walkable from a stay near Piazza Navona or the Pantheon.",
+    stayArea: "Rome historic center",
     airport: "Rome (FCO)",
     itinerary: {
-      title: "Rome · 4 days / 3 nights",
+      title: "Rome",
       startDate: "2027-05-04",
       endDate: "2027-05-07",
       dayStartTime: "09:00",
@@ -78,7 +78,7 @@ export const SAMPLE_ITINERARIES: SampleItinerary[] = [
           coordinates: "41.8992, 12.4731",
           checkIn: "2027-05-04",
           checkOut: "2027-05-07",
-          notes: "The historic centre puts the Pantheon, Trevi and Trastevere within a walk. Your own itinerary names the property and the booking reference.",
+          notes: "The historic center puts the Pantheon, Trevi and Trastevere within a walk. Your own itinerary names the property and the booking reference.",
         },
       ],
       activities: stops("rome", [
@@ -87,11 +87,11 @@ export const SAMPLE_ITINERARIES: SampleItinerary[] = [
         ["2027-05-04", "16:30", 60, "Piazza Venezia and the Capitoline Hill", "Piazza del Campidoglio, Rome", "41.8933, 12.4828", "Michelangelo's square, and the view back over the Forum."],
         ["2027-05-05", "09:00", 210, "The Vatican Museums and the Sistine Chapel", "Viale Vaticano, Rome", "41.9065, 12.4536", "Book a timed entry; the queue without one can take hours. Shoulders and knees covered."],
         ["2027-05-05", "13:30", 90, "St Peter's Basilica", "Piazza San Pietro, Vatican City", "41.9022, 12.4539", "Free to enter; the climb to the dome is ticketed."],
-        ["2027-05-05", "16:00", 60, "Castel Sant'Angelo and the bridge of angels", "Lungotevere Castello 50, Rome", "41.9031, 12.4663", "Walk back towards the centre across Ponte Sant'Angelo."],
+        ["2027-05-05", "16:00", 60, "Castel Sant'Angelo and the bridge of angels", "Lungotevere Castello 50, Rome", "41.9031, 12.4663", "Walk back towards the center across Ponte Sant'Angelo."],
         ["2027-05-06", "09:00", 45, "The Pantheon", "Piazza della Rotonda, Rome", "41.8986, 12.4769", "Ticketed entry; it opens early and is quietest first thing."],
         ["2027-05-06", "10:00", 45, "The Trevi Fountain", "Piazza di Trevi, Rome", "41.9009, 12.4833", "Busy all day; earlier is calmer."],
         ["2027-05-06", "11:00", 45, "The Spanish Steps", "Piazza di Spagna, Rome", "41.9060, 12.4828", "Sitting on the steps is not allowed; the view from the top is the point."],
-        ["2027-05-06", "14:00", 120, "The Jewish Quarter and the Great Synagogue", "Via Catalana, Rome", "41.8919, 12.4776", "The synagogue and the Jewish Museum of Rome are visited together by guided tour; closed on Saturdays and Jewish holidays."],
+        ["2027-05-06", "14:00", 120, "Campo de' Fiori", "Campo de' Fiori, Rome", "41.8956, 12.4722", "The market square, then the side streets toward the river. Nothing to book."],
         ["2027-05-06", "17:00", 120, "Trastevere and Santa Maria in Trastevere", "Piazza di Santa Maria in Trastevere, Rome", "41.8894, 12.4700", "Across the river on foot: narrow lanes and one of Rome's oldest churches."],
         ["2027-05-07", "09:30", 90, "Piazza Navona, and a last walk", "Piazza Navona, Rome", "41.8992, 12.4731", "A slow morning before checking out and heading to the airport."],
       ]),
@@ -195,14 +195,14 @@ export const SAMPLE_ITINERARIES: SampleItinerary[] = [
     slug: "three-days-in-barcelona",
     city: "Barcelona",
     country: "Spain",
-    title: "Three days in Barcelona",
+    title: "Barcelona",
     summary: "Gaudí's buildings, the Gothic Quarter and Montjuïc, at a pace that leaves time to sit.",
     intro:
       "Three days split between Gaudí's Eixample, the old city and the hill of Montjuïc. The Sagrada Família and Park Güell both run on timed tickets, so book those two first and build around them.",
     stayArea: "Eixample, Barcelona",
     airport: "Barcelona (BCN)",
     itinerary: {
-      title: "Three days in Barcelona",
+      title: "Barcelona",
       startDate: "2027-05-25",
       endDate: "2027-05-28",
       dayStartTime: "09:00",
@@ -244,14 +244,14 @@ SAMPLE_ITINERARIES.push({
   slug: "three-day-london-family-itinerary",
   city: "London",
   country: "United Kingdom",
-  title: "Three days in London with children",
+  title: "London with children",
   summary: "Royal parks, the river and the dinosaurs, with one main stop each morning.",
   intro: "A family-friendly pace with a break for lunch each day. Adapt the stops to the children’s ages and check museum ticketing before the trip.",
   stayArea: londonFamilyBase.stayArea,
   airport: londonFamilyBase.airport,
   itinerary: {
     ...londonFamilyBase.itinerary,
-    title: "Three days in London with children",
+    title: "London with children",
     endDate: "2027-05-21",
     lodging: londonFamilyBase.itinerary.lodging.map((stay) => ({ ...stay, checkOut: "2027-05-21" })),
     activities: [
@@ -268,7 +268,7 @@ SAMPLE_ITINERARIES.push({
 const parisBase = SAMPLE_ITINERARIES.find((sample) => sample.slug === "four-days-in-paris")!;
 SAMPLE_ITINERARIES.push({
   slug: "three-days-in-paris", city: "Paris", country: "France", title: "3 days in Paris",
-  summary: "A first visit to Paris with the historic centre, the Louvre, the Eiffel Tower and Montmartre.",
+  summary: "A first visit to Paris with the historic center, the Louvre, the Eiffel Tower and Montmartre.",
   intro: "A three-day city break using the Métro and short walks. Keep one major ticketed attraction per morning and leave room for cafés, gardens and a slower afternoon.",
   stayArea: "Le Marais, Paris", airport: "Paris (CDG)",
   sources: [{ label: "Paris tourist office – short visits", href: "https://parisjetaime.com/eng/discover-paris/paris-in-1-2-or-3-days-i126" }],
@@ -288,17 +288,17 @@ SAMPLE_ITINERARIES.push({
 SAMPLE_ITINERARIES.push({
   slug: "seven-days-in-italy", city: "Rome, Florence & Venice", country: "Italy", title: "7 days in Italy by train",
   summary: "Ancient Rome, Florence’s Renaissance streets and the canals of Venice in one easy-to-customize week.",
-  intro: "Spend two nights in each city and travel between them by train. Choose accommodation near the centre, leave time for travel on transfer days, and reserve only the tickets you want.",
-  stayArea: "Rome historic centre", stayAreas: ["Rome historic centre", "Florence historic centre", "Venice Santa Lucia"], airport: "Rome (FCO)",
+  intro: "Spend two nights in each city and travel between them by train. Choose accommodation near the center, leave time for travel on transfer days, and reserve only the tickets you want.",
+  stayArea: "Rome historic center", stayAreas: ["Rome historic center", "Florence historic center", "Venice Santa Lucia"], airport: "Rome (FCO)",
   sources: [{ label: "Italy tourist office – travelling by train", href: "https://www.italia.it/en/italy/practical-information/how-to-travel-around-italy" }, { label: "Florence city break", href: "https://www.italia.it/en/tuscany/florence/things-to-do/florence-weekend-breaks" }],
   itinerary: { title: "7 days in Italy by train", startDate: "2027-06-01", endDate: "2027-06-07", dayStartTime: "09:00", travelers: [], flights: [], lodging: [
-    { id: "italy-rome", type: "hotel", name: "Your hotel in Rome", address: "Rome historic centre", coordinates: "41.8992, 12.4731", checkIn: "2027-06-01", checkOut: "2027-06-03" },
-    { id: "italy-florence", type: "hotel", name: "Your hotel in Florence", address: "Florence historic centre", coordinates: "43.7731, 11.2560", checkIn: "2027-06-03", checkOut: "2027-06-05" },
+    { id: "italy-rome", type: "hotel", name: "Your hotel in Rome", address: "Rome historic center", coordinates: "41.8992, 12.4731", checkIn: "2027-06-01", checkOut: "2027-06-03" },
+    { id: "italy-florence", type: "hotel", name: "Your hotel in Florence", address: "Florence historic center", coordinates: "43.7731, 11.2560", checkIn: "2027-06-03", checkOut: "2027-06-05" },
     { id: "italy-venice", type: "hotel", name: "Your hotel in Venice", address: "Venice Santa Lucia area", coordinates: "45.4411, 12.3212", checkIn: "2027-06-05", checkOut: "2027-06-07" },
   ], activities: stops("italy-week", [
     ["2027-06-01", "14:00", 90, "Piazza Navona and the Pantheon area", "Piazza Navona, Rome", "41.8992, 12.4731", "An easy first afternoon after arrival."],
     ["2027-06-02", "09:00", 180, "Colosseum and Roman Forum", "Piazza del Colosseo, Rome", "41.8902, 12.4922", "Choose a timed ticket and allow time to walk the archaeological area."],
-    ["2027-06-02", "15:00", 120, "Jewish Quarter and the Tiber", "Via Catalana, Rome", "41.8919, 12.4776", "Walk through the historic neighborhood. Check museum and synagogue visit arrangements separately."],
+    ["2027-06-02", "15:00", 120, "Trastevere and the Tiber", "Ponte Sisto, Rome", "41.8925, 12.4707", "Walk across to Trastevere and along the river. Nothing to book."],
     ["2027-06-03", "09:00", 180, "Travel to Florence", "Rome Termini station", "41.9010, 12.5018", "Allow time for checkout, a train you choose and the transfer to your hotel."],
     ["2027-06-03", "15:00", 120, "Piazza del Duomo", "Piazza del Duomo, Florence", "43.7731, 11.2560", "Explore the cathedral square and nearby historic streets."],
     ["2027-06-04", "09:30", 150, "Uffizi Gallery", "Piazzale degli Uffizi, Florence", "43.7677, 11.2553", "Choose a timed reservation or swap for a relaxed walk."],
@@ -306,7 +306,7 @@ SAMPLE_ITINERARIES.push({
     ["2027-06-05", "09:00", 240, "Travel to Venice", "Florence Santa Maria Novella station", "43.7765, 11.2470", "Plan a train to Venezia Santa Lucia, then travel to your accommodation."],
     ["2027-06-05", "15:30", 120, "Rialto Bridge and Grand Canal", "Ponte di Rialto, Venice", "45.4380, 12.3359", "Explore the canal-side streets on foot."],
     ["2027-06-06", "09:30", 150, "St Mark’s Square", "Piazza San Marco, Venice", "45.4340, 12.3385", "Choose the Doge’s Palace or basilica if you wish to reserve a visit."],
-    ["2027-06-06", "15:00", 120, "Cannaregio and the historic Jewish Ghetto", "Campo del Ghetto Nuovo, Venice", "45.4454, 12.3265", "A quieter neighborhood walk. Check individual museum opening days."],
+    ["2027-06-06", "15:00", 120, "Cannaregio and the quieter canals", "Fondamenta della Misericordia, Venice", "45.4446, 12.3340", "A quieter neighborhood walk along the canals, away from the main squares."],
     ["2027-06-07", "09:00", 90, "Last canal walk", "Fondamenta di Cannaregio, Venice", "45.4439, 12.3226", "Leave ample time for checkout and the onward airport or rail connection."],
   ]) },
 });
@@ -343,6 +343,35 @@ const shiftDate = (iso: string | undefined, days: number) => {
   return new Date(Date.parse(`${iso}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
 };
 
+
+function weekdayUtc(iso: string): number {
+  return new Date(`${iso}T00:00:00Z`).getUTCDay();
+}
+
+function isLastSunday(iso: string): boolean {
+  if (weekdayUtc(iso) !== 0) return false;
+  const next = new Date(Date.parse(`${iso}T00:00:00Z`) + 7 * DAY);
+  return next.getUTCMonth() !== new Date(`${iso}T00:00:00Z`).getUTCMonth();
+}
+
+/** Vatican Museums are closed on Sundays, except the last Sunday of the month. */
+function moveVaticanOffClosedSunday(itinerary: Itinerary): Itinerary {
+  const vatican = itinerary.activities.find((stop) => /vatican museums/i.test(stop.name) && stop.date);
+  if (!vatican?.date || weekdayUtc(vatican.date) !== 0 || isLastSunday(vatican.date)) return itinerary;
+  const dates = [...new Set(itinerary.activities.map((stop) => stop.date).filter(Boolean))].sort();
+  const swap = dates.find((date) => date !== vatican.date && weekdayUtc(date) !== 0 && !itinerary.activities.some((stop) => stop.date === date && /vatican museums/i.test(stop.name)));
+  if (!swap) return itinerary;
+  const from = vatican.date;
+  return {
+    ...itinerary,
+    activities: itinerary.activities.map((stop) => {
+      if (stop.date === from) return { ...stop, date: swap };
+      if (stop.date === swap) return { ...stop, date: from };
+      return stop;
+    }),
+  };
+}
+
 /**
  * The trip moved so it starts on `startDate`, every day, stay and stop with it.
  * Pure, so the copy can be tested without a browser.
@@ -351,7 +380,7 @@ export function shiftItinerary(itinerary: Itinerary, startDate: string): Itinera
   if (!itinerary.startDate) return itinerary;
   const days = Math.round((Date.parse(`${startDate}T00:00:00Z`) - Date.parse(`${itinerary.startDate}T00:00:00Z`)) / DAY);
   if (!Number.isFinite(days)) return itinerary;
-  return {
+  const moved = {
     ...itinerary,
     startDate: shiftDate(itinerary.startDate, days) ?? itinerary.startDate,
     endDate: shiftDate(itinerary.endDate, days) ?? itinerary.endDate,
@@ -359,6 +388,7 @@ export function shiftItinerary(itinerary: Itinerary, startDate: string): Itinera
     activities: itinerary.activities.map((stop) => ({ ...stop, date: shiftDate(stop.date, days) ?? stop.date })),
     flights: itinerary.flights.map((flight) => ({ ...flight, date: shiftDate(flight.date, days) ?? flight.date, arriveDate: shiftDate(flight.arriveDate, days) })),
   };
+  return moveVaticanOffClosedSunday(moved);
 }
 
 /** Keep the template's daily arrangement while the traveller chooses dates. */

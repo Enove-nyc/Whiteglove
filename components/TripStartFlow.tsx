@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import DateField from "@/components/DateField";
 import { useSignedIn } from "@/lib/use-signed-in";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -427,22 +428,11 @@ export default function TripStartFlow({
                   <div className="mt-4 grid gap-4 sm:grid-cols-2">
                     <label className="block">
                       <span className={label}>Leaving</span>
-                      <input
-                        type="date"
-                        className={field}
-                        value={answers.startDate}
-                        onChange={(event) => update({ startDate: event.target.value })}
-                      />
+                      <DateField ariaLabel="Leaving" className={field} value={answers.startDate} onChange={(value) => update({ startDate: value })} />
                     </label>
                     <label className="block">
                       <span className={label}>Coming back</span>
-                      <input
-                        type="date"
-                        className={field}
-                        min={answers.startDate || undefined}
-                        value={answers.endDate}
-                        onChange={(event) => update({ endDate: event.target.value })}
-                      />
+                      <DateField ariaLabel="Coming back" className={field} min={answers.startDate || undefined} value={answers.endDate} onChange={(value) => update({ endDate: value })} />
                     </label>
                   </div>
                 )}

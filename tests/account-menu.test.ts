@@ -66,7 +66,7 @@ describe("how the menu behaves", () => {
 describe("signed out, there is a door rather than a menu", () => {
   it("OPENS THE SIGN-IN DIALOG INSTEAD OF OFFERING FOUR CLOSED ROOMS", () => {
     assert.match(NAV, /\{signedIn \? \(\s*\n\s*<AccountMenu plan=\{plan\} \/>/);
-    assert.match(NAV, /<IconLink icon="account" label="Sign in"[\s\S]{0,120}onClick=\{\(\) => openSignIn\(\)\}/);
+    assert.match(NAV, /<IconLink icon="account" label={chrome.signIn}[\s\S]{0,120}onClick=\{\(\) => openSignIn\(\)\}/);
   });
 
   it("names the same places in the menu that IS the navigation on a phone", () => {

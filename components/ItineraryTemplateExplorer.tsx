@@ -14,15 +14,16 @@ export default function ItineraryTemplateExplorer({ templates }: { templates: Te
   const [duration, setDuration] = useState("");
   const countries = useMemo(() => [...new Set(templates.map(t => t.country))].sort(), [templates]);
   const matches = templates.filter(t => {
-    const q = query.trim().toLowerCase();
-    return (!q || [t.title,t.city,t.country,t.summary].some(x => x.toLowerCase().includes(q))) &&
+    const terms = query.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(/\s+/).filter(Boolean);
+    const hay = [t.title, t.city, t.country, t.summary].join(" ").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ");
+    return (!terms.length || terms.every(term => hay.includes(term))) &&
       (!country || t.country === country) &&
       (!duration || (duration === "short" ? t.days <= 3 : duration === "week" ? t.days >= 4 && t.days <= 7 : t.days >= 8));
   });
   return <>
     <section aria-label="Filter templates" className="mt-7 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
       <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
-        <label className="block"><span className="text-sm font-semibold">Search destinations</span><span className="relative mt-1 block"><Icon name="search" className="pointer-events-none absolute left-3 top-3.5 size-5 text-slate-500"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="e.g. Paris, Italy" className="min-h-12 w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3 text-base"/></span></label>
+        <label className="block"><span className="text-sm font-semibold">Search destinations</span><span className="relative mt-1 block"><Icon name="search" className="pointer-events-none absolute left-3 top-3.5 size-5 text-slate-500"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="e.g. Paris, France" className="min-h-12 w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3 text-base"/></span></label>
         <label><span className="text-sm font-semibold">Country</span><select value={country} onChange={e=>setCountry(e.target.value)} className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3"><option value="">All countries</option>{countries.map(c=><option key={c}>{c}</option>)}</select></label>
         <label><span className="text-sm font-semibold">Trip length</span><select value={duration} onChange={e=>setDuration(e.target.value)} className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3"><option value="">Any length</option><option value="short">1–3 days</option><option value="week">4–7 days</option><option value="long">8+ days</option></select></label>
       </div>

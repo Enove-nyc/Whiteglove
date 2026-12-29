@@ -219,7 +219,7 @@ export function submissionFor(place: TripPlace, from: { name: string; email: str
     name: from.name,
     email: from.email,
     issue: place.kind === "stay" ? "A place to stay that is not on the site" : "A place to go that is not on the site",
-    currentInfo: "Not on the site — sent in by a traveller who added it to their own trip.",
+    currentInfo: "Not on the site — sent in by a traveler who added it to their own trip.",
     suggestedInfo: submissionText(place),
     source: "Added to their itinerary, and sent in when asked.",
     // The same fields, carried structured as well as in the paragraph, so the
