@@ -58,11 +58,13 @@ export async function serveAccountHtml(
   render: () => Promise<Response>,
   version: string,
   assets?: { fetch(request: Request): Promise<Response> },
+  hitOnly = false,
 ): Promise<Response | null> {
   if (request.method !== "GET") return null;
   const url = new URL(request.url);
   const appHome = url.pathname === "/app" && (!url.search || url.search === "?enter=1");
-  if ((url.pathname !== "/account" || url.search) && !appHome) return null;
+  const itinerary = url.pathname === "/itinerary";
+  if ((url.pathname !== "/account" || url.search) && !appHome && !itinerary) return null;
   if (request.headers.get("rsc") || request.headers.get("next-router-prefetch")) return null;
   const accept = request.headers.get("accept") ?? "";
   if (accept && !accept.includes("text/html") && !accept.includes("*/*")) return null;
@@ -129,6 +131,7 @@ export async function serveAccountHtml(
       /* render */
     }
   }
+  if (hitOnly) return null;
   const response = await render();
   if (response.status !== 200) return response;
   const type = response.headers.get("content-type") ?? "";

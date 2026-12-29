@@ -60,6 +60,7 @@ function loadOpenNext(): Promise<OpenNextWorker> {
  * (WGI_TRAVELER_CODES, the site lock's Upstash) whatever the runtime defaults.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
+import { applyWgiConfig } from "./lib/wgi-config";
 /**
  * Next caches a fake AsyncLocalStorage if one of its modules loads before
  * OpenNext puts the real one on globalThis. The light cron can load Next
@@ -79,6 +80,7 @@ function copyEnvToProcess(env: Record<string, unknown>): void {
   for (const [key, value] of Object.entries(env)) {
     if (typeof value === "string" && target[key] === undefined) target[key] = value;
   }
+  applyWgiConfig(env);
 }
 
 type Env = PrerenderedEnv & {

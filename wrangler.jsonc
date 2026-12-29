@@ -31,10 +31,7 @@
   // FCM_SERVICE_ACCOUNT_JSON (Firebase Admin, push). No Stripe keys.
   "previews": {
     "vars": {
-      "WGI_TRAVELER_CODES": "1",
-      "MEDIA_STORE": "r2",
-      "WGI_PREVIEW_BACKFILL_RESET": "1",
-      "WGI_PREVIEW_SCHEDULED_CRON": "0"
+      "WGI_CONFIG": "{\"MEDIA_STORE\":\"r2\",\"WGI_TRAVELER_CODES\":\"1\",\"WGI_PREVIEW_BACKFILL_RESET\":\"1\",\"WGI_PREVIEW_SCHEDULED_CRON\":\"0\"}"
     },
     "r2_buckets": [
       { "binding": "MEDIA", "bucket_name": "whiteglove-media-preview" }
