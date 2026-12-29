@@ -127,7 +127,7 @@ export async function runLightCron(now = new Date(), requestUrl?: string | null)
 export async function serveLightCron(request: Request): Promise<Response> {
   const secret = process.env.CRON_SECRET;
   const headers = { "content-type": "application/json", "cache-control": "no-store" };
-  if (!secret) return new Response(JSON.stringify({ error: "Not configured." }), { status: 500, headers });
+  if (!secret) return new Response(JSON.stringify({ error: "Not configured." }), { status: 403, headers });
   const { bearerMatches } = await import("@/lib/cron-auth");
   if (!bearerMatches(request.headers.get("authorization"), secret)) {
     return new Response(JSON.stringify({ error: "Not authorized." }), { status: 401, headers });
