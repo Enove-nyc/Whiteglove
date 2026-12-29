@@ -49,6 +49,7 @@ import { AUDIO_TYPE_ALIASES, decodedBase64Size, splitChatDataUrl, TRIP_CHAT_AUDI
 import { identityKey } from "@/lib/identity";
 import { rateLimit } from "@/lib/rate-limit";
 import { sameOrigin } from "@/lib/secure-access";
+import { itemRefForShare } from "@/lib/chat-item-ref";
 
 export const dynamic = "force-dynamic";
 
@@ -248,6 +249,7 @@ export async function POST(request: NextRequest) {
         replyToAt?: string;
         typing?: boolean;
         itineraryRef?: string;
+        itemRef?: unknown;
         reactAt?: string;
         reaction?: string;
         poll?: { question?: string; options?: string[]; secret?: boolean };
@@ -385,6 +387,8 @@ export async function POST(request: NextRequest) {
       ? body.itineraryRef.trim().slice(0, MAX_CHAT_LABEL)
       : undefined;
 
+  const itemRef = await itemRefForShare(who.owner, who.chatKey, body?.itemRef);
+
   // A picture, a video, or a voice note. Rate limited BEFORE the work, because
   // this is the one message a client with no account can push real bytes with
   // — the fence matters more than the feature. Which kind it is comes from the
@@ -438,6 +442,7 @@ export async function POST(request: NextRequest) {
       at: new Date().toISOString(),
       replyTo,
       itineraryRef,
+    itemRef,
       ...senderFields,
     }, channel);
     await notifyChatRecipient();
@@ -458,6 +463,7 @@ export async function POST(request: NextRequest) {
       at: new Date().toISOString(),
       replyTo,
       itineraryRef,
+    itemRef,
       ...senderFields,
     }, channel);
     await notifyChatRecipient();
@@ -476,6 +482,7 @@ export async function POST(request: NextRequest) {
       at: new Date().toISOString(),
       replyTo,
       itineraryRef,
+    itemRef,
       ...senderFields,
     }, channel);
     await notifyChatRecipient();
@@ -492,6 +499,7 @@ export async function POST(request: NextRequest) {
     at: new Date().toISOString(),
     replyTo,
     itineraryRef,
+    itemRef,
     ...senderFields,
   }, channel);
   await notifyChatRecipient();

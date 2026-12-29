@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFocusTrap } from "@/components/useFocusTrap";
 import {
@@ -63,6 +63,7 @@ export default function AccountPlanPanel({
   limitsLine,
   usageLine,
   openRequest,
+  live = false,
   /**
    * What the owner is offering right now, worked out on the server.
    *
@@ -82,6 +83,7 @@ export default function AccountPlanPanel({
   /** Where they stand against those limits right now. */
   usageLine: string;
   openRequest: PlanRequest | null;
+  live?: boolean;
 }) {
   const router = useRouter();
   const [asking, setAsking] = useState<AccountPlan | null>(null);
@@ -89,6 +91,21 @@ export default function AccountPlanPanel({
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [livePlan, setLivePlan] = useState(plan);
+  const [liveUsage, setLiveUsage] = useState(usageLine);
+  useEffect(() => {
+    if (!live) return;
+    const onLive = (event: Event) => {
+      const detail = (event as CustomEvent<{ plan?: AccountPlan; tripCount?: number }>).detail;
+      if (!detail?.plan) return;
+      setLivePlan(detail.plan);
+      if (detail.plan === "free" && typeof detail.tripCount === "number") {
+        setLiveUsage((detail.tripCount === 1 ? "You have 1 trip." : "You have " + detail.tripCount + " trips.") + " You can print as many copies as you like.");
+      }
+    };
+    window.addEventListener("wgi-account-live", onLive);
+    return () => window.removeEventListener("wgi-account-live", onLive);
+  }, [live]);
 
   // Two filters, both of which have to agree. `plansToAskAbout` is about THEM —
   // never offer somebody what they already have. The offering is about the
@@ -189,9 +206,9 @@ export default function AccountPlanPanel({
     <section className="mt-10 border border-[var(--gold-light)] bg-[#FAF8F3] p-6 sm:p-8">
       <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--gold-ink)]">Your account</p>
       <h2 className="mt-2 font-[family-name:var(--font-display)] text-3xl text-[var(--navy)]">
-        {PLAN_LABELS[plan]}
+        {PLAN_LABELS[live ? livePlan : plan]}
       </h2>
-      <p className="mt-3 max-w-2xl text-sm leading-7 text-stone-600">{PLAN_BLURB[plan]}</p>
+      <p className="mt-3 max-w-2xl text-sm leading-7 text-stone-600">{PLAN_BLURB[live ? livePlan : plan]}</p>
 
       {/* Everything this plan does, said the same way for every plan: the
           limits line (which already ends "everything else on the site is the
@@ -210,7 +227,7 @@ export default function AccountPlanPanel({
         </ul>
       )}
 
-      <p className="mt-3 max-w-2xl text-sm leading-7 text-[var(--navy)]">{usageLine}</p>
+      <p className="mt-3 max-w-2xl text-sm leading-7 text-[var(--navy)]">{live ? liveUsage : usageLine}</p>
 
       {/* A way back down, once upgraded. It opens Stripe's own page — the one
           place a subscription cancels decently — where a member can switch

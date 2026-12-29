@@ -1,3 +1,4 @@
+import AccountTripsList from "@/components/AccountTripsList";
 import AccountFold from "@/components/AccountFold";
 import AiLinkPanel from "@/components/AiLinkPanel";
 import DisplaySettings from "@/components/DisplaySettings";
@@ -163,6 +164,7 @@ export default async function AccountPage({ searchParams }: { searchParams?: Pro
           description={`Signed in as ${describeIdentity(who)}.${account && !account.verifiedAt ? " Still waiting for its verification code." : ""}`}
         />
 
+      <AccountTripsList />
         {/* WHAT HAS CHANGED SINCE THEY PLANNED IT — above the trips rather
             than below, because a delayed flight or a level-4 advisory is the
             one thing on this page that will not wait. Draws nothing at all

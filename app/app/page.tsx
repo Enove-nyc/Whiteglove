@@ -15,7 +15,8 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
   const itineraries = (await currentBrand()) === "itineraries";
   const jar = await cookies();
   const account = await getCurrentAccountSummary(jar.get(accountCookieName())?.value);
-  const remembered = jar.get("wg-app-path")?.value ?? "";
+  const rememberedRaw = jar.get("wg-app-path")?.value ?? "";
+  const remembered = rememberedRaw.includes("/i/12345678/") ? "" : rememberedRaw;
   const match = /^\/(i|t)\/([A-Za-z0-9_-]+)\/app$/.exec(remembered);
   const rememberedTrip = match && (match[1] === "t"
     ? await getSharedTraveler(match[2], account?.email)

@@ -80,6 +80,21 @@ async function answerHotRoute(request: Request, env: unknown, ctx: Ctx): Promise
   try { path = new URL(request.url).pathname; } catch { return null; }
   if (!path.startsWith("/api/")) return null;
 
+  if (request.method === "GET" && (path === "/api/account/google/start" || path === "/api/account/google/callback")) {
+    const { serveLightGoogle } = await import("./lib/light-google");
+    return serveLightGoogle(request);
+  }
+
+  if (request.method === "POST" && path === "/api/native/v1/identity/switch-trip") {
+    const { POST } = await import("./app/api/native/v1/identity/switch-trip/route");
+    return POST(request as never);
+  }
+
+  if (request.method === "POST" && path === "/api/native/v1/identity/google") {
+    const { serveNativeGoogle } = await import("./lib/light-native-google");
+    return serveNativeGoogle(request);
+  }
+
   const [{ isLightApiRequest, serveLightApi }, { isLightTripRequest, serveLightTripApi }] = await Promise.all([
     import("./lib/light-api"),
     import("./lib/light-trip-api"),
@@ -127,6 +142,25 @@ export default {
     }
     try {
       const path = new URL(request.url).pathname;
+      if (request.method === "GET" && path === "/save") {
+        const { serveSavePage } = await import("./lib/light-save-page");
+        const envObj = env as { ASSETS?: { fetch(request: Request): Promise<Response> } };
+        const page = await serveSavePage(request, envObj.ASSETS);
+        if (page) return page;
+      }
+    } catch {
+      /* the site worker answers instead */
+    }
+    try {
+      const path = new URL(request.url).pathname;
+      if (request.method === "GET" && path === "/account") {
+        const cookie = request.headers.get("cookie") ?? "";
+        if (!/(?:^|;\s*)white_glove_account=/.test(cookie)) {
+          const url = new URL(request.url);
+          const next = url.pathname + url.search;
+          return Response.redirect(new URL("/login?next=" + encodeURIComponent(next), url.origin), 307);
+        }
+      }
       if (request.method === "GET" && (path === "/account" || path === "/itinerary" || path === "/app")) {
         copyEnvToProcess(env as Record<string, unknown>);
         const { guardAccountCookie, responseSetsAccountCookie, upgradedAccountCookie } = await import("./lib/account-session-revocation");
@@ -137,6 +171,11 @@ export default {
           guard.request,
           ctx,
           async () => {
+            if (path === "/account") {
+              const { servePrerenderedAccountShell } = await import("./lib/account-prerendered-shell");
+              const shell = await servePrerenderedAccountShell(guard.request, envObj.ASSETS);
+              if (shell) return shell;
+            }
             const worker = await loadSiteWorker();
             return worker.fetch(guard.request, env, ctx);
           },
@@ -144,6 +183,11 @@ export default {
           envObj.ASSETS,
           path === "/itinerary",
         );
+        if (!cached && path === "/account") {
+          const { servePrerenderedAccountShell } = await import("./lib/account-prerendered-shell");
+          const shell = await servePrerenderedAccountShell(guard.request, envObj.ASSETS);
+          if (shell) return shell;
+        }
         if (!cached && path === "/itinerary") {
           const { serveSignedInItineraryShell } = await import("./lib/signed-itinerary-shell");
           const shell = await serveSignedInItineraryShell(guard.request, envObj.ASSETS);
@@ -166,6 +210,21 @@ export default {
     }
     try {
       const path = new URL(request.url).pathname;
+      if (request.method === "GET" && path.startsWith("/i/")) {
+        const cookie = request.headers.get("cookie") ?? "";
+        if (!/(?:^|;\s*)white_glove_account=/.test(cookie)) {
+          copyEnvToProcess(env as Record<string, unknown>);
+          const { serveLightShareMiss } = await import("./lib/light-share-html");
+          const envObj = env as { ASSETS?: { fetch(request: Request): Promise<Response> } };
+          const light = await serveLightShareMiss(request, envObj.ASSETS);
+          if (light) return light;
+        }
+      }
+    } catch {
+      /* the later share path answers instead */
+    }
+    try {
+      const path = new URL(request.url).pathname;
       if (request.method === "GET" && (path.startsWith("/i/") || path === "/follow-flight" || path === "/show-card" || path === "/book" || path === "/save-booking")) {
         copyEnvToProcess(env as Record<string, unknown>);
         const { guardAccountCookie, responseSetsAccountCookie, upgradedAccountCookie } = await import("./lib/account-session-revocation");
@@ -182,6 +241,11 @@ export default {
           envObj.CF_VERSION_METADATA?.id ?? "",
           { assets: envObj.ASSETS, hitOnly: true },
         );
+        if (!fresh && path.startsWith("/i/")) {
+          const { serveLightShareMiss } = await import("./lib/light-share-html");
+          const light = await serveLightShareMiss(guard.request, envObj.ASSETS);
+          if (light) return light;
+        }
         if (fresh) {
           if (guard.upgradeEmail && !responseSetsAccountCookie(fresh)) {
             const cookie = await upgradedAccountCookie(guard.upgradeEmail);
