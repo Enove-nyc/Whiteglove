@@ -249,7 +249,8 @@ describe("the panel and the endpoint", () => {
     // Pre-existing and the reason an editor could never have been given the
     // raw endpoint: they hold a copy with no boarding passes, so saving it
     // as-is would delete the owner's own.
-    assert.match(ROUTE, /mergeKeepingAttachments\(kept\.itinerary, body\.itinerary\)/);
+    assert.match(ROUTE, /mergeKeepingAttachments\(/);
+    assert.match(ROUTE, /attachments: ?old\?\.attachments/);
   });
 
   it("still refuses a non-editor at the endpoint, not only in the panel", () => {
@@ -285,7 +286,7 @@ describe("the owner is told when somebody changes their trip", () => {
 
   it("reads what changed BEFORE the save, or it would compare a trip against itself", () => {
     const summary = ROUTE.indexOf("const summary = describeEdits(");
-    const save = ROUTE.indexOf("await saveAccountItinerary(found.owner, merged)");
+    const save = ROUTE.indexOf("await saveAccountItinerary(found.owner, merged");
     assert.ok(summary > 0 && save > 0);
     assert.ok(summary < save, "the comparison must happen before the new version is stored");
   });

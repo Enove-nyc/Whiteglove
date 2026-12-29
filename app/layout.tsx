@@ -15,6 +15,7 @@ import AppShellFlag from "@/components/AppShellFlag";
 import KosherSearchShell from "@/components/KosherSearchShell";
 import SiteTracker from "@/components/SiteTracker";
 import KeepPublicLang from "@/components/KeepPublicLang";
+import DateLangApply from "@/components/DateLangApply";
 import { googleConfig } from "@/lib/google-signin";
 import { smsConfigured } from "@/lib/sms";
 import { siteOrigin } from "@/lib/seo";
@@ -105,6 +106,7 @@ export default async function RootLayout({
         <SiteTracker />
         {/* Keeps ?lang=es or ?lang=he on links between public pages; does nothing without it. */}
         <KeepPublicLang />
+        <DateLangApply />
         {/* The Travelpayouts verification snippet (emrldco.com) came off
             (WGI Website Tester G-01): its config request was refused by
             emrldco with a CORS error and "config is not valid" on every

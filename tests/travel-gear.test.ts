@@ -171,7 +171,7 @@ describe("reachable from the site", () => {
   it("the public page exists even when the shelf is empty", () => {
     const page = readFileSync("app/travel-gear/page.tsx", "utf8");
     assert.doesNotMatch(page, /notFound/);
-    assert.match(readFileSync("lib/site-map.ts", "utf8"), /path: "\/travel-gear"/);
+    assert.match(readFileSync("lib/site-map-entries.ts", "utf8"), /path: "\/travel-gear"/);
   });
 
   it("is in global site search", () => {

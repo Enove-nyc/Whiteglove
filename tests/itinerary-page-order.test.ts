@@ -44,7 +44,7 @@ describe("the days come first", () => {
   });
 
   it("keeps the add buttons above them, because that is the work", () => {
-    assert.ok(line("Add to trip") < line("{/* Analysis + day-by-day */}"));
+    assert.ok(line("Add to your itinerary") < line("{/* Analysis + day-by-day */}"));
   });
 
   it("leaves the countdown and what-it-needs above, on purpose", () => {
@@ -60,13 +60,13 @@ describe("what is set once does not sit open for ever", () => {
     // Name, dates, who is coming, when a day starts: answered in the first
     // minute and then re-read on every visit for months.
     assert.match(SRC, /Trip details <span aria-hidden="true"/);
-    assert.ok(line("Trip details <span") < line("Add to trip"));
+    assert.ok(line("Trip details <span") < line("Add to your itinerary"));
   });
 
   it("still says which trip it is with the disclosure shut", () => {
     // A collapsed header that hides the trip's own name would be worse than
     // the open form it replaced.
-    const summary = SRC.slice(line('<details id="trip-details"'), line("Add to trip"));
+    const summary = SRC.slice(line('<details id="trip-details"'), line("Add to your itinerary"));
     assert.match(summary, /itin\.title\?\.trim\(\) \|\| "This trip"/);
     assert.match(summary, /tripBarDates\(\{ startDate: itin\.startDate, endDate: itin\.endDate \}\)/);
   });

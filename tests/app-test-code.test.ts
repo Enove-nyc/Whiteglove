@@ -28,7 +28,12 @@ describe("the test code", () => {
   });
 
   it("is answered before the store is asked, so it needs no trip and no account", () => {
-    assert.match(ROUTE, /if \(shareId === SAMPLE_TRIP_CODE\) return sampleApp\(\);\s*\n\s*const shared = await getSharedItineraryByShareId\(shareId\);/);
+    assert.match(ROUTE, /if \(shareId === SAMPLE_TRIP_CODE\)/);
+    assert.match(ROUTE, /return sampleApp\(/);
+    const body = ROUTE.slice(ROUTE.indexOf("export default async function SharedAppPage"));
+    const sampleAt = body.indexOf("if (shareId === SAMPLE_TRIP_CODE)");
+    const storeAt = body.indexOf("getSharedItineraryByShareId");
+    assert.ok(sampleAt > 0 && storeAt > sampleAt);
   });
 
   it("opens the same itinerary /sample-itinerary prints, pinned to its first day", () => {

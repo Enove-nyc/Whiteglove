@@ -49,7 +49,7 @@ describe("what the public can reach", () => {
   it("the middleware enforces both, with the owner's admin cookie as the only way past", () => {
     const mw = readFileSync("middleware.ts", "utf8");
     assert.match(mw, /isDirectoryApi\(pathname\) && !\(await isOwner\(request\)\)/);
-    assert.match(mw, /!isPublicPage\(pathname\) && !\(await isOwner\(request\)\)/);
+    assert.match(mw, /!isPublicPage\(pathname\)[\s\S]{0,240}!\(await isOwner\(request\)\)/);
   });
 
   it("the planner offers no search of the owner's listings", () => {

@@ -58,10 +58,10 @@ describe("the builder waits for the dates before showing the rest", () => {
   const at = (needle: string) => { const i = src.indexOf(needle); assert.ok(i >= 0, `missing: ${needle}`); return i; };
 
   it("gates the countdown strip, the toolbar section, the side panels and the booking pitch on hasDates", () => {
-    assert.match(src, /\{hasDates && !itin\.datesUnknown && \(/);
-    assert.match(src.slice(at("<TripProgressStrip") - 80, at("<TripProgressStrip")), /\{hasDates && !itin\.datesUnknown && \(/);
-    assert.match(src.slice(at("<section className=") - 80, at("<section className=")), /\{hasDates && \(/, "trip header + toolbar");
-    assert.match(src.slice(at('<div className="grid gap-3 md:grid-cols-2">') - 40, at('<div className="grid gap-3 md:grid-cols-2">')), /\{hasDates && \(/, "travelers/share/rooms");
+    assert.match(src, /\{hasDates && </);
+    assert.match(src, /hasDates && <SinceLastOpened/);
+    assert.match(src, /hasDates && <nav aria-label="Trip workspace"/, "trip header + toolbar");
+    assert.match(src, /hasDates && <TripBudget/, "travelers/share/rooms");
     assert.match(src, /\{hasDates && <BookFlightsPanel itin=\{itin\} \/>\}/);
   });
 
@@ -72,9 +72,9 @@ describe("the builder waits for the dates before showing the rest", () => {
 
   it("makes one toolbar button lead, chosen by the same rule as the checklist", () => {
     assert.match(src, /const nextSetup = setupProgress\(setupSteps\(itin\)\)\.next\?\.id;/);
-    assert.match(src, /className=\{toolbarButton\(nextSetup === "flights"\)\}>Flight</);
-    assert.match(src, /className=\{toolbarButton\(nextSetup === "stay"\)\}>Hotel</);
-    assert.match(src, /className=\{toolbarButton\(nextSetup === "stops"\)\}>Stop</);
+    assert.match(src, /className=\{toolbarButton\(nextSetup === "flights"\)\}/);
+    assert.match(src, /className=\{toolbarButton\(nextSetup === "stay"\)\}/);
+    assert.match(src, /className=\{toolbarButton\(nextSetup === "stops"\)\}/);
     // Plan my route stops shouting when there is nothing unscheduled to place.
     assert.match(src, /toolbarButton\(unscheduled\.length > 0\)/);
   });

@@ -33,6 +33,7 @@
  */
 
 import TripBudget from "@/components/TripBudget";
+import TravelerProfileCard from "@/components/TravelerProfileCard";
 import { TravelerProfilePhoto } from "@/components/TripPictureEditor";
 import { Fragment, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useOnValueChange } from "@/components/useOnValueChange";
@@ -1829,7 +1830,7 @@ export default function CompanionApp({
           <div className="mb-3 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2">
             <p className="text-sm font-semibold">Still to book</p>
             <ul className="mt-1 list-disc pl-5 text-sm">
-              {findBookingGaps(days).map((gap, i) => <li key={i}>{bookingGapLabel(gap)}</li>)}
+              {findBookingGaps(days).map((gap, i) => <li key={i}><a className="font-semibold underline" href={gap.kind === "hotel" ? "/book?tab=hotels" : "/book?tab=flights"}>{bookingGapLabel(gap)}</a></li>)}
             </ul>
           </div>
         )}
@@ -2741,6 +2742,7 @@ export default function CompanionApp({
         </div>
       </div>
       {personalWalletKey && !travelerPreview && <TravelerProfilePhoto key={personalWalletKey} travelerKey={personalWalletKey} />}
+      {(groupCode || personalWalletKey) && !travelerPreview && <div data-testid="joined-profile"><TravelerProfileCard localOnly={!travelerInvite} /></div>}
       {calendarHref && (
         <a href={calendarHref} download className="inline-flex min-h-11 items-center self-start rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold text-[#15204A]">
           Download trip calendar

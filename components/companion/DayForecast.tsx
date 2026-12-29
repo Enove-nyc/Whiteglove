@@ -22,7 +22,14 @@ export default function DayForecast({ coordinates, date }: { coordinates?: strin
         const temp = hit?.data?.instant?.details?.air_temperature;
         if (typeof temp !== "number") return;
         const symbol = hit?.data?.next_1_hours?.summary?.symbol_code?.replaceAll("_", " ");
-        setText("Forecast " + Math.round(temp) + "°C" + (symbol ? " · " + symbol : ""));
+        let unit: "f" | "c" = "c";
+        try {
+          const pref = (JSON.parse(localStorage.getItem("wg-display-prefs") || "{}") as { temp?: string }).temp;
+          if (pref === "f") unit = "f";
+          else if (pref !== "c") unit = (document.documentElement.lang || "en").startsWith("en") ? "f" : "c";
+        } catch { /* default Celsius from the forecast source */ }
+        const shown = unit === "f" ? Math.round(temp * 9 / 5 + 32) : Math.round(temp);
+        setText("Forecast " + shown + (unit === "f" ? "°F" : "°C") + (symbol ? " · " + symbol : ""));
       })
       .catch(() => undefined);
     return () => {

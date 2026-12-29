@@ -151,6 +151,14 @@ export default {
       /* the site worker answers instead */
     }
     try {
+      copyEnvToProcess(env as Record<string, unknown>);
+      const { serveLightBookingGate } = await import("./lib/light-booking-gate");
+      const gate = await serveLightBookingGate(request);
+      if (gate) return gate;
+    } catch {
+      /* the site worker answers instead */
+    }
+    try {
       const url = new URL(request.url);
       if (request.method === "GET" && url.pathname === "/api/wallet/google") {
         copyEnvToProcess(env as Record<string, unknown>);
@@ -345,7 +353,7 @@ export default {
     return worker.fetch(request, env, ctx);
   },
 
-  async scheduled(_controller: unknown, env: unknown, ctx: Ctx): Promise<void> {
+  async scheduled(controller: { cron?: string }, env: unknown, ctx: Ctx): Promise<void> {
     // Runs in this invocation, without starting Next or loading the request path (lib/light-cron.ts).
     copyEnvToProcess(env as Record<string, unknown>);
     // Preview deployments share one store with the Tester. Their timer must not
@@ -357,5 +365,13 @@ export default {
         console.log("[cron] flight-status", JSON.stringify(result));
       }),
     );
+    if (controller?.cron === "17 13 * * *") {
+      ctx.waitUntil(
+        import("./lib/trip-mail-jobs").then(async ({ runTripMailJobs }) => {
+          const result = await runTripMailJobs();
+          console.log("[cron] trip-mail", JSON.stringify(result));
+        }),
+      );
+    }
   },
 };

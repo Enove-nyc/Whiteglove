@@ -1,9 +1,9 @@
 import { normalizeId, readJson, writeJson } from "@/lib/account-core";
 
 export type TravelerLoyalty = { id: string; program: string; number: string };
-export type TravelerProfile = { name: string; passportExpiry: string; loyalty: TravelerLoyalty[] };
+export type TravelerProfile = { name: string; passportExpiry: string; loyalty: TravelerLoyalty[]; homeCity: string; homeAirport: string; seat: string; meal: string };
 
-const EMPTY: TravelerProfile = { name: "", passportExpiry: "", loyalty: [] };
+const EMPTY: TravelerProfile = { name: "", passportExpiry: "", loyalty: [], homeCity: "", homeAirport: "", seat: "", meal: "" };
 
 function key(email: string) {
   return "white-glove:traveler-profile:" + normalizeId(email);
@@ -17,7 +17,11 @@ function clean(input: Partial<TravelerProfile> | null | undefined): TravelerProf
     program: typeof row?.program === "string" ? row.program.trim().slice(0, 60) : "",
     number: typeof row?.number === "string" ? row.number.trim().slice(0, 40) : "",
   })) : [];
-  return { name, passportExpiry, loyalty };
+  const homeCity = typeof input?.homeCity === "string" ? input.homeCity.trim().slice(0, 80) : "";
+  const homeAirport = typeof input?.homeAirport === "string" ? input.homeAirport.trim().toUpperCase().slice(0, 8) : "";
+  const seat = typeof input?.seat === "string" ? input.seat.trim().slice(0, 40) : "";
+  const meal = typeof input?.meal === "string" ? input.meal.trim().slice(0, 40) : "";
+  return { name, passportExpiry, loyalty, homeCity, homeAirport, seat, meal };
 }
 
 export async function readTravelerProfile(email: string): Promise<TravelerProfile> {
@@ -34,6 +38,10 @@ export function mergeTravelerProfile(stored: TravelerProfile, incoming: Partial<
     name: has("name") ? next.name : stored.name,
     passportExpiry: has("passportExpiry") ? next.passportExpiry : stored.passportExpiry,
     loyalty: has("loyalty") ? loyalty : stored.loyalty,
+    homeCity: has("homeCity") ? next.homeCity : stored.homeCity,
+    homeAirport: has("homeAirport") ? next.homeAirport : stored.homeAirport,
+    seat: has("seat") ? next.seat : stored.seat,
+    meal: has("meal") ? next.meal : stored.meal,
   };
 }
 

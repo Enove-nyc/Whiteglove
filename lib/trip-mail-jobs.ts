@@ -1,0 +1,129 @@
+/**
+ * F-005 cancellation reminders and F-036 morning daily summaries.
+ * Uses the existing Resend sender. A Redis mark stops a second send.
+ * Each run reads a small SCAN slice so the free cron stays light.
+ */
+
+const DATA_PREFIX = "white-glove:account-data:";
+const SENT_PREFIX = "white-glove:trip-mail:";
+const CURSOR_KEY = "white-glove:trip-mail:cursor";
+
+type Stay = { name?: string; freeCancelUntil?: string; notes?: string; checkIn?: string };
+type Stop = { name?: string; date?: string; startTime?: string };
+type Trip = { id?: string; name?: string; itinerary?: { lodging?: Stay[]; activities?: Stop[]; startDate?: string; endDate?: string } };
+type Data = { trips?: Trip[]; itinerary?: Trip["itinerary"] };
+
+function cfg(): { url: string; token: string } | null {
+  const url = process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  return url && token ? { url: url.replace(/\/$/, ""), token } : null;
+}
+
+async function redis<T>(command: (string | number)[]): Promise<T | null> {
+  const c = cfg();
+  if (!c) return null;
+  try {
+    const res = await fetch(c.url, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + c.token, "Content-Type": "application/json" },
+      body: JSON.stringify(command),
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { result?: T };
+    return body.result ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function deadlineOf(stay: Stay): string {
+  if (stay.freeCancelUntil && /^\d{4}-\d{2}-\d{2}$/.test(stay.freeCancelUntil)) return stay.freeCancelUntil;
+  const match = (stay.notes ?? "").match(/free cancellation(?: until| by)?\s+(\d{4}-\d{2}-\d{2})/i);
+  return match?.[1] ?? "";
+}
+
+function addDays(iso: string, days: number): string {
+  const ms = Date.parse(iso + "T00:00:00Z") + days * 86400000;
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+async function markOnce(key: string): Promise<boolean> {
+  const wrote = await redis<string | null>(["SET", key, "1", "NX", "EX", 60 * 60 * 24 * 40]);
+  return wrote === "OK";
+}
+
+async function sendMail(to: string, subject: string, text: string, idem: string): Promise<boolean> {
+  const { sendTripNoticeEmail } = await import("@/lib/email");
+  const result = await sendTripNoticeEmail(to, subject, text, idem);
+  return result.ok;
+}
+
+function tripsOf(data: Data): Trip[] {
+  if (data.trips?.length) return data.trips;
+  return data.itinerary ? [{ id: "current", itinerary: data.itinerary }] : [];
+}
+
+export type TripMailResult = { cancel: number; daily: number; scanned: number };
+
+/** Morning window: 13:00–14:00 UTC, the same hour the daily notifications use. */
+export function inMorningWindow(now = new Date()): boolean {
+  const hour = now.getUTCHours();
+  return hour === 13;
+}
+
+export async function runTripMailJobs(now = new Date()): Promise<TripMailResult> {
+  const out: TripMailResult = { cancel: 0, daily: 0, scanned: 0 };
+  const today = now.toISOString().slice(0, 10);
+  const soon = addDays(today, 3);
+  const cursor = (await redis<string>(["GET", CURSOR_KEY])) || "0";
+  const scanned = await redis<[string, string[]]>(["SCAN", cursor, "MATCH", DATA_PREFIX + "*", "COUNT", 8]);
+  if (!scanned) return out;
+  const next = scanned[0] || "0";
+  await redis(["SET", CURSOR_KEY, next]);
+  const morning = inMorningWindow(now);
+  for (const key of scanned[1] ?? []) {
+    const email = key.slice(DATA_PREFIX.length);
+    if (!email.includes("@")) continue;
+    const raw = await redis<string>(["GET", key]);
+    if (!raw) continue;
+    let data: Data;
+    try { data = JSON.parse(raw) as Data; } catch { continue; }
+    out.scanned += 1;
+    for (const trip of tripsOf(data)) {
+      const itin = trip.itinerary;
+      if (!itin) continue;
+      for (const stay of itin.lodging ?? []) {
+        const until = deadlineOf(stay);
+        if (!until || until < today || until > soon) continue;
+        const id = SENT_PREFIX + "cancel:" + email + ":" + (trip.id || "trip") + ":" + until;
+        if (!(await markOnce(id))) continue;
+        const name = stay.name || "your stay";
+        const ok = await sendMail(
+          email,
+          "Free cancellation ends " + until,
+          "Free cancellation for " + name + " ends on " + until + ". Open your itinerary if you still need to change or cancel.",
+          "cancel/" + email + "/" + until + "/" + (trip.id || "trip"),
+        );
+        if (ok) out.cancel += 1;
+      }
+      if (!morning) continue;
+      const start = itin.startDate || "";
+      const end = itin.endDate || start;
+      if (!start || today < start || (end && today > end)) continue;
+      const dailyId = SENT_PREFIX + "daily:" + email + ":" + (trip.id || "trip") + ":" + today;
+      if (!(await markOnce(dailyId))) continue;
+      const stops = (itin.activities ?? []).filter((stop) => stop.date === today);
+      const lines = stops.length
+        ? stops.map((stop) => (stop.startTime ? stop.startTime + " " : "") + (stop.name || "Stop")).join("\n")
+        : "Nothing planned for today.";
+      const ok = await sendMail(
+        email,
+        "Today on your trip",
+        (trip.name ? trip.name + "\n\n" : "") + lines,
+        "daily/" + email + "/" + (trip.id || "trip") + "/" + today,
+      );
+      if (ok) out.daily += 1;
+    }
+  }
+  return out;
+}

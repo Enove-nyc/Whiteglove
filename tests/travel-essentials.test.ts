@@ -321,7 +321,7 @@ describe("a visitor can find the eSIM page", () => {
     assert.match(guide, /href="\/esim"/, "the travel guide does not link to it");
     const index = readFileSync("lib/site-search-index.ts", "utf8");
     assert.match(index, /id: "page-esim"/, "site search cannot find it");
-    const map = readFileSync("lib/site-map.ts", "utf8");
+    const map = readFileSync("lib/site-map-entries.ts", "utf8");
     assert.match(map, /path: "\/esim"/, "it is not in the sitemap");
   });
 

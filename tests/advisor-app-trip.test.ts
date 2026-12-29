@@ -71,7 +71,7 @@ describe("embedded mode: the trip fills the advisor shell without a second app f
   });
 
   it("embedded hides this app's own bottom bar, so the advisor bar is the only one", () => {
-    assert.match(COMPANION, /\{!embedded && !\(composerUp && st\.screen === "messages"\) && \(/);
+    assert.match(COMPANION, /const bottomNav = !embedded &&/);
   });
 
   it("embedded, the home-screen back leaves the trip instead of going nowhere", () => {

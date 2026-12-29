@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 
 type Loyalty = { id: string; program: string; number: string };
-type Profile = { name: string; passportExpiry: string; loyalty: Loyalty[] };
+type Profile = { name: string; passportExpiry: string; loyalty: Loyalty[]; homeCity: string; homeAirport: string; seat: string; meal: string };
 
 const KEY = "wg-traveler-profile";
-const EMPTY: Profile = { name: "", passportExpiry: "", loyalty: [] };
+const EMPTY: Profile = { name: "", passportExpiry: "", loyalty: [], homeCity: "", homeAirport: "", seat: "", meal: "" };
 
 /** Passport check: many countries ask for 6 months left after the trip. */
 function passportStatus(expiry: string): { text: string; warn: boolean } | null {
@@ -17,8 +17,8 @@ function passportStatus(expiry: string): { text: string; warn: boolean } | null 
   return { text: "Valid", warn: false };
 }
 
-/** G3: profile, loyalty numbers and passport-expiry check. Saved on the signed-in account. */
-export default function TravelerProfileCard({ initial }: { initial?: Profile } = {}) {
+/** G3: profile, loyalty numbers, passport-expiry check, home city and airport, seat and meal. Saved on the signed-in account, and in this browser for a traveler who joined by code. */
+export default function TravelerProfileCard({ initial, localOnly = false }: { initial?: Profile; localOnly?: boolean } = {}) {
   const [profile, setProfile] = useState<Profile>(initial ? { ...EMPTY, ...initial, loyalty: initial.loyalty ?? [] } : EMPTY);
   const [saved, setSaved] = useState(false);
   const [ready, setReady] = useState(Boolean(initial));
@@ -29,6 +29,7 @@ export default function TravelerProfileCard({ initial }: { initial?: Profile } =
       if (raw) local = { ...EMPTY, ...JSON.parse(raw) };
     } catch { /* storage blocked */ }
     if (local) setProfile(local);
+    if (localOnly) { setReady(true); return; }
     void fetch("/api/account/traveler-profile", { credentials: "same-origin", cache: "no-store" }).then(async (res) => {
       if (!res.ok) { setReady(true); return; }
       const data = await res.json() as { profile?: Profile };
@@ -43,11 +44,12 @@ export default function TravelerProfileCard({ initial }: { initial?: Profile } =
       setProfile({ ...EMPTY, ...remote, loyalty: remote.loyalty ?? [] });
       setReady(true);
     }).catch(() => setReady(true));
-  }, []);
+  }, [localOnly]);
   function save(next: Profile) {
     if (!ready) return;
     setProfile(next);
     try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* storage blocked */ }
+    if (localOnly) { setSaved(true); return; }
     void fetch("/api/account/traveler-profile", { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(next) })
       .then((res) => { if (res.ok) setSaved(true); })
       .catch(() => null);
@@ -68,6 +70,30 @@ export default function TravelerProfileCard({ initial }: { initial?: Profile } =
           </span>
           <input disabled={!ready} type="date" className={field} value={profile.passportExpiry} onChange={(e) => { setSaved(false); setProfile({ ...profile, passportExpiry: e.target.value }); }} />
           {status && <span data-testid="passport-status" className={"mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold " + (status.warn ? "bg-amber-100 text-amber-900" : "bg-[#E3F2E8] text-[#1F5C3C]")}>{status.text}</span>}
+        </label>
+      </div>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <label className="block text-sm font-semibold text-[var(--navy)]">Home city
+          <input disabled={!ready} className={field} value={profile.homeCity} maxLength={80} autoComplete="address-level2" onChange={(e) => { setSaved(false); setProfile({ ...profile, homeCity: e.target.value }); }} />
+        </label>
+        <label className="block text-sm font-semibold text-[var(--navy)]">Home airport
+          <input disabled={!ready} className={field} value={profile.homeAirport} maxLength={8} autoComplete="off" onChange={(e) => { setSaved(false); setProfile({ ...profile, homeAirport: e.target.value.toUpperCase() }); }} />
+        </label>
+        <label className="block text-sm font-semibold text-[var(--navy)]">Seat
+          <select disabled={!ready} className={field} value={profile.seat} onChange={(e) => { setSaved(false); setProfile({ ...profile, seat: e.target.value }); }}>
+            <option value="">No preference</option>
+            <option value="window">Window</option>
+            <option value="aisle">Aisle</option>
+            <option value="middle">Middle</option>
+          </select>
+        </label>
+        <label className="block text-sm font-semibold text-[var(--navy)]">Meal
+          <select disabled={!ready} className={field} value={profile.meal} onChange={(e) => { setSaved(false); setProfile({ ...profile, meal: e.target.value }); }}>
+            <option value="">No preference</option>
+            <option value="regular">Regular</option>
+            <option value="vegetarian">Vegetarian</option>
+            <option value="kosher">Kosher</option>
+          </select>
         </label>
       </div>
       <div className="mt-4 space-y-2">

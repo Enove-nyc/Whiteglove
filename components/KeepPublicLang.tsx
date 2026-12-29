@@ -108,7 +108,15 @@ function keepLangOnLinks(lang: "es" | "he") {
 
 export default function KeepPublicLang() {
   useEffect(() => {
-    const lang = keptLang(new URLSearchParams(window.location.search).get("lang"));
+    const asked = new URLSearchParams(window.location.search).get("lang");
+    let lang = keptLang(asked);
+    if (!lang && asked !== "en") {
+      try { lang = keptLang(localStorage.getItem("wg-lang")); } catch { /* storage blocked */ }
+      if (!lang) {
+        const cookie = document.cookie.match(/(?:^|; )wg-lang=(es|he)(?:;|$)/);
+        lang = keptLang(cookie?.[1]);
+      }
+    }
     if (!lang) return;
     if (lang === "he") {
       document.documentElement.lang = "he";

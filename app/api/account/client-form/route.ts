@@ -5,6 +5,7 @@ import {
   configureTravelerDetails, getTravelerDetailsProgress, deleteCollectedDetails, ensureTravelerShare, ensureTripShare,
   ensureFormShare,
   getCurrentAccountData,
+  resolveBusinessOwner,
   getFormResponses,
   getFormTemplate,
   getTripItinerary, tripAccessByCode, getSharedTraveler,
@@ -33,7 +34,8 @@ export const dynamic = "force-dynamic";
 async function signedInEmail() {
   const cookieStore = await cookies();
   const account = await getCurrentAccountData(cookieStore.get(accountCookieName())?.value);
-  return account?.email ?? null;
+  if (!account?.email) return null;
+  return resolveBusinessOwner(account.email);
 }
 
 

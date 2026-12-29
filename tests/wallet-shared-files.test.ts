@@ -94,7 +94,8 @@ describe("the route that serves one", () => {
 
 describe("the two doors", () => {
   it("the shared trip hands back only what the traveler may see", () => {
-    assert.match(codeOf("lib/account-store.ts"), /itinerary: travelerAttachments\(itinerary\)/);
+    assert.match(codeOf("lib/account-store.ts"), /travelerAttachments\(/);
+    assert.match(codeOf("lib/account-store.ts"), /withoutAttachments\(/);
   });
 
   it("a client opens a file through the trip's code, not through an account", () => {

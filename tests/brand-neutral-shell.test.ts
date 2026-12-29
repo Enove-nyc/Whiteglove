@@ -68,7 +68,7 @@ describe("what must NOT be made brand-neutral", () => {
 
   it("transactional mail stays on the shared name, deliberately", () => {
     const EMAIL = readFileSync("lib/email.ts", "utf8");
-    assert.match(EMAIL, /subject: "Your White Glove verification code"/);
+    assert.match(EMAIL, /subject: "Verify your White Glove Itineraries account"/);
     assert.match(EMAIL, /subject: "Reset your White Glove password"/);
   });
 });

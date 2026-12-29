@@ -71,6 +71,9 @@ export const TAB_BAR_CLEARANCE = "pb-[calc(6.5rem+env(safe-area-inset-bottom))]"
 export type FamilyScreen = "home" | "day" | "activity" | "chat" | "messages" | "alerts" | "wallet" | "profile" | "pay";
 
 import { SHELL_COPY, type ShellLang, type ShellTab as Tab } from "@/lib/trip-page-copy";
+import LanguageSwitch from "@/components/LanguageSwitch";
+import TravelerProfileCard from "@/components/TravelerProfileCard";
+import { bookingGapLabel, findBookingGaps } from "@/lib/still-to-book";
 export { SHELL_COPY };
 
 const destinations: { screen: Tab; icon: IconName }[] = [
@@ -122,6 +125,7 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
           <Link href="/app?enter=1" prefetch={false} className="block min-w-0"><h1 dir="auto" title={name} data-testid="header-trip-name" className="block truncate text-start font-serif text-xl font-normal leading-tight" style={NOWRAP}>{name}</h1></Link>
           {range && <p dir="auto" data-testid="header-trip-dates" className="block truncate text-start text-xs text-slate-600" style={NOWRAP}>{range}</p>}
         </div>
+        <LanguageSwitch compact />
         {shareId && <ShareTripButton shareId={shareId} locale={lang} />}
         <Link href="/app?enter=1" prefetch={false} id="open-switcher" data-testid="open-switcher" aria-label={t.allTrips} title={t.allTrips} className={headerButton}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -295,6 +299,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
     : [];
   const searchHitCount = ((searchFilter === "all" || searchFilter === "schedule") ? results.length + mineHits.length : 0) + (!hideWallet && (searchFilter === "all" || searchFilter === "documents") ? walletHits.length : 0) + ((searchFilter === "all" || searchFilter === "documents") ? files.length : 0) + remoteHits.length + sampleMessageHits.length;
   return <div className="space-y-4 px-4 pb-6 pt-4">
+    {findBookingGaps(days).length > 0 && <section data-testid="empty-booking" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="rounded-xl border border-slate-200 bg-white p-4 text-sm"><p className="font-semibold">{lang === "he" ? "עדיין להזמין" : lang === "es" ? "Pendiente de reservar" : "Still to book"}</p><ul className="mt-2 space-y-1">{findBookingGaps(days).map((gap, i) => <li key={i}><a className="font-semibold underline" href={gap.kind === "hotel" ? "/book?tab=hotels" : "/book?tab=flights"}>{bookingGapLabel(gap)}</a></li>)}</ul></section>}
     {days[selected]?.meetingPoint ? <section data-testid="day-meeting-point" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="rounded-xl border border-slate-200 bg-white p-4 text-sm"><p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--navy)]">{lang === "he" ? "נקודת מפגש" : lang === "es" ? "Punto de encuentro" : "Meeting point"}</p><p className="mt-1" dir="auto">{days[selected]?.meetingPoint}</p>{!preview && <a href="/itinerary" className="mt-2 inline-flex min-h-11 items-center font-semibold underline">{lang === "he" ? "שינוי" : lang === "es" ? "Cambiar" : "Change"}</a>}</section> : !preview ? <p className="px-1"><a data-testid="day-meeting-point-change" href="/itinerary" className="inline-flex min-h-11 items-center text-sm font-semibold underline">{lang === "he" ? "נקודת מפגש · שינוי" : lang === "es" ? "Punto de encuentro · Cambiar" : "Meeting point · Change"}</a></p> : null}
     <section className="rounded-2xl bg-[#15204A] p-4 text-white">
       <div className="flex items-start gap-3">
@@ -430,6 +435,8 @@ export function FamilyAccount({ name, profileHref, preview, signedIn, onWallet, 
       return profileHref ? <Link href={profileHref} prefetch={false} data-testid="you-profile" className={box + " hover:bg-[#F7F4EE]"}>{inner}</Link> : <section className={box}>{inner}</section>;
     })()}
     {personalCode && <section className="rounded-xl border border-slate-200 bg-white p-4"><h2 className="font-bold">{t.personalCodeTitle}</h2><p className="mt-1 text-sm text-slate-600">{t.personalCodeBody}</p><input aria-label={t.personalCodeTitle} value={personalCode} readOnly onFocus={e=>e.target.select()} className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 px-3 font-mono text-sm"/></section>}
+    {!preview && !signedIn && <div data-testid="joined-profile"><TravelerProfileCard localOnly /></div>}
+    <a href="/display" className="flex min-h-12 items-center justify-between rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold">Display <span aria-hidden="true">›</span></a>
     <div><h2 className="mb-2 text-sm font-bold text-slate-600">{t.tripSettings}</h2><div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
       {editSharedHref && <Link href={editSharedHref} className={row}>Edit shared plans {chev}</Link>}
       <Link href="/app?enter=1" className={row}>{t.allTrips} {chev}</Link>

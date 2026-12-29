@@ -4,6 +4,7 @@ export type DisplayPrefs = {
   text: "normal" | "large" | "larger";
   clock: "auto" | "12" | "24";
   units: "auto" | "mi" | "km";
+  temp: "auto" | "f" | "c";
   dates: "auto" | "mdy" | "dmy";
   currency: string;
 };
@@ -15,6 +16,7 @@ export const DEFAULT_DISPLAY_PREFS: DisplayPrefs = {
   text: "normal",
   clock: "auto",
   units: "auto",
+  temp: "auto",
   dates: "auto",
   currency: "USD",
 };
@@ -40,6 +42,7 @@ export function applyDisplayPrefs(prefs: DisplayPrefs = readDisplayPrefs()) {
   else root.setAttribute("data-wg-text", prefs.text);
   root.setAttribute("data-wg-clock", prefs.clock);
   root.setAttribute("data-wg-units", prefs.units);
+  root.setAttribute("data-wg-temp", prefs.temp);
   root.setAttribute("data-wg-dates", prefs.dates);
   root.setAttribute("data-wg-currency", prefs.currency || "USD");
 }

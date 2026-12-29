@@ -20,7 +20,7 @@ import { guideAnswer, isGuidePath } from "@/lib/guide-paths";
 import { isDirectoryApi, isPublicPage, isKosherDiscoveryPage, isItineraryTemplateCatalogue } from "@/lib/public-access";
 import { BRAND_HEADER, BRAND_HOSTS, BRAND_ORIGIN, brandFromRequestHeaders } from "@/lib/site-brand-core";
 import { KOSHER_SITE_PREFIX, kosherSiteRoute, refererPath } from "@/lib/kosher-site-archive";
-import { isRetiredKosherSubdomain } from "@/lib/kosher-closure";
+import { CLOSURE_HTML, isClosedKosherHost, isRetiredKosherSubdomain } from "@/lib/kosher-closure";
 import { ANDROID_PLAY_STORE_URL, isAndroidAppHeaders } from "@/lib/android-app";
 import { isMainstreamPath } from "@/lib/mainstream-property-check";
 import { getBookingOrigin, hasBookingAccess, isPreviewBookingHost } from "@/lib/private-booking";
@@ -280,6 +280,14 @@ async function isOwner(request: NextRequest): Promise<boolean> {
 }
 
 async function routeRequest(request: NextRequest) {
+  // The kosher domain is one closing page, with no database and no other route.
+  if (isClosedKosherHost(request.headers)) {
+    return new NextResponse(CLOSURE_HTML, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+  }
+  const asked = request.nextUrl.searchParams.get("lang");
+  const saved = request.cookies.get("wg-lang")?.value;
+  const lang = asked === "es" || asked === "he" || asked === "en" ? asked : saved === "es" || saved === "he" ? saved : "en";
+  try { request.headers.set("x-wg-lang", lang); } catch { /* header stays unset; the cookie still decides */ }
   const { pathname } = request.nextUrl;
 
   // The prerendered twins (lib/static-variants.ts) are reached only by the

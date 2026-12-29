@@ -24,7 +24,7 @@ export async function postTripGroupMessage(access: Granted, code: string, channe
       const waitUntil = backgroundWaitUntil();
       if (waitUntil) waitUntil(push());
       // next/server only inside Next (never on the Worker's light path): loaded on demand.
-      else void import("next/server").then(({ after }) => after(push), () => { void push(); });
+      else void import("next/server").then(({ after }) => { try { after(push); } catch { void push(); } }, () => { void push(); });
     } catch { /* no push this time */ }
   }
   return {

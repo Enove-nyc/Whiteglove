@@ -138,7 +138,7 @@ describe("NAT-076: ringing has a 60-second hard cap from ringStartedAt", () => {
     assert.match(route, /\{ after\(task\); \} catch \{ void task\(\); \}/);
     assert.doesNotMatch(route, /void notifyTripCallPush/);
     assert.match(route, /statusWithPresence\(cmd, member\.group, member\.id\)/);
-    assert.match(readFileSync("lib/trip-group-post.ts", "utf8"), /else void import\("next\/server"\)\.then\(\(\{ after \}\) => after\(push\)/);
+    assert.match(readFileSync("lib/trip-group-post.ts", "utf8"), /else void import\("next\/server"\)\.then\(\(\{ after \}\) => \{ try \{ after\(push\); \} catch \{ void push\(\); \} \}/);
   });
   test("while ringing the caller checks every 15 seconds and shows No answer when the call is gone", () => {
     assert.equal(RING_POLL_MS, 15_000);
