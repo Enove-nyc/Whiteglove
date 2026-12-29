@@ -35,6 +35,38 @@ function copyEnvToProcess(env: Record<string, unknown>): void {
   for (const [key, value] of Object.entries(env)) {
     if (typeof value === "string" && target[key] === undefined) target[key] = value;
   }
+  applyPlainConfig(target);
+}
+
+/** Same rule as applyWgiConfig in lib/wgi-config.ts, kept here so the cron entry imports nothing extra. */
+let plainConfigRaw: string | undefined;
+let plainConfig: Record<string, string> | null = null;
+let plainConfigReady = false;
+function applyPlainConfig(target: Record<string, string | undefined>): void {
+  const raw = target.WGI_CONFIG;
+  if (!plainConfigReady || raw !== plainConfigRaw) {
+    plainConfigRaw = raw;
+    plainConfigReady = true;
+    plainConfig = null;
+    if (raw) {
+      try {
+        const value = JSON.parse(raw) as unknown;
+        if (value && typeof value === "object" && !Array.isArray(value)) {
+          const out: Record<string, string> = {};
+          for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+            if (typeof item === "string") out[key] = item;
+          }
+          plainConfig = out;
+        }
+      } catch {
+        plainConfig = null;
+      }
+    }
+  }
+  if (!plainConfig) return;
+  for (const [key, value] of Object.entries(plainConfig)) {
+    if (key !== "WGI_CONFIG" && target[key] === undefined) target[key] = value;
+  }
 }
 
 type Guard = { request: Request; revoked: boolean; upgradeEmail: string | null };
@@ -121,6 +153,39 @@ export default {
             }
           }
           return cached;
+        }
+      }
+    } catch {
+      /* the site worker answers instead */
+    }
+    try {
+      const path = new URL(request.url).pathname;
+      if (request.method === "GET" && (path.startsWith("/i/") || path === "/follow-flight" || path === "/show-card" || path === "/book" || path === "/save-booking")) {
+        copyEnvToProcess(env as Record<string, unknown>);
+        const { guardAccountCookie, responseSetsAccountCookie, upgradedAccountCookie } = await import("./lib/account-session-revocation");
+        const guard = await guardAccountCookie(request);
+        const { serveFreshHtml } = await import("./lib/fresh-html");
+        const envObj = env as { CF_VERSION_METADATA?: { id?: string }; ASSETS?: { fetch(request: Request): Promise<Response> } };
+        const fresh = await serveFreshHtml(
+          guard.request,
+          ctx,
+          async () => {
+            const worker = await loadSiteWorker();
+            return worker.fetch(guard.request, env, ctx);
+          },
+          envObj.CF_VERSION_METADATA?.id ?? "",
+          { assets: envObj.ASSETS },
+        );
+        if (fresh) {
+          if (guard.upgradeEmail && !responseSetsAccountCookie(fresh)) {
+            const cookie = await upgradedAccountCookie(guard.upgradeEmail);
+            if (cookie) {
+              const out = new Response(fresh.body, fresh);
+              out.headers.append("set-cookie", cookie);
+              return out;
+            }
+          }
+          return fresh;
         }
       }
     } catch {
