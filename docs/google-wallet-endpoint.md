@@ -38,3 +38,7 @@ The JWT is RS256, signed in the Worker with Web Crypto. Claims: `iss` (service a
 Production `WGI_CONFIG` gets the `WALLET` block only at publish. Merge `issuerId`, `client_email` and `private_key` into the production config then, without printing values. Do not put the private key in `wrangler.jsonc`.
 
 The preview keeps the block in a preview secret named `WGI_CONFIG`, so the key is not committed.
+
+## Preview deploy
+
+A plain `wrangler preview` drops the preview secret `WGI_CONFIG`, because `previews.vars` already defines `WGI_CONFIG` and Wrangler does not inherit a secret whose name is already a binding. Deploy the preview with `node scripts/preview-deploy-keep-wallet.mjs`, which uploads the merged `WGI_CONFIG` secret with the deployment and does not print it.
