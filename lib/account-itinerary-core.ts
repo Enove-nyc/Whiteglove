@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { readTeam } from "@/data/team";
-import { summarizeItineraryChange, type ItineraryChange } from "@/data/trip-changes";
+import type { ItineraryChange } from "@/data/trip-changes";
 import type { TripAlert } from "@/data/trip-alerts";
 import type { Itinerary } from "@/data/itinerary";
 import { accountWithTrips, getAccountData, getAccountRecord, getCurrentAccountData, hasAccountStorage, normalizeId, writeJson, dataKey, withTrips } from "@/lib/account-core";
@@ -124,7 +124,7 @@ export async function saveAccountItinerary(email: string, itinerary: Itinerary, 
   const now = new Date().toISOString();
   const stamped = { ...stripComputedActivityFields(itinerary), updatedAt: now };
 
-  const change = target?.shareId ? summarizeItineraryChange(target.itinerary, stamped) : null;
+  const change = target?.shareId ? (await import("@/data/trip-changes")).summarizeItineraryChange(target.itinerary, stamped) : null;
   if (change?.pickup && target?.shareId) {
     const record = await getAccountRecord(normalized).catch(() => null);
     const sender = record?.name?.trim() || "Trip organizer";

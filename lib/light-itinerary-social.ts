@@ -12,7 +12,7 @@ import {
 } from "@/lib/account-core";
 import { emptyItinerary } from "@/data/itinerary";
 import { withoutAttachments } from "@/lib/attachments";
-import { cookieReader } from "@/lib/light-trip-api";
+import { cookieReader } from "@/lib/cookie-reader";
 import { tallyVotes } from "@/lib/trip-collaboration";
 import { commentStoreAvailable, readComments } from "@/lib/trip-comment-store";
 import { favoritesStoreAvailable, readSharedFavorites } from "@/lib/trip-favorites-store";

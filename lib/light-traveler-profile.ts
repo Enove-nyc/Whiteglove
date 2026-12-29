@@ -1,7 +1,7 @@
 import { accountCookieName, getAccountRecord, readSessionEmail } from "@/lib/account-core";
 import { readTravelerProfile, writeTravelerProfile, type TravelerProfile } from "@/lib/traveler-profile-store";
 import { sameOrigin } from "@/lib/secure-access";
-import { cookieReader } from "@/lib/light-trip-api";
+import { cookieReader } from "@/lib/cookie-reader";
 
 function reply(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "private, no-store" } });

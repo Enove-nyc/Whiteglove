@@ -13,7 +13,7 @@ import { describeBrand, emptyBrand, printBrandFor } from "@/lib/business-brand";
 import { brandStoreAvailable, readBrand } from "@/lib/business-brand-store";
 import { readTeam } from "@/data/team";
 import { readCollaborators, roleOf } from "@/lib/trip-roles";
-import { cookieReader } from "@/lib/light-trip-api";
+import { cookieReader } from "@/lib/cookie-reader";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {

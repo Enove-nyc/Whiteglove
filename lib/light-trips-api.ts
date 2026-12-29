@@ -6,7 +6,7 @@ import { openStatus, type OpenStatus, type ShareOpens } from "@/lib/share-opens"
 import { releaseDeletedTripPasses } from "@/lib/trip-pass-store";
 import { identityKey } from "@/lib/identity";
 import { releaseOrphaned, type TripPass } from "@/lib/trip-pass";
-import { cookieReader } from "@/lib/light-trip-api";
+import { cookieReader } from "@/lib/cookie-reader";
 import type { Itinerary } from "@/data/itinerary";
 
 type SavedTrip = ReturnType<typeof withTrips>["trips"][number];

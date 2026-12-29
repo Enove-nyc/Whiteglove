@@ -6,7 +6,7 @@ import {
   summarizeAccount,
 } from "@/lib/account-core";
 import { planOf } from "@/lib/account-plans";
-import { cookieReader } from "@/lib/light-trip-api";
+import { cookieReader } from "@/lib/cookie-reader";
 
 /**
  * Signed-in GET /api/account/me, answered by the Worker without starting Next

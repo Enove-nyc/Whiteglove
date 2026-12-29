@@ -1,5 +1,5 @@
 import { accountCookieName, accountKey, dataKey, readSessionEmail, redisPipeline } from "@/lib/account-core";
-import { cookieReader } from "@/lib/light-trip-api";
+import { cookieReader } from "@/lib/cookie-reader";
 import { identityKey } from "@/lib/identity";
 import { ownerEmail } from "@/lib/admin-roles";
 import { planOf } from "@/lib/account-plans";

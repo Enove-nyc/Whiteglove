@@ -1,4 +1,3 @@
-import { NextRequest, NextResponse } from "next/server";
 import {
   accountCookieName,
   getCurrentAccountData,
@@ -7,8 +6,7 @@ import {
   readInvitePushSubscriptions,
   removeAccountPushSubscription,
   resolveCompanionShare,
-} from "@/lib/account-store";
-import { sendPushToSubscriptions } from "@/lib/push-notify";
+} from "@/lib/companion-chat-access";
 import {
   MAX_CHAT_LABEL,
   MAX_CHAT_TEXT,
@@ -31,17 +29,6 @@ import {
   MAX_POLL_OPTION,
   type CompanionChatSide,
 } from "@/lib/companion-chat-store";
-import {
-  audioUploadsAvailable,
-  diskMediaActive,
-  docUploadLimit,
-  effectiveMediaLimit,
-  MAX_CHAT_AUDIO_BYTES,
-  MAX_CHAT_VIDEO_BYTES,
-  mediaStoreAvailable,
-  putChatMedia,
-  videoUploadsAvailable,
-} from "@/lib/media";
 import { mayServeCompanionClients } from "@/lib/account-limits";
 import { getPlan } from "@/lib/account-plan-store";
 import { AUDIO_TYPE_ALIASES, decodedBase64Size, splitChatDataUrl, TRIP_CHAT_AUDIO_BYTES } from "@/lib/chat-media";
@@ -70,7 +57,8 @@ type ChatMediaKind = "image" | "video" | "audio" | "file";
 
 /** What a content type is, its limit, its rate key, and whether the store can
  * take it — one table instead of three parallel if/else ladders. */
-function mediaKindFor(contentType: string): { kind: ChatMediaKind; limit: number; available: () => boolean } | null {
+async function mediaKindFor(contentType: string): Promise<{ kind: ChatMediaKind; limit: number; available: () => boolean } | null> {
+  const { audioUploadsAvailable, diskMediaActive, docUploadLimit, effectiveMediaLimit, MAX_CHAT_AUDIO_BYTES, MAX_CHAT_VIDEO_BYTES, mediaStoreAvailable, videoUploadsAvailable } = await import("@/lib/media");
   if (CHAT_IMAGE_TYPES.has(contentType)) return { kind: "image", limit: effectiveMediaLimit(), available: mediaStoreAvailable };
   if (CHAT_VIDEO_TYPES.has(contentType)) return { kind: "video", limit: MAX_CHAT_VIDEO_BYTES, available: videoUploadsAvailable };
   // Off the disk (Cloudflare R2) a voice note here is still base64 in JSON, so
@@ -146,16 +134,16 @@ async function sideFor(
 
 const otherSideOf = (side: CompanionChatSide): CompanionChatSide => (side === "advisor" ? "client" : "advisor");
 
-export async function GET(request: NextRequest) {
+export async function GET(request: Request) {
   const shareId = new URL(request.url).searchParams.get("share")?.trim();
-  if (!shareId) return NextResponse.json({ error: "Which trip?" }, { status: 400 });
+  if (!shareId) return Response.json({ error: "Which trip?" }, { status: 400 });
   const who = await sideFor(shareId, request);
-  if (!who) return NextResponse.json({ error: "That link is not active." }, { status: 404 });
+  if (!who) return Response.json({ error: "That link is not active." }, { status: 404 });
   // Which channel of this trip's conversation — General unless a real one is
   // asked for. A made-up id is never addressed: it must be one this trip has.
   const channel = normalizeChannelId(new URL(request.url).searchParams.get("channel"));
   if (!(await isKnownChannel(who.chatKey, channel))) {
-    return NextResponse.json({ error: "That channel doesn't exist on this trip." }, { status: 404 });
+    return Response.json({ error: "That channel doesn't exist on this trip." }, { status: 404 });
   }
   const messages = await readChat(who.chatKey, channel);
   // Loading the thread IS reading it — there is no separate "mark as read"
@@ -169,7 +157,8 @@ export async function GET(request: NextRequest) {
     const latest = messages[messages.length - 1];
     if (latest) await markRead(who.chatKey, who.side, latest.at, channel);
   }
-  return NextResponse.json({
+  const { effectiveMediaLimit, docUploadLimit } = await import("@/lib/media");
+  return Response.json({
     messages,
     side: who.side,
     // The caller's own poll-vote key, so the app can mark which option is theirs
@@ -190,63 +179,63 @@ export async function GET(request: NextRequest) {
   });
 }
 
-export async function PATCH(request: NextRequest) {
+export async function PATCH(request: Request) {
   if (!sameOrigin(request)) {
-    return NextResponse.json({ error: "That request did not come from this site." }, { status: 403 });
+    return Response.json({ error: "That request did not come from this site." }, { status: 403 });
   }
   const body = (await request.json().catch(() => null)) as { share?: string; at?: string; text?: string; channel?: string } | null;
   const shareId = body?.share?.trim();
   const at = body?.at?.trim();
   const text = body?.text?.trim();
-  if (!shareId || !at || !text) return NextResponse.json({ error: "Nothing to change." }, { status: 400 });
+  if (!shareId || !at || !text) return Response.json({ error: "Nothing to change." }, { status: 400 });
   if (!chatStoreAvailable()) {
-    return NextResponse.json({ error: "Messaging needs the private store connected." }, { status: 503 });
+    return Response.json({ error: "Messaging needs the private store connected." }, { status: 503 });
   }
   const who = await sideFor(shareId, request);
-  if (!who) return NextResponse.json({ error: "That link is not active." }, { status: 404 });
+  if (!who) return Response.json({ error: "That link is not active." }, { status: 404 });
   const channel = normalizeChannelId(body?.channel);
   if (!(await isKnownChannel(who.chatKey, channel))) {
-    return NextResponse.json({ error: "That channel doesn't exist on this trip." }, { status: 404 });
+    return Response.json({ error: "That channel doesn't exist on this trip." }, { status: 404 });
   }
 
   const limited = await rateLimit(`companion-edit:${who.chatKey}`, { limit: 30, windowSeconds: 3600 });
   if (!limited.ok) {
-    return NextResponse.json({ error: "That is a lot of edits at once — try again shortly." }, { status: 429 });
+    return Response.json({ error: "That is a lot of edits at once — try again shortly." }, { status: 429 });
   }
 
   // editMessageText itself re-checks who sent the original — `by` here is
   // only ever this request's own verified side, never anything the body says.
   const messages = await editMessageText(who.chatKey, at, who.side, text.slice(0, MAX_CHAT_TEXT), channel);
-  if (!messages) return NextResponse.json({ error: "That message can't be changed." }, { status: 404 });
-  return NextResponse.json({ messages, side: who.side });
+  if (!messages) return Response.json({ error: "That message can't be changed." }, { status: 404 });
+  return Response.json({ messages, side: who.side });
 }
 
-export async function DELETE(request: NextRequest) {
+export async function DELETE(request: Request) {
   if (!sameOrigin(request)) {
-    return NextResponse.json({ error: "That request did not come from this site." }, { status: 403 });
+    return Response.json({ error: "That request did not come from this site." }, { status: 403 });
   }
   const body = (await request.json().catch(() => null)) as { share?: string; at?: string; channel?: string } | null;
   const shareId = body?.share?.trim();
   const at = body?.at?.trim();
-  if (!shareId || !at) return NextResponse.json({ error: "Which message?" }, { status: 400 });
+  if (!shareId || !at) return Response.json({ error: "Which message?" }, { status: 400 });
   if (!chatStoreAvailable()) {
-    return NextResponse.json({ error: "Messaging needs the private store connected." }, { status: 503 });
+    return Response.json({ error: "Messaging needs the private store connected." }, { status: 503 });
   }
   const who = await sideFor(shareId, request);
-  if (!who) return NextResponse.json({ error: "That link is not active." }, { status: 404 });
+  if (!who) return Response.json({ error: "That link is not active." }, { status: 404 });
   const channel = normalizeChannelId(body?.channel);
   if (!(await isKnownChannel(who.chatKey, channel))) {
-    return NextResponse.json({ error: "That channel doesn't exist on this trip." }, { status: 404 });
+    return Response.json({ error: "That channel doesn't exist on this trip." }, { status: 404 });
   }
 
   const messages = await deleteMessage(who.chatKey, at, who.side, channel);
-  if (!messages) return NextResponse.json({ error: "That message can't be deleted." }, { status: 404 });
-  return NextResponse.json({ messages, side: who.side });
+  if (!messages) return Response.json({ error: "That message can't be deleted." }, { status: 404 });
+  return Response.json({ messages, side: who.side });
 }
 
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   if (!sameOrigin(request)) {
-    return NextResponse.json({ error: "That request did not come from this site." }, { status: 403 });
+    return Response.json({ error: "That request did not come from this site." }, { status: 403 });
   }
   const body = (await request.json().catch(() => null)) as
     | {
@@ -271,21 +260,21 @@ export async function POST(request: NextRequest) {
       }
     | null;
   const shareId = body?.share?.trim();
-  if (!shareId) return NextResponse.json({ error: "Which trip?" }, { status: 400 });
+  if (!shareId) return Response.json({ error: "Which trip?" }, { status: 400 });
   if (!chatStoreAvailable()) {
-    return NextResponse.json({ error: "Messaging needs the private store connected." }, { status: 503 });
+    return Response.json({ error: "Messaging needs the private store connected." }, { status: 503 });
   }
   // The link itself is the credential: who this is (advisor or client) is read
   // from it and the session, never from the body — so a picture or a place can
   // only be added to a thread by somebody who genuinely holds that trip's link.
   const who = await sideFor(shareId, request);
-  if (!who) return NextResponse.json({ error: "That link is not active." }, { status: 404 });
+  if (!who) return Response.json({ error: "That link is not active." }, { status: 404 });
   // Which channel this message lands in — General unless a real one is named.
   // Both sides may write to any channel the trip has; only creating channels is
   // advisor-only (that is the channels route). A made-up id is refused here.
   const channel = normalizeChannelId(body?.channel);
   if (!(await isKnownChannel(who.chatKey, channel))) {
-    return NextResponse.json({ error: "That channel doesn't exist on this trip." }, { status: 404 });
+    return Response.json({ error: "That channel doesn't exist on this trip." }, { status: 404 });
   }
 
   // WHO, by name, is writing — resolved from the LINK (in sideFor), never the
@@ -300,6 +289,7 @@ export async function POST(request: NextRequest) {
     try {
       const subs = who.side === "advisor" ? await readInvitePushSubscriptions(shareId!, who.owner) : await readAccountPushSubscriptions(who.owner);
       if (!subs.length) return;
+      const { sendPushToSubscriptions } = await import("@/lib/push-notify");
       const result = await sendPushToSubscriptions(subs, {
         title: "New trip message",
         body: "Open White Glove to read your message.",
@@ -316,7 +306,7 @@ export async function POST(request: NextRequest) {
   // one, and the same-origin and plan checks above are the fence that matters.
   if (body?.typing === true) {
     await setTyping(who.chatKey, who.side, channel);
-    return NextResponse.json({ ok: true });
+    return Response.json({ ok: true });
   }
 
   // A reaction toggles this side's emoji on one existing message — its own
@@ -326,11 +316,11 @@ export async function POST(request: NextRequest) {
   if (typeof body?.reactAt === "string" && body.reactAt && typeof body?.reaction === "string") {
     const limited = await rateLimit(`companion-react:${who.chatKey}`, { limit: 90, windowSeconds: 3600 });
     if (!limited.ok) {
-      return NextResponse.json({ error: "That is a lot of reactions at once — try again shortly." }, { status: 429 });
+      return Response.json({ error: "That is a lot of reactions at once — try again shortly." }, { status: 429 });
     }
     const messages = await reactMessage(who.chatKey, body.reactAt, who.side, body.reaction, channel);
-    if (!messages) return NextResponse.json({ error: "That reaction couldn’t be saved." }, { status: 400 });
-    return NextResponse.json({ messages });
+    if (!messages) return Response.json({ error: "That reaction couldn’t be saved." }, { status: 400 });
+    return Response.json({ messages });
   }
 
   // A vote on a poll. The advisor votes as the fixed id "advisor"; a traveler
@@ -339,7 +329,7 @@ export async function POST(request: NextRequest) {
   if (typeof body?.pollVoteAt === "string" && body.pollVoteAt && typeof body?.pollOption === "number") {
     const limited = await rateLimit(`companion-vote:${who.chatKey}`, { limit: 120, windowSeconds: 3600 });
     if (!limited.ok) {
-      return NextResponse.json({ error: "That is a lot of votes at once — try again shortly." }, { status: 429 });
+      return Response.json({ error: "That is a lot of votes at once — try again shortly." }, { status: 429 });
     }
     // A voter's id: the advisor is the fixed "advisor"; a traveler on their
     // own link votes under their traveler id (so they count once across
@@ -352,8 +342,8 @@ export async function POST(request: NextRequest) {
           ? `t:${sender.id}`
           : `c:${(typeof body.voterId === "string" ? body.voterId : "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40) || "anon"}`;
     const messages = await votePoll(who.chatKey, body.pollVoteAt, voterId, body.pollOption, channel, sender?.name);
-    if (!messages) return NextResponse.json({ error: "That vote couldn’t be saved." }, { status: 400 });
-    return NextResponse.json({ messages });
+    if (!messages) return Response.json({ error: "That vote couldn’t be saved." }, { status: 400 });
+    return Response.json({ messages });
   }
 
   // A new poll — a question and its options, asked of everyone in the thread.
@@ -366,11 +356,11 @@ export async function POST(request: NextRequest) {
           .slice(0, MAX_POLL_OPTIONS)
       : [];
     if (!question || options.length < MIN_POLL_OPTIONS) {
-      return NextResponse.json({ error: `A poll needs a question and at least ${MIN_POLL_OPTIONS} options.` }, { status: 400 });
+      return Response.json({ error: `A poll needs a question and at least ${MIN_POLL_OPTIONS} options.` }, { status: 400 });
     }
     const limited = await rateLimit(`companion-poll:${who.chatKey}`, { limit: 20, windowSeconds: 3600 });
     if (!limited.ok) {
-      return NextResponse.json({ error: "That is a lot of polls at once — try again shortly." }, { status: 429 });
+      return Response.json({ error: "That is a lot of polls at once — try again shortly." }, { status: 429 });
     }
     const secret = body.poll.secret === true;
     const messages = await appendChat(who.chatKey, {
@@ -382,7 +372,7 @@ export async function POST(request: NextRequest) {
       ...senderFields,
     }, channel);
     await notifyChatRecipient();
-    return NextResponse.json({ messages, side: who.side });
+    return Response.json({ messages, side: who.side });
   }
 
   // A reply quotes a real message in THIS thread — looked up and re-built
@@ -407,23 +397,23 @@ export async function POST(request: NextRequest) {
   // data URL's own declared type, never from a separate field the caller
   // could mismatch.
   if (typeof body?.dataUrl === "string" && body.dataUrl) {
-    if (who.privateInvite) return NextResponse.json({ error: "Use the trip wallet to share tickets and boarding passes." }, { status: 400 });
+    if (who.privateInvite) return Response.json({ error: "Use the trip wallet to share tickets and boarding passes." }, { status: 400 });
     // splitChatDataUrl tolerates a codec parameter (audio/webm;codecs=opus) and
     // returns the base content type — see lib/chat-media.ts, tested there.
     const parsed = splitChatDataUrl(body.dataUrl);
-    if (!parsed) return NextResponse.json({ error: "Share a photo, a video, a voice note or a PDF." }, { status: 400 });
+    if (!parsed) return Response.json({ error: "Share a photo, a video, a voice note or a PDF." }, { status: 400 });
     // audio/aac and audio/x-m4a are AAC in MP4 under another name; stored as audio/mp4.
     const contentType = AUDIO_TYPE_ALIASES[parsed.contentType] ?? parsed.contentType;
     const { base64 } = parsed;
-    const media = mediaKindFor(contentType);
+    const media = await mediaKindFor(contentType);
     if (!media) {
-      return NextResponse.json(
+      return Response.json(
         { error: "Use a JPG, PNG or WEBP picture, an MP4, MOV or WEBM video, a recorded voice note, or a PDF document." },
         { status: 400 },
       );
     }
     if (!media.available()) {
-      return NextResponse.json({ error: `Sharing a ${NOUN_FOR[media.kind]} needs the private store connected.` }, { status: 503 });
+      return Response.json({ error: `Sharing a ${NOUN_FOR[media.kind]} needs the private store connected.` }, { status: 503 });
     }
 
     const limited = await rateLimit(`companion-${media.kind}:${who.chatKey}`, {
@@ -431,12 +421,12 @@ export async function POST(request: NextRequest) {
       windowSeconds: 3600,
     });
     if (!limited.ok) {
-      return NextResponse.json({ error: "That is a lot at once — try again shortly." }, { status: 429 });
+      return Response.json({ error: "That is a lot at once — try again shortly." }, { status: 429 });
     }
 
     const bytes = decodedBase64Size(base64);
     if (bytes > media.limit) {
-      return NextResponse.json(
+      return Response.json(
         { error: `That ${NOUN_FOR[media.kind]} is too large (max ${Math.round(media.limit / 1024 / 1024)} MB).` },
         { status: 413 },
       );
@@ -444,8 +434,8 @@ export async function POST(request: NextRequest) {
     // Private to this conversation from 2.0.3: /api/media serves it only to
     // someone holding this trip's chat (lib/chat-media-access.ts).
     const decoded = new Uint8Array(Buffer.from(base64, "base64"));
-    const id = decoded.length ? await putChatMedia(contentType, decoded, { kind: "companion", chatKey: who.chatKey }) : null;
-    if (!id) return NextResponse.json({ error: `Could not save the ${NOUN_FOR[media.kind]}.` }, { status: 503 });
+    const id = decoded.length ? await (await import("@/lib/media")).putChatMedia(contentType, decoded, { kind: "companion", chatKey: who.chatKey }) : null;
+    if (!id) return Response.json({ error: `Could not save the ${NOUN_FOR[media.kind]}.` }, { status: 503 });
     const messages = await appendChat(who.chatKey, {
       from: who.side,
       kind: media.kind,
@@ -458,13 +448,13 @@ export async function POST(request: NextRequest) {
       ...senderFields,
     }, channel);
     await notifyChatRecipient();
-    return NextResponse.json({ messages, side: who.side });
+    return Response.json({ messages, side: who.side });
   }
 
   // A place — the sender's current spot, for "I am here, where do I go now".
   if (typeof body?.lat === "number" && typeof body?.lng === "number") {
     if (!Number.isFinite(body.lat) || !Number.isFinite(body.lng) || Math.abs(body.lat) > 90 || Math.abs(body.lng) > 180) {
-      return NextResponse.json({ error: "That location did not look right." }, { status: 400 });
+      return Response.json({ error: "That location did not look right." }, { status: 400 });
     }
     const messages = await appendChat(who.chatKey, {
       from: who.side,
@@ -479,7 +469,7 @@ export async function POST(request: NextRequest) {
       ...senderFields,
     }, channel);
     await notifyChatRecipient();
-    return NextResponse.json({ messages, side: who.side });
+    return Response.json({ messages, side: who.side });
   }
 
   // A place from the itinerary itself — the hotel, the activity, the eatery
@@ -498,12 +488,12 @@ export async function POST(request: NextRequest) {
       ...senderFields,
     }, channel);
     await notifyChatRecipient();
-    return NextResponse.json({ messages, side: who.side });
+    return Response.json({ messages, side: who.side });
   }
 
   // Words.
   const text = body?.text?.trim();
-  if (!text) return NextResponse.json({ error: "Nothing to send." }, { status: 400 });
+  if (!text) return Response.json({ error: "Nothing to send." }, { status: 400 });
   const messages = await appendChat(who.chatKey, {
     from: who.side,
     kind: "text",
@@ -515,5 +505,5 @@ export async function POST(request: NextRequest) {
     ...senderFields,
   }, channel);
   await notifyChatRecipient();
-  return NextResponse.json({ messages, side: who.side });
+  return Response.json({ messages, side: who.side });
 }
