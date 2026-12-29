@@ -250,14 +250,13 @@ export default {
     try {
       const path = new URL(request.url).pathname;
       if (request.method === "GET" && path.startsWith("/i/")) {
-        const cookie = request.headers.get("cookie") ?? "";
-        if (!/(?:^|;\s*)white_glove_account=/.test(cookie)) {
-          copyEnvToProcess(env as Record<string, unknown>);
-          const { serveLightShareMiss } = await import("./lib/light-share-html");
-          const envObj = env as { ASSETS?: { fetch(request: Request): Promise<Response> } };
-          const light = await serveLightShareMiss(request, envObj.ASSETS);
-          if (light) return light;
-        }
+        // Signed-in share pages used to skip this light renderer and load Next,
+        // which cost hundreds of ms. The light page is the public share view.
+        copyEnvToProcess(env as Record<string, unknown>);
+        const { serveLightShareMiss } = await import("./lib/light-share-html");
+        const envObj = env as { ASSETS?: { fetch(request: Request): Promise<Response> } };
+        const light = await serveLightShareMiss(request, envObj.ASSETS);
+        if (light) return light;
       }
     } catch {
       /* the later share path answers instead */

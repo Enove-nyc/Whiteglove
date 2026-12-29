@@ -281,3 +281,13 @@ export function localizeFlightLabel(text: string | undefined, lang: "en" | "es" 
   }
   return out;
 }
+
+/** Drop the stay name from the front of its address, so "Bellagio" is not repeated before "Bellagio, Lake Como". */
+export function lodgingPlaceBesideName(stayName: string, address: string | undefined): string {
+  const place = address?.trim() ?? "";
+  const nameKey = stayName.trim().toLowerCase();
+  if (!place || !nameKey) return place;
+  if (place.toLowerCase() === nameKey) return "";
+  if (place.toLowerCase().startsWith(nameKey)) return place.slice(stayName.trim().length).replace(/^\s*[,—-]\s*/, "").trim();
+  return place;
+}

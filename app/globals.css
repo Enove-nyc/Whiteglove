@@ -1431,9 +1431,14 @@ html[style*="200%"] .wg-family-shell .wg-scroll .min-h-0,
 html[data-wg-text="larger"] .wg-family-shell .wg-scroll .min-h-0 {
   min-height: auto;
 }
+/* Keep vertical growth on the scroll area itself. Descendant flex-1 items are
+   row children (search, day strip, flight text, profile name). flex-shrink: 0
+   made those rows as wide as their unwrapped text and pushed them past 390px. */
 html[style*="200%"] .wg-family-shell .wg-scroll .flex-1,
 html[data-wg-text="larger"] .wg-family-shell .wg-scroll .flex-1 {
-  flex: 1 0 auto;
+  flex: 1 1 0%;
+  min-width: 0;
+  max-width: 100%;
 }
 html[style*="200%"] .wg-family-shell .wg-scroll .overflow-hidden,
 html[style*="200%"] .wg-family-shell .wg-scroll .overflow-y-auto,
@@ -1537,7 +1542,9 @@ html[style*="200%"] .wg-family-shell [data-testid="header-trip"] {
 html[style*="200%"] .wg-you-name,
 html[data-wg-text="larger"] .wg-you-name,
 html[data-wg-big-text="true"] .wg-you-name {
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
+  font-size: clamp(1.15rem, 7vw, 1.5rem);
 }
 
 /* At 200% text the trip screen must stay inside the phone width. */
@@ -1572,4 +1579,14 @@ html[style*="200%"] .wg-family-shell li,
 html[style*="200%"] .wg-family-shell p {
   max-width: 100%;
   min-width: 0;
+}
+
+/* Signed-in share comments selector must stay inside the phone at 200% text. */
+html[style*="200%"] select,
+html[data-wg-text="larger"] select,
+html[data-wg-big-text="true"] select {
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
 }

@@ -9,7 +9,7 @@ import { duffelBearer, duffelLiveBookingAllowed } from "@/lib/duffel-token";
 
 import { DUFFEL_API_ORIGIN, duffelApiHeaders } from "@/lib/duffel-api";
 import { createFlightManageLink } from "@/lib/duffel-manage-link";
-import { bookingSignature, getBookingOrigin, isBookingHost } from "@/lib/private-booking";
+import { bookingSignature, getBookingOrigin, isBookingHost, isPreviewBookingHost } from "@/lib/private-booking";
 
 type Traveler = { firstName?: string; lastName?: string; email?: string; bornOn?: string; title?: string; gender?: string; phone?: string; passportNumber?: string; passportCountry?: string; passportExpires?: string };
 
@@ -27,6 +27,7 @@ const duffelHeaders = (token: string, request?: Request) => ({
 export async function POST(request: NextRequest) {
   const refused = await duffelRefusal(request, { privateBooking: true });
   if (refused) return NextResponse.json({ message: refused.error }, { status: refused.status });
+  if (isPreviewBookingHost(request.headers)) return NextResponse.json({ message: "Preview review does not contact Duffel." }, { status: 503 });
 
 
   const access = duffelBearer(request.headers);

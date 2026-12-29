@@ -347,8 +347,6 @@ export async function serveLightShareMiss(request: Request, assets: AssetsLike |
   if (match[1] === "sample") return null;
   const lang = pageLang(url.searchParams.get("lang"));
   if (url.search && url.search !== "?lang=" + lang) return null;
-  const cookie = request.headers.get("cookie") ?? "";
-  if (/(?:^|;\s*)white_glove_account=/.test(cookie)) return null;
   const html = await renderSignedOutShareHtml(match[1], lang, assets, url.origin);
   if (!html) return null;
   return new Response(html, {

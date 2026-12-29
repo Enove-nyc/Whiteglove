@@ -141,7 +141,7 @@ export function ChatPinPicker({
               style={{ display: "flex", width: "100%", alignItems: "center", gap: 8, border: 0, background: "none", cursor: "pointer", textAlign: "start", padding: "8px 4px", fontSize: 13, color: "#1F2E5C" }}
             >
               <Icon name={stop.kind === "flight" ? "plane" : stop.kind === "lodging" ? "bed" : "map-pin"} className="h-4 w-4" />
-              <span data-no-localize="" translate="no" dir="auto" className="min-w-0 flex-1 truncate">{stop.title}</span>
+              <span data-no-localize="" translate="no" dir="auto" className="min-w-0 flex-1 whitespace-normal break-normal">{stop.title}</span>
               {stop.time ? <span data-no-localize="" translate="no" className="shrink-0 whitespace-nowrap">· {displayTime(stop.time)}</span> : null}
             </button>
           ))}
@@ -189,7 +189,7 @@ export function ChatPinTag({
         style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6, minWidth: 0, flex: 1, overflow: "visible", border: 0, background: "none", cursor: missing || !onOpen ? "default" : "pointer", color: "inherit", font: "inherit", padding: 0 }}
       >
         <Icon name="map-pin" className="h-3.5 w-3.5 shrink-0" />
-        <span data-no-localize="" translate="no" dir="auto" className="min-w-0 flex-1 truncate">{itemRef.title}</span>
+        <span data-no-localize="" translate="no" dir="auto" className="min-w-0 flex-1 whitespace-normal break-normal">{itemRef.title}</span>
         {when ? <span data-no-localize="" translate="no" className="shrink-0 whitespace-nowrap">· {when}</span> : null}
       </button>
       {removable && (

@@ -1,3 +1,4 @@
+import { isPreviewBookingHost } from "@/lib/private-booking";
 import { NextResponse, type NextRequest } from "next/server";
 import { duffelRefusal } from "@/lib/duffel-guard";
 import { duffelBearer } from "@/lib/duffel-token";
@@ -8,6 +9,7 @@ import { rateLimit, requesterKey } from "@/lib/rate-limit";
 export async function POST(request: NextRequest) {
   const refused = await duffelRefusal(request, { privateBooking: true });
   if (refused) return NextResponse.json({ message: refused.error }, { status: refused.status });
+  if (isPreviewBookingHost(request.headers)) return NextResponse.json({ message: "Preview review does not contact Duffel." }, { status: 503 });
   const limit = await rateLimit("flight-price:" + requesterKey(request.headers), { limit: 20, windowSeconds: 60 });
   if (!limit.ok) return NextResponse.json({ message: "Please wait before requesting another price." }, { status: 429 });
   const access = duffelBearer(request.headers);

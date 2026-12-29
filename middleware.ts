@@ -23,7 +23,7 @@ import { KOSHER_SITE_PREFIX, kosherSiteRoute, refererPath } from "@/lib/kosher-s
 import { isRetiredKosherSubdomain } from "@/lib/kosher-closure";
 import { ANDROID_PLAY_STORE_URL, isAndroidAppHeaders } from "@/lib/android-app";
 import { isMainstreamPath } from "@/lib/mainstream-property-check";
-import { getBookingOrigin, hasBookingAccess } from "@/lib/private-booking";
+import { getBookingOrigin, hasBookingAccess, isPreviewBookingHost } from "@/lib/private-booking";
 import { prefersMarkdown } from "@/lib/markdown-request";
 import { isStaticVariantPath, staticVariantFor } from "@/lib/static-variants";
 import { guardAccountCookie } from "@/lib/account-session-revocation";
@@ -313,7 +313,8 @@ async function routeRequest(request: NextRequest) {
     if (!accessible && !bookingRoutes.includes(pathname)) {
       return new NextResponse("Not found", { status: 404, headers });
     }
-    if (!accessible && !(await hasBookingAccess(request))) {
+    const previewReview = pathname === "/private-booking/review" && isPreviewBookingHost(request.headers);
+    if (!accessible && !previewReview && !(await hasBookingAccess(request))) {
       if (api) return NextResponse.json({ message: "Please unlock booking first." }, { status: 401, headers });
       const target = new URL(login, bookingOrigin);
       const token = request.nextUrl.searchParams.get("booking");

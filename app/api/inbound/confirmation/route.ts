@@ -5,6 +5,7 @@ import { readImportDataUrl } from "@/data/smart-import-files";
 import { isAccountVerified } from "@/lib/account-store";
 import { accountForToken, addPending, inboundStoreAvailable } from "@/lib/inbound-import-store";
 import { extractSmartImport } from "@/lib/smart-import";
+import { parseInboundEml } from "@/lib/inbound-eml";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -156,9 +157,29 @@ export async function POST(request: NextRequest) {
 
   let message: InboundMessage;
   try {
-    message = JSON.parse(raw) as InboundMessage;
+    const parsed = JSON.parse(raw) as InboundMessage & { data?: InboundMessage; raw?: unknown; eml?: unknown };
+    // Resend receiving posts the parsed message, sometimes wrapped in { data }.
+    message = parsed.data && typeof parsed.data === "object" ? { ...parsed, ...parsed.data } : parsed;
+    const nested = parsed.data && typeof parsed.data === "object" ? parsed.data as { raw?: unknown; eml?: unknown } : undefined;
+    const embedded = typeof parsed.raw === "string" ? parsed.raw : typeof parsed.eml === "string" ? parsed.eml : typeof nested?.raw === "string" ? nested.raw : typeof nested?.eml === "string" ? nested.eml : "";
+    if (embedded.includes("\n") && /^(from|to|subject):/im.test(embedded)) {
+      const eml = parseInboundEml(embedded);
+      message = {
+        ...message,
+        from: (typeof message.from === "string" && message.from) || eml.from,
+        to: message.to ?? eml.to,
+        subject: (typeof message.subject === "string" && message.subject) || eml.subject,
+        text: (typeof message.text === "string" && message.text) || eml.text,
+      };
+    }
   } catch {
-    return NextResponse.json({ error: "Unreadable message." }, { status: 400 });
+    // A raw .eml body, still only after the Svix signature was checked.
+    if (/^(from|to|subject|received|mime-version):/im.test(raw)) {
+      const eml = parseInboundEml(raw);
+      message = { from: eml.from, to: eml.to, subject: eml.subject, text: eml.text };
+    } else {
+      return NextResponse.json({ error: "Unreadable message." }, { status: 400 });
+    }
   }
 
   const recipients = Array.isArray(message.to) ? message.to.map(String) : [String(message.to ?? "")];

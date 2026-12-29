@@ -226,7 +226,7 @@ export default function TripComments({
                 value={about}
                 onChange={(e) => setAbout(e.target.value)}
                 aria-label="What this is about"
-                className="rounded-md border border-[var(--gold-light)] bg-white px-3 py-2 text-sm text-[var(--navy)]"
+                className="w-full max-w-full min-w-0 rounded-md border border-[var(--gold-light)] bg-white px-3 py-2 text-sm text-[var(--navy)]"
               >
                 <option value="">About the whole trip</option>
                 {liveIds.map((id) => (
