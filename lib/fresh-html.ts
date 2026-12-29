@@ -71,6 +71,8 @@ export type FreshHtmlDeps = {
   shareAvailable?: (shareId: string) => Promise<boolean>;
   recordOpen?: (shareId: string, ownerEmail: string) => Promise<unknown>;
   assets?: { fetch(request: Request): Promise<Response> };
+  /** Return null on a miss instead of rendering, so the caller can render once. */
+  hitOnly?: boolean;
 };
 
 export type FreshHtmlTarget = {
@@ -386,6 +388,7 @@ export async function serveFreshHtml(
   // configured, reuse this deploy's own render from the Cache API instead of
   // falling through. A configured store that errors still fails closed.
   if (!deps.pipeline && !redisConfig()) {
+    if (deps.hitOnly) return null;
     return serveFromEdgeCache(request, ctx, render, version, target, deps.assets);
   }
   const pipeline = deps.pipeline ?? (redisPipeline as Pipeline);
@@ -411,7 +414,7 @@ export async function serveFreshHtml(
   let ownerEmail = "";
   if (target.kind === "share") {
     const first = await pipeline([["GET", shareKey(target.shareId)]]);
-    if (!first) return renderWithoutKeeping(request, render);
+    if (!first) return deps.hitOnly ? null : renderWithoutKeeping(request, render);
     const raw = first[0];
     if (raw !== null && typeof raw !== "string") return null;
     if (typeof raw === "string") {
@@ -430,7 +433,7 @@ export async function serveFreshHtml(
   }
 
   const read = await readFingerprint(pipeline, keys, [["GET", entryKey]]);
-  if (!read) return renderWithoutKeeping(request, render);
+  if (!read) return deps.hitOnly ? null : renderWithoutKeeping(request, render);
   const fp = await sha256([(target.kind === "share" ? buildId : version), (target.kind === "share" ? "" : day), target.kind, read.fingerprint].join("\n"));
   const entry = parseEntry(read.extra[0]);
   const freshEnough = Boolean(entry) && (target.kind === "share" || (nowMs >= entry!.at && nowMs - entry!.at <= FRESH_HTML_TTL_S * 1000));
@@ -451,6 +454,7 @@ export async function serveFreshHtml(
       return new Response(request.method === "HEAD" ? null : body, { status: 200, headers: privateHeaders(entry.headers, "hit") });
     }
   }
+  if (deps.hitOnly) return null;
   // A HEAD is never worth a render here; the app answers it as before.
   if (request.method === "HEAD") return null;
 

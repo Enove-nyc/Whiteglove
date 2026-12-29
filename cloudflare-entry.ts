@@ -174,7 +174,7 @@ export default {
             return worker.fetch(guard.request, env, ctx);
           },
           envObj.CF_VERSION_METADATA?.id ?? "",
-          { assets: envObj.ASSETS },
+          { assets: envObj.ASSETS, hitOnly: true },
         );
         if (fresh) {
           if (guard.upgradeEmail && !responseSetsAccountCookie(fresh)) {
