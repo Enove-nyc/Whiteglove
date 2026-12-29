@@ -1356,7 +1356,7 @@ async function queueTripUpdatePush(owner: string, tripId: string, shareId: strin
   if (!fcmConfigured()) return;
   const run = async () => {
     const [{ tripGroup }, { notifyTripUpdatePush }] = await Promise.all([import("@/lib/traveler-identity"), import("@/lib/fcm-notify")]);
-    await notifyTripUpdatePush({ group: await tripGroup(owner, tripId), shareId, title: tripName || "Your trip", summary: change.note || change.title });
+    await notifyTripUpdatePush({ group: await tripGroup(owner, tripId), shareId, title: change.feed?.sender || tripName || "Your trip", summary: change.note || change.title, ...(change.feed ? { pickup: { sender: change.feed.sender, oldTime: change.feed.oldTime, newTime: change.feed.newTime, itemId: change.feed.itemId }, route: "booking" as const, rowId: change.feed.itemId } : {}) });
   };
   try {
     const { after } = await import("next/server");
@@ -2652,6 +2652,11 @@ export async function publishTravelerItinerary(email: string, tripId: string): P
 
   const now = new Date().toISOString();
   const change = summarizeItineraryChange(previous, trip.itinerary);
+  if (change?.pickup && trip.shareId) {
+    const record = await getAccountRecord(owner).catch(() => null);
+    const sender = record?.name?.trim() || "Trip organizer";
+    change.feed = { type: "update", change: "pickup", sender, oldTime: change.pickup.oldTime, newTime: change.pickup.newTime, itemId: change.pickup.itemId, trip: trip.shareId };
+  }
   const publication = trip.travelerPublication;
   const alerts = change ? coalesceItineraryChange(publication.alerts ?? [], change, now, tripAlertId).slice(-50) : publication.alerts;
   const updated = { ...trip, travelerPublication: { ...publication, itinerary: trip.itinerary, updatedAt: now, alerts } };
@@ -2664,7 +2669,7 @@ export async function publishTravelerItinerary(email: string, tripId: string): P
       const subscriptions = await readInvitePushSubscriptions(token, owner);
       if (subscriptions.length) await sendPushToSubscriptions(subscriptions, {
         title: "Trip itinerary updated",
-        body: "Open White Glove to see what changed.",
+        body: change.note || "Open White Glove to see what changed.",
         url: `/t/${encodeURIComponent(token)}/app?screen=alerts`,
       });
     }));
@@ -3986,11 +3991,11 @@ function coalesceItineraryChange(
     // leave a change they made after the client already read the entry looking
     // already-seen. A new id restores the unread signal; the feed still shows
     // one line, since the old entry is dropped.
-    return [...alerts.slice(0, -1), { id: idFor(), kind: "itinerary_update", title: change.title, note: change.note, targets: change.targets, createdAt: now, acknowledged: false }];
+    return [...alerts.slice(0, -1), { id: idFor(), kind: "itinerary_update", title: change.title, note: change.note, targets: change.targets, createdAt: now, acknowledged: false, ...(change.feed ? { data: change.feed } : {}) }];
   }
   return [
     ...alerts,
-    { id: idFor(), kind: "itinerary_update", title: change.title, note: change.note, targets: change.targets, createdAt: now, acknowledged: false },
+    { id: idFor(), kind: "itinerary_update", title: change.title, note: change.note, targets: change.targets, createdAt: now, acknowledged: false, ...(change.feed ? { data: change.feed } : {}) },
   ];
 }
 

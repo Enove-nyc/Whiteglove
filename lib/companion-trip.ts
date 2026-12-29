@@ -543,6 +543,11 @@ export function itineraryToCompanionTrip(
   const lastIndex = days.length - 1;
   const compDays = days.map((d, i) => dayFor(days.flatMap((day) => [...day.flightsDeparting, ...day.flightsArriving]).filter((j, i, all) => all.findIndex((x) => x.id === j.id) === i), d, i, lastIndex, opts.today, itin.guideNotes?.[d.date], zmanimByDate?.[d.date], kosherOn, itin.lodging ?? []));
 
+  for (const day of compDays) {
+    const point = day.date ? itin.meetingPoints?.[day.date]?.trim() : "";
+    if (point) day.meetingPoint = point;
+  }
+
   // Which day the app opens on: today when the trip is on now, else the
   // first — a reasonable page to land a browser on, whether the trip hasn't
   // started yet or has already finished.
@@ -560,6 +565,7 @@ export function itineraryToCompanionTrip(
   const people = travelersOf(itin);
   const adults = people.filter((p) => (p.kind ?? "adult") === "adult").length;
   const children = people.filter((p) => p.kind === "child").length;
+  const infants = people.filter((p) => p.kind === "infant").length;
   const familyMeta =
     people.length > 0
       ? [
@@ -611,6 +617,9 @@ export function itineraryToCompanionTrip(
       : {}),
     family: who || title,
     familyMeta,
+    partyAdults: adults,
+    partyChildren: children,
+    partyInfants: infants,
     days: compDays,
     walletGroups: walletGroupsFor(itin),
     budget: normalizeTripBudget(itin.budget),

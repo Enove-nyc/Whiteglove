@@ -150,6 +150,8 @@ export type CompanionChatMessage = {
    * message's own words, just capped and stripped the same way.
    */
   itineraryRef?: string;
+  /** Snapshot of a pinned stop. Stored once and never rewritten. */
+  itemRef?: { itemId: string; day: number; title: string; time: string | null };
 };
 
 /** The most a text message may carry, and the most a thread keeps. */

@@ -294,13 +294,14 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
     : [];
   const searchHitCount = ((searchFilter === "all" || searchFilter === "schedule") ? results.length + mineHits.length : 0) + (!hideWallet && (searchFilter === "all" || searchFilter === "documents") ? walletHits.length : 0) + ((searchFilter === "all" || searchFilter === "documents") ? files.length : 0) + remoteHits.length + sampleMessageHits.length;
   return <div className="space-y-4 px-4 pb-6 pt-4">
+    {days[selected]?.meetingPoint ? <section data-testid="day-meeting-point" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="rounded-xl border border-slate-200 bg-white p-4 text-sm"><p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--navy)]">{lang === "he" ? "נקודת מפגש" : lang === "es" ? "Punto de encuentro" : "Meeting point"}</p><p className="mt-1" dir="auto">{days[selected]?.meetingPoint}</p>{!preview && <a href="/itinerary" className="mt-2 inline-flex min-h-11 items-center font-semibold underline">{lang === "he" ? "שינוי" : lang === "es" ? "Cambiar" : "Change"}</a>}</section> : !preview ? <p className="px-1"><a data-testid="day-meeting-point-change" href="/itinerary" className="inline-flex min-h-11 items-center text-sm font-semibold underline">{lang === "he" ? "נקודת מפגש · שינוי" : lang === "es" ? "Punto de encuentro · Cambiar" : "Meeting point · Change"}</a></p> : null}
     <section className="rounded-2xl bg-[#15204A] p-4 text-white">
       <div className="flex items-start gap-3">
         <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10"><Icon name="suitcase" className="size-6 text-[var(--accent-fill)]" /></div>
-        <div className="min-w-0">{finished ? <p dir="auto" className="text-base font-semibold text-white">{t.tripFinished}</p> : (() => { const flight = days.flatMap((day) => day.items).find((item) => item.whenLabel || item.title.includes("\u2192")); const summary = flight ? (localizeFlightLabel(flight.whenLabel || flight.title, lang)) : (days[0]?.items[0]?.title ?? ""); return summary ? <p dir="auto" className="whitespace-pre-line text-sm font-semibold text-white">{summary}</p> : null; })()}<span hidden>{formatTripRange(days[0]?.date, days[days.length - 1]?.date, lang) || dates}</span></div></div>
+        <div className="min-w-0">{finished ? <p dir="auto" className="text-base font-semibold text-white">{t.tripFinished}</p> : (() => { const flight = days.flatMap((day) => day.items).find((item) => item.whenLabel || item.title.includes("→")); const summary = flight ? (localizeFlightLabel(flight.whenLabel || flight.title, lang)) : (days[0]?.items[0]?.title ?? ""); return summary ? <p dir="auto" className="whitespace-pre-line text-sm font-semibold text-white">{summary}</p> : null; })()}<span hidden>{formatTripRange(days[0]?.date, days[days.length - 1]?.date, lang) || dates}</span></div></div>
     </section>
     {!terms.length && !finished && <details className="rounded-xl border border-slate-200 bg-white p-4"><summary className="min-h-11 cursor-pointer font-semibold">{lang === "he" ? <span lang="he" dir="rtl">מוכנים לטיול?</span> : lang === "es" ? "¿Listo para tu viaje?" : "Ready for your trip?"}</summary><ul className="mt-2 list-disc space-y-1 ps-5 text-sm">{(() => {
-      const flight = days.flatMap((day) => day.items).find((item) => item.whenLabel || item.title.includes("\u2192"));
+      const flight = days.flatMap((day) => day.items).find((item) => item.whenLabel || item.title.includes("→"));
       const rows = walletGroups.flatMap((group) => group.rows);
       const missing = rows.filter((row) => (row.stopKind === "flight" || row.stopKind === "lodging" || row.stopKind === "activity") && !(row.attachments && row.attachments.length));
       const files = rows.flatMap((row) => row.attachments ?? []);
@@ -412,6 +413,7 @@ export function FamilyAccount({ name, profileHref, preview, signedIn, onWallet, 
   name?: string; /** Where the avatar-and-name row leads (the profile); omitted when this traveler has no profile page. */ profileHref?: string; preview: boolean; signedIn: boolean; onWallet: () => void; hideWallet?: boolean; onUpdates: () => void; onAssistant?: () => void; calendarHref?: string; packingScope?: string; packingCode?: string; personalCode?: string; editSharedHref?: string;
 }) {
   const t = useTripCopy();
+  const lang = useTripLang();
   const row = "flex min-h-14 w-full items-center justify-between gap-4 px-4 text-start text-sm font-semibold";
   const chev = <span aria-hidden="true" className="rtl:-scale-x-100">›</span>;
   return <div className="space-y-5 p-4">
@@ -430,6 +432,7 @@ export function FamilyAccount({ name, profileHref, preview, signedIn, onWallet, 
       <button onClick={onUpdates} className={row}>{t.notifUpdates} {chev}</button>
       {!hideWallet && <button onClick={onWallet} className={row}>{t.offlineTickets} {chev}</button>}
       {calendarHref && <a href={calendarHref} download className={row}>{t.calendar} {chev}</a>}
+      <a data-testid="friend-flight-link" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} href="/follow-flight?friend=1" className={row}>{lang === "he" ? "מעקב אחרי טיסה של חבר" : lang === "es" ? "Seguir el vuelo de un amigo" : "Follow a friend's flight"} {chev}</a>
       {onAssistant && <button onClick={onAssistant} className={row}>{t.assistant} {chev}</button>}
     </div></div>
     <div id="packing">{(packingScope || preview) && <PersonalPackingChecklist key={packingScope ?? "sample"} scope={packingScope ?? "sample"} preview={preview} code={packingScope ? packingCode : undefined} />}</div>

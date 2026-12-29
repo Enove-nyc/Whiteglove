@@ -49,6 +49,8 @@ export type TripAlert = {
   note: string;
   createdAt: string; // ISO timestamp
   acknowledged: boolean;
+  /** Additive pickup-time change payload for the app and What changed. */
+  data?: { type: "update"; change: "pickup"; sender: string; oldTime: string; newTime: string; itemId: string; trip?: string };
 };
 
 /** Below this, a delay is not worth an alert — see the file note above. */

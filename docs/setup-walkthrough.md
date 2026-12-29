@@ -338,7 +338,7 @@ the password.
    - *Authorised redirect URIs*: this one, **exactly**, with no trailing slash:
 
      ```
-     https://whiteglovekoshertravel.com/api/account/google/callback
+     https://www.whitegloveitineraries.com/api/account/google/callback
      ```
 
      If this does not match character for character, Google refuses the sign-in

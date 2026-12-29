@@ -19,7 +19,9 @@ import type { TripEventTarget } from "@/data/trip-alerts";
 import type { Itinerary, ItinActivity, ItinFlight, ItinLodging } from "@/data/itinerary";
 import { flightRouteLabel } from "@/data/itinerary";
 
-export type ItineraryChange = { title: string; note: string; targets?: TripEventTarget[] };
+export type PickupChange = { itemId: string; oldTime: string; newTime: string };
+export type PickupFeed = { type: "update"; change: "pickup"; sender: string; oldTime: string; newTime: string; itemId: string; trip?: string };
+export type ItineraryChange = { title: string; note: string; targets?: TripEventTarget[]; pickup?: PickupChange; feed?: PickupFeed };
 
 /** "abc" → keyed lookup, tolerant of a missing list. */
 function byId<T extends { id: string }>(rows: T[] | undefined): Map<string, T> {
@@ -58,6 +60,16 @@ function activityMoved(a: ItinActivity, b: ItinActivity): boolean {
   return a.name !== b.name || a.date !== b.date || (a.startTime ?? "") !== (b.startTime ?? "");
 }
 
+function activityLabel(a: ItinActivity, was?: ItinActivity): string {
+  const name = a.name?.trim() || "A stop";
+  if (was && (was.startTime ?? "") !== (a.startTime ?? "") && was.name === a.name && was.date === a.date) {
+    const before = (was.startTime ?? "").trim() || "no time";
+    const after = (a.startTime ?? "").trim() || "no time";
+    return name + " pickup time " + before + " → " + after;
+  }
+  return name;
+}
+
 /** Compare each keyed list and push a phrase for every added / removed /
  *  changed row, using `label` for the human name of a row. */
 function diffList<T extends { id: string }>(
@@ -88,6 +100,27 @@ function flightLabel(f: ItinFlight): string {
   return `Flight ${route}`;
 }
 
+function diffActivities(
+  prev: ItinActivity[] | undefined,
+  next: ItinActivity[] | undefined,
+  out: string[],
+  targets: TripEventTarget[],
+): void {
+  const before = byId(prev);
+  const after = byId(next);
+  for (const [id, row] of after) {
+    const was = before.get(id);
+    if (!was || activityMoved(was, row)) {
+      const label = activityLabel(row, was);
+      out.push(label.includes(" pickup time ") ? label : label + " " + (was ? "updated" : "added"));
+      targets.push({ kind: "activity", id });
+    }
+  }
+  for (const [id, row] of before) {
+    if (!after.has(id)) out.push((row.name?.trim() || "A stop") + " removed");
+  }
+}
+
 function upperFirst(s: string): string {
   return s.length ? s[0].toUpperCase() + s.slice(1) : s;
 }
@@ -112,7 +145,7 @@ export function summarizeItineraryChange(
   const targets: TripEventTarget[] = [];
   diffList(prev.flights, next.flights, flightChanged, flightLabel, "flight", phrases, targets);
   diffList(prev.lodging, next.lodging, lodgingChanged, (l) => l.name?.trim() || "A place to stay", "lodging", phrases, targets);
-  diffList(prev.activities, next.activities, activityMoved, (a) => a.name?.trim() || "A stop", "activity", phrases, targets);
+  diffActivities(prev.activities, next.activities, phrases, targets);
 
   if (prev.startDate !== next.startDate || prev.endDate !== next.endDate) {
     phrases.push("Trip dates changed");
@@ -127,5 +160,25 @@ export function summarizeItineraryChange(
         ? `${phrases.map(upperFirst).join("; ")}.`
         : `${phrases.slice(0, 3).map(upperFirst).join("; ")}; and ${phrases.length - 3} more.`;
 
-  return { title: "Trip updated", note, ...(targets.length ? { targets: targets.slice(0, 3) } : {}) };
+  const pickup = pickupTimeChange(prev, next);
+  return { title: "Trip updated", note, ...(targets.length ? { targets: targets.slice(0, 3) } : {}), ...(pickup ? { pickup } : {}) };
+}
+
+function hhmm(value: string | undefined): string {
+  const match = /^(\d{1,2}):(\d{2})/.exec((value ?? "").trim());
+  if (!match) return (value ?? "").trim();
+  return match[1].padStart(2, "0") + ":" + match[2];
+}
+
+/** One stop whose start time changed and whose name and date did not. */
+export function pickupTimeChange(prev: Itinerary, next: Itinerary): PickupChange | null {
+  const before = byId(prev.activities);
+  for (const row of next.activities ?? []) {
+    const was = before.get(row.id);
+    if (!was) continue;
+    if (was.name !== row.name || was.date !== row.date) continue;
+    if ((was.startTime ?? "") === (row.startTime ?? "")) continue;
+    return { itemId: row.id, oldTime: hhmm(was.startTime), newTime: hhmm(row.startTime) };
+  }
+  return null;
 }
