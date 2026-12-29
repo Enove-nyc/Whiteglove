@@ -99,10 +99,10 @@ function ChannelSuggestions({ layout, channels, onPick }: { layout?: "general" |
 }
 
 function LegacyChannelButtons({ channels, channel, onChange, onAdd, unread = {} }: { channels: TripChatChannelInfo[]; channel: TripChatChannel; onChange: (value: TripChatChannel) => void; onAdd?: () => void; unread?: Record<string, number> }) {
-  return <div role="group" aria-label="Chat channels" className="flex flex-wrap gap-2 px-4 pt-4">
+  return <div role="group" aria-label="Chat channels" className="flex flex-nowrap gap-2 overflow-x-auto px-4 pt-4">
     {channels.map(item => <button key={item.id} type="button" aria-pressed={channel === item.id}
       onClick={() => onChange(item.id)}
-      className={`min-h-11 rounded-xl border px-3 py-2 text-sm font-medium ${channel === item.id ? "border-[#15204A] bg-[#15204A] text-white" : "border-stone-300 bg-white text-[#15204A]"}`}>{item.label}{unread[item.id] ? " (" + unread[item.id] + " unread)" : ""}</button>)}
+      className={`min-h-11 shrink-0 whitespace-nowrap rounded-xl border px-3 py-2 text-sm font-medium ${channel === item.id ? "border-[#15204A] bg-[#15204A] text-white" : "border-stone-300 bg-white text-[#15204A]"}`}>{item.label}{unread[item.id] ? " (" + unread[item.id] + " unread)" : ""}</button>)}
     {onAdd ? <button type="button" onClick={onAdd} className="min-h-11 rounded-xl border border-dashed border-stone-400 px-3 py-2 text-sm font-medium text-[#15204A]">+ New channel</button> : null}
   </div>;
 }
@@ -301,7 +301,7 @@ function ChannelButtons({ channels, channel, onChange, onAdd, unread = {} }: { c
   return <div role="group" aria-label="Chat channels" className="flex shrink-0 gap-2 overflow-x-auto border-b border-slate-200 bg-white px-3 py-2 [scrollbar-width:none]">
     {channels.map(item => <button key={item.id} type="button" aria-pressed={channel === item.id}
       onClick={() => onChange(item.id)}
-      className={`min-h-11 shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${channel === item.id ? "border-[#15204A] bg-[#15204A] text-white" : "border-stone-300 bg-white text-[#15204A]"}`}>{t.channels[item.id] ?? item.label}{unread[item.id] ? " (" + unread[item.id] + " unread)" : ""}</button>)}
+      className={`min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold ${channel === item.id ? "border-[#15204A] bg-[#15204A] text-white" : "border-stone-300 bg-white text-[#15204A]"}`}>{t.channels[item.id] ?? item.label}{unread[item.id] ? " (" + unread[item.id] + " unread)" : ""}</button>)}
     {onAdd ? <button type="button" data-testid="chat-add-channel" onClick={onAdd} aria-label={ct.addChannel} title={ct.addChannel} className="min-h-11 shrink-0 rounded-full border border-dashed border-stone-400 bg-white px-3.5 py-2 text-sm font-semibold text-[#15204A]">+</button> : null}
   </div>;
 }

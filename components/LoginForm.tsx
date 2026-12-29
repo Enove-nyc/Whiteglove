@@ -111,6 +111,10 @@ export default function LoginForm({
   const lang = useSiteLang();
   const copy = LOGIN_COPY[lang];
   const [mode, setMode] = useState<"signup" | "login" | "verify" | "forgot" | "reset">(initialMode === "signup" ? "signup" : "login");
+  useEffect(() => {
+    if (initialMode === "signup") return;
+    if (new URLSearchParams(window.location.search).get("signup") === "1") setMode("signup");
+  }, [initialMode]);
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   // Two-step sign-in: shown only after the password matched on an account that turned it on.

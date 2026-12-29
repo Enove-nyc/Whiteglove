@@ -141,6 +141,17 @@ export default {
       /* the site worker answers instead */
     }
     try {
+      const url = new URL(request.url);
+      if (request.method === "GET" && (url.pathname === "/signup" || url.pathname === "/signup/")) {
+        const next = new URL("/login", url.origin);
+        url.searchParams.forEach((value, key) => next.searchParams.append(key, value));
+        next.searchParams.set("signup", "1");
+        return Response.redirect(next, 307);
+      }
+    } catch {
+      /* the site worker answers instead */
+    }
+    try {
       const path = new URL(request.url).pathname;
       if (request.method === "GET" && path === "/save") {
         const { serveSavePage } = await import("./lib/light-save-page");

@@ -166,10 +166,18 @@ export async function findPlaces(query: string, signal?: AbortSignal): Promise<F
  * longitude, which has no daylight saving in it and reads an hour wrong for
  * half the year — the failure this whole lookup exists to stop.
  */
+const zoneMemo = new Map<string, string | null>();
+
 export function timeZoneAt(latitude: number, longitude: number): string | null {
+  const key = latitude + "," + longitude;
+  if (zoneMemo.has(key)) return zoneMemo.get(key) ?? null;
+  let zone: string | null = null;
   try {
-    return tz(latitude, longitude);
+    zone = tz(latitude, longitude);
   } catch {
-    return null;
+    zone = null;
   }
+  if (zoneMemo.size > 400) zoneMemo.clear();
+  zoneMemo.set(key, zone);
+  return zone;
 }

@@ -1461,3 +1461,72 @@ html[data-wg-big-text="true"] .wg-account button {
   width: max-content;
   max-width: 100%;
 }
+
+/* 200% text: keep words whole, shrink headings, and stop sideways overflow. */
+h1, h2, h3, h4, p, li, a, button, span, dt, dd, label {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+h1, h2, h3 {
+  font-size: clamp(1.15rem, 4.5vw + 0.6rem, 2.25rem);
+  hyphens: manual;
+}
+html[style*="200%"] h1,
+html[data-wg-text="larger"] h1,
+html[data-wg-big-text="true"] h1 {
+  font-size: clamp(1.35rem, 8vw, 2.4rem);
+}
+html[style*="200%"] h2,
+html[data-wg-text="larger"] h2 {
+  font-size: clamp(1.15rem, 7vw, 2rem);
+}
+a[href^="http"], a[href^="mailto:"] {
+  overflow-wrap: break-word;
+}
+.wg-bottom-nav {
+  container-type: inline-size;
+  max-width: 100%;
+  overflow: hidden;
+}
+.wg-bottom-nav a,
+.wg-bottom-nav button {
+  min-width: 0;
+  overflow: hidden;
+}
+.wg-bottom-label {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[style*="200%"] .wg-bottom-label,
+html[data-wg-text="larger"] .wg-bottom-label,
+html[data-wg-big-text="true"] .wg-bottom-label {
+  display: none;
+}
+@container (max-width: 22rem) {
+  .wg-bottom-label { display: none; }
+}
+html, body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+html[style*="200%"] .wg-family-shell header > div {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+html[style*="200%"] .wg-family-shell [data-testid="header-trip"] {
+  flex: 1 1 100%;
+  min-width: 0;
+  order: 5;
+}
+[role="group"][aria-label="Chat channels"] {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  max-width: 100%;
+}
+[role="group"][aria-label="Chat channels"] button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
