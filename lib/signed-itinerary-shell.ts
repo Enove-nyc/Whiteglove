@@ -44,7 +44,7 @@ export function signedInItineraryHtml(shell: string, lang: "en" | "es" | "he"): 
   // hydrates without it and throws #418.
   const link = '["$","$L31",null,{"href":"/itinerary/inbox","className":"mt-3 inline-flex min-h-11 items-center font-semibold underline","children":"' + chats + '"}]';
   const escaped = link.replace(/"/g, "\\\"");
-  html = html.replace('}],false]}]}', '}],' + escaped + '}]}]}');
+  html = html.replace('}],false]}]}', '}],' + escaped + ']}]}');
   html = html.split('guest\\":true').join('guest\\":false');
   html = html.split('"guest":true').join('"guest":false');
   return html;
