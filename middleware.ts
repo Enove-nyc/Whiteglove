@@ -310,10 +310,11 @@ async function routeRequest(request: NextRequest) {
       "/", "/private-booking", "/private-booking/review", "/private-booking/manage", "/private-booking/hotels", "/private-booking/booking-terms", "/api/airports",
       "/api/flights/search", "/api/flights/price", "/api/flights/book", "/api/hotels/search", "/api/hotels/rates", "/api/hotels/quote", "/api/hotels/book", "/api/duffel/component-key", "/api/private-booking/assistant",
     ];
-    if (!accessible && !bookingRoutes.includes(pathname)) {
+    const previewWallet = pathname === "/api/wallet/google" && isPreviewBookingHost(request.headers);
+    if (!accessible && !previewWallet && !bookingRoutes.includes(pathname)) {
       return new NextResponse("Not found", { status: 404, headers });
     }
-    const previewReview = pathname === "/private-booking/review" && isPreviewBookingHost(request.headers);
+    const previewReview = (pathname === "/private-booking/review" || pathname === "/api/wallet/google") && isPreviewBookingHost(request.headers);
     if (!accessible && !previewReview && !(await hasBookingAccess(request))) {
       if (api) return NextResponse.json({ message: "Please unlock booking first." }, { status: 401, headers });
       const target = new URL(login, bookingOrigin);

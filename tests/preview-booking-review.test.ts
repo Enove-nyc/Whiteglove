@@ -32,3 +32,10 @@ test("production book and www hosts never select the no-test-token wording", () 
   assert.match(banner, /label === "UNAVAILABLE" && mode\.testOnly/);
   assert.match(banner, /No test token is selected for this page\. The live token is not used\./);
 });
+
+test("the wallet endpoint is reachable on a preview booking host and stays closed on production booking", async () => {
+  const source = readFileSync(new URL("../middleware.ts", import.meta.url), "utf8");
+  assert.match(source, /previewWallet = pathname === "\/api\/wallet\/google" && isPreviewBookingHost/);
+  assert.equal(isPreviewBookingHost(headers("book.whitegloveitineraries.com")), false);
+  assert.equal(isPreviewBookingHost(headers("www.whitegloveitineraries.com")), false);
+});
