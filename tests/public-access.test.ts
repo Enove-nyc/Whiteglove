@@ -12,7 +12,7 @@ import { brandForHost } from "@/lib/site-brand-core";
  */
 describe("what the public can reach", () => {
   it("opens planning, booking, accounts, the companion and trip links", () => {
-    for (const p of ["/", "/itinerary", "/book", "/login", "/account", "/app", "/i/abc", "/t/abc/app", "/p/abc", "/sample-itinerary", "/about", "/contact", "/privacy", "/terms"]) {
+    for (const p of ["/", "/itinerary", "/book", "/login", "/account", "/app", "/i/abc", "/t/abc/app", "/p/abc", "/sample-itinerary", "/about", "/contact", "/privacy", "/terms", "/display"]) {
       assert.equal(isPublicPage(p), true, p);
     }
   });

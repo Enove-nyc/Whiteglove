@@ -16,7 +16,7 @@ export default async function BookPage({
 }) {
   const params = await searchParams;
   const first = (key: string) => { const v = params[key]; return (Array.isArray(v) ? v[0] : v) || undefined; };
-  const tab = tabFromType(first("type") ?? (first("kind") === "cars" ? "cars" : undefined));
+  const tab = tabFromType(first("type") ?? first("tab") ?? (first("kind") === "cars" ? "cars" : undefined));
   // A typed link opens that search's own page, which works on a phone too.
   if (tab) permanentRedirect(searchHref(tab, Object.fromEntries(SEARCH_LINK_KEYS.map((k) => [k, first(k)]))));
   permanentRedirect("/?type=flights#search");

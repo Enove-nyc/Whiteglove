@@ -60,6 +60,8 @@ describe("/book redirect in the front layer", () => {
     const cars = bookRedirect(new Request("https://www.whitegloveitineraries.com/book?type=cars&from=JFK"));
     assert.equal(cars?.status, 308);
     assert.equal(cars?.headers.get("location"), "/find/car-rentals?from=JFK");
+    const hotels = bookRedirect(new Request("https://www.whitegloveitineraries.com/book?tab=hotels"));
+    assert.equal(hotels?.headers.get("location"), "/find/hotels");
     assert.equal(bookRedirect(new Request("https://www.whitegloveitineraries.com/itinerary")), null);
   });
 });

@@ -75,13 +75,18 @@ export async function runTripMailJobs(now = new Date()): Promise<TripMailResult>
   const out: TripMailResult = { cancel: 0, daily: 0, scanned: 0 };
   const today = now.toISOString().slice(0, 10);
   const soon = addDays(today, 3);
-  const cursor = (await redis<string>(["GET", CURSOR_KEY])) || "0";
-  const scanned = await redis<[string, string[]]>(["SCAN", cursor, "MATCH", DATA_PREFIX + "*", "COUNT", 8]);
-  if (!scanned) return out;
-  const next = scanned[0] || "0";
-  await redis(["SET", CURSOR_KEY, next]);
   const morning = inMorningWindow(now);
-  for (const key of scanned[1] ?? []) {
+  let cursor = "0";
+  const keys: string[] = [];
+  for (let step = 0; step < 40; step++) {
+    const scanned = await redis<[string, string[]]>(["SCAN", cursor, "MATCH", DATA_PREFIX + "*", "COUNT", 50]);
+    if (!scanned) break;
+    keys.push(...(scanned[1] ?? []));
+    cursor = scanned[0] || "0";
+    if (cursor === "0") break;
+  }
+  await redis(["SET", CURSOR_KEY, cursor]);
+  for (const key of keys) {
     const email = key.slice(DATA_PREFIX.length);
     if (!email.includes("@")) continue;
     const raw = await redis<string>(["GET", key]);
@@ -105,6 +110,7 @@ export async function runTripMailJobs(now = new Date()): Promise<TripMailResult>
           "cancel/" + email + "/" + until + "/" + (trip.id || "trip"),
         );
         if (ok) out.cancel += 1;
+        else await redis(["DEL", id]);
       }
       if (!morning) continue;
       const start = itin.startDate || "";
@@ -123,6 +129,7 @@ export async function runTripMailJobs(now = new Date()): Promise<TripMailResult>
         "daily/" + email + "/" + (trip.id || "trip") + "/" + today,
       );
       if (ok) out.daily += 1;
+      else await redis(["DEL", dailyId]);
     }
   }
   return out;

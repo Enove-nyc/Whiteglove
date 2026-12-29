@@ -113,7 +113,7 @@ export function bookRedirect(request: Request): Response | null {
   if (!hostMayUsePrerendered(request.headers.get("host") ?? url.host)) return null;
   if (request.headers.get("rsc") || request.headers.get("next-router-prefetch")) return null;
   const first = (key: string) => firstParam(url.searchParams, key);
-  const tab = tabFromType(first("type") ?? (first("kind") === "cars" ? "cars" : undefined));
+  const tab = tabFromType(first("type") ?? first("tab") ?? (first("kind") === "cars" ? "cars" : undefined));
   const location = tab
     ? searchHref(tab, Object.fromEntries(SEARCH_LINK_KEYS.map((k) => [k, first(k)])))
     : "/?type=flights#search";

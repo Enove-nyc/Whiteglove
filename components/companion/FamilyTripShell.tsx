@@ -74,6 +74,7 @@ import { SHELL_COPY, type ShellLang, type ShellTab as Tab } from "@/lib/trip-pag
 import LanguageSwitch from "@/components/LanguageSwitch";
 import TravelerProfileCard from "@/components/TravelerProfileCard";
 import { bookingGapLabel, findBookingGaps } from "@/lib/still-to-book";
+import { searchHref } from "@/lib/travel-tabs";
 export { SHELL_COPY };
 
 const destinations: { screen: Tab; icon: IconName }[] = [
@@ -299,7 +300,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
     : [];
   const searchHitCount = ((searchFilter === "all" || searchFilter === "schedule") ? results.length + mineHits.length : 0) + (!hideWallet && (searchFilter === "all" || searchFilter === "documents") ? walletHits.length : 0) + ((searchFilter === "all" || searchFilter === "documents") ? files.length : 0) + remoteHits.length + sampleMessageHits.length;
   return <div className="space-y-4 px-4 pb-6 pt-4">
-    {findBookingGaps(days).length > 0 && <section data-testid="empty-booking" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="rounded-xl border border-slate-200 bg-white p-4 text-sm"><p className="font-semibold">{lang === "he" ? "עדיין להזמין" : lang === "es" ? "Pendiente de reservar" : "Still to book"}</p><ul className="mt-2 space-y-1">{findBookingGaps(days).map((gap, i) => <li key={i}><a className="font-semibold underline" href={gap.kind === "hotel" ? "/book?tab=hotels" : "/book?tab=flights"}>{bookingGapLabel(gap)}</a></li>)}</ul></section>}
+    {findBookingGaps(days).length > 0 && <section data-testid="empty-booking" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="rounded-xl border border-slate-200 bg-white p-4 text-sm"><p className="font-semibold">{lang === "he" ? "עדיין להזמין" : lang === "es" ? "Pendiente de reservar" : "Still to book"}</p><ul className="mt-2 space-y-1">{findBookingGaps(days).map((gap, i) => <li key={i}><a className="font-semibold underline" href={gap.kind === "hotel" ? searchHref("hotels") : searchHref("flights")}>{bookingGapLabel(gap)}</a></li>)}</ul></section>}
     {days[selected]?.meetingPoint ? <section data-testid="day-meeting-point" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="rounded-xl border border-slate-200 bg-white p-4 text-sm"><p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--navy)]">{lang === "he" ? "נקודת מפגש" : lang === "es" ? "Punto de encuentro" : "Meeting point"}</p><p className="mt-1" dir="auto">{days[selected]?.meetingPoint}</p>{!preview && <a href="/itinerary" className="mt-2 inline-flex min-h-11 items-center font-semibold underline">{lang === "he" ? "שינוי" : lang === "es" ? "Cambiar" : "Change"}</a>}</section> : !preview ? <p className="px-1"><a data-testid="day-meeting-point-change" href="/itinerary" className="inline-flex min-h-11 items-center text-sm font-semibold underline">{lang === "he" ? "נקודת מפגש · שינוי" : lang === "es" ? "Punto de encuentro · Cambiar" : "Meeting point · Change"}</a></p> : null}
     <section className="rounded-2xl bg-[#15204A] p-4 text-white">
       <div className="flex items-start gap-3">
@@ -418,8 +419,8 @@ export function AppSignOut() {
   return <><button type="button" onClick={() => void signOut()} disabled={busy} className="flex min-h-12 w-full items-center justify-center rounded-xl border border-red-200 bg-white px-4 font-semibold text-red-800 disabled:opacity-50">{busy ? t.signingOut : t.signOut}</button>{error && <p role="alert" className="text-sm text-red-800">{error}</p>}</>;
 }
 
-export function FamilyAccount({ name, profileHref, preview, signedIn, onWallet, onUpdates, onAssistant, calendarHref, packingScope, packingCode, personalCode, hideWallet = false, editSharedHref }: {
-  name?: string; /** Where the avatar-and-name row leads (the profile); omitted when this traveler has no profile page. */ profileHref?: string; preview: boolean; signedIn: boolean; onWallet: () => void; hideWallet?: boolean; onUpdates: () => void; onAssistant?: () => void; calendarHref?: string; packingScope?: string; packingCode?: string; personalCode?: string; editSharedHref?: string;
+export function FamilyAccount({ name, profileHref, preview, signedIn, accountSignedIn = signedIn, onWallet, onUpdates, onAssistant, calendarHref, packingScope, packingCode, personalCode, hideWallet = false, editSharedHref }: {
+  name?: string; /** Where the avatar-and-name row leads (the profile); omitted when this traveler has no profile page. */ profileHref?: string; preview: boolean; signedIn: boolean; accountSignedIn?: boolean; onWallet: () => void; hideWallet?: boolean; onUpdates: () => void; onAssistant?: () => void; calendarHref?: string; packingScope?: string; packingCode?: string; personalCode?: string; editSharedHref?: string;
 }) {
   const t = useTripCopy();
   const lang = useTripLang();
@@ -435,7 +436,7 @@ export function FamilyAccount({ name, profileHref, preview, signedIn, onWallet, 
       return profileHref ? <Link href={profileHref} prefetch={false} data-testid="you-profile" className={box + " hover:bg-[#F7F4EE]"}>{inner}</Link> : <section className={box}>{inner}</section>;
     })()}
     {personalCode && <section className="rounded-xl border border-slate-200 bg-white p-4"><h2 className="font-bold">{t.personalCodeTitle}</h2><p className="mt-1 text-sm text-slate-600">{t.personalCodeBody}</p><input aria-label={t.personalCodeTitle} value={personalCode} readOnly onFocus={e=>e.target.select()} className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 px-3 font-mono text-sm"/></section>}
-    {!preview && !signedIn && <div data-testid="joined-profile"><TravelerProfileCard localOnly /></div>}
+    {!preview && <div data-testid="joined-profile"><TravelerProfileCard localOnly={!accountSignedIn} /></div>}
     <a href="/display" className="flex min-h-12 items-center justify-between rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold">Display <span aria-hidden="true">›</span></a>
     <div><h2 className="mb-2 text-sm font-bold text-slate-600">{t.tripSettings}</h2><div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
       {editSharedHref && <Link href={editSharedHref} className={row}>Edit shared plans {chev}</Link>}

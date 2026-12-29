@@ -26,8 +26,10 @@ describe("next batch 6", () => {
   });
   it("links still-to-book rows to the affiliate book page", () => {
     const src = readFileSync("components/companion/FamilyTripShell.tsx", "utf8");
-    assert.match(src, /\/book\?tab=flights/);
+    assert.match(src, /searchHref\("flights"\)/);
+    assert.match(src, /searchHref\("hotels"\)/);
     assert.doesNotMatch(src, /duffel/i);
+    assert.doesNotMatch(src, /\/book\?tab=/);
   });
   it("schedules the morning trip mail and keeps the half-hour flight cron", () => {
     const wrangler = readFileSync("wrangler.jsonc", "utf8");
