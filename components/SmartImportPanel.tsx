@@ -298,7 +298,7 @@ export default function SmartImportPanel({ onImport, onCancel, tripTitle }: { on
             </p>
           )}
           {error && (
-            <p role="alert" className="mt-2 text-xs font-semibold text-red-700">
+            <p role="alert" lang={/[\u0590-\u05FF]/.test(error) ? "he" : undefined} dir={/[\u0590-\u05FF]/.test(error) ? "rtl" : undefined} className="mt-2 text-xs font-semibold text-red-700">
               {error}
             </p>
           )}

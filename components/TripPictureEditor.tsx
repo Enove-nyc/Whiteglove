@@ -33,7 +33,7 @@ export default function TripPictureEditor({
         // eslint-disable-next-line @next/next/no-img-element -- private attachment URL or local data URL
         <img src={src} alt={label} className={label === "Profile photo" ? "size-20 rounded-full object-cover" : "aspect-video w-full max-w-sm rounded-xl object-cover"} />
       )}
-      <label className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-stone-300 bg-white px-4 text-sm font-semibold text-[#15204A] focus-within:outline focus-within:outline-2">
+      <label className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-stone-300 bg-white px-4 text-sm font-semibold text-[#2E211A] focus-within:outline focus-within:outline-2">
         {src ? "Change" : "Add"} {label.toLowerCase()}
         <input type="file" aria-label={`Choose ${label.toLowerCase()}`} accept={photoTypes} disabled={busy} className="sr-only" onChange={(event) => {
           const file = event.currentTarget.files?.[0];

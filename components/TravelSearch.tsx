@@ -252,7 +252,7 @@ export default function TravelSearch({
     <form
       onSubmit={submit}
       aria-label="Search travel partners"
-      className={`rounded-2xl border border-[#E6DCC8] bg-white p-4 shadow-[0_18px_50px_rgba(21,32,74,.14)] sm:p-6 ${lockedTab ? "" : "md:min-h-[246px]"}`}
+      className={`rounded-2xl border border-[#E6DCC8] bg-white p-4 shadow-[0_18px_50px_rgba(46,33,26,.14)] sm:p-6 ${lockedTab ? "" : "md:min-h-[246px]"}`}
     >
       {!lockedTab && <div role="tablist" aria-label="What are you booking?" className="-mx-1 flex flex-wrap gap-x-1 border-b border-[#E6DCC8] px-1">
         {TRAVEL_TABS.map((item) => (

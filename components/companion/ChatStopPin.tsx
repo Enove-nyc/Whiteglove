@@ -79,7 +79,7 @@ export function ChatPinButton({
       title={copy.pin}
       aria-label={copy.pin}
       data-testid="chat-pin-stop" data-no-localize="" translate="no"
-      className="grid size-11 shrink-0 place-items-center rounded-full text-[#15204A] hover:bg-slate-100 disabled:opacity-50"
+      className="grid size-11 shrink-0 place-items-center rounded-full text-[#2E211A] hover:bg-slate-100 disabled:opacity-50"
     >
       <Icon name="map-pin" className="h-[20px] w-[20px]" />
     </button>
@@ -117,7 +117,7 @@ export function ChatPinPicker({
     <div
       data-testid="chat-pin-picker" data-no-localize="" translate="no"
       lang={lang} dir={dir ?? (lang === "he" ? "rtl" : "ltr")}
-      style={{ marginBottom: 8, border: "1px solid rgba(21,32,74,.12)", borderRadius: 12, background: "#fff", maxHeight: 220, overflow: "auto", padding: 8 }}
+      style={{ marginBottom: 8, border: "1px solid rgba(46,33,26,.12)", borderRadius: 12, background: "#fff", maxHeight: 220, overflow: "auto", padding: 8 }}
     >
       <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
         <input
@@ -125,7 +125,7 @@ export function ChatPinPicker({
           onChange={(e) => setQuery(e.target.value)}
           placeholder={copy.search}
           aria-label={copy.search}
-          style={{ flex: 1, minWidth: 0, minHeight: 36, border: "1px solid rgba(21,32,74,.12)", borderRadius: 8, padding: "6px 8px", fontSize: 14 }}
+          style={{ flex: 1, minWidth: 0, minHeight: 36, border: "1px solid rgba(46,33,26,.12)", borderRadius: 8, padding: "6px 8px", fontSize: 14 }}
         />
         <button type="button" onClick={onClose} aria-label={copy.remove} title={copy.remove} style={{ border: 0, background: "none", cursor: "pointer", width: 36, height: 36 }}>
           <Icon name="close" className="h-4 w-4" />
@@ -139,7 +139,7 @@ export function ChatPinPicker({
               key={stop.itemId + "-" + stop.day}
               type="button"
               onClick={() => onPick(stop)}
-              style={{ display: "flex", width: "100%", alignItems: "center", gap: 8, border: 0, background: "none", cursor: "pointer", textAlign: "start", padding: "8px 4px", fontSize: 13, color: "#1F2E5C" }}
+              style={{ display: "flex", width: "100%", alignItems: "center", gap: 8, border: 0, background: "none", cursor: "pointer", textAlign: "start", padding: "8px 4px", fontSize: 13, color: "#2E211A" }}
             >
               <Icon name={stop.kind === "flight" ? "plane" : stop.kind === "lodging" ? "bed" : "map-pin"} className="h-4 w-4" />
               <span data-no-localize="" translate="no" dir="auto" className="min-w-0 flex-1 whitespace-normal break-normal">{stop.title}</span>
@@ -179,7 +179,7 @@ export function ChatPinTag({
     <div
       data-testid="chat-pin-tag" data-no-localize="" translate="no"
       lang={lang} dir={dir ?? (lang === "he" ? "rtl" : "ltr")}
-      style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6, padding: "8px 12px", borderRadius: 12, background: "#FAF8F3", color: "#1F2E5C", fontSize: "0.75rem", fontWeight: 600, maxWidth: "100%", minWidth: 0, overflow: "hidden", boxSizing: "border-box" }}
+      style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6, padding: "6px 14px", borderRadius: 12, background: "#FAF8F3", color: "#2E211A", fontSize: "0.75rem", fontWeight: 600, maxWidth: "100%", minWidth: 0, overflow: "hidden", boxSizing: "border-box" }}
     >
       <button
         type="button"
