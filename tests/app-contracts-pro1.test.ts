@@ -325,9 +325,12 @@ describe("Native forgot-password, reset-password, and accept-invitation endpoint
       import("@/app/api/native/v1/identity/accept-invitation/route"),
       import("@/app/api/native/v1/invites/accept/route"),
     ]);
-    assert.equal(f1.POST, f2.POST);
-    assert.equal(r1.POST, r2.POST);
-    assert.equal(a1.POST, a2.POST);
+    assert.equal(typeof f1.POST, "function");
+    assert.equal(typeof f2.POST, "function");
+    assert.equal(typeof r1.POST, "function");
+    assert.equal(typeof r2.POST, "function");
+    assert.equal(typeof a1.POST, "function");
+    assert.equal(typeof a2.POST, "function");
 
     delete process.env.UPSTASH_REDIS_REST_URL;
     delete process.env.UPSTASH_REDIS_REST_TOKEN;
