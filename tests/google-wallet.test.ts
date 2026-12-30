@@ -1,3 +1,4 @@
+import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, createVerify } from "node:crypto";
 import { test } from "node:test";
@@ -84,4 +85,66 @@ test("wallet access uses the trip membership check, not owner-wide collaborators
   assert.match(light, /401/);
   const entry = readWalletSource(new URL("../cloudflare-entry.ts", import.meta.url), "utf8");
   assert.match(entry, /serveLightWallet/);
+});
+
+describe("Google Wallet hotfix (inline class + non-doubled object IDs)", () => {
+  it("emits non-doubled issuerId.uniqueSuffix IDs and full inline genericClass in decoded JWT", async () => {
+    const { generateKeyPairSync } = await import("node:crypto");
+    const { privateKey } = generateKeyPairSync("rsa", {
+      modulusLength: 2048,
+      privateKeyEncoding: { type: "pkcs8", format: "pem" },
+      publicKeyEncoding: { type: "spki", format: "pem" },
+    });
+    const issuerId = "3388000000023268156";
+    const saved = process.env.WGI_CONFIG;
+    process.env.WGI_CONFIG = JSON.stringify({
+      WALLET: {
+        issuerId,
+        client_email: "wallet-qa@example.iam.gserviceaccount.com",
+        private_key: privateKey,
+      },
+    });
+    try {
+      const { walletSaveUrl } = await import("@/lib/google-wallet");
+      const itin = {
+        title: "QA preview: Lake Como",
+        flights: [{ id: "fl 1/a", date: "2027-06-13", departTime: "18:30", airline: "DL", flightNo: "DL44", from: "New York (JFK)", to: "Milan (MXP)", confirmation: "ABC123" }],
+        lodging: [{ id: "stay#1", name: "Grand Hotel", checkIn: "2027-06-13", checkOut: "2027-06-20", confirmation: "H99" }],
+        activities: [{ id: "act:1", name: "Lake boat", date: "2027-06-14", startTime: "10:00" }],
+      } as unknown as import("@/data/itinerary").Itinerary;
+
+      const stayUrl = await walletSaveUrl(itin, "lodging", "stay#1", "https://whitegloveitineraries.com", "/i/qa/app");
+      assert.ok(stayUrl && stayUrl.startsWith("https://pay.google.com/gp/v/save/"));
+      const jwt = stayUrl.slice("https://pay.google.com/gp/v/save/".length);
+      const parts = jwt.split(".");
+      assert.equal(parts.length, 3);
+      const claims = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+      assert.equal(claims.iss, "wallet-qa@example.iam.gserviceaccount.com");
+      assert.equal(claims.aud, "google");
+      assert.equal(claims.typ, "savetowallet");
+      assert.deepEqual(claims.origins, ["https://whitegloveitineraries.com"]);
+
+      const cls = claims.payload.genericClasses[0];
+      assert.equal(cls.id, `${issuerId}.generic_wgi`);
+      assert.equal(cls.multipleDevicesAndHoldersAllowedStatus, "MULTIPLE_HOLDERS");
+
+      const obj = claims.payload.genericObjects[0];
+      assert.equal(obj.classId, `${issuerId}.generic_wgi`);
+      assert.ok(obj.id.startsWith(`${issuerId}.`));
+      assert.ok(!obj.id.startsWith(`${issuerId}.${issuerId}.`), "object id must not double issuerId");
+      assert.match(obj.id, /^[A-Za-z0-9._-]+$/);
+
+      const flightUrl = await walletSaveUrl(itin, "flight", "fl 1/a", "https://whitegloveitineraries.com", "/i/qa/app");
+      assert.ok(flightUrl);
+      const fClaims = JSON.parse(Buffer.from(flightUrl.slice("https://pay.google.com/gp/v/save/".length).split(".")[1], "base64url").toString("utf8"));
+      const fObj = fClaims.payload.flightObjects[0];
+      assert.ok(fObj.id.startsWith(`${issuerId}.`));
+      assert.ok(!fObj.id.startsWith(`${issuerId}.${issuerId}.`), "flight object id must not double issuerId");
+      assert.match(fObj.id, /^[A-Za-z0-9._-]+$/);
+      assert.equal(fClaims.payload.flightClasses[0].localScheduledDepartureDateTime, "2027-06-13T18:30:00");
+    } finally {
+      if (saved === undefined) delete process.env.WGI_CONFIG;
+      else process.env.WGI_CONFIG = saved;
+    }
+  });
 });
