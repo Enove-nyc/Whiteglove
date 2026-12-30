@@ -139,12 +139,37 @@ export default {
     // requests fail in routingHandler. Install the real one first.
     try {
       copyEnvToProcess(env as Record<string, unknown>);
-      // Thin light path for /api/pro/* (avoids starting Next for signed-out/non-Pro 404 or Pro status)
+      // Thin light path for /api/pro/* (zero next/server import: avoids starting Next for 404 or Pro status)
       if (new URL(request.url).pathname.startsWith("/api/pro/")) {
         copyEnvToProcess(env as Record<string, unknown>);
-        const { resolveRequestEmail } = await import("./lib/pro-request");
         const { isProEmail, proFeatureConfig } = await import("./lib/pro");
-        const email = await resolveRequestEmail(request);
+        const auth = request.headers.get("authorization") ?? "";
+        let email: string | null = null;
+        if (auth.toLowerCase().startsWith("bearer ")) {
+          const token = auth.slice(7).trim();
+          if (token) {
+            const { verifyAccessToken } = await import("./lib/traveler-identity");
+            const verified = await verifyAccessToken(token);
+            if (verified.ok && verified.value.accountEmail) email = verified.value.accountEmail.trim().toLowerCase();
+          }
+        } else {
+          const cookie = request.headers.get("cookie") ?? "";
+          if (/(?:^|;\s*)white_glove_account=/.test(cookie)) {
+            const { accountCookieName, readSessionEmail } = await import("./lib/account-core");
+            const cName = accountCookieName();
+            for (const part of cookie.split(";")) {
+              const eq = part.indexOf("=");
+              if (eq > 0 && part.slice(0, eq).trim() === cName) {
+                const raw = part.slice(eq + 1).trim();
+                let decoded = raw;
+                try { decoded = decodeURIComponent(raw); } catch { /* ignore */ }
+                const parsed = readSessionEmail(decoded);
+                if (parsed) email = parsed.trim().toLowerCase();
+                break;
+              }
+            }
+          }
+        }
         if (!email || !isProEmail(email)) {
           return Response.json({ error: "Not found." }, { status: 404 });
         }
@@ -514,7 +539,13 @@ export default {
           copyEnvToProcess(env as Record<string, unknown>);
           const { servePrerendered } = await import("./lib/prerendered-front");
           const envObj = env as { ASSETS?: { fetch(request: Request): Promise<Response> } };
-          const page = await servePrerendered(request, envObj as never);
+          let preReq = request;
+          if ((pathName === "/offline" || pathName === "/offline/") && hasAccountCookie) {
+            const hdrs = new Headers(request.headers);
+            hdrs.delete("cookie");
+            preReq = new Request(request.url, { method: request.method, headers: hdrs });
+          }
+          const page = await servePrerendered(preReq, envObj as never);
           if (page) return page;
         }
       }
