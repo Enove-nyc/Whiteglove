@@ -1,6 +1,6 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useRef, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import AvatarCircle from "@/components/AvatarCircle";
 import { useOnline } from "@/components/SaveState";
@@ -12,8 +12,10 @@ const captionClass = "text-[11px] font-bold uppercase tracking-[0.12em] text-sto
 
 export default function AccountSettings({
   initial,
+  live = false,
 }: {
   initial: { name?: string; email: string; phone?: string; avatarMediaId?: string };
+  live?: boolean;
 }) {
   const router = useRouter();
   const [name, setName] = useState(initial.name ?? "");
@@ -27,6 +29,19 @@ export default function AccountSettings({
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!live) return;
+    const onLive = (event: Event) => {
+      const detail = (event as CustomEvent<{ name?: string; email: string; phone?: string; avatarMediaId?: string }>).detail;
+      if (!detail) return;
+      setName(detail.name ?? "");
+      setEmail(detail.email);
+      setPhone(detail.phone ?? "");
+      setAvatarId(detail.avatarMediaId ?? "");
+    };
+    window.addEventListener("wgi-account-live", onLive);
+    return () => window.removeEventListener("wgi-account-live", onLive);
+  }, [live]);
   /**
    * EVERY SAVE ON THIS SCREEN COULD HANG, AND THREE OF THE FOUR DID NOTHING
    * ABOUT IT. Each was a bare `await fetch(...)` with no try around it: a

@@ -1,5 +1,7 @@
 "use client";
 
+import PasswordVisibilityButton from "@/components/PasswordVisibilityButton";
+
 import { FormEvent, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { adminHref } from "@/lib/admin-nav";
@@ -10,6 +12,7 @@ export default function AccessForm({ scope, next }: { scope: "admin" | "site"; n
   const router = useRouter();
   const pathname = usePathname();
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const [minutes, setMinutes] = useState<number | null>(null);
@@ -141,15 +144,18 @@ export default function AccessForm({ scope, next }: { scope: "admin" | "site"; n
       )}
       <label className="block text-sm font-semibold text-[var(--navy)]">
         Password
-        <input
-          autoFocus
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          type="password"
-          required
-          autoComplete="current-password"
-          className="mt-2 w-full border border-[var(--gold-light)] bg-white px-4 py-3 outline-none focus:border-[var(--gold)]"
-        />
+        <div className="relative mt-2">
+          <input
+            autoFocus
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            type={showPassword ? "text" : "password"}
+            required
+            autoComplete="current-password"
+            className="w-full border border-[var(--gold-light)] bg-white px-4 py-3 pe-12 outline-none focus:border-[var(--gold)]"
+          />
+          <PasswordVisibilityButton visible={showPassword} onToggle={() => setShowPassword((value) => !value)} />
+        </div>
       </label>
       {/* Offer to remember only inside the app, and only when nothing is stored
           here yet — once it is, the unlock button above is the standing offer. */}

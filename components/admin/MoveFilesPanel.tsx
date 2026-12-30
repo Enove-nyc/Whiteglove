@@ -31,7 +31,7 @@ export default function MoveFilesPanel() {
           body: JSON.stringify({ source: source.id, after }),
         }).catch(() => null);
         const data = (await response?.json().catch(() => null)) as
-          | { copied: number; skipped: number; failed: string[]; next: string | null; done: boolean; error?: string }
+          | { copied: number; skipped: number; failed: string[]; next: string | null; done: boolean; gone?: boolean; error?: string }
           | null;
         if (!response?.ok || !data) {
           tally.error = data?.error || "The copy stopped. Press the button again to carry on.";
@@ -41,6 +41,7 @@ export default function MoveFilesPanel() {
         tally.copied += data.copied;
         tally.skipped += data.skipped;
         tally.failed += data.failed.length;
+        if (data.gone) tally.error = "The old host is gone, so there is nothing to move.";
         if (data.done || !data.next) {
           tally.done = true;
           setProgress((all) => ({ ...all, [source.id]: { ...tally } }));

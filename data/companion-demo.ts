@@ -87,6 +87,7 @@ export type CompanionDay = {
   /** A practical note for this day — the side door, where to eat, where to
    *  park. Never kosher or Shabbos content; see Itinerary.guideNotes. */
   guideNote?: string;
+  meetingPoint?: string;
   items: CompanionItem[];
 };
 
@@ -236,6 +237,9 @@ export type CompanionTrip = {
   kosherNote?: string;
   family: string;
   familyMeta: string;
+  partyAdults?: number;
+  partyChildren?: number;
+  partyInfants?: number;
   days: CompanionDay[];
   walletGroups: CompanionWalletGroup[];
   budget?: import("./trip-budget").TripExpense[];

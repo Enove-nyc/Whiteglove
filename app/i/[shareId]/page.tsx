@@ -20,7 +20,7 @@ const HEBREW_BOOK = {
   hebrew: { book: "הזמנת טיסות ומלונות" } };
 import { Icon } from "@/components/icons/Icon";
 import { buildDays, emptyItinerary, flightArrivalDate, formatKm, travelerSummary } from "@/data/itinerary";
-import { flightArrivalDayLabel, flightJourneyLabel, localizeFlightLabel, staySchedule } from "@/lib/schedule-times";
+import { flightArrivalDayLabel, flightJourneyLabel, localizeFlightLabel, lodgingPlaceBesideName, staySchedule } from "@/lib/schedule-times";
 import { accountCookieName, readSessionEmail, getSharedItineraryByShareId } from "@/lib/account-store";
 import { noteShareOpened } from "@/lib/share-open-recorder";
 import { sharedDisplayName, viewerIsOwner, withoutTravelerContact } from "@/lib/public-share-identity";
@@ -239,7 +239,7 @@ export default async function SharedItineraryPage({ params, searchParams }: { pa
                   ))}
                   <p className="flex items-start gap-1.5 pt-1 text-stone-600">
                     <Icon name="bed" className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>{day.lodging ? (day.lodging.type === "overnight-transit" ? `Overnight ${day.lodging.name || "bus/flight"}` : <>{staySchedule(day.lodging).stayingTonight}{day.lodging.address ? ` — ${day.lodging.address}` : ""}{" · "}{staySchedule(day.lodging).checkInLabel}</>) : "— to be arranged —"}{day.lodging?.phone ? ` · ${day.lodging.phone}` : ""}</span>
+                    <span>{day.lodging ? (day.lodging.type === "overnight-transit" ? `Overnight ${day.lodging.name || "bus/flight"}` : <>{staySchedule(day.lodging).stayingTonight}{(() => { const place = lodgingPlaceBesideName(staySchedule(day.lodging).stayingTonight.replace(/^Staying tonight:\s*/, ""), day.lodging.address); return place ? ` — ${place}` : ""; })()}{" · "}{staySchedule(day.lodging).checkInLabel}</>) : "— to be arranged —"}{day.lodging?.phone ? ` · ${day.lodging.phone}` : ""}</span>
                   </p>
                 </div>
               </Card>

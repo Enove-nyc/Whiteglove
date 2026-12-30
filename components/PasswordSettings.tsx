@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import PasswordVisibilityButton from "@/components/PasswordVisibilityButton";
 
 const inputClass =
   "mt-1.5 w-full rounded-md border border-[var(--gold-light)] bg-white px-3 py-2.5 text-sm text-[var(--navy)] transition focus:border-[var(--gold)] focus:outline-none focus:ring-2 focus:ring-[var(--gold-light)]";
@@ -19,6 +20,8 @@ function ChangeForm({
 }) {
   const minLength = scope === "admin" ? 6 : 4;
   const [currentPassword, setCurrentPassword] = useState("");
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -51,12 +54,18 @@ function ChangeForm({
         {requireCurrent && (
           <label className="block">
             <span className={captionClass}>Current admin password</span>
-            <input value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} type="password" required className={inputClass} />
+            <div className="relative">
+              <input value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} type={showCurrent ? "text" : "password"} required className={inputClass + " pe-12"} />
+              <PasswordVisibilityButton visible={showCurrent} onToggle={() => setShowCurrent((value) => !value)} />
+            </div>
           </label>
         )}
         <label className="block">
           <span className={captionClass}>New password</span>
-          <input value={newPassword} onChange={(e) => setNewPassword(e.target.value)} type="password" required minLength={minLength} placeholder={`At least ${minLength} characters`} className={inputClass} />
+          <div className="relative">
+            <input value={newPassword} onChange={(e) => setNewPassword(e.target.value)} type={showNew ? "text" : "password"} required minLength={minLength} placeholder={`At least ${minLength} characters`} className={inputClass + " pe-12"} />
+            <PasswordVisibilityButton visible={showNew} onToggle={() => setShowNew((value) => !value)} />
+          </div>
         </label>
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-3">

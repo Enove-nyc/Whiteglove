@@ -9,7 +9,7 @@
 
 import { flightArrivalDate, type ItinActivity, type ItinFlight, type ItinLodging } from "@/data/itinerary";
 import { airportRecord, zoneForAirport } from "@/lib/native-trip-zones";
-import { zoneName } from "@/lib/trip-wallet-copy";
+import { zoneName } from "@/lib/zone-name";
 
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -280,4 +280,14 @@ export function localizeFlightLabel(text: string | undefined, lang: "en" | "es" 
     if (out.startsWith("נוחתים")) out = out.replace(" in ", " ב");
   }
   return out;
+}
+
+/** Drop the stay name from the front of its address, so "Bellagio" is not repeated before "Bellagio, Lake Como". */
+export function lodgingPlaceBesideName(stayName: string, address: string | undefined): string {
+  const place = address?.trim() ?? "";
+  const nameKey = stayName.trim().toLowerCase();
+  if (!place || !nameKey) return place;
+  if (place.toLowerCase() === nameKey) return "";
+  if (place.toLowerCase().startsWith(nameKey)) return place.slice(stayName.trim().length).replace(/^\s*[,—-]\s*/, "").trim();
+  return place;
 }

@@ -134,6 +134,10 @@ export default async function PrivacyView({ brand, inApp = false, pageLang = "en
           <p>Your account and eligible saved information are shared across participating White Glove products. Your private trip information remains subject to the permissions you grant.</p>
         </Section>
 
+        <Section title="Save to trip extension and bookmark">
+          <p>The White Glove Itineraries browser extension and the Save to trip bookmark send the page URL, the page title, and any text you selected, and only when you click them. They store that information in the trip you choose. Nothing is read in the background. We do not sell or share this information.</p>
+        </Section>
+
         <Section title="How long we keep it">
           <p>We keep your account and its trips for as long as your account is open. Sign-in and reset codes expire automatically. Each trip&rsquo;s group conversation keeps its latest messages, as described below. You can ask us to delete your account and its data at any time.</p>
         </Section>

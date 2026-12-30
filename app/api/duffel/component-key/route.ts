@@ -1,3 +1,4 @@
+import { isPreviewBookingHost } from "@/lib/private-booking";
 import { NextResponse, type NextRequest } from "next/server";
 import { duffelRefusal } from "@/lib/duffel-guard";
 import { duffelBearer } from "@/lib/duffel-token";
@@ -5,6 +6,7 @@ import { duffelBearer } from "@/lib/duffel-token";
 export async function POST(request: NextRequest) {
   const refused = await duffelRefusal(request, { privateBooking: true });
   if (refused) return NextResponse.json({ message: refused.error }, { status: refused.status });
+  if (isPreviewBookingHost(request.headers)) return NextResponse.json({ message: "Preview review does not contact Duffel." }, { status: 503 });
 
 
   const access = duffelBearer(request.headers);

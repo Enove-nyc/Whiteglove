@@ -41,6 +41,8 @@ export type NativeTokenResponse = {
   /** "code" (personal code) or "email" (password sign-in). */
   via: "code" | "email";
   participant: NativeParticipant;
+  /** All trips this account can open. Present when sign-in found more than one. */
+  trips?: { shareId: string; title: string }[];
 };
 
 /** shareId may be omitted (app 2.0.6): the trip is found from the personal code. */

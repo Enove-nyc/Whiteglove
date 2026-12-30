@@ -9,6 +9,7 @@ import { cookies } from "next/headers";
 import { getCurrentAccountSummary, accountCookieName } from "@/lib/account-store";
 import CompanionApp from "@/components/companion/CompanionApp";
 import ClientCodeMemory from "@/components/companion/ClientCodeMemory";
+import SampleTripExit from "@/components/companion/SampleTripExit";
 import { getSharedItineraryByShareId, getShareKind, getTripAlerts } from "@/lib/account-store";
 import { emptyItinerary } from "@/data/itinerary";
 import { SAMPLE_ITINERARY, SAMPLE_TRIP_CODE } from "@/data/sample-itinerary";
@@ -95,6 +96,7 @@ async function sampleApp(callLang: "en" | "he" | "es" = "en") {
 
   return (
     <main>
+      <SampleTripExit lang={callLang} />
       <CompanionApp callLang={callLang} trip={trip} travelerPreview topNotice={topNotice} calendarHref={`/i/${SAMPLE_TRIP_CODE}/calendar`} />
     </main>
   );

@@ -1,4 +1,5 @@
 "use client";
+import AddToGoogleWallet from "@/components/companion/AddToGoogleWallet";
 const HEBREW_TRIP_WORDS = {
   hebrew: { tomorrow: "מחר", inDays: "בעוד", days: "ימים", day: "יום", of: "מתוך", leaveBy: "לצאת עד" },
 };
@@ -294,13 +295,14 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
     : [];
   const searchHitCount = ((searchFilter === "all" || searchFilter === "schedule") ? results.length + mineHits.length : 0) + (!hideWallet && (searchFilter === "all" || searchFilter === "documents") ? walletHits.length : 0) + ((searchFilter === "all" || searchFilter === "documents") ? files.length : 0) + remoteHits.length + sampleMessageHits.length;
   return <div className="space-y-4 px-4 pb-6 pt-4">
+    {days[selected]?.meetingPoint ? <section data-testid="day-meeting-point" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="rounded-xl border border-slate-200 bg-white p-4 text-sm"><p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--navy)]">{lang === "he" ? "נקודת מפגש" : lang === "es" ? "Punto de encuentro" : "Meeting point"}</p><p className="mt-1" dir="auto">{days[selected]?.meetingPoint}</p>{!preview && <a href="/itinerary" className="mt-2 inline-flex min-h-11 items-center font-semibold underline">{lang === "he" ? "שינוי" : lang === "es" ? "Cambiar" : "Change"}</a>}</section> : !preview ? <p className="px-1"><a data-testid="day-meeting-point-change" href="/itinerary" className="inline-flex min-h-11 items-center text-sm font-semibold underline">{lang === "he" ? "נקודת מפגש · שינוי" : lang === "es" ? "Punto de encuentro · Cambiar" : "Meeting point · Change"}</a></p> : null}
     <section className="rounded-2xl bg-[#15204A] p-4 text-white">
       <div className="flex items-start gap-3">
         <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10"><Icon name="suitcase" className="size-6 text-[var(--accent-fill)]" /></div>
-        <div className="min-w-0">{finished ? <p dir="auto" className="text-base font-semibold text-white">{t.tripFinished}</p> : (() => { const flight = days.flatMap((day) => day.items).find((item) => item.whenLabel || item.title.includes("\u2192")); const summary = flight ? (localizeFlightLabel(flight.whenLabel || flight.title, lang)) : (days[0]?.items[0]?.title ?? ""); return summary ? <p dir="auto" className="whitespace-pre-line text-sm font-semibold text-white">{summary}</p> : null; })()}<span hidden>{formatTripRange(days[0]?.date, days[days.length - 1]?.date, lang) || dates}</span></div></div>
+        <div className="min-w-0">{finished ? <p dir="auto" className="text-base font-semibold text-white">{t.tripFinished}</p> : (() => { const flight = days.flatMap((day) => day.items).find((item) => item.whenLabel || item.title.includes("→")); const summary = flight ? (localizeFlightLabel(flight.whenLabel || flight.title, lang)) : (days[0]?.items[0]?.title ?? ""); return summary ? <p dir="auto" className="whitespace-pre-line text-sm font-semibold text-white">{summary}</p> : null; })()}<span hidden>{formatTripRange(days[0]?.date, days[days.length - 1]?.date, lang) || dates}</span></div></div>
     </section>
     {!terms.length && !finished && <details className="rounded-xl border border-slate-200 bg-white p-4"><summary className="min-h-11 cursor-pointer font-semibold">{lang === "he" ? <span lang="he" dir="rtl">מוכנים לטיול?</span> : lang === "es" ? "¿Listo para tu viaje?" : "Ready for your trip?"}</summary><ul className="mt-2 list-disc space-y-1 ps-5 text-sm">{(() => {
-      const flight = days.flatMap((day) => day.items).find((item) => item.whenLabel || item.title.includes("\u2192"));
+      const flight = days.flatMap((day) => day.items).find((item) => item.whenLabel || item.title.includes("→"));
       const rows = walletGroups.flatMap((group) => group.rows);
       const missing = rows.filter((row) => (row.stopKind === "flight" || row.stopKind === "lodging" || row.stopKind === "activity") && !(row.attachments && row.attachments.length));
       const files = rows.flatMap((row) => row.attachments ?? []);
@@ -314,7 +316,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
     {!terms.length && upcoming && <section className="rounded-xl border border-[#9FD4B0] bg-white p-4"><p className="text-sm font-bold text-[#1F5C3C]">{current !== null ? t.happeningNow : t.nextUp}</p><button type="button" onClick={() => open(selected,current ?? next!)} className="mt-2 block min-h-11 w-full text-start"><strong dir="auto" className="block text-lg">{isolateLatin(localizeTitle(upcoming.title, lang), lang)}</strong><span dir="auto" className="text-sm text-slate-600">{formatClock(upcoming.time, lang)}{upcoming.timeZone ? " · " + zoneName(upcoming.timeZone, lang) : ""} · {isolateLatin(place(upcoming.place), lang)}</span></button>{actions(upcoming)}</section>}
     <section className="rounded-xl border border-slate-200 bg-white p-3">
       <label className="sr-only" htmlFor="family-trip-search">{parityCopy(lang).searchPh}</label>
-      <div className="flex items-center gap-2"><Icon name="search" className="size-5 shrink-0 text-slate-500" /><input id="family-trip-search" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={parityCopy(lang).searchPh} aria-label={parityCopy(lang).searchPh} className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-base" /></div>
+      <div className="flex items-center gap-2"><Icon name="search" className="size-5 shrink-0 text-slate-500" /><span className="relative min-w-0 flex-1"><input id="family-trip-search" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={parityCopy(lang).searchPh} aria-label={parityCopy(lang).searchPh} className="min-h-11 w-full min-w-0 rounded-lg border border-slate-300 px-3 text-base" /><span aria-hidden="true" className="wg-search-placeholder pointer-events-none absolute inset-0 hidden items-center px-3 text-slate-500">{parityCopy(lang).searchPh}</span></span></div>
       <div className="mt-2 flex flex-wrap gap-2" role="tablist" aria-label="Search filters">{((lang === "he" ? [["all","הכול"],["schedule","לוח זמנים"],["documents","מסמכים"],["messages","הודעות"]] : lang === "es" ? [["all","Todo"],["schedule","Horario"],["documents","Documentos"],["messages","Mensajes"]] : [["all","All"],["schedule","Schedule"],["documents","Documents"],["messages","Messages"]]) as ReadonlyArray<readonly ["all" | "schedule" | "documents" | "messages", string]>).map(([id,label]) => <button key={id} type="button" role="tab" aria-selected={searchFilter===id} onClick={() => setSearchFilter(id)} className={`min-h-11 rounded-full px-3 text-sm font-semibold ${searchFilter===id ? "bg-[#1F5C3C] text-white" : "border border-slate-300"}`}>{lang === "he" ? <span lang="he" dir="rtl">{label}</span> : label}</button>)}</div>
       {terms.length > 0 && <div className="mt-3 space-y-2" aria-live="polite">
         {remoteHits.map((hit) => <button lang={lang} dir={lang === "he" ? "rtl" : "ltr"} key={hit.type + hit.id} type="button" onClick={() => { if (hit.type === "messages") window.dispatchEvent(new CustomEvent("wg-open-message", { detail: { id: hit.id, channel: hit.conversation } })); else if (hit.type === "documents") onWallet(); }} className="block min-h-11 w-full rounded-lg bg-slate-50 p-3 text-start"><strong className="block">{hit.title}</strong><span className="text-xs text-slate-600">{hit.type === "documents" ? (lang === "he" ? "מסמך" : lang === "es" ? "Documento" : "Document") : [lang === "he" ? "הודעה" : lang === "es" ? "Mensaje" : "Message", hit.conversation, hit.traveler].filter(Boolean).join(" · ")}</span></button>)}
@@ -329,7 +331,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
     </section>
 
     <section aria-label={t.chooseDay}>
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-bold">{t.schedule}</h2>{tripCountdown(days, lang, countdownToday) && <span data-testid="trip-countdown" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="shrink-0 whitespace-nowrap rounded-full border border-[#9FD4B0] px-2.5 py-0.5 text-xs font-semibold text-[#1F5C3C]">{tripCountdown(days, lang, countdownToday)}</span>}<label className="ms-auto"><span className="sr-only">{t.allDays}</span><select aria-label={t.allDays} value={selected} onChange={e => select(Number(e.target.value))} className="min-h-11 min-w-[8.5rem] max-w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold"><option value={selected}>{t.allDays}</option>{days.map((d,i) => i !== selected ? <option key={i} value={i}>{dayOf(d).name}</option> : null)}</select></label>{selected !== today && <button type="button" onClick={() => select(today)} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-[#15204A] hover:bg-slate-200">{preview || finished || !days[today]?.today ? t.firstDay : t.today}</button>}</div>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-bold">{t.schedule}</h2>{tripCountdown(days, lang, countdownToday) && <span data-testid="trip-countdown" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="shrink-0 whitespace-nowrap rounded-full border border-[#9FD4B0] px-2.5 py-0.5 text-xs font-semibold text-[#1F5C3C]">{tripCountdown(days, lang, countdownToday)}</span>}<label className="ms-auto min-w-0 max-w-full"><span className="sr-only">{t.allDays}</span><select aria-label={t.allDays} value={selected} onChange={e => select(Number(e.target.value))} className="min-h-11 w-full min-w-0 max-w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold"><option value={selected}>{t.allDays}</option>{days.map((d,i) => i !== selected ? <option key={i} value={i}>{dayOf(d).name}</option> : null)}</select></label>{selected !== today && <button type="button" onClick={() => select(today)} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-[#15204A] hover:bg-slate-200">{preview || finished || !days[today]?.today ? t.firstDay : t.today}</button>}</div>
       <div className="flex items-center gap-1">
       <button type="button" aria-label={t.prevDay} disabled={selected===0} onClick={()=>select(selected-1)} className="grid size-11 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-xl disabled:opacity-40"><span className="rtl:-scale-x-100">‹</span></button>
       <div ref={dayStrip} className="relative flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
@@ -373,6 +375,9 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
               </label>
             </details>)}
 
+            {quickAdd?.shareId && item.event && (item.event.kind === "flight" || item.event.kind === "lodging" || item.event.kind === "activity") && (
+              <div className="px-4 pb-2"><AddToGoogleWallet shareId={quickAdd.shareId} itemId={item.event.id} type={item.event.kind} locale={lang} /></div>
+            )}
             {links && <div className="border-t border-slate-100 px-4 py-1.5">{links}</div>}
           </article></div>;
         })}
@@ -412,13 +417,14 @@ export function FamilyAccount({ name, profileHref, preview, signedIn, onWallet, 
   name?: string; /** Where the avatar-and-name row leads (the profile); omitted when this traveler has no profile page. */ profileHref?: string; preview: boolean; signedIn: boolean; onWallet: () => void; hideWallet?: boolean; onUpdates: () => void; onAssistant?: () => void; calendarHref?: string; packingScope?: string; packingCode?: string; personalCode?: string; editSharedHref?: string;
 }) {
   const t = useTripCopy();
+  const lang = useTripLang();
   const row = "flex min-h-14 w-full items-center justify-between gap-4 px-4 text-start text-sm font-semibold";
   const chev = <span aria-hidden="true" className="rtl:-scale-x-100">›</span>;
   return <div className="space-y-5 p-4">
     {(() => {
       const shown = preview ? t.sampleTraveler : name?.trim() || t.yourAccount;
       const inner = <><span aria-hidden="true" data-testid="you-avatar" className="grid size-14 shrink-0 place-items-center rounded-full bg-[#15204A] text-lg font-bold text-white">{preview || !name?.trim() ? <Icon name="account" className="size-7" /> : personInitials(name)}</span>
-        <span className="min-w-0 flex-1"><span dir="auto" data-testid="you-name" className="block truncate font-serif text-2xl font-normal leading-tight text-[#15204A]">{shown}</span><span dir="auto" className="mt-0.5 block truncate text-sm text-slate-600">{profileHref ? t.editProfile : preview ? t.explore : signedIn ? t.signedIn : t.viewingShared}</span></span>
+        <span className="min-w-0 w-0 flex-1"><span dir="auto" data-testid="you-name" className="wg-you-name block max-w-full whitespace-normal break-normal font-serif text-2xl font-normal leading-tight text-[#15204A]">{shown}</span><span dir="auto" className="mt-0.5 block whitespace-normal break-words text-sm text-slate-600">{profileHref ? t.editProfile : preview ? t.explore : signedIn ? t.signedIn : t.viewingShared}</span></span>
         {profileHref && chev}</>;
       const box = "flex min-h-[4.5rem] items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4";
       return profileHref ? <Link href={profileHref} prefetch={false} data-testid="you-profile" className={box + " hover:bg-[#F7F4EE]"}>{inner}</Link> : <section className={box}>{inner}</section>;
@@ -430,6 +436,7 @@ export function FamilyAccount({ name, profileHref, preview, signedIn, onWallet, 
       <button onClick={onUpdates} className={row}>{t.notifUpdates} {chev}</button>
       {!hideWallet && <button onClick={onWallet} className={row}>{t.offlineTickets} {chev}</button>}
       {calendarHref && <a href={calendarHref} download className={row}>{t.calendar} {chev}</a>}
+      <a data-testid="friend-flight-link" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} href="/follow-flight?friend=1" className={row}>{lang === "he" ? "מעקב אחרי טיסה של חבר" : lang === "es" ? "Seguir el vuelo de un amigo" : "Follow a friend's flight"} {chev}</a>
       {onAssistant && <button onClick={onAssistant} className={row}>{t.assistant} {chev}</button>}
     </div></div>
     <div id="packing">{(packingScope || preview) && <PersonalPackingChecklist key={packingScope ?? "sample"} scope={packingScope ?? "sample"} preview={preview} code={packingScope ? packingCode : undefined} />}</div>

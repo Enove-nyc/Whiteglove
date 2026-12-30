@@ -23,7 +23,7 @@ import { KOSHER_SITE_PREFIX, kosherSiteRoute, refererPath } from "@/lib/kosher-s
 import { isRetiredKosherSubdomain } from "@/lib/kosher-closure";
 import { ANDROID_PLAY_STORE_URL, isAndroidAppHeaders } from "@/lib/android-app";
 import { isMainstreamPath } from "@/lib/mainstream-property-check";
-import { getBookingOrigin, hasBookingAccess } from "@/lib/private-booking";
+import { getBookingOrigin, hasBookingAccess, isPreviewBookingHost } from "@/lib/private-booking";
 import { prefersMarkdown } from "@/lib/markdown-request";
 import { isStaticVariantPath, staticVariantFor } from "@/lib/static-variants";
 import { guardAccountCookie } from "@/lib/account-session-revocation";
@@ -310,10 +310,12 @@ async function routeRequest(request: NextRequest) {
       "/", "/private-booking", "/private-booking/review", "/private-booking/manage", "/private-booking/hotels", "/private-booking/booking-terms", "/api/airports",
       "/api/flights/search", "/api/flights/price", "/api/flights/book", "/api/hotels/search", "/api/hotels/rates", "/api/hotels/quote", "/api/hotels/book", "/api/duffel/component-key", "/api/private-booking/assistant",
     ];
-    if (!accessible && !bookingRoutes.includes(pathname)) {
+    const previewWallet = pathname === "/api/wallet/google" && isPreviewBookingHost(request.headers);
+    if (!accessible && !previewWallet && !bookingRoutes.includes(pathname)) {
       return new NextResponse("Not found", { status: 404, headers });
     }
-    if (!accessible && !(await hasBookingAccess(request))) {
+    const previewReview = (pathname === "/private-booking/review" || pathname === "/api/wallet/google") && isPreviewBookingHost(request.headers);
+    if (!accessible && !previewReview && !(await hasBookingAccess(request))) {
       if (api) return NextResponse.json({ message: "Please unlock booking first." }, { status: 401, headers });
       const target = new URL(login, bookingOrigin);
       const token = request.nextUrl.searchParams.get("booking");
@@ -329,7 +331,8 @@ async function routeRequest(request: NextRequest) {
   }
 
   if (pathname.startsWith("/private-booking") || pathname.startsWith("/api/private-booking")) {
-    return new NextResponse("Not found", { status: 404 });
+    const previewBookingPath = isPreviewBookingHost(request.headers) && (pathname === "/private-booking/review" || pathname === "/private-booking");
+    if (!previewBookingPath) return new NextResponse("Not found", { status: 404 });
   }
 
 
@@ -457,7 +460,8 @@ async function routeRequest(request: NextRequest) {
   //
   // NEVER on the admin host, and never for /admin itself: the admin has its
   // own sign-in below.
-  if (!onAdminHost && !pathname.startsWith("/admin") && !isPublicPage(pathname) && !(kosherHost && (isKosherDiscoveryPage(pathname) || isGuidePath(pathname) && !pathname.startsWith("/alerts"))) && !(await isOwner(request))) {
+  const previewReviewPage = pathname === "/private-booking/review" && isPreviewBookingHost(request.headers);
+  if (!previewReviewPage && !onAdminHost && !pathname.startsWith("/admin") && !isPublicPage(pathname) && !(kosherHost && (isKosherDiscoveryPage(pathname) || isGuidePath(pathname) && !pathname.startsWith("/alerts"))) && !(await isOwner(request))) {
     const answer = guideAnswer(pathname);
     if (answer?.kind === "redirect" && isPublicPage(answer.to)) {
       return NextResponse.redirect(new URL(answer.to + request.nextUrl.search, request.url), 307);

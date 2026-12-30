@@ -7,7 +7,7 @@ import { withTrips } from "@/lib/account-core";
 import type { AccountData } from "@/lib/account-store";
 
 const itineraryBodies = new Map<string, { raw: string; body: string }>();
-import { cookieReader } from "@/lib/light-trip-api";
+import { cookieReader } from "@/lib/cookie-reader";
 import { EMPTY_TRIP_ID_ERROR, resolveTripParam, tripIdFieldIsEmpty, tripParamIsEmpty } from "@/lib/trip-id-param";
 
 /**

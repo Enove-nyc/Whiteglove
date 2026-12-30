@@ -1183,8 +1183,11 @@ html[data-wg-big-text="true"] .wg-family-shell header > div {
   flex-wrap: wrap;
 }
 html[data-wg-big-text="true"] .wg-family-shell [data-testid="header-trip"] {
-  flex: 1 1 100%;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 100%;
   min-width: 100%;
+  width: 100%;
 }
 html[data-wg-big-text="true"] .wg-family-shell [data-testid="header-trip-name"],
 html[data-wg-big-text="true"] .wg-family-shell [data-testid="header-trip-dates"] {
@@ -1214,8 +1217,11 @@ html[data-wg-text="large"] .wg-family-shell header > div {
 }
 html[data-wg-text="larger"] .wg-family-shell [data-testid="header-trip"],
 html[data-wg-text="large"] .wg-family-shell [data-testid="header-trip"] {
-  flex: 1 1 100%;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 100%;
   min-width: 100%;
+  width: 100%;
 }
 html[data-wg-text="larger"] .wg-family-shell [data-testid="header-trip-name"],
 html[data-wg-text="larger"] .wg-family-shell [data-testid="header-trip-dates"],
@@ -1338,8 +1344,11 @@ html[data-wg-big-text="true"] .wg-family-shell header > div {
 }
 html[style*="200%"] .wg-family-shell [data-testid="header-trip"],
 html[data-wg-text="larger"] .wg-family-shell [data-testid="header-trip"] {
-  flex: 1 1 100%;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 100%;
   min-width: 100%;
+  width: 100%;
   order: 3;
 }
 html[style*="200%"] .wg-family-shell header .size-12,
@@ -1431,9 +1440,14 @@ html[style*="200%"] .wg-family-shell .wg-scroll .min-h-0,
 html[data-wg-text="larger"] .wg-family-shell .wg-scroll .min-h-0 {
   min-height: auto;
 }
+/* Keep vertical growth on the scroll area itself. Descendant flex-1 items are
+   row children (search, day strip, flight text, profile name). flex-shrink: 0
+   made those rows as wide as their unwrapped text and pushed them past 390px. */
 html[style*="200%"] .wg-family-shell .wg-scroll .flex-1,
 html[data-wg-text="larger"] .wg-family-shell .wg-scroll .flex-1 {
-  flex: 1 0 auto;
+  flex: 1 1 0%;
+  min-width: 0;
+  max-width: 100%;
 }
 html[style*="200%"] .wg-family-shell .wg-scroll .overflow-hidden,
 html[style*="200%"] .wg-family-shell .wg-scroll .overflow-y-auto,
@@ -1444,4 +1458,233 @@ html[data-wg-text="larger"] .wg-family-shell .wg-scroll .overflow-y-auto {
 html[style*="200%"] .wg-family-shell .h-full,
 html[data-wg-text="larger"] .wg-family-shell .h-full {
   height: auto;
+}
+
+
+/* Account large text: wrap between words, and let the action button take the row. */
+html[data-wg-big-text="true"] .wg-account h1,
+html[data-wg-big-text="true"] .wg-account h2,
+html[data-wg-big-text="true"] .wg-account h3,
+html[data-wg-big-text="true"] .wg-account button,
+html[data-wg-big-text="true"] .wg-account a {
+  overflow-wrap: normal;
+  word-break: keep-all;
+  hyphens: manual;
+}
+html[data-wg-big-text="true"] .wg-account button {
+  width: max-content;
+  max-width: 100%;
+}
+
+/* 200% text: keep words whole, shrink headings, and stop sideways overflow. */
+h1, h2, h3, h4, p, li, a, button, span, dt, dd, label {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+h1, h2, h3 {
+  font-size: clamp(1.15rem, 4.5vw + 0.6rem, 2.25rem);
+  hyphens: manual;
+}
+html[style*="200%"] h1,
+html[data-wg-text="larger"] h1,
+html[data-wg-big-text="true"] h1 {
+  font-size: clamp(1.35rem, 8vw, 2.4rem);
+}
+html[style*="200%"] h2,
+html[data-wg-text="larger"] h2 {
+  font-size: clamp(1.15rem, 7vw, 2rem);
+}
+a[href^="http"], a[href^="mailto:"] {
+  overflow-wrap: break-word;
+}
+.wg-bottom-nav {
+  container-type: inline-size;
+  max-width: 100%;
+  overflow: hidden;
+}
+.wg-bottom-nav a,
+.wg-bottom-nav button {
+  min-width: 0;
+  overflow: hidden;
+}
+.wg-bottom-label {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: normal;
+  line-height: 1.15;
+  text-align: center;
+}
+html[style*="200%"] .wg-bottom-label,
+html[data-wg-text="larger"] .wg-bottom-label,
+html[data-wg-big-text="true"] .wg-bottom-label {
+  display: none;
+}
+@container (max-width: 22rem) {
+  .wg-bottom-label { display: none; }
+}
+html, body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+html[style*="200%"] .wg-family-shell header > div {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+html[style*="200%"] .wg-family-shell [data-testid="header-trip"] {
+  flex: 1 1 100%;
+  min-width: 0;
+  order: 5;
+}
+[role="group"][aria-label="Chat channels"] {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  max-width: 100%;
+}
+[role="group"][aria-label="Chat channels"] button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+html[style*="200%"] .wg-you-name,
+html[data-wg-text="larger"] .wg-you-name,
+html[data-wg-big-text="true"] .wg-you-name {
+  overflow-wrap: normal;
+  word-break: normal;
+  font-size: clamp(0.7rem, 5.5vw, 1.15rem);
+}
+
+/* At 200% text the trip screen must stay inside the phone width. */
+html[style*="200%"] .wg-family-shell,
+html[data-wg-text="larger"] .wg-family-shell,
+html[data-wg-big-text="true"] .wg-family-shell {
+  max-width: 100%;
+  overflow-x: clip;
+}
+html[style*="200%"] .wg-family-shell input,
+html[style*="200%"] .wg-family-shell select,
+html[style*="200%"] .wg-family-shell textarea,
+html[data-wg-text="larger"] .wg-family-shell input,
+html[data-wg-text="larger"] .wg-family-shell select,
+html[data-wg-text="larger"] .wg-family-shell textarea,
+html[data-wg-big-text="true"] .wg-family-shell input,
+html[data-wg-big-text="true"] .wg-family-shell select,
+html[data-wg-big-text="true"] .wg-family-shell textarea {
+  max-width: 100%;
+  min-width: 0;
+}
+html[style*="200%"] .wg-family-shell .whitespace-nowrap,
+html[data-wg-text="larger"] .wg-family-shell .whitespace-nowrap,
+html[data-wg-big-text="true"] .wg-family-shell .whitespace-nowrap {
+  white-space: normal;
+}
+
+html[style*="200%"] .wg-family-shell main,
+html[style*="200%"] .wg-family-shell section,
+html[style*="200%"] .wg-family-shell article,
+html[style*="200%"] .wg-family-shell li,
+html[style*="200%"] .wg-family-shell p {
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* Signed-in share comments selector must stay inside the phone at 200% text. */
+html[style*="200%"] select,
+html[data-wg-text="larger"] select,
+html[data-wg-big-text="true"] select {
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* At 200% the trip search field stays inside its card, and the placeholder can fit. */
+html[style*="200%"] #family-trip-search,
+html[data-wg-text="larger"] #family-trip-search,
+html[data-wg-big-text="true"] #family-trip-search {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 0.72em;
+}
+html[style*="200%"] .wg-family-shell label:has(> select[aria-label]),
+html[data-wg-big-text="true"] .wg-family-shell label:has(> select) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* At 200% the search placeholder wraps onto more than one line instead of being cut off. */
+html[style*="200%"] #family-trip-search::placeholder,
+html[data-wg-text="larger"] #family-trip-search::placeholder,
+html[data-wg-big-text="true"] #family-trip-search::placeholder {
+  color: transparent;
+}
+html[style*="200%"] #family-trip-search:placeholder-shown + .wg-search-placeholder,
+html[data-wg-text="larger"] #family-trip-search:placeholder-shown + .wg-search-placeholder,
+html[data-wg-big-text="true"] #family-trip-search:placeholder-shown + .wg-search-placeholder {
+  display: flex;
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+  line-height: 1.15;
+  font-size: 0.85em;
+}
+html[style*="200%"] #family-trip-search:placeholder-shown,
+html[data-wg-text="larger"] #family-trip-search:placeholder-shown,
+html[data-wg-big-text="true"] #family-trip-search:placeholder-shown {
+  min-height: 4.6rem;
+}
+
+/* The share comments selector is narrow at 200%. Shrink its text so the closed label is not cut off. */
+html[style*="200%"] #wg-share-comments section,
+html[data-wg-big-text="true"] #wg-share-comments section {
+  padding-left: 0.6rem;
+  padding-right: 0.6rem;
+}
+html[style*="200%"] #wg-share-comments form > div,
+html[data-wg-big-text="true"] #wg-share-comments form > div {
+  display: block;
+}
+html[style*="200%"] #wg-share-comments select,
+html[data-wg-big-text="true"] #wg-share-comments select {
+  display: block;
+  font-size: 0.5em;
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* At 200% text, schedule icons grow with rem and leave the details a narrow column. */
+html[style*="200%"] .wg-family-shell article > button.flex > .size-11,
+html[data-wg-text="larger"] .wg-family-shell article > button.flex > .size-11 {
+  width: 44px;
+  height: 44px;
+}
+html[style*="200%"] .wg-family-shell article > button.flex,
+html[data-wg-text="larger"] .wg-family-shell article > button.flex {
+  flex-wrap: wrap;
+}
+html[style*="200%"] .wg-family-shell article > button.flex > .min-w-0.flex-1,
+html[data-wg-text="larger"] .wg-family-shell article > button.flex > .min-w-0.flex-1 {
+  flex-grow: 1;
+  flex-basis: 12rem;
+  min-width: min(100%, 12rem);
+}
+
+/* Pinned chat titles share a row with a nowrap time and collapse to one word per line. */
+html[style*="200%"] [data-testid="chat-pin-tag"] button,
+html[data-wg-text="larger"] [data-testid="chat-pin-tag"] button {
+  flex-wrap: wrap;
+}
+html[style*="200%"] [data-testid="chat-pin-tag"] button > span.min-w-0.flex-1,
+html[data-wg-text="larger"] [data-testid="chat-pin-tag"] button > span.min-w-0.flex-1 {
+  flex-basis: 100%;
+  width: 100%;
+  min-width: 100%;
+}
+html[style*="200%"] [data-testid="chat-pin-tag"] .whitespace-nowrap,
+html[data-wg-text="larger"] [data-testid="chat-pin-tag"] .whitespace-nowrap {
+  white-space: normal;
 }

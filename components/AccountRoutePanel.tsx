@@ -269,7 +269,7 @@ function TripList({ trips, empty, line, busy, onOpen }: {
     <ul className="mt-4 divide-y divide-[var(--gold-light)] border-t border-[var(--gold-light)]">
       {trips.map((trip) => (
         <li key={trip.id} className="flex flex-wrap items-center justify-between gap-4 py-4">
-          {trip.cover ? <img src={trip.cover} alt="" className="h-16 w-20 shrink-0 rounded-lg object-cover" /> : <span aria-hidden="true" className="grid h-16 w-20 shrink-0 place-items-center rounded-lg bg-[#e6eaf5] text-xs font-semibold text-[var(--navy)]">{(trip.name || "Trip").slice(0, 18)}</span>}
+          {trip.cover ? <img src={trip.cover} alt="" className="h-16 w-20 shrink-0 rounded-lg object-cover" /> : <span aria-hidden="true" className="grid min-h-16 w-20 shrink-0 place-items-center overflow-hidden rounded-lg bg-[#e6eaf5] px-1 text-center text-xs font-semibold leading-tight text-[var(--navy)] [overflow-wrap:normal] [word-break:keep-all]">{trip.name || "Trip"}</span>}
           <div className="min-w-0">
             <p className="font-[family-name:var(--font-display)] text-xl text-[var(--navy)]">
               {trip.name}
@@ -283,7 +283,7 @@ function TripList({ trips, empty, line, busy, onOpen }: {
             type="button"
             onClick={() => onOpen(trip.id)}
             disabled={busy !== null}
-            className="min-h-11 max-w-full shrink border border-[var(--gold-light)] px-4 py-2 text-center text-[11px] font-bold uppercase tracking-[0.12em] whitespace-normal break-words text-[var(--navy)] transition hover:border-[var(--gold)] hover:bg-[var(--cream-deep)] disabled:opacity-50"
+            className="min-h-11 max-w-full shrink border border-[var(--gold-light)] px-4 py-2 text-center text-[11px] font-bold uppercase tracking-[0.12em] whitespace-normal [overflow-wrap:normal] [word-break:keep-all] text-[var(--navy)] transition hover:border-[var(--gold)] hover:bg-[var(--cream-deep)] disabled:opacity-50"
           >
             {busy === trip.id ? "Opening…" : trip.active ? "Edit" : "Switch and edit"}
           </button>

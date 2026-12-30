@@ -119,9 +119,10 @@ function sendFailure(status: number, data: TripChatSendReply, t: (typeof CHAT_CO
  * Attach (photo from a file or the camera) and a tap-to-record voice note.
  * `onSent` gets the same reply as a text send, so the chat updates the same way.
  */
-export function TripChatMediaComposer({ code, channel, disabled, onSent, draft, onDraftChange, onSendText, textBusy }: {
+export function TripChatMediaComposer({ code, channel, disabled, onSent, draft, onDraftChange, onSendText, textBusy, leading }: {
   code: string; channel: string; disabled?: boolean; onSent: (data: TripChatSendReply) => void;
   draft: string; onDraftChange: (value: string) => void; onSendText: () => void; textBusy?: boolean;
+  leading?: React.ReactNode;
 }) {
   const id = useId();
   const t = CHAT_COPY[useTripLang()];
@@ -319,6 +320,7 @@ export function TripChatMediaComposer({ code, channel, disabled, onSent, draft, 
         <button type="button" role="menuitem" onClick={() => cameraRef.current?.click()} className="flex min-h-11 w-full items-center px-4 text-start text-sm font-semibold">{t.takePhoto}</button>
         <button type="button" role="menuitem" onClick={() => fileRef.current?.click()} className="flex min-h-11 w-full items-center border-t border-slate-100 px-4 text-start text-sm font-semibold">{t.choosePhoto}</button>
       </div>}
+      {leading}
       <button type="button" data-testid="chat-attach" disabled={busy || recording} onClick={() => setSheet(v => !v)} aria-label="Attach" title="Attach" aria-expanded={sheet} className={round + " text-[#15204A] hover:bg-slate-100"}><Icon name="paperclip" className="size-[22px]" /></button>
       <button ref={cameraButtonRef} type="button" data-testid="chat-camera" disabled={busy || recording} onClick={() => setMenu(v => !v)} aria-label={t.camera} title={t.camera} aria-haspopup="menu" aria-expanded={menu} className={round + " text-[#15204A] hover:bg-slate-100"}><Icon name="camera" className="size-[22px]" /></button>
       <label htmlFor={id + "-message"} className="sr-only">{t.messageLabel}</label>

@@ -13,7 +13,7 @@ export type WalletCopy = {
   groups: Record<string, string>; call: string; directions: string; confirmation: string; askAbout: string; openItinerary: string; lands: string; nextDay: string; when: string; where: string; onFoot: string; kindsOfStop: Record<string, string>; kindStay: string; kindFlight: string; kindActivity: string; landAt: string; checkInAt: string; openDay: string; refNote: string; walkFrom: string; nothingScheduled: string; nothingPlanned: string; refWord: string; confWord: string; booked: string; whereStaying: string;
   personal: string; addDoc: string; removeNamed: string; offlineSave: string; offlineSaved: string; working: string; refresh: string; descAccount: string; descDevice: string; logIn: string; logInTail: string; docType: string; kinds: Record<string, string>;
   add: string; chooseFile: string; saving: string; checking: string; find: string; findPh: string; noMatch: string; savedAccount: string; onDevice: string; availableOffline: string;
-  remove: string; removeQ: string; removeFile: string; keepIt: string; nothing: string; opening: string;
+  remove: string; removeQ: string; removeFile: string; keepIt: string; nothing: string; opening: string; privateFiles: string;
   errOpen: string; errAccount: string; errSaved: string; errRemove: string; savedDeviceProblem: string; noAccountSave: string; pdfOffline: string; savedBoth: string; savedDevice: string;
   close: string; pageOf: string; prev: string; next: string; original: string; fit: string; larger: string; saveCopy: string; openingDoc: string; pdfFail: string; pdfViewerMissing: string; pageLabel: string;
   packing: string; packingSample: string; packingPersonal: string; packingShared: string; packingSynced: string; packingSyncing: string; packingPending: string; packingError: string; packingReset: string; packingYours: string; packingAddPh: string; packingAdd: string; packingRename: string; packingSave: string; packingCancel: string; packingDelete: string; packingLimit: string; packingActionError: string;
@@ -32,7 +32,7 @@ export const WALLET_COPY: Record<CallLang, WalletCopy> = {
     descDevice: "Private. Saved on this device.", logIn: "Log in", logInTail: " to save them to your account.", docType: "Document type",
     kinds: { "Boarding pass": "Boarding pass", "Hotel confirmation": "Hotel confirmation", "Entry ticket": "Entry ticket", "Other travel document": "Other travel document" },
     add: "Add a PDF or photo · up to 15 MB", chooseFile: "Choose a file", saving: "Saving changes…", checking: "Checking your wallet…", find: "Find a personal document", findPh: "File name or document type", noMatch: "No matching personal documents.",
-    savedAccount: "Saved to account", onDevice: "On this device", availableOffline: "Available offline", remove: "Remove", removeQ: "Remove this file from your wallet?", removeFile: "Remove file", keepIt: "Keep it", nothing: "Nothing saved yet.", opening: "Opening your wallet…",
+    savedAccount: "Saved to account", onDevice: "On this device", availableOffline: "Available offline", remove: "Remove", removeQ: "Remove this file from your wallet?", removeFile: "Remove file", keepIt: "Keep it", nothing: "Nothing saved yet.", opening: "Opening your wallet…", privateFiles: "My private files",
     errOpen: "This device’s wallet could not be opened. Try again with device storage enabled.", errAccount: "The file was not saved to your account.", errSaved: "The file was not saved.", errRemove: "The file could not be removed. Please try again.",
     savedDeviceProblem: "Saved on this device. {problem}", noAccountSave: "It was not saved to your account.", pdfOffline: "Saved on this device. Open it once with a connection to prepare the PDF viewer for offline use.",
     savedBoth: "Saved on this device and to your account. You can open it without a connection.", savedDevice: "Saved on this device. You can open it without a connection.",
@@ -54,7 +54,7 @@ export const WALLET_COPY: Record<CallLang, WalletCopy> = {
     descDevice: "Privado. Guardado en este dispositivo.", logIn: "Inicie sesión", logInTail: " para guardarlos en su cuenta.", docType: "Tipo de documento",
     kinds: { "Boarding pass": "Pase de abordar", "Hotel confirmation": "Confirmación de hotel", "Entry ticket": "Entrada", "Other travel document": "Otro documento de viaje" },
     add: "Agregar un PDF o una foto · hasta 15 MB", chooseFile: "Elegir un archivo", saving: "Guardando los cambios…", checking: "Revisando su billetera…", find: "Buscar un documento personal", findPh: "Nombre del archivo o tipo de documento", noMatch: "No hay documentos personales que coincidan.",
-    savedAccount: "Guardado en la cuenta", onDevice: "En este dispositivo", availableOffline: "Disponible sin conexión", remove: "Quitar", removeQ: "¿Quitar este archivo de su billetera?", removeFile: "Quitar el archivo", keepIt: "Conservarlo", nothing: "Todavía no hay nada guardado.", opening: "Abriendo su billetera…",
+    savedAccount: "Guardado en la cuenta", onDevice: "En este dispositivo", availableOffline: "Disponible sin conexión", remove: "Quitar", removeQ: "¿Quitar este archivo de su billetera?", removeFile: "Quitar el archivo", keepIt: "Conservarlo", nothing: "Todavía no hay nada guardado.", opening: "Abriendo su billetera…", privateFiles: "Mis archivos privados",
     errOpen: "No se pudo abrir la billetera de este dispositivo. Inténtelo de nuevo con el almacenamiento del dispositivo activado.", errAccount: "El archivo no se guardó en su cuenta.", errSaved: "El archivo no se guardó.", errRemove: "No se pudo quitar el archivo. Inténtelo de nuevo.",
     savedDeviceProblem: "Guardado en este dispositivo. {problem}", noAccountSave: "No se guardó en su cuenta.", pdfOffline: "Guardado en este dispositivo. Ábralo una vez con conexión para preparar el visor de PDF para usarlo sin conexión.",
     savedBoth: "Guardado en este dispositivo y en su cuenta. Puede abrirlo sin conexión.", savedDevice: "Guardado en este dispositivo. Puede abrirlo sin conexión.",
@@ -76,7 +76,7 @@ export const WALLET_COPY: Record<CallLang, WalletCopy> = {
     descDevice: "פרטיים. נשמרים במכשיר הזה.", logIn: "התחברו", logInTail: " כדי לשמור אותם בחשבון שלכם.", docType: "סוג המסמך",
     kinds: { "Boarding pass": "כרטיס עלייה למטוס", "Hotel confirmation": "אישור הזמנת מלון", "Entry ticket": "כרטיס כניסה", "Other travel document": "מסמך נסיעה אחר" },
     add: "הוספת קובץ PDF או תמונה · עד 15MB", chooseFile: "בחירת קובץ", saving: "שומר שינויים…", checking: "בודק את הארנק שלכם…", find: "חיפוש מסמך אישי", findPh: "שם קובץ או סוג מסמך", noMatch: "לא נמצאו מסמכים אישיים תואמים.",
-    savedAccount: "נשמר בחשבון", onDevice: "במכשיר הזה", availableOffline: "זמין בלי חיבור", remove: "הסרה", removeQ: "להסיר את הקובץ הזה מהארנק שלכם?", removeFile: "הסרת הקובץ", keepIt: "להשאיר אותו", nothing: "עדיין לא נשמר דבר.", opening: "פותח את הארנק שלכם…",
+    savedAccount: "נשמר בחשבון", onDevice: "במכשיר הזה", availableOffline: "זמין בלי חיבור", remove: "הסרה", removeQ: "להסיר את הקובץ הזה מהארנק שלכם?", removeFile: "הסרת הקובץ", keepIt: "להשאיר אותו", nothing: "עדיין לא נשמר דבר.", opening: "פותח את הארנק שלכם…", privateFiles: "הקבצים הפרטיים שלי",
     errOpen: "לא ניתן היה לפתוח את הארנק במכשיר הזה. נסו שוב כשהאחסון במכשיר מופעל.", errAccount: "הקובץ לא נשמר בחשבון שלכם.", errSaved: "הקובץ לא נשמר.", errRemove: "לא ניתן היה להסיר את הקובץ. נסו שוב.",
     savedDeviceProblem: "נשמר במכשיר הזה. {problem}", noAccountSave: "הוא לא נשמר בחשבון שלכם.", pdfOffline: "נשמר במכשיר הזה. פתחו אותו פעם אחת כשיש חיבור כדי להכין את הצופה ל-PDF לשימוש בלי חיבור.",
     savedBoth: "נשמר במכשיר הזה ובחשבון שלכם. אפשר לפתוח אותו בלי חיבור.", savedDevice: "נשמר במכשיר הזה. אפשר לפתוח אותו בלי חיבור.",
@@ -221,36 +221,8 @@ export function formatDay(iso: string | undefined, lang: CallLang, opts: Intl.Da
   return d && !Number.isNaN(d.getTime()) ? new Intl.DateTimeFormat(fmtLocale(lang), { ...opts, timeZone: "UTC" }).format(d) : "";
 }
 
-/** A time zone shown in plain words, never as a raw IANA id ("America/New_York") or an offset ("GMT+00:00"), following the app's zoneName (2.0.5). */
-const ZONE_TAG = (lang: CallLang) => (lang === "en" ? "en-US" : localeOf(lang));
-const ZONE_KNOWN: Record<string, Record<CallLang, string>> = {
-  "America/New_York": { en: "Eastern Time", es: "hora oriental", he: "שעון החוף המזרחי" },
-  "America/Toronto": { en: "Eastern Time", es: "hora oriental", he: "שעון החוף המזרחי" },
-  "America/Chicago": { en: "Central Time", es: "hora central", he: "שעון מרכז ארה״ב" },
-  "America/Denver": { en: "Mountain Time", es: "hora de las Montañas", he: "שעון ההרים" },
-  "America/Phoenix": { en: "Mountain Time", es: "hora de las Montañas", he: "שעון ההרים" },
-  "America/Los_Angeles": { en: "Pacific Time", es: "hora del Pacífico", he: "שעון החוף המערבי" },
-  "Europe/London": { en: "United Kingdom Time", es: "hora del Reino Unido", he: "שעון בריטניה" },
-  "Europe/Rome": { en: "Central European Time", es: "hora de Europa central", he: "שעון מרכז אירופה" },
-  "Europe/Paris": { en: "Central European Time", es: "hora de Europa central", he: "שעון מרכז אירופה" },
-  "Europe/Madrid": { en: "Central European Time", es: "hora de Europa central", he: "שעון מרכז אירופה" },
-  "Asia/Jerusalem": { en: "Israel Time", es: "hora de Israel", he: "שעון ישראל" },
-};
-const UTC_IDS = new Set(["UTC", "Etc/UTC", "Etc/GMT", "GMT", "Etc/UCT", "Etc/Universal", "Etc/Zulu", "Etc/GMT+0", "Etc/GMT-0", "Etc/GMT0", "Zulu", "UCT", "Universal"]);
-const UTC_NAME: Record<CallLang, string> = { en: "UTC", es: "hora universal", he: "שעון אוניברסלי" };
-const isOffsetOnly = (s: string) => /^(GMT|UTC)[+\-−]?\d*(:\d+)?$/.test(s.replace(/[\u200E\u200F\u061C\u2066-\u2069]/g, "").trim());
-
-export function zoneName(zone: string, lang: CallLang): string {
-  if (!zone) return "";
-  if (UTC_IDS.has(zone)) return UTC_NAME[lang];
-  for (const style of ["longGeneric", "long"] as const) {
-    try {
-      const part = new Intl.DateTimeFormat(ZONE_TAG(lang), { timeZone: zone, timeZoneName: style }).formatToParts(new Date()).find(p => p.type === "timeZoneName")?.value;
-      if (part && !isOffsetOnly(part) && !part.includes("/")) return part;
-    } catch { /* this runtime can't name it this way */ }
-  }
-  return ZONE_KNOWN[zone]?.[lang] ?? (zone.split("/").pop() ?? zone).replaceAll("_", " ");
-}
+import { zoneName } from "@/lib/zone-name";
+export { zoneName };
 
 export type WalletWhen = { date?: string; endDate?: string; time?: string; tail?: string[] };
 export type WalletRowRaw = { when?: WalletWhen; refKind?: "ref" | "conf" | "booked"; refCode?: string };

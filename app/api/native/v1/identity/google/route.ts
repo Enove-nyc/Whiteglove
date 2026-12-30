@@ -5,10 +5,9 @@ import { requesterKey } from "@/lib/rate-limit";
 import { recordSignIn, whereFrom } from "@/lib/signin-log";
 import { loginForNativeAccount } from "@/lib/traveler-identity";
 import type { NativeTokenResponse } from "@/types/native-identity";
+import { verifyGoogleIdToken } from "@/lib/google-jwks";
 
 export const dynamic = "force-dynamic";
-
-const ISSUERS = new Set(["accounts.google.com", "https://accounts.google.com"]);
 
 function audiences(): string[] {
   const ids = [process.env.GOOGLE_CLIENT_ID, process.env.GOOGLE_ANDROID_CLIENT_ID]
@@ -17,18 +16,6 @@ function audiences(): string[] {
     .filter(Boolean);
   return [...new Set(ids)];
 }
-
-type TokenInfo = {
-  iss?: string;
-  aud?: string;
-  azp?: string;
-  exp?: string;
-  email?: string;
-  email_verified?: string | boolean;
-  name?: string;
-  sub?: string;
-  error_description?: string;
-};
 
 /**
  * POST /api/native/v1/identity/google { idToken, shareId?, code? }
@@ -50,25 +37,15 @@ export async function POST(request: NextRequest) {
     ]);
     if (limited) return limited;
 
-    let info: TokenInfo | null = null;
-    try {
-      const response = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(body.idToken), { cache: "no-store" });
-      info = await response.json() as TokenInfo;
-      if (!response.ok) info = null;
-    } catch {
-      info = null;
-    }
-    if (!info?.sub || !info.iss || !ISSUERS.has(info.iss)) {
+    const checked = await verifyGoogleIdToken(body.idToken, allowed).catch(() => ({ ok: false as const, reason: "invalid" as const }));
+    if (!checked.ok) {
+      if (checked.reason === "audience") return identityError(401, "invalid-credentials", "That Google sign-in was issued for a different app.");
+      if (checked.reason === "expired") return identityError(401, "invalid-credentials", "That Google sign-in has expired. Try again.");
       return identityError(401, "invalid-credentials", "That Google sign-in could not be verified.");
     }
-    const aud = info.aud ?? "";
-    const azp = info.azp ?? "";
-    if (!allowed.includes(aud) && !allowed.includes(azp)) {
-      return identityError(401, "invalid-credentials", "That Google sign-in was issued for a different app.");
-    }
-    const exp = Number(info.exp);
-    if (!Number.isFinite(exp) || exp * 1000 <= Date.now()) {
-      return identityError(401, "invalid-credentials", "That Google sign-in has expired. Try again.");
+    const info = checked.claims;
+    if (!info.sub || !info.iss) {
+      return identityError(401, "invalid-credentials", "That Google sign-in could not be verified.");
     }
     const verified = info.email_verified === true || info.email_verified === "true";
     const email = info.email?.trim().toLowerCase() ?? "";

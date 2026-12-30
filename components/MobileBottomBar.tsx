@@ -65,17 +65,17 @@ export default function MobileBottomBar({ signedIn, brand }: { signedIn: boolean
   return (
     <nav
       aria-label={navCopy.quick}
-      className="fixed inset-x-0 bottom-0 z-[var(--wg-z-header)] flex border-t border-[var(--gold-light)] bg-[#FAF8F3] pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(23,45,82,.08)] sm:hidden"
+      className="wg-bottom-nav fixed inset-x-0 bottom-0 z-[var(--wg-z-header)] flex border-t border-[var(--gold-light)] bg-[#FAF8F3] pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(23,45,82,.08)] sm:hidden"
     >
       {items.map((item) => {
         const active = isCurrent(item.href, pathname);
         const inner = (
           <>
             <Icon name={item.icon} className={`h-5 w-5 ${active ? "text-[var(--gold-ink)]" : ""}`} />
-            {item.label}
+            <span className="wg-bottom-label">{item.label}</span>
           </>
         );
-        const shared = `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
+        const shared = `flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 overflow-hidden px-0.5 text-[10px] font-semibold ${
           active ? "text-[var(--navy)]" : "text-stone-500"
         }`;
         // Signed out, Account opens the sign-in dialog rather than navigating,
@@ -84,7 +84,7 @@ export default function MobileBottomBar({ signedIn, brand }: { signedIn: boolean
         const press = "onPress" in item ? item.onPress : undefined;
         if (press) {
           return (
-            <button key={item.key} type="button" onClick={press} className={shared}>
+            <button key={item.key} type="button" onClick={press} aria-label={item.label} className={shared}>
               {inner}
             </button>
           );
@@ -92,7 +92,7 @@ export default function MobileBottomBar({ signedIn, brand }: { signedIn: boolean
         return (
           <Link key={item.key} href={item.href} prefetch={false} onNavigate={item.key === "assistant" ? (event) => {
             if (openTravelAssistant()) event.preventDefault();
-          } : undefined} aria-current={active ? "page" : undefined} className={shared}>
+          } : undefined} aria-current={active ? "page" : undefined} aria-label={item.label} className={shared}>
             {inner}
           </Link>
         );

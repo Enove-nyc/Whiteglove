@@ -38,6 +38,10 @@ export async function POST(request: NextRequest) {
     headers: { authorization: `Bearer ${secret}` },
     cache: "no-store",
   }).catch(() => null);
+  if (list?.status === 404) {
+    // The old Railway and Netlify hosts are gone, so there is nothing left to copy.
+    return NextResponse.json({ copied: 0, skipped: 0, failed: [], next: null, done: true, gone: true });
+  }
   if (!list?.ok) {
     return NextResponse.json({ error: `The old host did not list its files (${list?.status ?? "no answer"}).` }, { status: 502 });
   }

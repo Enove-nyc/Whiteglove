@@ -329,19 +329,45 @@ export async function notifyTripChatPush(input: {
  * 5 minutes; a change inside that window is not queued (the app shows the
  * alert list when opened anyway).
  */
+const PICKUP_WORDS: Record<PushLocale, string> = {
+  en: "Pickup time changed",
+  es: "La hora de recogida cambió",
+  he: "שעת האיסוף השתנתה",
+};
+
+export function pickupPushBody(locale: PushLocale, oldTime: string, newTime: string): string {
+  const arrow = locale === "he" ? "\u2066←\u2069" : "→";
+  return PICKUP_WORDS[locale] + ": " + oldTime + " " + arrow + " " + newTime;
+}
+
 export async function notifyTripUpdatePush(input: {
   group: string; shareId: string; title: string; summary: string; route?: "itinerary" | "today" | "booking"; rowId?: string; exceptMemberId?: string;
+  pickup?: { sender: string; oldTime: string; newTime: string; itemId: string };
 }, fetcher: typeof fetch = fetch): Promise<{ sent: number; dropped: number; failed: number; throttled?: boolean }> {
   if (!fcmConfigured()) return { sent: 0, dropped: 0, failed: 0 };
-  const first = await rcmd<string | null>(["SET", K.throttle(input.group), "1", "NX", "EX", UPDATE_THROTTLE_SECONDS]);
-  if (first !== "OK") return { sent: 0, dropped: 0, failed: 0, throttled: true };
+  if (!input.pickup) {
+    const first = await rcmd<string | null>(["SET", K.throttle(input.group), "1", "NX", "EX", UPDATE_THROTTLE_SECONDS]);
+    if (first !== "OK") return { sent: 0, dropped: 0, failed: 0, throttled: true };
+  }
   const targets = await pushTargets(input.group, "update", { exceptMemberId: input.exceptMemberId });
   const route = input.route ?? "itinerary";
-  return deliver(targets, (t) => ({
-    type: "update", trip: t.reg.share || input.shareId, route, title: clipPushText(input.title, 120), text: previewText(input.summary, 300),
+  return deliver(targets, (t): FcmData => {
+    const share = t.reg.share || input.shareId;
+    if (input.pickup) {
+      const sender = clipPushText(input.pickup.sender || "Trip organizer", 120);
+      const body = pickupPushBody(localeOf(t.reg), input.pickup.oldTime, input.pickup.newTime);
+      return {
+        type: "update", trip: share, route: "booking", title: sender, text: body,
+        rowId: input.pickup.itemId, message: body, channelId: "wgi-trip", sender, preview: body,
+        tag: "update-" + share, change: "pickup", oldTime: input.pickup.oldTime, newTime: input.pickup.newTime, itemId: input.pickup.itemId,
+      };
+    }
+    return {
+    type: "update", trip: share, route, title: clipPushText(input.title, 120), text: previewText(input.summary, 300),
     rowId: route === "booking" ? input.rowId ?? "" : "",
-    message: previewText(input.summary, 300), channelId: "wgi-trip", sender: clipPushText(input.title, 120), preview: previewText(input.summary, 300), tag: "update-" + (t.reg.share || input.shareId),
-  }), (t) => `update-${t.reg.share || input.shareId}`, fetcher);
+    message: previewText(input.summary, 300), channelId: "wgi-trip", sender: clipPushText(input.title, 120), preview: previewText(input.summary, 300), tag: "update-" + share,
+  };
+  }, (t) => `update-${t.reg.share || input.shareId}`, fetcher);
 }
 
 const CALL_WORDS: Record<PushLocale, string> = { en: "Trip call", he: "שיחה מהטיול", es: "Llamada del viaje" };

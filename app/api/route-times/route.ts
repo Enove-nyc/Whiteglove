@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { apiKey } from "@/lib/api-key";
+import { orsChain } from "@/lib/ors-drive";
 
 // Driving times for the itinerary planner, worked out on the server.
 //
@@ -23,11 +24,6 @@ export const runtime = "nodejs";
 // GOOGLE_ROUTES_URL exists so this path can be exercised against a stub without
 // spending real Routes API quota; production leaves it unset.
 const GOOGLE_ROUTES = process.env.GOOGLE_ROUTES_URL?.trim() || "https://routes.googleapis.com/directions/v2:computeRoutes";
-
-// The public OSRM demo server is fair-use only and has no uptime promise, so
-// OSRM_ROUTER_URL lets a self-hosted instance be pointed at instead. Also what
-// the tests aim at a local stub.
-const OSRM = process.env.OSRM_ROUTER_URL?.trim() || "https://router.project-osrm.org/route/v1/driving/";
 
 /** Matches travelLegKey() in data/itinerary.ts and legKey() in lib/road-times.ts. */
 function legKey(from: string, to: string): string {
@@ -104,21 +100,6 @@ async function googleChain(chain: LatLng[], date?: string, signal?: AbortSignal)
     const seconds = Number(/^(\d+(?:\.\d+)?)s$/.exec(leg.duration ?? "")?.[1]);
     if (!Number.isFinite(seconds)) return null;
     out.push(seconds / 60);
-  }
-  return out;
-}
-
-async function osrmChain(chain: LatLng[], signal?: AbortSignal): Promise<number[] | null> {
-  const path = chain.map((p) => `${p.lng},${p.lat}`).join(";");
-  const res = await fetch(`${OSRM}${path}?overview=false`, { signal });
-  if (!res.ok) return null;
-  const data = (await res.json()) as { code?: string; routes?: Array<{ legs?: Array<{ duration?: number }> }> };
-  const legs = data.routes?.[0]?.legs;
-  if (data.code !== "Ok" || !legs || legs.length !== chain.length - 1) return null;
-  const out: number[] = [];
-  for (const leg of legs) {
-    if (typeof leg.duration !== "number") return null;
-    out.push(leg.duration / 60);
   }
   return out;
 }
@@ -208,9 +189,9 @@ export async function POST(request: NextRequest) {
     if (!minutes) {
       source = "osrm";
       try {
-        minutes = await osrmChain(chain, signal);
+        minutes = await orsChain(chain, signal);
       } catch (error) {
-        console.error("[route-times] OSRM failed:", error);
+        console.error("[route-times] OpenRouteService failed:", error);
       }
     }
     if (!minutes) {

@@ -150,9 +150,10 @@ describe("traveler identity", { skip: !available && "redis-server is not install
     assert.equal(bad.status, 401); assert.equal(nobody.status, 401);
     assert.deepEqual(await bad.json(), await nobody.json());
     const organizer = await POST(req("/x", { body: { email: OWNER, password: PASSWORD } }));
-    assert.equal(organizer.status, 409);
+    assert.equal(organizer.status, 200);
     const choose = await organizer.json();
-    assert.equal(choose.error, "choose-trip");
+    assert.equal(choose.tokenType, "Bearer");
+    assert.ok(choose.accessToken);
     assert.deepEqual(choose.trips.map((t: { shareId: string }) => t.shareId).sort(), [TRIP2_SHARE, TRIP_SHARE].sort());
     const picked = await POST(req("/x", { body: { email: OWNER, password: PASSWORD, shareId: TRIP_SHARE } }));
     assert.equal(picked.status, 200);
@@ -383,5 +384,32 @@ describe("traveler identity", { skip: !available && "redis-server is not install
       const late = await M.undoMerge(OWNER, "trip1", again.entry.id, Date.now() + 31 * 24 * 3600 * 1000);
       assert.equal(late.ok, false); if (!late.ok) assert.equal(late.status, 410);
     }
+  });
+
+  test("switch-trip issues a token for a trip the account belongs to and refuses another", async () => {
+    const { POST: login } = await import("../app/api/native/v1/identity/login/route");
+    const { POST: switchTrip } = await import("../app/api/native/v1/identity/switch-trip/route");
+    const signed = await login(req("/x", { body: { email: OWNER, password: PASSWORD } }));
+    assert.equal(signed.status, 200);
+    const session = await signed.json();
+    const firstShare = session.participant.trip.shareId;
+    const otherShare = firstShare === TRIP_SHARE ? TRIP2_SHARE : TRIP_SHARE;
+    const switched = await switchTrip(req("/x", { body: { shareId: otherShare }, bearer: session.accessToken }));
+    assert.equal(switched.status, 200);
+    const next = await switched.json();
+    assert.equal(next.participant.trip.shareId, otherShare);
+    const denied = await switchTrip(req("/x", { body: { shareId: DINA_DOOR }, bearer: session.accessToken }));
+    // DINA_DOOR is a traveler door on the owner's trip, so the owner may use it.
+    // A share the account is not on must be forbidden.
+    const foreign = await switchTrip(req("/x", { body: { shareId: "FOREIGNcccc3333" }, bearer: session.accessToken }));
+    assert.equal(foreign.status, 403);
+    assert.deepEqual(await foreign.json(), { error: "forbidden" });
+    const { getNativeTraveler } = L;
+    const locked = await getNativeTraveler({ headers: { get: (name: string) => name.toLowerCase() === "authorization" ? "Bearer " + session.accessToken : null } }, otherShare);
+    assert.equal(locked.ok, false);
+    if (!locked.ok) assert.equal(locked.status, 403);
+    const opened = await getNativeTraveler({ headers: { get: (name: string) => name.toLowerCase() === "authorization" ? "Bearer " + next.accessToken : null } }, otherShare);
+    assert.equal(opened.ok, true);
+    void denied;
   });
 });

@@ -56,7 +56,7 @@ describe("summarizeItineraryChange", () => {
   it("reports a retimed activity but not a bare reorder", () => {
     const moved = base();
     moved.activities = [{ ...moved.activities[0], startTime: "14:00" }];
-    assert.match(summarizeItineraryChange(base(), moved)!.note, /The Colosseum updated\./);
+    assert.match(summarizeItineraryChange(base(), moved)!.note, /The Colosseum pickup time .* → 14:00\./);
 
     const reordered = base();
     reordered.activities = [{ ...reordered.activities[0], order: 3 }];

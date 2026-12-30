@@ -11,6 +11,7 @@ import { createTripChannel, findClientMessage, newestTripGroupMessage, pollTripG
 
 import { cleanChannelLabel, isTripChatChannel } from "@/lib/trip-chat-channels";
 import { wantsCallEntries, withoutCallEntries } from "@/lib/trip-chat-call-entries";
+import { itemRefForTrip } from "@/lib/chat-item-ref";
 
 export const dynamic = "force-dynamic";
 
@@ -72,7 +73,7 @@ export async function POST(request: TripRouteRequest) {
   const raw = await request.text();
   if (raw.length > MAX_MEDIA_BODY) return mediaError("That file is too large to send.", "media_too_large", 413);
   if (raw.length > 6000 && !raw.includes('"dataUrl"')) return reply({ error: "That message is too long." }, 413);
-  let body: { code?: unknown; action?: unknown; name?: unknown; text?: unknown; channel?: unknown; channelId?: unknown; after?: unknown; messageId?: unknown; reportKind?: unknown; label?: unknown; dataUrl?: unknown; durationMs?: unknown; clientMessageId?: unknown };
+  let body: { code?: unknown; action?: unknown; name?: unknown; text?: unknown; channel?: unknown; channelId?: unknown; after?: unknown; messageId?: unknown; reportKind?: unknown; label?: unknown; dataUrl?: unknown; durationMs?: unknown; clientMessageId?: unknown; itemRef?: unknown };
   try { body = JSON.parse(raw); } catch { return reply({ error: "That request could not be read." }, 400); }
   if (!body || typeof body !== "object") return reply({ error: "Open a trip first." }, 400);
   const code = typeof body.code === "string" ? body.code.trim() : "";
@@ -190,6 +191,7 @@ export async function POST(request: TripRouteRequest) {
       const linked = await linkMessageItem(group, channel, messageId, { kind: itemKind, id: itemId, title: itemId });
       return linked ? reply({ message: linked, member: who }) : reply({ error: "That message is no longer available." }, 404);
     }
+    const pinnedItem = action === "send" ? await itemRefForTrip(access.family.ownerEmail, access.family.tripId, code, body.itemRef) : undefined;
     if (action === "send") {
       // A message only goes to a channel this trip really has.
       if (!(await tripHasChannel(group, channel))) return reply({ error: "That channel was removed.", channelGone: true }, 404);
@@ -217,8 +219,8 @@ export async function POST(request: TripRouteRequest) {
           if (!name || name.length > 120) return reply({ error: "Send a contact name." }, 400);
           content = { text: name, kind: "contact", ...(phone ? { phone } : {}) };
         }
-        const posted = await postTripGroupMessage(access, code, channel, content, clientMessageId);
-        return reply({ ...posted, messages: visible(posted.messages) });
+        const posted = await postTripGroupMessage(access, code, channel, pinnedItem ? { ...content, itemRef: pinnedItem } : content, clientMessageId);
+        return reply({ ...posted, ...(pinnedItem ? { itemRef: pinnedItem } : {}), messages: visible(posted.messages) });
       }
       const dataUrl = typeof body.dataUrl === "string" ? body.dataUrl : "";
       let content: TripGroupContent;
@@ -233,8 +235,8 @@ export async function POST(request: TripRouteRequest) {
         if (!text || text.length > 2000) return reply({ error: "Write a message of up to 2,000 characters." }, 400);
         content = { text };
       }
-      const posted = await postTripGroupMessage(access, code, channel, content, clientMessageId);
-      return reply({ ...posted, messages: visible(posted.messages) });
+      const posted = await postTripGroupMessage(access, code, channel, pinnedItem ? { ...content, itemRef: pinnedItem } : content, clientMessageId);
+      return reply({ ...posted, ...(pinnedItem ? { itemRef: pinnedItem } : {}), messages: visible(posted.messages) });
     }
     let messages = after ? await pollTripGroup(group, channel, after as string) : await readTripGroup(group, channel);
     if (messages) {

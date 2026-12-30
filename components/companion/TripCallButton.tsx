@@ -299,7 +299,7 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
       </button>}
       {soundsToggle}
       
-      <p role="status" dir="auto" className="min-w-0 flex-1 text-[13px] text-slate-600">{phase === "connecting" ? c.working : note ? c[note] : phase === "ready" ? c.ready : ""}</p>
+      <p role="status" dir="auto" className="min-w-0 flex-1 text-[0.8125rem] text-slate-600">{phase === "connecting" ? c.working : note ? c[note] : phase === "ready" ? c.ready : ""}</p>
       {<button type="button" data-testid="web-call-camera" disabled aria-disabled="true" aria-label={lang === "es" ? "Cámara, no disponible hasta que empiece una llamada" : lang === "he" ? "מצלמה, לא זמינה עד שמתחילה שיחה" : "Camera, unavailable until a call starts"} title={lang === "es" ? "Cámara, no disponible hasta que empiece una llamada" : lang === "he" ? "מצלמה, לא זמינה עד שמתחילה שיחה" : "Camera, unavailable until a call starts"} className={pill + " border-slate-300 text-slate-500"}>{lang === "es" ? "Cámara" : lang === "he" ? <span lang="he" dir="rtl">מצלמה</span> : "Camera"}</button>}
       {(note === "declined" || note === "noAnswer") && phase === "ready" ? <button type="button" data-testid="web-call-retry" onClick={() => void begin()} className={pill + " border-slate-300 text-[#15204A]"}>{c.tryAgain}</button> : null}
     </div>}

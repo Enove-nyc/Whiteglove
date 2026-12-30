@@ -26,6 +26,12 @@ export function getBookingOrigin(headers: HeadersLike) {
   return null;
 }
 
+/** Preview workers.dev hosts can open the booking review, but they are not booking-only hosts. */
+export function isPreviewBookingHost(headers: HeadersLike) {
+  const host = headers.get("host")?.toLowerCase().split(":")[0] ?? "";
+  return host.endsWith(".workers.dev") && host !== "whiteglove.whitegloveitineraries.workers.dev" && !host.endsWith(".whitegloveitineraries.com");
+}
+
 export function isBookingHost(headers: HeadersLike) {
   return getBookingOrigin(headers) !== null;
 }

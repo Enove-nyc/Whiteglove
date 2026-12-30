@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { readTeam } from "@/data/team";
-import { summarizeItineraryChange, type ItineraryChange } from "@/data/trip-changes";
+import type { ItineraryChange } from "@/data/trip-changes";
 import type { TripAlert } from "@/data/trip-alerts";
 import type { Itinerary } from "@/data/itinerary";
 import { accountWithTrips, getAccountData, getAccountRecord, getCurrentAccountData, hasAccountStorage, normalizeId, writeJson, dataKey, withTrips } from "@/lib/account-core";
@@ -56,11 +56,11 @@ function coalesceItineraryChange(
   const last = alerts[alerts.length - 1];
   const recent = last ? Date.parse(now) - Date.parse(last.createdAt) < CHANGE_COALESCE_MS : false;
   if (last && last.kind === "itinerary_update" && !last.acknowledged && recent) {
-    return [...alerts.slice(0, -1), { id: idFor(), kind: "itinerary_update", title: change.title, note: change.note, targets: change.targets, createdAt: now, acknowledged: false }];
+    return [...alerts.slice(0, -1), { id: idFor(), kind: "itinerary_update", title: change.title, note: change.note, targets: change.targets, createdAt: now, acknowledged: false, ...(change.feed ? { data: change.feed } : {}) }];
   }
   return [
     ...alerts,
-    { id: idFor(), kind: "itinerary_update", title: change.title, note: change.note, targets: change.targets, createdAt: now, acknowledged: false },
+    { id: idFor(), kind: "itinerary_update", title: change.title, note: change.note, targets: change.targets, createdAt: now, acknowledged: false, ...(change.feed ? { data: change.feed } : {}) },
   ];
 }
 
@@ -86,7 +86,7 @@ async function queueTripUpdatePushLight(owner: string, tripId: string, shareId: 
   if (!fcmConfigured()) return;
   const run = async () => {
     const [{ tripGroup }, { notifyTripUpdatePush }] = await Promise.all([import("@/lib/traveler-identity"), import("@/lib/fcm-notify")]);
-    await notifyTripUpdatePush({ group: await tripGroup(owner, tripId), shareId, title: tripName || "Your trip", summary: change.note || change.title });
+    await notifyTripUpdatePush({ group: await tripGroup(owner, tripId), shareId, title: change.feed?.sender || tripName || "Your trip", summary: change.note || change.title, ...(change.feed ? { pickup: { sender: change.feed.sender, oldTime: change.feed.oldTime, newTime: change.feed.newTime, itemId: change.feed.itemId }, route: "booking" as const, rowId: change.feed.itemId } : {}) });
   };
   const { backgroundWaitUntil } = await import("@/lib/background-work");
   const waitUntil = backgroundWaitUntil();
@@ -124,7 +124,12 @@ export async function saveAccountItinerary(email: string, itinerary: Itinerary, 
   const now = new Date().toISOString();
   const stamped = { ...stripComputedActivityFields(itinerary), updatedAt: now };
 
-  const change = target?.shareId ? summarizeItineraryChange(target.itinerary, stamped) : null;
+  const change = target?.shareId ? (await import("@/data/trip-changes")).summarizeItineraryChange(target.itinerary, stamped) : null;
+  if (change?.pickup && target?.shareId) {
+    const record = await getAccountRecord(normalized).catch(() => null);
+    const sender = record?.name?.trim() || "Trip organizer";
+    change.feed = { type: "update", change: "pickup", sender, oldTime: change.pickup.oldTime, newTime: change.pickup.newTime, itemId: change.pickup.itemId, trip: target.shareId };
+  }
 
   const next = trips.map((t) => {
     if (t.id !== targetId) return t;
@@ -135,6 +140,14 @@ export async function saveAccountItinerary(email: string, itinerary: Itinerary, 
       withPlan.travelerPublication = { itinerary: t.itinerary, updatedAt: t.updatedAt || t.itinerary.updatedAt || now };
     }
     if (change) withPlan.alerts = coalesceItineraryChange(t.alerts ?? [], change, now, tripAlertId);
+    // Travelers read the published alert list when a publication exists.
+    // Record the saved change there too, without replacing the published plan.
+    if (change && withPlan.travelerPublication) {
+      withPlan.travelerPublication = {
+        ...withPlan.travelerPublication,
+        alerts: coalesceItineraryChange(withPlan.travelerPublication.alerts ?? [], change, now, tripAlertId).slice(-50),
+      };
+    }
     return withPlan;
   });
   const saved = Boolean(await writeTrips(normalized, next, activeId));

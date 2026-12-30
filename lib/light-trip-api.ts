@@ -28,6 +28,7 @@ import { runWithBackground } from "./background-work";
 const ROUTES: Record<string, string> = {
   "/api/trip-group/calls": "POST",
   "/api/trip-group": "POST",
+  "/api/companion/chat": "POST",
   "/api/trip-group/packing": "POST",
   "/api/trip-group/suggestions": "POST",
   "/api/trip-group/days": "POST",
@@ -64,29 +65,14 @@ export function isLightTripRequest(request: { method: string; url: string; heade
   if (url.pathname === "/api/account/traveler-profile") { if (request.method !== "GET" && request.method !== "PUT") return false; }
   else if (url.pathname === "/api/account/itinerary") { if (request.method !== "GET" && request.method !== "POST") return false; }
   else if (url.pathname === "/api/trip-group/suggestions") { if (request.method !== "GET" && request.method !== "POST" && request.method !== "DELETE") return false; }
-  else if (url.pathname === "/api/trip-group/ai-link" || url.pathname === "/api/trip-group/sharing" || url.pathname === "/api/native/v1/auth/2fa") { if (request.method !== "GET" && request.method !== "POST") return false; }
+  else if (url.pathname === "/api/trip-group/ai-link" || url.pathname === "/api/trip-group/sharing" || url.pathname === "/api/native/v1/auth/2fa" || url.pathname === "/api/companion/chat") { if (request.method !== "GET" && request.method !== "POST") return false; }
   else if (request.method !== method) return false;
   return hostMayUsePrerendered(request.headers.get("host") ?? url.host);
 }
 
 /** Cookies as NextRequest.cookies reads them: split on ";", decoded once. */
-export function cookieReader(header: string | null) {
-  const jar = new Map<string, string>();
-  for (const part of (header ?? "").split(";")) {
-    const i = part.indexOf("=");
-    if (i < 0) continue;
-    const name = part.slice(0, i).trim();
-    if (!name || jar.has(name)) continue;
-    const raw = part.slice(i + 1).trim();
-    let value = raw;
-    try { value = decodeURIComponent(raw); } catch { /* kept as sent */ }
-    jar.set(name, value);
-  }
-  return {
-    get(name: string) { const value = jar.get(name); return value === undefined ? undefined : { name, value }; },
-    has(name: string) { return jar.has(name); },
-  };
-}
+export { cookieReader } from "./cookie-reader";
+import { cookieReader } from "./cookie-reader";
 
 export function asNextRequest(request: Request): Request {
   const url = new URL(request.url);
@@ -131,6 +117,11 @@ export async function serveLightTripApi(request: Request, waitUntil: (promise: P
     if (path === "/api/trip-group") {
       const { POST } = await import("../app/api/trip-group/route");
       return POST(nextRequest as never);
+    }
+    if (path === "/api/companion/chat") {
+      const route = await import("../app/api/companion/chat/route");
+      if (request.method === "GET") return route.GET(nextRequest as never);
+      return route.POST(nextRequest as never);
     }
     if (path === "/api/trip-group/packing") {
       const { POST } = await import("../app/api/trip-group/packing/route");

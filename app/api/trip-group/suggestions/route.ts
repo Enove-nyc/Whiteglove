@@ -4,14 +4,13 @@ import { sameOrigin } from "@/lib/secure-access";
 import { rateLimit } from "@/lib/rate-limit";
 import { groupKey } from "@/lib/trip-group-identity";
 import { addSuggestion, deleteSuggestion, readSuggestionDraft, readSuggestions, setSuggestionStatus, type TripSuggestion } from "@/lib/trip-parity-store";
-import { familyChatMember } from "@/lib/trip-group-identity";
-import { ensureRoster } from "@/lib/traveler-identity";
-import { accountWithTrips, dataKey, getAccountData, normalizeId, redis, withTrips } from "@/lib/account-core";
 import type { ItinActivity } from "@/data/itinerary";
+import { normalizeId } from "@/lib/account-core";
 
 export const dynamic = "force-dynamic";
 
 async function addApprovedSuggestionToDraft(ownerEmail: string, tripId: string, suggestion: { id: string; title: string; dayDate?: string; time?: string; place?: string; note?: string }) {
+  const { accountWithTrips, dataKey, getAccountData, redis, withTrips } = await import("@/lib/account-core");
   const key = dataKey(normalizeId(ownerEmail));
   for (let attempt = 0; attempt < 4; attempt++) {
     const raw = (await redis<string>(`get/${encodeURIComponent(key)}`))?.result;
@@ -73,7 +72,9 @@ export async function POST(request: TripRouteRequest) {
     if (!/^[A-Za-z0-9-]{8,80}$/.test(id)) return reply({ error: "That suggestion was not found.", code: "not_found" }, 404);
     const access = await resolveTripGroupAccess(request, code, { names: false });
     if (!access.ok) return reply({ error: access.error, ...(access.code ? { code: access.code } : {}) }, access.status);
+    const { familyChatMember } = await import("@/lib/trip-group-identity");
     const ownerId = familyChatMember(access.family.ownerEmail, access.family.tripId, access.family.ownerEmail, "").id;
+    const { ensureRoster } = await import("@/lib/traveler-identity");
     const roster = await ensureRoster(access.family.ownerEmail, access.family.tripId);
     const role = roster?.members.get(access.member.id)?.role;
     const canReview = access.member.id === ownerId || role === "organizer" || role === "co-organizer";
@@ -140,6 +141,7 @@ export async function DELETE(request: TripRouteRequest) {
     const list = await readSuggestions(access.member.group);
     const item = list.find((row: TripSuggestion) => row.id === id);
     if (!item) return reply({ error: "That suggestion was not found.", code: "not_found" }, 404);
+    const { familyChatMember } = await import("@/lib/trip-group-identity");
     const ownerId = familyChatMember(access.family.ownerEmail, access.family.tripId, access.family.ownerEmail, "Trip organizer").id;
     const isOwner = access.member.id === ownerId || (access.senderEmail !== "" && normalizeId(access.senderEmail) === normalizeId(access.family.ownerEmail));
     if (item.memberId !== access.member.id && !isOwner) return reply({ error: "Only the person who suggested this, or the trip owner, can remove it.", code: "forbidden" }, 403);

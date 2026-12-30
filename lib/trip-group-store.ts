@@ -23,6 +23,8 @@ export type TripGroupMessage = {
   closed?: boolean;
   pinned?: boolean;
   linkedItem?: { kind: string; id: string; title: string };
+  /** Optional pinned itinerary stop. Snapshot taken when the message was sent. */
+  itemRef?: { itemId: string; day: number; title: string; time: string | null };
 };
 /** What a send adds beyond who sent it: the text (or caption) and any file. */
 export type TripGroupContent = {
@@ -41,6 +43,7 @@ export type TripGroupContent = {
   multiple?: boolean;
   options?: Array<{ text: string; votes: number; voters: Array<{ id: string; name: string }> }>;
   closed?: boolean;
+  itemRef?: { itemId: string; day: number; title: string; time: string | null };
 };
 
 // Messages belong to a trip, never to an address book or a private inbox.
@@ -142,6 +145,7 @@ export async function sendTripGroupMessage(
     ...(typeof content.multiple === "boolean" ? { multiple: content.multiple } : {}),
     ...(content.options ? { options: content.options } : {}),
     ...(typeof content.closed === "boolean" ? { closed: content.closed } : {}),
+    ...(content.itemRef ? { itemRef: content.itemRef } : {}),
   };
   if (!clientMessageId) {
     const rows = await command<string[]>(["EVAL",

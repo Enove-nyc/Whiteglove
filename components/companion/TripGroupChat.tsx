@@ -5,6 +5,7 @@ import { readMessagesOffline, saveMessagesOffline } from "@/lib/offline-trip-sto
 import type { TripGroupMessage } from "@/lib/trip-group-store";
 import { TripChatMediaComposer, TripChatMessageBody, type TripChatSendReply } from "@/components/companion/TripChatMedia";
 import { Icon } from "@/components/icons/Icon";
+import { ChatPinButton, ChatPinPicker, ChatPinTag, type PinStop, type PinnedItemRef } from "@/components/companion/ChatStopPin";
 import { useStickToBottom } from "@/components/companion/useStickToBottom";
 import { TripChatCallRow } from "@/components/companion/TripChatCallRow";
 import { CALL_ENTRIES_HEADER } from "@/lib/trip-chat-call-entries-client";
@@ -12,6 +13,60 @@ import { useTripCopy, useTripLang } from "@/components/companion/trip-lang";
 import { CHAT_COPY } from "@/lib/trip-page-copy";
 import { formatStamp } from "@/lib/trip-wallet-copy";
 import { isDefaultChannel, MAX_CHANNEL_LABEL, MAX_CUSTOM_CHANNELS, MAX_TRAVELER_CUSTOM_CHANNELS, TRIP_CHAT_CHANNELS, type TripChatChannel, type TripChatChannelInfo } from "@/lib/trip-chat-channels";
+
+
+type PinProps = {
+  pinStops?: PinStop[];
+  pinnedStop?: PinnedItemRef | null;
+  onOpenPinnedStop?: (itemId: string) => void;
+  pinReadOnly?: boolean;
+};
+
+function StopPinComposer({
+  lang,
+  dir,
+  pinStops = [],
+  pinnedStop,
+  onOpenPinnedStop,
+  pinReadOnly = false,
+  pinnedItem,
+  setPinnedItem,
+  pinOpen,
+  setPinOpen,
+}: PinProps & {
+  lang: "en" | "es" | "he";
+  dir?: "rtl" | "ltr";
+  pinnedItem: PinnedItemRef | null;
+  setPinnedItem: (value: PinnedItemRef | null) => void;
+  pinOpen: boolean;
+  setPinOpen: (value: boolean | ((open: boolean) => boolean)) => void;
+}) {
+  const resolvedDir = dir ?? (lang === "he" ? "rtl" : "ltr");
+  return (
+    <div lang={lang} dir={resolvedDir} data-no-localize="" translate="no">
+      {pinnedItem && (
+        <ChatPinTag lang={lang} dir={resolvedDir} itemRef={pinnedItem} dow={pinStops.find((stop) => stop.itemId === pinnedItem.itemId)?.dow ?? ""} removable onRemove={() => setPinnedItem(null)} />
+      )}
+      {pinOpen && !pinReadOnly && (
+        <ChatPinPicker lang={lang} dir={resolvedDir} stops={pinStops} onClose={() => setPinOpen(false)} onPick={(stop) => { setPinnedItem({ itemId: stop.itemId, day: stop.day, title: stop.title, time: stop.time }); setPinOpen(false); }} />
+      )}
+    </div>
+  );
+}
+
+function MessagePinTag({ message, lang, dir, pinStops = [], onOpenPinnedStop }: { message: TripGroupMessage; lang: "en" | "es" | "he"; dir?: "rtl" | "ltr"; pinStops?: PinStop[]; onOpenPinnedStop?: (itemId: string) => void }) {
+  if (!message.itemRef) return null;
+  const known = pinStops.some((stop) => stop.itemId === message.itemRef?.itemId);
+  return (
+    <ChatPinTag
+      lang={lang} dir={lang === "he" ? "rtl" : "ltr"}
+      itemRef={message.itemRef}
+      dow={pinStops.find((stop) => stop.itemId === message.itemRef?.itemId)?.dow ?? ""}
+      missing={!known}
+      onOpen={() => { if (message.itemRef && known) onOpenPinnedStop?.(message.itemRef.itemId); }}
+    />
+  );
+}
 
 const DEFAULT_CHANNELS: TripChatChannelInfo[] = TRIP_CHAT_CHANNELS.map(({ id, label }) => ({ id, label }));
 type ChatReply = { names?: Record<string, string>; messages?: TripGroupMessage[]; member?: { id: string; name: string }; needsName?: boolean; error?: string; channels?: TripChatChannelInfo[]; layout?: "general" | "legacy"; channelGone?: boolean; unread?: Array<{ channel: string; count: number }> };
@@ -44,20 +99,20 @@ function ChannelSuggestions({ layout, channels, onPick }: { layout?: "general" |
 }
 
 function LegacyChannelButtons({ channels, channel, onChange, onAdd, unread = {} }: { channels: TripChatChannelInfo[]; channel: TripChatChannel; onChange: (value: TripChatChannel) => void; onAdd?: () => void; unread?: Record<string, number> }) {
-  return <div role="group" aria-label="Chat channels" className="flex flex-wrap gap-2 px-4 pt-4">
+  return <div role="group" aria-label="Chat channels" className="flex flex-nowrap gap-2 overflow-x-auto px-4 pt-4">
     {channels.map(item => <button key={item.id} type="button" aria-pressed={channel === item.id}
       onClick={() => onChange(item.id)}
-      className={`min-h-11 rounded-xl border px-3 py-2 text-sm font-medium ${channel === item.id ? "border-[#15204A] bg-[#15204A] text-white" : "border-stone-300 bg-white text-[#15204A]"}`}>{item.label}{unread[item.id] ? " (" + unread[item.id] + " unread)" : ""}</button>)}
+      className={`min-h-11 shrink-0 whitespace-nowrap rounded-xl border px-3 py-2 text-sm font-medium ${channel === item.id ? "border-[#15204A] bg-[#15204A] text-white" : "border-stone-300 bg-white text-[#15204A]"}`}>{item.label}{unread[item.id] ? " (" + unread[item.id] + " unread)" : ""}</button>)}
     {onAdd ? <button type="button" onClick={onAdd} className="min-h-11 rounded-xl border border-dashed border-stone-400 px-3 py-2 text-sm font-medium text-[#15204A]">+ New channel</button> : null}
   </div>;
 }
-async function chatRequest(code: string, action: string, extra: Record<string, string> = {}): Promise<ChatReply> {
+async function chatRequest(code: string, action: string, extra: Record<string, unknown> = {}): Promise<ChatReply> {
   const response = await fetch("/api/trip-group", { method: "POST", headers: { "Content-Type": "application/json", ...CALL_ENTRIES_HEADER }, body: JSON.stringify({ code, action, ...extra }), cache: "no-store" });
   const data = await response.json() as ChatReply;
   if (!response.ok && !data.needsName) throw Object.assign(new Error(data.error || "Could not reach the trip chat."), { channelGone: Boolean(data.channelGone), accessLost: [401, 403, 404].includes(response.status) });
   return data;
 }
-function LegacyLiveTripGroupChat({ code }: { code: string }) {
+function LegacyLiveTripGroupChat({ code, pinStops, pinnedStop, onOpenPinnedStop, pinReadOnly }: { code: string } & PinProps) {
   const id = useId();
   const [channels, setChannels] = useState<TripChatChannelInfo[]>(DEFAULT_CHANNELS);
   const [layout, setLayout] = useState<"general" | "legacy">();
@@ -116,18 +171,21 @@ function LegacyLiveTripGroupChat({ code }: { code: string }) {
     </form> : null}
     {error ? <p role="alert" className="mx-4 mt-3 rounded-xl bg-white p-3 text-sm text-red-800">{error}</p> : null}
     {current.createdBy && current.createdBy === memberId ? <div className="px-4 pt-2"><button type="button" onClick={() => void removeChannel()} disabled={busy} className="min-h-11 text-sm text-stone-600 underline">Remove this channel</button></div> : null}
-    <LegacyChannelTripGroupChat key={current.id} code={code} channel={current.id} label={current.label} draft={drafts[current.id] ?? ""}
+    <LegacyChannelTripGroupChat key={current.id} code={code} channel={current.id} label={current.label} draft={drafts[current.id] ?? ""} pinStops={pinStops} pinnedStop={pinnedStop} onOpenPinnedStop={onOpenPinnedStop} pinReadOnly={pinReadOnly}
       onJoined={(member) => { setMemberId(member.id); void loadChannels(); }}
       onGone={() => { setChannel("general"); void loadChannels(); }}
       onDraftChange={draft => setDrafts(previous => ({ ...previous, [current.id]: draft }))} />
   </div>;
 }
-function LegacyChannelTripGroupChat({ code, channel, label, draft, onDraftChange, onJoined, onGone }: { code: string; channel: TripChatChannel; label: string; draft: string; onDraftChange: (value: string) => void; onJoined: (member: { id: string; name: string }) => void; onGone: () => void }) {
+function LegacyChannelTripGroupChat({ code, channel, label, draft, onDraftChange, onJoined, onGone, pinStops, pinnedStop, onOpenPinnedStop, pinReadOnly }: { code: string; channel: TripChatChannel; label: string; draft: string; onDraftChange: (value: string) => void; onJoined: (member: { id: string; name: string }) => void; onGone: () => void } & PinProps) {
   const id = useId();
   const lang = useTripLang();
   const ct = CHAT_COPY[lang];
   const [messages, setMessages] = useState<TripGroupMessage[]>([]);
   const [member, setMember] = useState<ChatReply["member"]>();
+  const [pinnedItem, setPinnedItem] = useState<PinnedItemRef | null>(pinnedStop ?? null);
+  const [pinOpen, setPinOpen] = useState(false);
+  useEffect(() => { if (pinnedStop) setPinnedItem(pinnedStop); }, [pinnedStop]);
   const [needsName, setNeedsName] = useState(false);
   // Current names from the trip roster: a rename shows on old messages too.
   const [names, setNames] = useState<Record<string, string>>({});
@@ -143,7 +201,7 @@ function LegacyChannelTripGroupChat({ code, channel, label, draft, onDraftChange
   const cacheKey = `group:${code}:${channel}`;
   const sequence = useRef(0);
   const mutating = useRef(false);
-  const request = useCallback((action: string, extra: Record<string, string> = {}) => chatRequest(code, action, { channel, ...extra }), [code, channel]);
+  const request = useCallback((action: string, extra: Record<string, unknown> = {}) => chatRequest(code, action, { channel, ...extra }), [code, channel]);
   const refresh = useCallback(async () => {
     const current = ++sequence.current;
     try {
@@ -204,7 +262,7 @@ function LegacyChannelTripGroupChat({ code, channel, label, draft, onDraftChange
   async function send() {
     if (busy || offline || !draft.trim()) return;
     const text = draft.trim(); setBusy(true); setError(""); mutating.current = true; ++sequence.current;
-    try { const data = await request("send", { text }); if (data.needsName) { setNeedsName(true); return; } applySent(data); onDraftChange(""); }
+    try { const data = await request("send", { text, ...(pinnedItem ? { itemRef: pinnedItem } : {}) }); setPinnedItem(null); setPinOpen(false); if (data.needsName) { setNeedsName(true); return; } applySent(data); onDraftChange(""); }
     catch (problem) { if ((problem as { channelGone?: boolean }).channelGone) { onGone(); return; } setError(problem instanceof Error ? problem.message : "Your message was not sent. Try again."); }
     finally { mutating.current = false; setBusy(false); }
   }
@@ -225,10 +283,13 @@ function LegacyChannelTripGroupChat({ code, channel, label, draft, onDraftChange
     </form> : member ? <>
       <div className="text-sm text-stone-600">{ct.chattingAs} {member.name} <button type="button" data-testid="chat-change-name" onClick={() => { setName(member.name); setNeedsName(true); }} aria-label={ct.changeNameLabel} title={ct.changeName} className="inline-grid size-11 place-items-center rounded-full align-middle text-[#15204A] hover:bg-stone-100"><Icon name="pencil" className="size-[18px]" strokeWidth={2} /></button></div>
       <div className="relative flex min-h-0 flex-1 flex-col"><ol ref={stick.listRef} onScroll={stick.onScroll} onLoadCapture={stick.onMediaLoad} onLoadedMetadataCapture={stick.onMediaLoad} aria-label={ct.messages} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain py-2">{messages.map((message) => message.kind === "call" ? <TripChatCallRow key={message.id} message={message} /> : <li key={message.id} id={`message-${message.id}`} dir="auto" className={`max-w-[92%] rounded-2xl px-4 py-3 [unicode-bidi:plaintext] ${message.memberId === member.id ? "self-end bg-[#15204A] text-white" : "self-start bg-white"}`}>
-        <p className="text-xs font-semibold">{message.memberId === member.id ? ct.you : names[message.memberId] ?? message.name}</p><TripChatMessageBody message={message} code={code} mine={message.memberId === member.id} />{message.pinned ? <p className="mt-1 text-xs font-semibold">Pinned</p> : null}{message.linkedItem ? <p className="mt-1 text-xs">Linked to {message.linkedItem.title}</p> : null}<span className="mt-1 inline-flex items-center gap-3"><button type="button" className="inline-flex min-h-11 min-w-11 items-center justify-center" aria-label={message.pinned ? "Unpin" : "Pin"} title={message.pinned ? "Unpin" : "Pin"} onClick={() => { void chatRequest(code, message.pinned ? "unpin" : "pin", { messageId: message.id, channel }).then(() => setMessages((current) => current.map((item) => item.id === message.id ? { ...item, pinned: !message.pinned } : item))); }}><Icon name={message.pinned ? "pin-filled" : "pin"} /></button><button type="button" className="inline-flex min-h-11 min-w-11 items-center justify-center" aria-label="Link to item" title="Link to item" onClick={() => { const title = window.prompt("Link to itinerary item"); if (!title) return; void chatRequest(code, "link-item", { messageId: message.id, channel, itemKind: "activity", itemId: title }).then(() => setMessages((current) => current.map((item) => item.id === message.id ? { ...item, linkedItem: { kind: "activity", id: title, title } } : item))); }}><Icon name="paperclip" /></button></span><time dateTime={message.at} className="mt-1 block text-xs opacity-80"><bdi>{formatStamp(message.at, lang)}</bdi></time>
+        <p className="text-xs font-semibold">{message.memberId === member.id ? ct.you : names[message.memberId] ?? message.name}</p><TripChatMessageBody message={message} code={code} mine={message.memberId === member.id} /><MessagePinTag message={message} lang={lang} dir={lang === "he" ? "rtl" : "ltr"} pinStops={pinStops} onOpenPinnedStop={onOpenPinnedStop} />{message.pinned ? <p className="mt-1 text-xs font-semibold">Pinned</p> : null}{message.linkedItem ? <p className="mt-1 text-xs">Linked to {message.linkedItem.title}</p> : null}<span className="mt-1 inline-flex items-center gap-3"><button type="button" className="inline-flex min-h-11 min-w-11 items-center justify-center" aria-label={message.pinned ? "Unpin" : "Pin"} title={message.pinned ? "Unpin" : "Pin"} onClick={() => { void chatRequest(code, message.pinned ? "unpin" : "pin", { messageId: message.id, channel }).then(() => setMessages((current) => current.map((item) => item.id === message.id ? { ...item, pinned: !message.pinned } : item))); }}><Icon name={message.pinned ? "pin-filled" : "pin"} /></button><button type="button" className="inline-flex min-h-11 min-w-11 items-center justify-center" aria-label="Link to item" title="Link to item" onClick={() => { const title = window.prompt("Link to itinerary item"); if (!title) return; void chatRequest(code, "link-item", { messageId: message.id, channel, itemKind: "activity", itemId: title }).then(() => setMessages((current) => current.map((item) => item.id === message.id ? { ...item, linkedItem: { kind: "activity", id: title, title } } : item))); }}><Icon name="paperclip" /></button></span><time dateTime={message.at} className="mt-1 block text-xs opacity-80"><bdi>{formatStamp(message.at, lang)}</bdi></time>
       </li>)}</ol>{stick.away && messages.length ? <button type="button" data-testid="chat-jump-latest" onClick={stick.jumpToLatest} aria-label={stick.unseen ? ct.jumpLatestNew.replace("{n}", String(stick.unseen)) : ct.jumpLatest} title={stick.unseen ? ct.jumpLatestNew.replace("{n}", String(stick.unseen)) : ct.jumpLatest} className="relative z-10 mb-1 ms-auto grid size-11 shrink-0 place-items-center self-end rounded-full border border-slate-200 bg-white text-[#15204A] shadow-md"><Icon name="chevron-down" className="size-5" strokeWidth={2} />{stick.unseen ? <span data-testid="chat-jump-count" aria-hidden="true" className="absolute -top-2 -end-1 grid min-w-5 place-items-center rounded-full bg-[#15204A] px-1.5 text-[11px] font-bold leading-5 text-white">{stick.unseen > 99 ? "99+" : stick.unseen}</span> : null}</button> : null}</div>
       {!messages.length && !loading ? <p className="text-sm text-stone-600">{ct.noMessages}</p> : null}
-      <div className="mt-auto shrink-0"><TripChatMediaComposer code={code} channel={channel} disabled={busy || offline} onSent={applySent} draft={draft} onDraftChange={onDraftChange} onSendText={() => void send()} textBusy={busy} /></div>
+      <div className="mt-auto shrink-0">
+        <StopPinComposer lang={lang} dir={lang === "he" ? "rtl" : "ltr"} pinStops={pinStops} pinnedItem={pinnedItem} setPinnedItem={setPinnedItem} pinOpen={pinOpen} setPinOpen={setPinOpen} pinReadOnly={pinReadOnly} />
+        <TripChatMediaComposer code={code} channel={channel} disabled={busy || offline} onSent={applySent} draft={draft} onDraftChange={onDraftChange} onSendText={() => void send()} textBusy={busy} leading={<ChatPinButton lang={lang} dir={lang === "he" ? "rtl" : "ltr"} disabled={pinReadOnly || busy} onClick={() => setPinOpen((open) => !open)} />} />
+      </div>
     </> : null}
   </section>;
 }
@@ -240,11 +301,11 @@ function ChannelButtons({ channels, channel, onChange, onAdd, unread = {} }: { c
   return <div role="group" aria-label="Chat channels" className="flex shrink-0 gap-2 overflow-x-auto border-b border-slate-200 bg-white px-3 py-2 [scrollbar-width:none]">
     {channels.map(item => <button key={item.id} type="button" aria-pressed={channel === item.id}
       onClick={() => onChange(item.id)}
-      className={`min-h-11 shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${channel === item.id ? "border-[#15204A] bg-[#15204A] text-white" : "border-stone-300 bg-white text-[#15204A]"}`}>{t.channels[item.id] ?? item.label}{unread[item.id] ? " (" + unread[item.id] + " unread)" : ""}</button>)}
+      className={`min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold ${channel === item.id ? "border-[#15204A] bg-[#15204A] text-white" : "border-stone-300 bg-white text-[#15204A]"}`}>{t.channels[item.id] ?? item.label}{unread[item.id] ? " (" + unread[item.id] + " unread)" : ""}</button>)}
     {onAdd ? <button type="button" data-testid="chat-add-channel" onClick={onAdd} aria-label={ct.addChannel} title={ct.addChannel} className="min-h-11 shrink-0 rounded-full border border-dashed border-stone-400 bg-white px-3.5 py-2 text-sm font-semibold text-[#15204A]">+</button> : null}
   </div>;
 }
-function LiveTripGroupChat({ code, family, memberId, initialChannel = "general" }: { code: string; family?: boolean; memberId?: string; initialChannel?: "general" | "plans" }) {
+function LiveTripGroupChat({ code, family, memberId, initialChannel = "general", pinStops, pinnedStop, onOpenPinnedStop, pinReadOnly }: { code: string; family?: boolean; memberId?: string; initialChannel?: "general" | "plans" } & PinProps) {
   const id = useId();
   const lang = useTripLang();
   const ct = CHAT_COPY[lang];
@@ -343,16 +404,19 @@ function LiveTripGroupChat({ code, family, memberId, initialChannel = "general" 
       </>}
     </div> : null}
     {error ? <p role="alert" className="mx-3 mt-2 rounded-xl bg-white p-3 text-sm text-red-800">{error}</p> : null}
-    <ChannelTripGroupChat key={channel + ":" + memberId} code={code} family={family} memberId={memberId} channel={current.id} channelLabel={current.label} draft={drafts[current.id] ?? ""}
+    <ChannelTripGroupChat key={channel + ":" + memberId} code={code} family={family} memberId={memberId} channel={current.id} channelLabel={current.label} draft={drafts[current.id] ?? ""} pinStops={pinStops} pinnedStop={pinnedStop} onOpenPinnedStop={onOpenPinnedStop} pinReadOnly={pinReadOnly}
       onDraftChange={draft => setDrafts(previous => ({ ...previous, [current.id]: draft }))} />
   </div>;
 }
-function ChannelTripGroupChat({ code, family, memberId, channel, channelLabel, draft, onDraftChange }: { code: string; family?: boolean; memberId?: string; channel: TripChatChannel; channelLabel?: string; draft: string; onDraftChange: (value: string) => void }) {
+function ChannelTripGroupChat({ code, family, memberId, channel, channelLabel, draft, onDraftChange, pinStops, pinnedStop, onOpenPinnedStop, pinReadOnly }: { code: string; family?: boolean; memberId?: string; channel: TripChatChannel; channelLabel?: string; draft: string; onDraftChange: (value: string) => void } & PinProps) {
   const id = useId();
   const lang = useTripLang();
   const ct = CHAT_COPY[lang];
   const [messages, setMessages] = useState<TripGroupMessage[]>([]);
   const [member, setMember] = useState<ChatReply["member"]>();
+  const [pinnedItem, setPinnedItem] = useState<PinnedItemRef | null>(pinnedStop ?? null);
+  const [pinOpen, setPinOpen] = useState(false);
+  useEffect(() => { if (pinnedStop) setPinnedItem(pinnedStop); }, [pinnedStop]);
   const [needsName, setNeedsName] = useState(false);
   useEffect(() => {
     let detail: { id?: string } | null = null;
@@ -379,7 +443,7 @@ function ChannelTripGroupChat({ code, family, memberId, channel, channelLabel, d
   const [reported, setReported] = useState("");
   const sequence = useRef(0);
   const mutating = useRef(false);
-  const request = useCallback(async (action: string, extra: Record<string, string> = {}) => {
+  const request = useCallback(async (action: string, extra: Record<string, unknown> = {}) => {
     const response = await fetch("/api/trip-group", { method: "POST", headers: { "Content-Type": "application/json", ...CALL_ENTRIES_HEADER }, body: JSON.stringify({ code, action, channel, ...extra }), cache: "no-store" });
     const data = await response.json() as ChatReply;
     if (!response.ok && !data.needsName) throw Object.assign(new Error(data.error || "Could not reach the trip chat."), { accessLost: [401, 403, 404].includes(response.status) });
@@ -446,7 +510,7 @@ function ChannelTripGroupChat({ code, family, memberId, channel, channelLabel, d
   async function send() {
     if (busy || offline || !draft.trim()) return;
     const text = draft.trim(); setBusy(true); setError(""); mutating.current = true; ++sequence.current;
-    try { const data = await request("send", { text }); if (data.needsName) { setNeedsName(true); return; } applySent(data); onDraftChange(""); }
+    try { const data = await request("send", { text, ...(pinnedItem ? { itemRef: pinnedItem } : {}) }); setPinnedItem(null); setPinOpen(false); if (data.needsName) { setNeedsName(true); return; } applySent(data); onDraftChange(""); }
     catch (problem) { setError(problem instanceof Error ? problem.message : "Your message was not sent. Try again."); }
     finally { mutating.current = false; setBusy(false); }
   }
@@ -478,7 +542,7 @@ function ChannelTripGroupChat({ code, family, memberId, channel, channelLabel, d
     </form> : member ? <>
       <div className="text-sm text-stone-600">{ct.chattingAs} {member.name} {!family && <button type="button" data-testid="chat-change-name" onClick={() => { setName(member.name); setNeedsName(true); }} aria-label={ct.changeNameLabel} title={ct.changeName} className="inline-grid size-11 place-items-center rounded-full align-middle text-[#15204A] hover:bg-stone-100"><Icon name="pencil" className="size-[18px]" strokeWidth={2} /></button>}</div>
       <div className="relative flex min-h-0 flex-1 flex-col"><ol ref={stick.listRef} onScroll={stick.onScroll} onLoadCapture={stick.onMediaLoad} onLoadedMetadataCapture={stick.onMediaLoad} aria-label={ct.messages} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain py-2">{messages.map((message) => message.kind === "call" ? <TripChatCallRow key={message.id} message={message} /> : <li key={message.id} id={`message-${message.id}`} dir="auto" className={`max-w-[92%] rounded-2xl px-4 py-3 [unicode-bidi:plaintext] ${message.memberId === member.id ? "self-end bg-[#15204A] text-white" : "self-start bg-white"}`}>
-        <p className="text-xs font-semibold">{message.memberId === member.id ? ct.you : names[message.memberId] ?? message.name}</p><TripChatMessageBody message={message} code={code} mine={message.memberId === member.id} />{message.pinned ? <p className="mt-1 text-xs font-semibold">Pinned</p> : null}{message.linkedItem ? <p className="mt-1 text-xs">Linked to {message.linkedItem.title}</p> : null}<span className="mt-1 inline-flex items-center gap-3"><button type="button" className="inline-flex min-h-11 min-w-11 items-center justify-center" aria-label={message.pinned ? "Unpin" : "Pin"} title={message.pinned ? "Unpin" : "Pin"} onClick={() => { void chatRequest(code, message.pinned ? "unpin" : "pin", { messageId: message.id, channel }).then(() => setMessages((current) => current.map((item) => item.id === message.id ? { ...item, pinned: !message.pinned } : item))); }}><Icon name={message.pinned ? "pin-filled" : "pin"} /></button><button type="button" className="inline-flex min-h-11 min-w-11 items-center justify-center" aria-label="Link to item" title="Link to item" onClick={() => { const title = window.prompt("Link to itinerary item"); if (!title) return; void chatRequest(code, "link-item", { messageId: message.id, channel, itemKind: "activity", itemId: title }).then(() => setMessages((current) => current.map((item) => item.id === message.id ? { ...item, linkedItem: { kind: "activity", id: title, title } } : item))); }}><Icon name="paperclip" /></button></span><time dateTime={message.at} className="mt-1 block text-xs opacity-80"><bdi>{formatStamp(message.at, lang)}</bdi></time>
+        <p className="text-xs font-semibold">{message.memberId === member.id ? ct.you : names[message.memberId] ?? message.name}</p><TripChatMessageBody message={message} code={code} mine={message.memberId === member.id} /><MessagePinTag message={message} lang={lang} dir={lang === "he" ? "rtl" : "ltr"} pinStops={pinStops} onOpenPinnedStop={onOpenPinnedStop} />{message.pinned ? <p className="mt-1 text-xs font-semibold">Pinned</p> : null}{message.linkedItem ? <p className="mt-1 text-xs">Linked to {message.linkedItem.title}</p> : null}<span className="mt-1 inline-flex items-center gap-3"><button type="button" className="inline-flex min-h-11 min-w-11 items-center justify-center" aria-label={message.pinned ? "Unpin" : "Pin"} title={message.pinned ? "Unpin" : "Pin"} onClick={() => { void chatRequest(code, message.pinned ? "unpin" : "pin", { messageId: message.id, channel }).then(() => setMessages((current) => current.map((item) => item.id === message.id ? { ...item, pinned: !message.pinned } : item))); }}><Icon name={message.pinned ? "pin-filled" : "pin"} /></button><button type="button" className="inline-flex min-h-11 min-w-11 items-center justify-center" aria-label="Link to item" title="Link to item" onClick={() => { const title = window.prompt("Link to itinerary item"); if (!title) return; void chatRequest(code, "link-item", { messageId: message.id, channel, itemKind: "activity", itemId: title }).then(() => setMessages((current) => current.map((item) => item.id === message.id ? { ...item, linkedItem: { kind: "activity", id: title, title } } : item))); }}><Icon name="paperclip" /></button></span><time dateTime={message.at} className="mt-1 block text-xs opacity-80"><bdi>{formatStamp(message.at, lang)}</bdi></time>
         {family && message.memberId !== member.id && <details className="mt-1">
           <summary data-testid="chat-report" aria-label={ct.report} title={ct.report} className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full hover:bg-stone-100 [&::-webkit-details-marker]:hidden"><Icon name="flag" className="size-[18px]" strokeWidth={2} /></summary>
           <div className="flex flex-wrap gap-x-3">
@@ -488,7 +552,10 @@ function ChannelTripGroupChat({ code, family, memberId, channel, channelLabel, d
         </details>}
       </li>)}</ol>{stick.away && messages.length ? <button type="button" data-testid="chat-jump-latest" onClick={stick.jumpToLatest} aria-label={stick.unseen ? ct.jumpLatestNew.replace("{n}", String(stick.unseen)) : ct.jumpLatest} title={stick.unseen ? ct.jumpLatestNew.replace("{n}", String(stick.unseen)) : ct.jumpLatest} className="relative z-10 mb-1 ms-auto grid size-11 shrink-0 place-items-center self-end rounded-full border border-slate-200 bg-white text-[#15204A] shadow-md"><Icon name="chevron-down" className="size-5" strokeWidth={2} />{stick.unseen ? <span data-testid="chat-jump-count" aria-hidden="true" className="absolute -top-2 -end-1 grid min-w-5 place-items-center rounded-full bg-[#15204A] px-1.5 text-[11px] font-bold leading-5 text-white">{stick.unseen > 99 ? "99+" : stick.unseen}</span> : null}</button> : null}</div>
       {!messages.length && !loading ? <p className="text-sm text-stone-600">{ct.noMessages}</p> : null}
-      <div className="mt-auto shrink-0"><TripChatMediaComposer code={code} channel={channel} disabled={busy || offline} onSent={applySent} draft={draft} onDraftChange={onDraftChange} onSendText={() => void send()} textBusy={busy} /></div>
+      <div className="mt-auto shrink-0">
+        <StopPinComposer lang={lang} dir={lang === "he" ? "rtl" : "ltr"} pinStops={pinStops} pinnedItem={pinnedItem} setPinnedItem={setPinnedItem} pinOpen={pinOpen} setPinOpen={setPinOpen} pinReadOnly={pinReadOnly} />
+        <TripChatMediaComposer code={code} channel={channel} disabled={busy || offline} onSent={applySent} draft={draft} onDraftChange={onDraftChange} onSendText={() => void send()} textBusy={busy} leading={<ChatPinButton lang={lang} dir={lang === "he" ? "rtl" : "ltr"} disabled={pinReadOnly || busy} onClick={() => setPinOpen((open) => !open)} />} />
+      </div>
     </> : null}
   </section>;
 }
@@ -503,6 +570,7 @@ function SampleTripGroupChat({ initialChannel = "general" }: { initialChannel?: 
     const id = detail.id;
     if (id) window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: "center" }), 50);
   }, []);
+  const lang = useTripLang();
   const t = useTripCopy();
   const samples = t.samples;
   return <section className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 text-[#15204A]" aria-label="Sample trip group chat">
@@ -511,10 +579,16 @@ function SampleTripGroupChat({ initialChannel = "general" }: { initialChannel?: 
     <h3 className="text-sm font-semibold">{t.channels[channel] ?? TRIP_CHAT_CHANNELS.find(item => item.id === channel)!.label}</h3>
     <div id={`sample-${channel}-0`} className="rounded-2xl bg-white p-4"><p dir="auto" className="text-xs font-semibold">Miriam · {t.sampleTag}</p><p dir="auto" className="mt-1 text-sm leading-6">{samples[channel][0]}</p></div>
     <div id={`sample-${channel}-1`} className="ms-6 rounded-2xl bg-[#15204A] p-4 text-white"><p dir="auto" className="text-xs font-semibold">David · {t.sampleTag}</p><p dir="auto" className="mt-1 text-sm leading-6">{samples[channel][1]}</p></div>
+    <div className="mt-auto flex items-end gap-2 rounded-2xl border border-slate-200 bg-white p-2">
+      <ChatPinButton lang={lang} dir={lang === "he" ? "rtl" : "ltr"} disabled onClick={() => {}} />
+      <span aria-hidden="true" className="grid size-11 place-items-center text-[#15204A]"><Icon name="paperclip" className="size-[22px]" /></span>
+      <span aria-hidden="true" className="grid size-11 place-items-center text-[#15204A]"><Icon name="camera" className="size-[22px]" /></span>
+      <span className="min-h-11 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-base text-slate-400">{CHAT_COPY[lang].placeholder}</span>
+    </div>
   </section>;
 }
-export default function TripGroupChat({ code, preview = false, family, memberId, initialChannel }: { code?: string; preview?: boolean; family?: boolean; memberId?: string; initialChannel?: "general" | "plans" }) {
+export default function TripGroupChat({ code, preview = false, family, memberId, initialChannel, pinStops, pinnedStop, onOpenPinnedStop, pinReadOnly }: { code?: string; preview?: boolean; family?: boolean; memberId?: string; initialChannel?: "general" | "plans" } & PinProps) {
   if (preview) return <SampleTripGroupChat initialChannel={initialChannel} />;
   if (!code) return null;
-  return family ? <LiveTripGroupChat key={code} code={code} family memberId={memberId} initialChannel={initialChannel} /> : <LegacyLiveTripGroupChat key={code} code={code} />;
+  return family ? <LiveTripGroupChat key={code} code={code} family memberId={memberId} initialChannel={initialChannel} pinStops={pinStops} pinnedStop={pinnedStop} onOpenPinnedStop={onOpenPinnedStop} pinReadOnly={pinReadOnly} /> : <LegacyLiveTripGroupChat key={code} code={code} pinStops={pinStops} pinnedStop={pinnedStop} onOpenPinnedStop={onOpenPinnedStop} pinReadOnly={pinReadOnly} />;
 }

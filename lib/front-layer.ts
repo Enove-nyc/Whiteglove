@@ -17,6 +17,7 @@ const EXACT: Record<string, readonly string[]> = {
   "/api/health": ["GET"],
   "/api/account/login": ["POST"],
   "/api/native/v1/identity/login": ["POST"],
+  "/api/native/v1/identity/switch-trip": ["POST"],
   "/api/native/v1/identity/google": ["POST"],
   "/api/native/v1/identity/me": ["GET"],
   "/api/native/v1/identity/redeem": ["POST"],
@@ -72,6 +73,7 @@ async function dispatch(request: Request): Promise<Response | null> {
     const { POST } = await import("../app/api/account/login/route");
     return POST(nextRequest as never);
   }
+  if (path === "/api/native/v1/identity/switch-trip") return (await import("../app/api/native/v1/identity/switch-trip/route")).POST(nextRequest as never);
   if (path === "/api/native/v1/identity/login") return (await import("../app/api/native/v1/identity/login/route")).POST(nextRequest as never);
   if (path === "/api/native/v1/identity/google") return (await import("../app/api/native/v1/identity/google/route")).POST(nextRequest as never);
   if (path === "/api/native/v1/identity/me") return (await import("../app/api/native/v1/identity/me/route")).GET(nextRequest as never);

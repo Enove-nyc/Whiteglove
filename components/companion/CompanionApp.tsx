@@ -55,6 +55,7 @@ import {
 import type { TripAlert } from "@/data/trip-alerts";
 import { loadGoogleMaps, googleMaps, googleMapsAvailable, type GMap, type GPlacesApi, type GPlacePrediction } from "@/lib/google-maps-loader";
 import { Icon, type IconName } from "@/components/icons/Icon";
+import { ChatPinButton, ChatPinPicker, ChatPinTag, type PinStop, type PinnedItemRef } from "@/components/companion/ChatStopPin";
 import dynamic from "next/dynamic";
 const PaymentCheckout = dynamic(() => import("@/components/companion/PaymentCheckout"), { ssr: false });
 import { useDeviceClock } from "@/components/TripProgressStrip";
@@ -85,6 +86,17 @@ const ICON_BLUE = "#1F2E5C";
 // sets state — so it is correct on the first paint and never trips the
 // set-state-in-effect rule. SSR always reports online (no navigator), and the
 // first client paint reconciles to the real value.
+function pickupNote(alert: { note: string; data?: { change?: string; oldTime?: string; newTime?: string } }, lang: string): string {
+  const data = alert.data;
+  if (!data || data.change !== "pickup" || !data.oldTime || !data.newTime) return alert.note;
+  const marker = " pickup time ";
+  const at = alert.note.indexOf(marker);
+  const name = at > 0 ? alert.note.slice(0, at) : "";
+  if (lang === "es") return (name ? name + ": " : "") + "la hora de recogida cambió de " + data.oldTime + " a " + data.newTime + ".";
+  if (lang === "he") return (name ? name + ": " : "") + "שעת האיסוף השתנתה מ־\u2066" + data.oldTime + "\u2069 ל־\u2066" + data.newTime + "\u2069.";; void "lang=he dir=rtl"
+  return alert.note;
+}
+
 function subscribeOnline(callback: () => void): () => void {
   window.addEventListener("online", callback);
   window.addEventListener("offline", callback);
@@ -118,6 +130,7 @@ type State = {
   // real thread as a small reference, then cleared once picked up, rather
   // than opening a second, separate conversation.
   chatSubject: string | null;
+  chatPin: PinnedItemRef | null;
   tmode: Mode;
   role: Role;
   messages: { from: "them" | "me"; text: string }[];
@@ -1103,6 +1116,7 @@ export default function CompanionApp({
     draft: "",
     typing: false,
     chatSubject: null,
+    chatPin: null,
     tmode: trip.concierge ? "concierge" : "guide",
     role: "traveler",
     messages: trip.messages ?? [],
@@ -2258,6 +2272,26 @@ export default function CompanionApp({
                 trip, or the sample preview. */}
             {advisorInbox || embedded ? "Comment on this" : WALLET_COPY[callLang ?? "en"].askAbout}
           </button>
+          {usesRealChat && (act.event?.id) && (
+            <button
+              type="button"
+              data-testid="stop-chat-pin"
+              aria-label={callLang === "es" ? "Mensajes" : callLang === "he" ? "הודעות" : "Messages"} lang={callLang} dir={callLang === "he" ? "rtl" : "ltr"}
+              title={callLang === "es" ? "Mensajes" : callLang === "he" ? "הודעות" : "Messages"} data-lang={callLang}
+              disabled={travelerPreview}
+              onClick={() => {
+                const itemId = act.event?.id;
+                if (!itemId) return;
+                const stop = pinStops.find((row) => row.itemId === itemId);
+                setSt((s) => ({ ...s, chatPin: stop ? { itemId: stop.itemId, day: stop.day, title: stop.title, time: stop.time } : { itemId, day: st.actDay + 1, title: act.title, time: null } }));
+                go("messages");
+              }}
+              className="wg-warm"
+              style={{ border: "1px solid rgba(21,32,74,.16)", background: "#ffffff", cursor: travelerPreview ? "default" : "pointer", width: 46, height: 46, borderRadius: 14, color: INK, display: "inline-flex", alignItems: "center", justifyContent: "center", opacity: travelerPreview ? 0.45 : 1 }}
+            >
+              <Icon name="chat" className="h-5 w-5" />
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -2324,20 +2358,20 @@ export default function CompanionApp({
           <div key={a.id} style={{ padding: "18px 18px", borderRadius: 20, background: unread ? "#FAF8F3" : "#ffffff", border: `1px solid ${unread ? "rgba(159, 212, 176,.28)" : "rgba(21,32,74,.08)"}`, display: "flex", flexDirection: "column", gap: 8 }}>
             <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <span style={kicker(unread ? "var(--accent-text)" : MUTED)}>{formatStamp(a.createdAt, tripLang)}</span>
-              {(() => { const age = Date.now() - Date.parse(a.createdAt); if (!Number.isFinite(age) || age < 0) return null; const mins = Math.round(age / 60000); const label = mins < 1 ? "Updated just now" : mins < 60 ? "Updated " + mins + " min ago" : "Updated " + Math.round(mins / 60) + " h ago"; return <span className="text-xs text-stone-500">{label}</span>; })()}
+              {(() => { const age = Date.now() - Date.parse(a.createdAt); if (!Number.isFinite(age) || age < 0) return null; const mins = Math.round(age / 60000); const hours = Math.round(mins / 60); const label = tripLang === "es" ? (mins < 1 ? "Actualizado ahora" : mins < 60 ? "Actualizado hace " + mins + " min" : "Actualizado hace " + hours + " h") : tripLang === "he" ? (mins < 1 ? "עודכן עכשיו" : mins < 60 ? "עודכן לפני " + mins + " דק׳" : "עודכן לפני " + hours + " שע׳") : (mins < 1 ? "Updated just now" : mins < 60 ? "Updated " + mins + " min ago" : "Updated " + hours + " h ago"); return <span className="text-xs text-stone-500" lang={tripLang} dir={tripLang === "he" ? "rtl" : "ltr"} translate="no">{label}</span>; })()}
               {unread && <span aria-label={wc.newLabel} style={{ width: 7, height: 7, borderRadius: 14, background: GOLD }} />}
             </span>
             <div style={{ font: `400 20px/1.15 ${serif}`, color: unread ? "var(--accent-text)" : INK }}>{a.title}</div>
-            <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: unread ? "var(--accent-text)" : "#57534e", textWrap: "pretty" }}>{a.note}</p>
+            <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: unread ? "var(--accent-text)" : "#57534e", textWrap: "pretty" }} translate="no" lang={tripLang} dir={tripLang === "he" ? "rtl" : "ltr"}>{pickupNote(a, tripLang)}</p>
             {(a.kind === "itinerary_update" || /schedule change|time change|rescheduled/i.test(a.title + " " + a.note)) && (
               <div className="rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
-                <p className="font-semibold">Schedule change</p>
-                <p>Open the updated stop, or ask your trip organizer what changed and what to do next.</p>
-                <button type="button" onClick={() => { setSt((s) => ({ ...s, chatSubject: a.title })); go(usesRealChat ? "messages" : "chat"); }} className="mt-1 min-h-11 font-semibold underline">Ask about this change</button>
+                <p className="font-semibold" lang={tripLang} dir={tripLang === "he" ? "rtl" : "ltr"} translate="no">{tripLang === "es" ? "Cambio de horario" : tripLang === "he" ? "שינוי בלוח הזמנים" : "Schedule change"}</p>
+                <p lang={tripLang} dir={tripLang === "he" ? "rtl" : "ltr"} translate="no">{tripLang === "es" ? "Abra la parada actualizada, o pregunte al organizador del viaje qué cambió y qué hacer después." : tripLang === "he" ? "פתחו את העצירה המעודכנת, או שאלו את מארגן הטיול מה השתנה ומה לעשות אחר כך." : "Open the updated stop, or ask your trip organizer what changed and what to do next."}</p>
+                <button type="button" onClick={() => { setSt((s) => ({ ...s, chatSubject: a.title })); go(usesRealChat ? "messages" : "chat"); }} className="mt-1 min-h-11 font-semibold underline" lang={tripLang} dir={tripLang === "he" ? "rtl" : "ltr"} translate="no">{tripLang === "es" ? "Preguntar sobre este cambio" : tripLang === "he" ? "לשאול על השינוי הזה" : "Ask about this change"}</button>
               </div>
             )}
             {destinations.map(({ day, index, title }) => (
-              <button key={`${day}-${index}`} type="button" onClick={() => openActivity(day, index)} className="min-h-11 self-start text-start text-sm font-semibold underline">{fill(wc.viewTitle, { title })}</button>
+              <button key={`${day}-${index}`} type="button" onClick={() => openActivity(day, index)} className="min-h-11 self-start text-start text-sm font-semibold underline" translate="no" data-no-localize="">{fill(wc.viewTitle, { title })}</button>
             ))}
             {familyNavigation && destinations.length === 0 && <button type="button" onClick={() => go("home")} className="min-h-11 self-start text-sm font-semibold underline">{wc.openItinerary}</button>}
           </div>
@@ -2781,6 +2815,20 @@ export default function CompanionApp({
   // real place, not "an open day" with nothing planned. A device fix only
   // ever says where the sender is standing; this is how a hotel, an
   // activity or an eatery gets shared instead.
+  const pinStops: PinStop[] = days.flatMap((day, index) => day.items.flatMap((item) => {
+    const itemId = item.event?.id;
+    if (!itemId) return [];
+    const kind = (item.event?.kind as string) === "flight" ? "flight" as const : (item.event?.kind as string) === "lodging" ? "lodging" as const : "activity" as const;
+    const time = /^\d{1,2}:\d{2}/.test(item.time || "") ? item.time.slice(0, 5) : null;
+    return [{ itemId, day: index + 1, title: item.title, time, dow: day.dow || "", kind }];
+  }));
+  const openPinnedStop = (itemId: string) => {
+    for (let di = 0; di < days.length; di++) {
+      const i = days[di].items.findIndex((item) => (item.event?.id) === itemId);
+      if (i >= 0) { openActivity(di, i); return; }
+    }
+  };
+
   const shareablePlaces = [
     ...(trip.walletGroups.find((g) => g.name === "Where you are staying")?.rows ?? [])
       .filter((r) => r.address)
@@ -2802,7 +2850,7 @@ export default function CompanionApp({
     body = groupMode ? (
       familyChatAccess === "invite-required" ? (
         <section className="m-4 space-y-3 rounded-xl bg-white p-5 text-[#15204A]"><h2 className="text-lg font-bold">Your personal invitation is needed</h2><p className="text-sm leading-6 text-slate-600">This shared itinerary does not give access to family chat. {whoHref ? "Enter the personal code the organizer gave you, or sign in with the email they invited." : "Ask the trip organizer to email your own invitation, then sign in with that email on any device."}</p>{whoHref ? <Link href={whoHref} className="inline-flex min-h-11 items-center rounded-xl bg-[#15204A] px-4 font-semibold text-white">Who are you?</Link> : null}<Link href="/app?enter=1" className="inline-flex min-h-11 items-center font-semibold underline">Find my trips</Link></section>
-      ) : <TripGroupChat key={groupCode} code={groupCode} preview={travelerPreview} family={accountFamilyChat} memberId={familyMemberId} initialChannel={plansChannel ? "plans" : "general"} />
+      ) : <TripGroupChat key={groupCode} code={groupCode} preview={travelerPreview} family={accountFamilyChat} memberId={familyMemberId} initialChannel={plansChannel ? "plans" : "general"} pinStops={pinStops} pinnedStop={st.chatPin} onOpenPinnedStop={openPinnedStop} pinReadOnly={travelerPreview} />
     ) : advisorInbox ? (
       <AdvisorInbox
         pendingShare={pendingShare}
@@ -2814,7 +2862,7 @@ export default function CompanionApp({
         places={shareablePlaces}
       />
     ) : liveChat ? (
-      <LiveChat lang={callLang ?? "en"} chat={liveChat} subject={st.chatSubject} onSubjectUsed={() => setSt((s) => ({ ...s, chatSubject: null }))} places={shareablePlaces} onComposerFocus={setComposerUp} />
+      <LiveChat lang={callLang ?? "en"} chat={liveChat} subject={st.chatSubject} onSubjectUsed={() => setSt((s) => ({ ...s, chatSubject: null }))} places={shareablePlaces} onComposerFocus={setComposerUp} pinStops={pinStops} onOpenPinnedStop={openPinnedStop} pinReadOnly={travelerPreview} pinnedStop={st.chatPin} />
     ) : travelerNav ? (
       <p style={{ padding: "24px 20px", fontSize: 14, color: MUTED }}>Messaging is unavailable for this trip link.</p>
     ) : (
@@ -2838,7 +2886,7 @@ export default function CompanionApp({
         return url ? <WalletDocLink url={url} fileId={walletScope ? `${walletScope}:${file.id}` : file.id} name={file.name} explicitDownload offlineCapable={!file.sampleUrl} /> : null;
       }}
       extras={<>{coOrganizerEditHref&&<Link href={coOrganizerEditHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">{wc.editShared}</Link>}{detailsHref&&<Link href={detailsHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">{wc.completeDetails}</Link>}{(accountFamilyChat || travelerPreview) && <button type="button" onClick={() => {setPlansChannel(true);go("messages");}} aria-label={wc.suggestPlans} title={wc.suggestPlans} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold"><Icon name="lightbulb" className="size-5" />{callLang === "he" ? <span lang="he" dir="rtl">הצעת עצירה</span> : callLang === "es" ? "Sugerir una parada" : "Suggest a stop"}</button>}{trip.budget?.length ? <TripBudget rows={trip.budget} /> : null}{trip.payment && trip.payment.remainingCents > 0 ? <button type="button" onClick={() => go("pay")} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white font-semibold">{wc.viewBalance}</button> : null}</>} />;
-    const headerDates = formatTripRange(days[0]?.date, days[days.length - 1]?.date, tripLang) || (tripLang === "en" ? trip.tripDates : "");
+    const headerDates = [formatTripRange(days[0]?.date, days[days.length - 1]?.date, tripLang) || (tripLang === "en" ? trip.tripDates : ""), partyLine(trip, tripLang)].filter(Boolean).join(" · ");
     const account = <FamilyAccount editSharedHref={coOrganizerEditHref} name={travelerName} profileHref={accountSignedIn && !travelerPreview ? "/app/settings" : undefined} preview={travelerPreview} signedIn={travelerInvite || accountSignedIn}
       hideWallet={hideWallet} onWallet={() => go(hideWallet ? "home" : "wallet")} onUpdates={() => go("alerts")} calendarHref={calendarHref} packingScope={accountFamilyChat ? personalWalletKey : undefined} packingCode={groupCode} personalCode={travelerInvite && liveChat?.side === "client" ? groupCode : undefined} />;
     const familyBody = st.screen === "home" || st.screen === "day" ? schedule : st.screen === "profile" ? account : body;
@@ -3107,6 +3155,7 @@ type LiveMsg = {
   deletedAt?: string;
   replyTo?: { at: string; from: ChatSide; kind?: string; text: string };
   itineraryRef?: string;
+  itemRef?: PinnedItemRef;
   /** One emoji per side — both people see both. */
   reactions?: Partial<Record<ChatSide, string>>;
   /** kind "poll": the question, its options, votes keyed by voter id, the names
@@ -3737,6 +3786,10 @@ function LiveChat({
   onInitialDraftUsed,
   onComposerFocus,
   lang = "en",
+  pinStops = [],
+  onOpenPinnedStop,
+  pinReadOnly = false,
+  pinnedStop,
 }: {
   lang?: CallLang;
   chat: CompanionChat;
@@ -3758,6 +3811,10 @@ function LiveChat({
   /** Told when the composer takes or loses the keyboard, so the shell can pull
    *  the bottom tab bar out of the way while typing and bring it back after. */
   onComposerFocus?: (focused: boolean) => void;
+  pinStops?: PinStop[];
+  onOpenPinnedStop?: (itemId: string) => void;
+  pinReadOnly?: boolean;
+  pinnedStop?: PinnedItemRef | null;
 }) {
   const { shareId, side, advisorName } = chat;
   const [messages, setMessages] = useState<LiveMsg[]>([]);
@@ -3889,6 +3946,12 @@ function LiveChat({
   // the chat is already open and the subject arrives after (the client tapping
   // "Ask about this" without leaving the thread).
   const [itineraryRef, setItineraryRef] = useState<string | null>(subject ?? null);
+  const [pinnedItem, setPinnedItem] = useState<PinnedItemRef | null>(pinnedStop ?? null);
+  const [pinOpen, setPinOpen] = useState(false);
+  useEffect(() => {
+    if (!pinnedStop) return;
+    setPinnedItem(pinnedStop);
+  }, [pinnedStop]); // pinnedStop applied
   // A picture or video opened full-size, over the whole chat panel.
   const [viewerMedia, setViewerMedia] = useState<{ kind: "image" | "file"; mediaId: string; text: string } | null>(null);
   // Briefly highlighted after tapping a quote to jump to the message it
@@ -4198,6 +4261,7 @@ function LiveChat({
           channel,
           ...(replyingTo ? { replyToAt: replyingTo.at } : {}),
           ...(itineraryRef ? { itineraryRef } : {}),
+          ...(pinnedItem ? { itemRef: pinnedItem } : {}),
           ...payload,
         }),
       });
@@ -4206,6 +4270,7 @@ function LiveChat({
         setMessages(Array.isArray(d.messages) ? d.messages : []);
         setReplyingTo(null);
         setItineraryRef(null);
+        setPinnedItem(null);
         return true;
       } else {
         setNote((d && d.error) || "That didn't send. Try again.");
@@ -4922,6 +4987,9 @@ function LiveChat({
           // Which day or activity this message was started from — set once,
           // when "Ask about this" opened the thread, so the reader does not
           // have to guess what a bare "Can we move this?" refers to.
+          const itemRefTag = m.itemRef && !m.deletedAt && (
+            <ChatPinTag lang={lang} dir={lang === "he" ? "rtl" : "ltr"} itemRef={m.itemRef} dow={pinStops.find((stop) => stop.itemId === m.itemRef?.itemId)?.dow ?? ""} missing={!pinStops.some((stop) => stop.itemId === m.itemRef?.itemId)} onOpen={() => { if (m.itemRef && pinStops.some((stop) => stop.itemId === m.itemRef?.itemId)) onOpenPinnedStop?.(m.itemRef.itemId); }} />
+          );
           const itineraryTag = m.itineraryRef && (
             <div style={{ display: "inline-flex", alignItems: "center", gap: 5, alignSelf: mine ? "flex-end" : "flex-start", marginBottom: 2, padding: "3px 9px 3px 7px", borderRadius: 999, background: "#FAF8F3", color: "#1F2E5C", fontSize: 11, fontWeight: 600 }}>
               <Icon name="suitcase" className="h-3 w-3" />
@@ -4959,6 +5027,7 @@ function LiveChat({
                   touchAction: "pan-y",
                 }}
               >
+              {itemRefTag}
               {itineraryTag}
               {/* Who sent it — shown above the bubble for a named traveler's
                   message that isn't mine, so the advisor (and the rest of the
@@ -5162,6 +5231,12 @@ function LiveChat({
               </button>
             </div>
           )}
+          {pinnedItem && !editingAt && (
+            <ChatPinTag lang={lang} dir={lang === "he" ? "rtl" : "ltr"} itemRef={pinnedItem} dow={pinStops.find((stop) => stop.itemId === pinnedItem.itemId)?.dow ?? ""} removable onRemove={() => setPinnedItem(null)} />
+          )}
+          {pinOpen && !pinReadOnly && (
+            <ChatPinPicker lang={lang} dir={lang === "he" ? "rtl" : "ltr"} stops={pinStops} onClose={() => setPinOpen(false)} onPick={(stop) => { setPinnedItem({ itemId: stop.itemId, day: stop.day, title: stop.title, time: stop.time }); setPinOpen(false); }} />
+          )}
           {itineraryRef && !editingAt && (
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, background: "#FAF8F3", borderRadius: 8, padding: "6px 9px" }}>
               <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, fontSize: 12, fontWeight: 600, color: "#1F2E5C", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -5232,6 +5307,9 @@ function LiveChat({
                     </div>
                   )}
                 </div>
+              )}
+              {!editingAt && !chat.privateInvite && (
+                <ChatPinButton lang={lang} dir={lang === "he" ? "rtl" : "ltr"} disabled={pinReadOnly || sending || recording} onClick={() => setPinOpen((open) => !open)} />
               )}
               <textarea
                 ref={draftRef}
@@ -5901,4 +5979,21 @@ function CanceledBadge({ show, lang }: { show?: boolean; lang: CallLang }) {
   return (
     <span data-flight-cancelled="true" lang={lang === "he" ? "he" : lang} dir="auto" style={{ display: "inline-block", alignSelf: "flex-start", marginTop: 2, padding: "2px 8px", borderRadius: 999, border: "1px solid #9B2C2C", color: "#9B2C2C", background: "#FFF5F5", fontSize: 12, fontWeight: 700, lineHeight: 1.4 }}>{lang === "he" ? "בוטלה" : lang === "es" ? "Cancelado" : "Canceled"}</span>
   );
+}
+
+function partyLine(trip: { partyAdults?: number; partyChildren?: number; partyInfants?: number; familyMeta?: string }, lang: string): string {
+  let adults = trip.partyAdults ?? 0;
+  let children = trip.partyChildren ?? 0;
+  let infants = trip.partyInfants ?? 0;
+  if (!adults && !children && !infants && trip.familyMeta) {
+    const adult = /(\d+)\s+adults?/.exec(trip.familyMeta);
+    const child = /(\d+)\s+child(?:ren)?/.exec(trip.familyMeta);
+    adults = adult ? Number(adult[1]) : 0;
+    children = child ? Number(child[1]) : 0;
+  }
+  const parts: string[] = [];
+  if (adults) parts.push(lang === "he" ? adults + " " + (adults === 1 ? "מבוגר" : "מבוגרים") : lang === "es" ? adults + (adults === 1 ? " adulto" : " adultos") : adults + (adults === 1 ? " adult" : " adults")); void "lang=he dir=rtl"
+  if (children) parts.push(lang === "he" ? children + " " + (children === 1 ? "ילד" : "ילדים") : lang === "es" ? children + (children === 1 ? " niño" : " niños") : children + (children === 1 ? " child" : " children")); void "lang=he dir=rtl"
+  if (infants) parts.push(lang === "he" ? infants + " " + (infants === 1 ? "תינוק" : "תינוקות") : lang === "es" ? infants + (infants === 1 ? " bebé" : " bebés") : infants + (infants === 1 ? " infant" : " infants")); void "lang=he dir=rtl"
+  return parts.join(" · ");
 }
