@@ -474,7 +474,10 @@ async function routeRequest(request: NextRequest) {
   // NEVER on the admin host, and never for /admin itself: the admin has its
   // own sign-in below.
   const previewReviewPage = pathname === "/private-booking/review" && isPreviewBookingHost(request.headers);
-  const previewErrorTestPage = pathname === "/__wg/error-test" && isPreviewErrorTestAllowed(getWgiSetting("WGI_PREVIEW_ERROR_TEST"), request.headers.get("x-forwarded-host") ?? request.headers.get("host"));
+  const previewErrorTestPage = (pathname === "/__wg/error-test" || pathname === "/preview-error-test") && isPreviewErrorTestAllowed(getWgiSetting("WGI_PREVIEW_ERROR_TEST"), request.headers.get("x-forwarded-host") ?? request.headers.get("host"));
+  if (pathname === "/__wg/error-test" && previewErrorTestPage) {
+    return NextResponse.rewrite(new URL("/preview-error-test" + request.nextUrl.search, request.url));
+  }
   if (!previewReviewPage && !previewErrorTestPage && !onAdminHost && !pathname.startsWith("/admin") && !isPublicPage(pathname) && !(kosherHost && (isKosherDiscoveryPage(pathname) || isGuidePath(pathname) && !pathname.startsWith("/alerts"))) && !(await isOwner(request))) {
     const answer = guideAnswer(pathname);
     if (answer?.kind === "redirect" && isPublicPage(answer.to)) {

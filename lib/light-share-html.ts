@@ -54,7 +54,8 @@ type CrossingsCached = { crossings: Parameters<typeof borderCostForLegs>[0]; ass
 const SHARE_META_TTL_MS = 15_000;
 const SHARE_CROSSINGS_TTL_MS = 60_000;
 const shareMetaCache = new Map<string, ShareMeta>();
-const shareHtmlCache = new Map<string, { rawSig: string; html: string }>();
+const SHARE_HTML_TTL_MS = 30_000;
+const shareHtmlCache = new Map<string, { rawSig: string; html: string; at: number }>();
 const shareShellPartsCache = new Map<string, ShareShellParts>();
 let shareCrossingsCache: CrossingsCached | null = null;
 
@@ -260,11 +261,16 @@ async function loadShellParts(lang: Lang, assets: AssetsLike, origin: string): P
 }
 
 export async function renderSignedOutShareHtml(shareId: string, lang: Lang, assets: AssetsLike, origin: string): Promise<string | null> {
+  const now = Date.now();
+  const cacheKey = shareId + ":" + lang + ":" + new Date(now).toISOString().slice(0, 10);
+  const hit = shareHtmlCache.get(cacheKey);
+  if (hit && now - hit.at < SHARE_HTML_TTL_MS) return hit.html;
   const raw = await loadSignedOutShareRaw(shareId);
   if (!raw) return null;
-  const cacheKey = shareId + ":" + lang + ":" + new Date().toISOString().slice(0, 10);
-  const hit = shareHtmlCache.get(cacheKey);
-  if (hit && hit.rawSig === raw.rawSig) return hit.html;
+  if (hit && hit.rawSig === raw.rawSig) {
+    hit.at = now;
+    return hit.html;
+  }
 
   const loaded = parseLoadedShare(shareId, raw);
   if (!loaded) return null;
@@ -373,7 +379,7 @@ export async function renderSignedOutShareHtml(shareId: string, lang: Lang, asse
   const localizedBody = lang === "en" ? body : await localizeShareDocument(body, lang);
   const finalHtml = parts.head + before + localizedBody + footer + tail;
   if (shareHtmlCache.size >= 64) shareHtmlCache.clear();
-  shareHtmlCache.set(cacheKey, { rawSig: raw.rawSig, html: finalHtml });
+  shareHtmlCache.set(cacheKey, { rawSig: raw.rawSig, html: finalHtml, at: now });
   return finalHtml;
 }
 
@@ -422,9 +428,29 @@ export async function serveLightShareMiss(request: Request, assets: AssetsLike |
   if (match[1] === "sample") return null;
   const lang = pageLang(url.searchParams.get("lang"));
   if (url.search && url.search !== "?lang=" + lang) return null;
+  const edgeCache = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
+  const edgeKey = edgeCache ? new Request("https://wgi-light-share.internal/" + encodeURIComponent(match[1]) + "?lang=" + lang) : null;
+  if (edgeCache && edgeKey) {
+    const cached = await edgeCache.match(edgeKey).catch(() => undefined);
+    if (cached) {
+      const headers = new Headers(cached.headers);
+      headers.set("cache-control", "private, no-store");
+      headers.set("x-wg-fresh-html", "light-edge");
+      return new Response(cached.body, { status: 200, headers });
+    }
+  }
   const html = await renderSignedOutShareHtml(match[1], lang, assets, url.origin)
     ?? await renderUnavailableShareHtml(lang, assets, url.origin);
   if (!html) return null;
+  if (edgeCache && edgeKey) {
+    await edgeCache.put(edgeKey, new Response(html, {
+      status: 200,
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=30",
+      },
+    })).catch(() => undefined);
+  }
   return new Response(html, {
     status: 200,
     headers: {
