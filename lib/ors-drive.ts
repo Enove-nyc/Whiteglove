@@ -8,7 +8,7 @@ import { getWgiSetting } from "./wgi-config";
 
 export type LatLng = { lat: number; lng: number };
 
-const ORS_DIRECTIONS = "https://api.openrouteservice.org/v2/directions/driving-car/json";
+const ORS_DIRECTIONS = "https://api.heigit.org/openrouteservice/v2/directions/driving-car/json";
 const TTL_SECONDS = 7 * 24 * 60 * 60;
 const memory = new Map<string, { minutes: number[]; at: number }>();
 
