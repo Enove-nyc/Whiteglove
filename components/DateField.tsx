@@ -201,13 +201,13 @@ export default function DateField({
           className="z-[var(--wg-z-popover)] w-[19rem] max-w-[92vw] border border-[var(--gold)] bg-[#FAF8F3] p-2 shadow-[0_16px_36px_rgba(23,45,82,.18)]"
         >
           <div className="flex items-center justify-between gap-2">
-            <button type="button" onClick={() => step(-1)} aria-label={DATE_FIELD_COPY[lang].prev} lang={lang} dir={rtl ? "rtl" : "ltr"} className="min-h-9 min-w-9 px-2 text-[var(--navy)] transition hover:text-[var(--gold-ink)]">
+            <button type="button" onClick={() => step(-1)} aria-label={DATE_FIELD_COPY[lang].prev} lang={lang} dir={rtl ? "rtl" : "ltr"} className="wg-cal-nav min-h-9 min-w-9 px-2 text-[var(--navy)] transition hover:text-[var(--gold-ink)]">
               <span className="inline-block rtl:-scale-x-100">‹</span>
             </button>
             <p className="font-[family-name:var(--font-display)] text-lg text-[var(--navy)]">
               {formatSiteMonthYear(cursor.y, cursor.m, lang)}
             </p>
-            <button type="button" onClick={() => step(1)} aria-label={DATE_FIELD_COPY[lang].next} lang={lang} dir={rtl ? "rtl" : "ltr"} className="min-h-9 min-w-9 px-2 text-[var(--navy)] transition hover:text-[var(--gold-ink)]">
+            <button type="button" onClick={() => step(1)} aria-label={DATE_FIELD_COPY[lang].next} lang={lang} dir={rtl ? "rtl" : "ltr"} className="wg-cal-nav min-h-9 min-w-9 px-2 text-[var(--navy)] transition hover:text-[var(--gold-ink)]">
               <span className="inline-block rtl:-scale-x-100">›</span>
             </button>
           </div>
@@ -228,7 +228,7 @@ export default function DateField({
                   onClick={() => choose(iso)}
                   disabled={blocked(iso)}
                   aria-current={iso === value ? "date" : undefined}
-                  className={`h-7 text-sm transition sm:h-[34px] ${
+                  className={`wg-cal-day h-7 text-sm transition sm:h-[34px] ${
                     iso === value
                       ? "bg-[var(--navy)] font-bold text-white"
                       : blocked(iso)
@@ -248,7 +248,7 @@ export default function DateField({
             <button
               type="button"
               onClick={() => choose(min && todayIso() < min ? min : todayIso())}
-              className="text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--navy)] underline decoration-[var(--gold)] underline-offset-4"
+              className="wg-cal-nav text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--navy)] underline decoration-[var(--gold)] underline-offset-4"
             >
               <span lang={lang} dir={rtl ? "rtl" : "ltr"}>{min && todayIso() < min ? DATE_FIELD_COPY[lang].earliest : todayLabel(lang)}</span>
             </button>
@@ -259,7 +259,7 @@ export default function DateField({
                   onChange("");
                   setOpen(false);
                 }}
-                className="text-[11px] font-bold uppercase tracking-[0.1em] text-stone-700 underline decoration-stone-300 underline-offset-4"
+                className="wg-cal-nav text-[11px] font-bold uppercase tracking-[0.1em] text-stone-700 underline decoration-stone-300 underline-offset-4"
               >
                 <span lang={lang} dir={rtl ? "rtl" : "ltr"}>{DATE_FIELD_COPY[lang].clear}</span>
               </button>

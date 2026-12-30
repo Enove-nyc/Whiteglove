@@ -801,6 +801,13 @@ textarea { resize: none; max-inline-size: 100%; min-inline-size: 0; }
     min-height: 3rem;
   }
 
+  /* A month of 44px day cells cannot fit above the phone bar. The calendar
+     keeps its own shorter cells so the last day and Today stay on screen. */
+  [role="dialog"] button.wg-cal-day,
+  [role="dialog"] button.wg-cal-nav {
+    min-height: 2rem;
+  }
+
   .wg-card {
     border-radius: 0.875rem;
   }
