@@ -43,6 +43,8 @@ export type NativeTokenResponse = {
   participant: NativeParticipant;
   /** All trips this account can open. Present when sign-in found more than one. */
   trips?: { shareId: string; title: string }[];
+  /** Present and true only for Pro accounts (omitted for non-Pro users). */
+  pro?: boolean;
 };
 
 /** shareId may be omitted (app 2.0.6): the trip is found from the personal code. */
@@ -53,7 +55,7 @@ export type NativeRefreshRequest = { refreshToken: string };
 /** allDevices: also end this traveler's other sign-ins on THIS trip (never other trips or travelers). */
 export type NativeRevokeRequest = { allDevices?: boolean };
 export type NativeRevokeResponse = { revoked: number };
-export type NativeMeResponse = { participant: NativeParticipant; via: "code" | "email"; accessExpiresAt: string };
+export type NativeMeResponse = { participant: NativeParticipant; via: "code" | "email"; accessExpiresAt: string; pro?: boolean };
 
 export type NativeIdentityErrorCode =
   | "disabled"              // 404: the identity feature flag is off
@@ -96,6 +98,8 @@ export type NativeTraveler = {
   familyId: string;
   /** Chat group key (same as the family chat's). */
   group: string;
+  /** True only when the signed-in account is in WGI_CONFIG.PRO_ACCOUNTS. */
+  pro?: boolean;
 };
 
 export type NativeTravelerResult =

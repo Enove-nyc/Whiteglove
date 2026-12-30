@@ -1,4 +1,6 @@
 import { withoutQaTestAccounts } from "@/lib/qa-test-account";
+import { runProFlightStatusSweep } from "@/lib/pro-flight-alerts";
+import { runProPriceDropSweep } from "@/lib/pro-price-alerts";
 import { getPlan } from "@/lib/account-plan-store";
 import { mayServeCompanionClients } from "@/lib/account-limits";
 import { appendChat, type CompanionChatMessage } from "@/lib/companion-chat-store";
@@ -43,9 +45,13 @@ async function wasDelivered(shareId: string, message: CompanionChatMessage): Pro
  * checkTripFlightStatus throttles each flight on top of that.
  */
 export async function runFlightStatusSweep(): Promise<{ checked: number; alerted: number }> {
-  // Option c: live flight-status alerts are off (checkTripFlightStatus returns
-  // [] before any provider call), so the sweep does not scan accounts.
-  return { checked: 0, alerted: 0 };
+  // Option c: live flight-status alerts are off for non-Pro accounts.
+  // Pro-only flight-change and price-drop sweeps run only when Pro config keys are set.
+  const [proFlight, proPrice] = await Promise.all([
+    runProFlightStatusSweep().catch(() => ({ checked: 0, alerted: 0, budgetExhausted: false })),
+    runProPriceDropSweep().catch(() => ({ checked: 0, alerts: [] })),
+  ]);
+  return { checked: proFlight.checked + proPrice.checked, alerted: proFlight.alerted + proPrice.alerts.length };
   let checked = 0;
   let alerted = 0;
   const accounts = await listAllAccounts();

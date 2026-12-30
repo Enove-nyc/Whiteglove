@@ -14,12 +14,12 @@ import { parseCookieHeader } from "@/lib/cookie-header";
 import { verifyToken } from "@/lib/identity-crypto";
 import { identityKey } from "@/lib/identity";
 
-export type QuickAddCaller = { id: string; via: "bearer" | "door" | "account" };
+export type QuickAddCaller = { id: string; via: "bearer" | "door" | "account"; email?: string };
 export type AuthResult =
   | { ok: true; caller: QuickAddCaller }
   | { ok: false; status: 401 | 403 | 503; error: "unauthorized" | "forbidden" | "upstream_failed" };
 
-type Family = { group: string; member: string; owner: string; trip: string; traveler: string; tshare: string; share: string; via: string; cv: string; revoked?: string };
+type Family = { group: string; member: string; owner: string; trip: string; traveler: string; tshare: string; share: string; via: string; cv: string; email?: string; revoked?: string };
 
 const codesOn = () => process.env.WGI_TRAVELER_CODES === "1";
 
@@ -149,7 +149,7 @@ export async function quickAddCaller(request: Request, trip: string | null): Pro
       const family = await loadFamily(payload.f, { g: payload.g, m: payload.m });
       if (!family) return { ok: false, status: 401, error: "unauthorized" };
       if (trip && !(await familyMayUseShare(family, trip))) return { ok: false, status: 403, error: "forbidden" };
-      return { ok: true, caller: { id: family.group + ":" + family.member, via: "bearer" } };
+      return { ok: true, caller: { id: family.group + ":" + family.member, via: "bearer", email: family.via === "email" && family.email ? family.email : undefined } };
     }
     if (codesOn()) {
       const families = await doorFamilies(cookies, trip);
@@ -165,7 +165,7 @@ export async function quickAddCaller(request: Request, trip: string | null): Pro
     const email = parseAccountSession(cookies.get("white_glove_account"));
     if (!email) return { ok: false, status: 401, error: "unauthorized" };
     if (trip && !(await accountOnTrip(email, trip))) return { ok: false, status: 403, error: "forbidden" };
-    return { ok: true, caller: { id: "account:" + email, via: "account" } };
+    return { ok: true, caller: { id: "account:" + email, via: "account", email } };
   } catch {
     return { ok: false, status: 503, error: "upstream_failed" };
   }

@@ -36,6 +36,7 @@ import {
 } from "@/lib/account-core";
 import type { SavedTrip, TravelerGrant } from "@/lib/account-store";
 import { identityKey } from "@/lib/identity";
+import { isProEmail } from "@/lib/pro";
 import {
   b64url, formatPersonalCode, generatePersonalCode, hmacHex, normalizePersonalCode, openText, randomBytes, randomHex,
   safeEqual, sealText, sha256Hex, signToken, verifyToken,
@@ -301,8 +302,14 @@ async function createFamily(input: FamilyInput): Promise<{ familyId: string; ref
   return { familyId, refreshToken };
 }
 
-async function accessTokenFor(familyId: string, group: string, memberId: string): Promise<string> {
-  return signToken("wgia1", { f: familyId, g: group, m: memberId, e: Math.floor(Date.now() / 1000) + ACCESS_TTL_SECONDS });
+async function accessTokenFor(familyId: string, group: string, memberId: string, pro = false): Promise<string> {
+  return signToken("wgia1", {
+    f: familyId,
+    g: group,
+    m: memberId,
+    e: Math.floor(Date.now() / 1000) + ACCESS_TTL_SECONDS,
+    ...(pro ? { pro: true } : {}),
+  });
 }
 
 function participantFrom(member: TripMember, trip: SavedTrip | null, share: string, travelerShareId: string | null): NativeParticipant {
@@ -315,14 +322,16 @@ function participantFrom(member: TripMember, trip: SavedTrip | null, share: stri
 
 async function tokenResponse(input: FamilyInput, trip: SavedTrip): Promise<NativeTokenResponse> {
   const family = await createFamily(input);
+  const pro = input.via === "email" && isProEmail(input.accountEmail);
   return {
     tokenType: "Bearer",
-    accessToken: await accessTokenFor(family.familyId, input.group, input.member.id),
+    accessToken: await accessTokenFor(family.familyId, input.group, input.member.id, pro),
     expiresIn: ACCESS_TTL_SECONDS,
     refreshToken: family.refreshToken!,
     refreshExpiresIn: REFRESH_TTL_SECONDS,
     via: input.via,
     participant: participantFrom(input.member, trip, input.share, input.travelerShareId),
+    ...(pro ? { pro: true } : {}),
   };
 }
 
@@ -506,14 +515,16 @@ export async function refreshForNative(refreshToken: unknown): Promise<Outcome<N
   if (!loaded.ok) return loaded;
   const { fields, member } = loaded.value;
   const trip = await getTripForIdentity(fields.owner, fields.trip);
+  const pro = fields.via === "email" && isProEmail(fields.email);
   return { ok: true, value: {
     tokenType: "Bearer",
-    accessToken: await accessTokenFor(familyId, fields.group, member.id),
+    accessToken: await accessTokenFor(familyId, fields.group, member.id, pro),
     expiresIn: ACCESS_TTL_SECONDS,
     refreshToken: next,
     refreshExpiresIn: REFRESH_TTL_SECONDS,
     via: fields.via,
     participant: participantFrom(member, trip, fields.share, fields.tshare || null),
+    ...(pro ? { pro: true } : {}),
   } };
 }
 
@@ -533,15 +544,18 @@ async function loadFamily(familyId: string, expect?: { g: string; m: string }): 
 }
 
 function travelerOf(fields: FamilyFields, member: TripMember, familyId: string): NativeTraveler {
+  const accountEmail = fields.via === "email" ? fields.email || null : null;
+  const pro = isProEmail(accountEmail);
   return {
     participantId: member.id, name: member.name, role: member.role, ownerEmail: fields.owner, tripId: fields.trip,
-    travelerId: member.travelerId, travelerShareId: fields.tshare || null, accountEmail: fields.via === "email" ? fields.email || null : null,
+    travelerId: member.travelerId, travelerShareId: fields.tshare || null, accountEmail,
     via: fields.via, familyId, group: fields.group,
+    ...(pro ? { pro: true } : {}),
   };
 }
 
 export async function verifyAccessToken(token: string | null | undefined): Promise<Outcome<NativeTraveler & { shareAtIssue: string; expiresAt: number }>> {
-  const payload = await verifyToken<{ f: string; g: string; m: string; e: number }>("wgia1", token);
+  const payload = await verifyToken<{ f: string; g: string; m: string; e: number; pro?: boolean }>("wgia1", token);
   if (!payload || typeof payload.f !== "string") return fail(401, "unauthorized", "Sign in again.");
   if (payload.e * 1000 < Date.now()) return fail(401, "token-expired", "Refresh your sign-in.");
   const loaded = await loadFamily(payload.f, { g: payload.g, m: payload.m });
