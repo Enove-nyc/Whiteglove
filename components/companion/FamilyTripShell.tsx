@@ -153,8 +153,8 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
           }}
         />
         <div className={`relative z-10 mx-auto flex w-full max-w-3xl flex-col justify-between ${compactHeader ? "min-h-[60px] gap-1 px-4 py-2" : "min-h-[156px] gap-3 px-4 pb-4 pt-3"}`}>
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex min-w-[10rem] flex-1 items-center gap-2.5" data-testid="header-trip">
+          <div className={compactHeader ? "flex flex-wrap items-center justify-between gap-2.5" : "flex flex-col gap-2.5"}>
+            <div className="flex min-w-0 flex-1 items-center gap-2.5" data-testid="header-trip">
               {nested && (
                 <button type="button" onClick={back} aria-label={t.back} className={glassButton} style={glassStyle}>
                   <span aria-hidden="true" className="text-2xl leading-none rtl:-scale-x-100">‹</span>
@@ -168,7 +168,7 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
                 {range && <p dir="auto" data-testid="header-trip-dates" className={compactHeader ? "sr-only" : "mt-1 whitespace-normal break-words text-start text-xs font-medium text-[#E8C9B4]"}>{range}</p>}
               </div>
             </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <div className={compactHeader ? "flex shrink-0 flex-wrap items-center gap-2" : "order-first flex w-full shrink-0 items-center justify-end gap-1.5"}>
               <LanguageSwitch compact />
               {shareId && <ShareTripButton shareId={shareId} locale={lang} variant="glass" />}
               <Link href="/app?enter=1" prefetch={false} id="open-switcher" data-testid="open-switcher" aria-label={t.allTrips} title={t.allTrips} className={glassButton} style={glassStyle}>
