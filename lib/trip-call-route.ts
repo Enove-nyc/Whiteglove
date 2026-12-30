@@ -86,6 +86,9 @@ export async function handleTripCall(request: TripRouteRequest, deps: { cmd?: Cm
   if (action !== "status" && action !== "start" && !callId) return reply({ error: "Choose a call." }, 400);
   const config = liveKitConfig(deps.env ?? process.env);
   if (!config) return reply({ error: "Calls aren't available yet.", code: "calls_unavailable" }, 503);
+  if ((code === "sample" || code === "demo" || code === "preview") && action === "status") {
+    return reply({ ok: true, active: null, calls: [] }, 200);
+  }
   const access = await resolveTripGroupAccess(request, code);
   if (!access.ok) return reply({ error: access.error, ...(access.code ? { code: access.code } : {}) }, access.status);
   const member = access.member;

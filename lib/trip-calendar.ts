@@ -45,7 +45,43 @@ function foldLine(line: string) {
   return result;
 }
 
-export function tripCalendar(itinerary: Itinerary, scope: string, generatedAt = new Date()) {
+export function calendarFeedRetiredResponse() {
+  return new Response(
+    "Calendar feed subscriptions have been retired. Download the trip .ics file directly from your itinerary.",
+    {
+      status: 410,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "public, max-age=86400",
+        "X-Robots-Tag": "noindex, nofollow",
+      },
+    },
+  );
+}
+
+export function tripGoogleCalendarUrl(opts: {
+  title: string;
+  startDate?: string;
+  endDate?: string;
+  location?: string;
+  details?: string;
+}): string | null {
+  const start = dateValue(opts.startDate);
+  if (!start) return null;
+  // Google Calendar all-day DTEND is exclusive (+1 day).
+  const endSource = dateValue(opts.endDate) ? opts.endDate! : opts.startDate!;
+  const endExclusive = DateTime.fromISO(endSource, { zone: "UTC" }).plus({ days: 1 }).toFormat("yyyyMMdd");
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: opts.title.trim() || "White Glove Trip",
+    dates: `${start}/${endExclusive}`,
+  });
+  if (opts.location?.trim()) params.set("location", opts.location.trim());
+  if (opts.details?.trim()) params.set("details", opts.details.trim());
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+export function tripCalendar(itinerary: Itinerary, scope: string, generatedAt = new Date(), itemId?: string) {
   const events: CalendarEvent[] = [];
   for (const flight of (itinerary.flights ?? [])) {
     const day = dateValue(flight.date);
@@ -79,10 +115,14 @@ export function tripCalendar(itinerary: Itinerary, scope: string, generatedAt = 
     events.push({ id: `activity-${activity.id}`, summary: activity.name, start: start ?? day, end, location: activity.address });
   }
 
+  const filtered = itemId
+    ? events.filter((event) => event.id === itemId || event.id.endsWith("-" + itemId))
+    : events;
+
   const stamp = generatedAt.toISOString().replace(/[-:]|\.\d{3}/g, "");
   return [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//White Glove Itineraries//Trip Calendar//EN", "CALSCALE:GREGORIAN",
-    ...events.flatMap((event) => {
+    ...filtered.flatMap((event) => {
       const type = event.start.includes("T") ? "" : ";VALUE=DATE";
       return [
         "BEGIN:VEVENT",
@@ -100,15 +140,25 @@ export function tripCalendar(itinerary: Itinerary, scope: string, generatedAt = 
   ].map(foldLine).join("\r\n");
 }
 
-export async function tripCalendarResponse(itinerary: Itinerary | null, shareId: string, inline = false) {
+export async function tripCalendarResponse(
+  itinerary: Itinerary | null,
+  shareId: string,
+  options?: { itemId?: string },
+) {
   const privacy = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" };
   if (!itinerary) return new Response("This itinerary is unavailable.", { status: 404, headers: privacy });
+  const itemId = options?.itemId?.trim() || undefined;
   // Stable per itinerary link without placing that link's access code in a calendar file.
   const digest = await crypto.subtle.digest("SHA-256", encoder.encode(shareId));
   const scope = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-  return new Response(tripCalendar(itinerary, scope), { headers: {
+  const ics = tripCalendar(itinerary, scope, new Date(), itemId);
+  if (itemId && !ics.includes("BEGIN:VEVENT")) {
+    return new Response("That itinerary item was not found.", { status: 404, headers: privacy });
+  }
+  const filename = itemId ? `white-glove-${itemId.replace(/[^A-Za-z0-9_-]/g, "")}.ics` : "white-glove-trip.ics";
+  return new Response(ics, { headers: {
     ...privacy,
     "Content-Type": "text/calendar; charset=utf-8",
-    "Content-Disposition": inline ? 'inline; filename="white-glove-trip.ics"' : 'attachment; filename="white-glove-trip.ics"',
+    "Content-Disposition": `attachment; filename="${filename}"`,
   } });
 }

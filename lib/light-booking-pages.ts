@@ -9,7 +9,7 @@ const HEADERS = {
 
 function page(title: string, body: string): Response {
   return new Response(
-    "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>" + title + "</title></head><body style=\"margin:0;background:#F7F4EE;color:#15204A;font-family:Georgia,serif\"><main style=\"max-width:40rem;margin:2rem auto;padding:1.5rem\">" + body + "</main></body></html>",
+    "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>" + title + "</title></head><body style=\"margin:0;background:#F6F0E6;color:#2E211A;font-family:Georgia,serif\"><main style=\"max-width:40rem;margin:2rem auto;padding:1.5rem\">" + body + "</main></body></html>",
     { status: 200, headers: HEADERS },
   );
 }

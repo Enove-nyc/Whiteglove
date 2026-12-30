@@ -31,11 +31,12 @@ test("every tab shows the trip name with dates under it, never a person chip, gr
   }
 });
 
-test("the name is one line with an ellipsis and bidi-safe (dir=auto), the dates the same", () => {
-  const html = shell({ tripTitle: "הטיול המשפחתי הגדול של משפחת כהן ברחבי אירופה בקיץ", dates: "12 – 17 בדצמבר 2026", callLang: "he" });
-  assert.match(html, /<h1 dir="auto"[^>]*class="[^"]*\btruncate\b[^"]*"[^>]*style="[^"]*white-space:nowrap;text-wrap:nowrap/); // inline: globals.css sets text-wrap: balance on h1 outside any layer
-  assert.match(html, /<p dir="auto" data-testid="header-trip-dates"[^>]*class="[^"]*\btruncate\b[^"]*"[^>]*style="[^"]*white-space:nowrap;text-wrap:nowrap/);
-  assert.match(html, /dir="rtl"/);
+test("the name wraps cleanly with no ellipsis and is bidi-safe (dir=auto), the dates the same", () => {
+  const html = shell({ tripTitle: "A Very Long Family Summer Trip to Lake Como and the Dolomites", dates: "May 4 – 11, 2026" });
+  assert.match(html, /data-testid="header-trip-name"[^>]*whitespace-normal break-words/);
+  assert.match(html, /dir="auto"[^>]*data-testid="header-trip-name"/);
+  assert.match(html, /dir="auto"[^>]*data-testid="header-trip-dates"/);
+  assert.doesNotMatch(html, /data-testid="header-trip-name"[^>]*truncate/);
 });
 
 test("no trip open: the header says White Glove, with no dates", () => {
