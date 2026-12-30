@@ -1,5 +1,8 @@
 import DisplayPrefsApply from "@/components/DisplayPrefsApply";
 import type { Metadata, Viewport } from "next";
+import { Playfair_Display } from "next/font/google";
+
+const playfair = Playfair_Display({ subsets: ["latin"], weight: ["500", "600"], display: "swap", variable: "--font-playfair" });
 import "./globals.css";
 import SearchPalette from "@/components/SearchPalette";
 import TravelAssistantPopup from "@/components/TravelAssistantPopup";
@@ -77,7 +80,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#15204A",
+  themeColor: "#2A1E17",
 };
 
 export default async function RootLayout({
@@ -94,7 +97,7 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className="h-full antialiased"
+      className={`h-full antialiased ${playfair.variable}`}
     >
       <body className="min-h-full flex flex-col">
         <DisplayPrefsApply />

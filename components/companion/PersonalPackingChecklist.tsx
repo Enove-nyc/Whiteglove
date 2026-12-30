@@ -187,7 +187,7 @@ export default function PersonalPackingChecklist({ scope, preview, code }: { sco
             dir="auto"
             className="min-h-11 flex-1 rounded-lg border border-slate-300 px-3 text-sm"
           />
-          <button type="submit" disabled={!ready || customBusy || !newLabel.trim() || customItems.length >= MAX_CUSTOM} aria-label={wc.packingAdd} title={wc.packingAdd} className="grid size-11 min-h-11 min-w-11 shrink-0 place-items-center rounded-lg bg-[#15204A] text-white disabled:opacity-50"><PackingIcon name="plus" /></button>
+          <button type="submit" disabled={!ready || customBusy || !newLabel.trim() || customItems.length >= MAX_CUSTOM} aria-label={wc.packingAdd} title={wc.packingAdd} className="grid size-11 min-h-11 min-w-11 shrink-0 place-items-center rounded-lg bg-[#2E211A] text-white disabled:opacity-50"><PackingIcon name="plus" /></button>
         </form>
         {customError && <p role="alert" className="text-sm text-red-800">{customError}</p>}
         {customItems.length > 0 && <div className="divide-y divide-slate-100">
@@ -203,16 +203,16 @@ export default function PersonalPackingChecklist({ scope, preview, code }: { sco
                     dir="auto"
                     className="min-h-10 flex-1 rounded-lg border border-slate-300 px-2 text-sm"
                   />
-                  <button type="button" disabled={customBusy || !editLabel.trim()} onClick={() => void onSaveRename(item.id)} className="min-h-10 rounded-lg bg-[#15204A] px-3 text-xs font-semibold text-white">{wc.packingSave}</button>
+                  <button type="button" disabled={customBusy || !editLabel.trim()} onClick={() => void onSaveRename(item.id)} className="min-h-10 rounded-lg bg-[#2E211A] px-3 text-xs font-semibold text-white">{wc.packingSave}</button>
                   <button type="button" onClick={() => { setEditingId(null); setEditLabel(""); }} className="min-h-10 rounded-lg border border-slate-300 px-3 text-xs font-semibold">{wc.packingCancel}</button>
                 </>
               ) : (
                 <>
                   <label className="flex min-h-10 flex-1 items-center gap-3">
-                    <input type="checkbox" disabled={!ready || customBusy} checked={item.checked} onChange={() => void onToggleCustom(item)} className="size-5 shrink-0 accent-[#15204A]" />
+                    <input type="checkbox" disabled={!ready || customBusy} checked={item.checked} onChange={() => void onToggleCustom(item)} className="size-5 shrink-0 accent-[#2E211A]" />
                     <span dir="auto">{item.label}</span>
                   </label>
-                  <button type="button" disabled={customBusy} onClick={() => { setEditingId(item.id); setEditLabel(item.label); setCustomError(null); }} aria-label={wc.packingRename} title={wc.packingRename} className="grid size-11 min-h-11 min-w-11 shrink-0 place-items-center rounded-lg border border-slate-300 text-[#15204A] disabled:opacity-50"><PackingIcon name="pencil" /></button>
+                  <button type="button" disabled={customBusy} onClick={() => { setEditingId(item.id); setEditLabel(item.label); setCustomError(null); }} aria-label={wc.packingRename} title={wc.packingRename} className="grid size-11 min-h-11 min-w-11 shrink-0 place-items-center rounded-lg border border-slate-300 text-[#2E211A] disabled:opacity-50"><PackingIcon name="pencil" /></button>
                   <button type="button" disabled={customBusy} onClick={() => void onDeleteCustom(item.id)} aria-label={wc.packingDelete} title={wc.packingDelete} className="grid size-11 min-h-11 min-w-11 shrink-0 place-items-center rounded-lg border border-slate-300 text-red-800 disabled:opacity-50"><PackingIcon name="trash" /></button>
                 </>
               )}
@@ -220,7 +220,7 @@ export default function PersonalPackingChecklist({ scope, preview, code }: { sco
           ))}
         </div>}
       </section>
-      {[...new Set(PACKING_BASICS.map(x => x.category))].map(category => <section key={category}><h3 className="mb-1 font-semibold">{pc?.categories[category] ?? category}</h3>{PACKING_BASICS.filter(x => x.category === category).map(item => <label key={item.id} className="flex min-h-11 items-center gap-3 border-b border-slate-100 py-1 text-sm"><input type="checkbox" disabled={!ready} checked={isOn(item.id)} onChange={() => change([item.id], (id) => !isOn(id))} className="size-5 shrink-0 accent-[#15204A]"/>{pc?.items[item.id] ?? item.label}</label>)}</section>)}
+      {[...new Set(PACKING_BASICS.map(x => x.category))].map(category => <section key={category}><h3 className="mb-1 font-semibold">{pc?.categories[category] ?? category}</h3>{PACKING_BASICS.filter(x => x.category === category).map(item => <label key={item.id} className="flex min-h-11 items-center gap-3 border-b border-slate-100 py-1 text-sm"><input type="checkbox" disabled={!ready} checked={isOn(item.id)} onChange={() => change([item.id], (id) => !isOn(id))} className="size-5 shrink-0 accent-[#2E211A]"/>{pc?.items[item.id] ?? item.label}</label>)}</section>)}
       <button type="button" onClick={() => change(PACKING_BASICS.filter((b) => items[b.id]).map((b) => b.id), () => false)} className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm font-semibold">{wc.packingReset}</button>
     </div>
   </details>;

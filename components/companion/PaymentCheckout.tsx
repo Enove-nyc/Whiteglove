@@ -5,7 +5,7 @@ import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-
 import { loadStripe, type Stripe } from "@stripe/stripe-js";
 import type { CompanionPayment } from "@/data/companion-demo";
 
-const GOLD = "#9FD4B0";
+const GOLD = "#B5563A";
 const serif = "Georgia,'Times New Roman',serif";
 
 function formatCents(cents: number, currency: string): string {
@@ -117,7 +117,7 @@ export default function PaymentCheckout({ payment, publishableKey, onDone }: { p
   if (paid) {
     return (
       <div style={{ padding: "8px 4px", display: "flex", flexDirection: "column", gap: 8 }}>
-        <p style={{ margin: 0, font: `400 20px/1.3 ${serif}`, color: "#15204A" }}>Thank you.</p>
+        <p style={{ margin: 0, font: `400 20px/1.3 ${serif}`, color: "#2E211A" }}>Thank you.</p>
         <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: "#57534e" }}>
           Your payment is on its way to being confirmed — it will show here once it has gone through.
         </p>
@@ -140,7 +140,7 @@ export default function PaymentCheckout({ payment, publishableKey, onDone }: { p
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div>
         <p style={{ margin: 0, fontSize: 13, color: "#78716c" }}>Amount to pay</p>
-        <p style={{ margin: "2px 0 0", font: `400 26px/1.2 ${serif}`, color: "#15204A" }}>{formatCents(amountCents, payment.currency)}</p>
+        <p style={{ margin: "2px 0 0", font: `400 26px/1.2 ${serif}`, color: "#2E211A" }}>{formatCents(amountCents, payment.currency)}</p>
       </div>
       {!customOpen ? (
         <button onClick={() => setCustomOpen(true)} style={{ alignSelf: "flex-start", border: 0, background: "none", cursor: "pointer", color: "var(--accent-text)", font: "600 13px/1 Inter,sans-serif", padding: 0 }}>

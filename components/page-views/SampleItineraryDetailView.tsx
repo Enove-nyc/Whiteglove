@@ -123,7 +123,7 @@ export default function SampleItineraryDetailView({ slug }: { slug: string }) {
           </ol>
         </section>
 
-        <div className="mt-10 rounded-2xl bg-[#15204A] p-5 text-white"><h2 className="text-xl font-bold">Ready to make it yours?</h2><a href="#customize" className="mt-3 inline-flex min-h-12 items-center rounded-xl bg-white px-5 font-semibold text-[#15204A]">Customize this itinerary ↑</a></div>
+        <div className="mt-10 rounded-2xl bg-[#2E211A] p-5 text-white"><h2 className="text-xl font-bold">Ready to make it yours?</h2><a href="#customize" className="mt-3 inline-flex min-h-12 items-center rounded-xl bg-white px-5 font-semibold text-[#2E211A]">Customize this itinerary ↑</a></div>
         {sample.sources && <section className="mt-8"><h2 className="font-semibold text-[var(--navy)]">Useful travel information</h2><ul className="mt-2 space-y-2 text-sm">{sample.sources.map(source => <li key={source.href}><a href={source.href} target="_blank" rel="noreferrer" className="underline">{source.label} ↗</a></li>)}</ul></section>}
         <section className="mt-8"><h2 className="font-semibold text-[var(--navy)]">More itineraries</h2><ul className="mt-2 space-y-2 text-sm">{related.map(other => <li key={other.slug}><Link href={`/sample-itineraries/${other.slug}`} className="underline">{other.title}</Link></li>)}<li><Link href="/sample-itineraries" className="underline">Browse all itinerary templates →</Link></li></ul></section>
       </article>

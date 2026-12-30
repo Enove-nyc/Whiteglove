@@ -12,8 +12,8 @@ import { describe, it } from "node:test";
  * --accent-text, or anything that reads it (--gold-ink, --color-gold-deep), into
  * #9FD4B0. Only a dark surface marker ([data-surface="dark"]) may do that.
  */
-const LIGHT_GREEN = "#9FD4B0";
-const DARK_GREEN = "#1F5C3C";
+const LIGHT_GREEN = "#E8C9B4";
+const DARK_GREEN = "#9A4529";
 const TEXT_TOKENS = ["--accent-text", "--gold-ink", "--color-gold-deep"];
 
 function luminance(hex: string): number {
@@ -155,7 +155,7 @@ describe("text on --accent-tint stays >= 4.5:1 in both light and forced dark (N5
     for (const r of all) if (r.selector.includes(":root")) Object.assign(root, decls(r.body));
     const lightBg = resolve(root["--accent-tint"], root);
     const lightFg = resolve(root["--accent-tint-text"], root);
-    assert.equal(lightBg, "#E3F2E8");
+    assert.equal(lightBg, "#F3E2D8");
     assert.equal(lightFg, DARK_GREEN);
     assert.ok(contrast(lightFg, lightBg) >= 4.5, "light tint contrast " + contrast(lightFg, lightBg));
 
@@ -164,7 +164,7 @@ describe("text on --accent-tint stays >= 4.5:1 in both light and forced dark (N5
       for (const r of all) if (r.selector.includes(mode) && !isDarkSurfaceSelector(r.selector)) Object.assign(vars, decls(r.body));
       const darkBg = resolve(vars["--accent-tint"], vars);
       const darkFg = resolve(vars["--accent-tint-text"], vars);
-      assert.equal(darkBg, "#1B3328");
+      assert.equal(darkBg, "#3A261D");
       assert.equal(darkFg, LIGHT_GREEN);
       assert.ok(contrast(darkFg, darkBg) >= 4.5, mode + " tint contrast " + contrast(darkFg, darkBg));
     }

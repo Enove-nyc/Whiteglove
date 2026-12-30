@@ -166,7 +166,7 @@ describe("Wallet: My travel documents first, one Add icon", () => {
   });
   it("rounds the wallet cards all the way round", () => {
     const wallet = app.slice(app.indexOf("const walletScreen = ("), app.indexOf("const walletScreen = (") + 8000);
-    assert.match(wallet, /rounded-3xl bg-\[#15204A\]/);
+    assert.match(wallet, /rounded-3xl bg-\[#241A14\]/);
     assert.match(src("components/companion/OfflineReadinessCard.tsx"), /rounded-3xl border border-slate-200/);
     assert.match(wallet, /borderRadius: 24/);
     assert.match(src("components/companion/PersonalTravelWallet.tsx"), /rounded-3xl border border-stone-200/);

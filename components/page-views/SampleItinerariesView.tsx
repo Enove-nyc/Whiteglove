@@ -22,7 +22,7 @@ export default function SampleItinerariesView() {
     days: Math.max(1, Math.round((Date.parse(sample.itinerary.endDate) - Date.parse(sample.itinerary.startDate)) / 86_400_000) + 1),
   }));
   templates.unshift({ href: "/sample-itinerary", title: "A week on Lake Como", city: "Lake Como", country: "Italy", summary: "A relaxed family week with lake visits and time to explore.", days: 8, photo: discoveryPhotos.attraction["lake-como"] });
-  return <main className="min-h-screen bg-[#faf9f6] text-[#15204A]"><Navbar brand="itineraries" />
+  return <main className="min-h-screen bg-[#faf9f6] text-[#2E211A]"><Navbar brand="itineraries" />
     <section className="mx-auto max-w-7xl px-5 py-9 sm:px-8 sm:py-14">
       <p className="text-xs font-bold uppercase tracking-widest text-[var(--accent-text)]">Find your starting point</p>
       <h1 className="mt-2 font-[family-name:var(--font-display)] text-4xl font-semibold sm:text-5xl">Itinerary templates</h1>

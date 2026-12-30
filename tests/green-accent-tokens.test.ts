@@ -16,13 +16,18 @@ function contrast(a: string, b: string): number {
 }
 
 describe("light green accent tokens replace #C6A15B site-wide", () => {
-  it("defines the exact green tokens in app/globals.css", () => {
+  it("defines the exact warm cream, terracotta and espresso tokens (and readable green status tokens) in app/globals.css", () => {
     const css = readFileSync("app/globals.css", "utf8");
-    assert.match(css, /--accent-fill:\s*#9FD4B0;/);
-    assert.match(css, /--accent-text:\s*#1F5C3C;/);
-    assert.match(css, /--accent-text-dark:\s*#9FD4B0;/);
-    assert.match(css, /--accent-tint:\s*#E3F2E8;/);
-    assert.match(css, /--accent-tint-dark:\s*#1B3328;/);
+    assert.match(css, /--cream:\s*#F6F0E6;/);
+    assert.match(css, /--surface:\s*#FFFCF7;/);
+    assert.match(css, /--ink:\s*#2E211A;/);
+    assert.match(css, /--accent-fill:\s*#B5563A;/);
+    assert.match(css, /--accent-text:\s*#9A4529;/);
+    assert.match(css, /--accent-text-dark:\s*#E8C9B4;/);
+    assert.match(css, /--accent-tint:\s*#F3E2D8;/);
+    assert.match(css, /--accent-tint-dark:\s*#3A261D;/);
+    assert.match(css, /--status-green-text:\s*#1F5C3C;/);
+    assert.match(css, /--status-green-bg:\s*#E3F2E8;/);
     assert.doesNotMatch(css, /#C6A15B/i);
   });
 
@@ -39,11 +44,12 @@ describe("light green accent tokens replace #C6A15B site-wide", () => {
   });
 
   it("meets WCAG AA contrast (>= 4.5:1) in light and dark modes", () => {
-    assert.ok(contrast("#1F5C3C", "#FFFFFF") >= 4.5, "light text on white");
-    assert.ok(contrast("#1F5C3C", "#F7F4EE") >= 4.5, "light text on cream");
-    assert.ok(contrast("#1F5C3C", "#E3F2E8") >= 4.5, "light text on light tint");
-    assert.ok(contrast("#9FD4B0", "#1F2E5C") >= 4.5, "dark text on navy");
-    assert.ok(contrast("#9FD4B0", "#1B3328") >= 4.5, "dark text on dark tint");
-    assert.ok(contrast("#292524", "#9FD4B0") >= 4.5, "dark ink on green fill");
+    assert.ok(contrast("#9A4529", "#FFFCF7") >= 4.5, "terracotta ink on card");
+    assert.ok(contrast("#9A4529", "#F6F0E6") >= 4.5, "terracotta ink on canvas");
+    assert.ok(contrast("#9A4529", "#F3E2D8") >= 4.5, "terracotta ink on tint");
+    assert.ok(contrast("#FFFFFF", "#B5563A") >= 4.5, "white on terracotta fill");
+    assert.ok(contrast("#E8C9B4", "#2A1E17") >= 4.5, "eyebrow on espresso header");
+    assert.ok(contrast("#E59A80", "#1C1511") >= 4.5, "dark terracotta ink on dark canvas");
+    assert.ok(contrast("#1F5C3C", "#E3F2E8") >= 4.5, "readable status green on status green bg");
   });
 });
