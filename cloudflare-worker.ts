@@ -24,6 +24,7 @@ import { isLightApiRequest, serveLightApi } from "./lib/light-api";
 import { QUICK_ADD_PATHS, serveQuickAdd } from "./lib/quick-add-routes";
 import { isLightTripRequest, serveLightTripApi } from "./lib/light-trip-api";
 import { rejectAdminScanner } from "./lib/admin-scanner-guard";
+import { serveAssetLinks } from "./lib/assetlinks";
 export { QuickAddLimits } from "./lib/quick-add-limits";
 export { AccountPasswordDerivation } from "./lib/account-password-derivation";
 
@@ -176,6 +177,9 @@ export const worker = {
   },
 
   async route(request: Request, env: Env, ctx: ScheduledContext): Promise<Response> {
+    // Digital Asset Links on the light path: 200 application/json with no redirect.
+    const assetLinks = serveAssetLinks(request);
+    if (assetLinks) return assetLinks;
     // Reject vulnerability-scanner probes on the admin host before Next loads (MAN-9).
     const scanned = rejectAdminScanner(request);
     if (scanned) return scanned;

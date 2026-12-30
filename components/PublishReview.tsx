@@ -32,7 +32,7 @@ export default function PublishReview({ tripId, onPublish, disabled }: { tripId:
               ))}
             </ul>
           )}
-          <button type="button" disabled={disabled} onClick={onPublish} className="mt-2 min-h-11 rounded-lg bg-[#15204A] px-3 font-semibold text-white">Publish changes</button>
+          <button type="button" disabled={disabled} onClick={onPublish} className="mt-2 min-h-11 rounded-lg bg-[#2E211A] px-3 font-semibold text-white">Publish changes</button>
           <button type="button" onClick={() => setOpen(false)} className="mt-2 ml-2 min-h-11 px-3 font-semibold underline">Close</button>
         </span>
       )}

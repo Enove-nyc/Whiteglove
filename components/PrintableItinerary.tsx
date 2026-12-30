@@ -74,7 +74,7 @@ function printPhrase(text: string, lang: string): string {
 // screen dump while the owner's printed as this was the whole problem — the
 // person being handed the itinerary is usually the one who wants it on paper.
 
-const INK = "#15204A";
+const INK = "#2E211A";
 const MAROON = "#6f2b3e";
 /**
  * Two golds, for the same reason the rest of the site has two.
@@ -91,7 +91,7 @@ const MAROON = "#6f2b3e";
  * answer to exactly this and measures 4.79:1 at worst.
  */
 const GOLD = "#9FD4B0";
-const GOLD_INK = "#1F5C3C";
+const GOLD_INK = "#9A4529";
 const GOLD_RULE = "#C7BFB1";
 const BODY = "#545454";
 
@@ -426,7 +426,7 @@ const css = `
     font-family: var(--font-display), Georgia, serif;
     font-size: 20pt;
     line-height: 1.05;
-    color: #1F2E5C;
+    color: #2E211A;
   }
   .wg-crest-wordmark-sub {
     margin-top: 3pt;
@@ -434,7 +434,7 @@ const css = `
     font-weight: 700;
     letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: #1F5C3C;
+    color: #9A4529;
   }
   /* A business with a name and no logo. The same weight the crest carries, so
      the cover still opens on something rather than starting at the eyebrow. */
