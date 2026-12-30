@@ -13,8 +13,13 @@ export const ANDROID_FAMILY_PACKAGE = "com.whitegloveitineraries.family";
 export const ANDROID_FAMILY_APP_SIGNING_SHA256 =
   "1B:42:78:E9:FD:A6:AB:48:CA:D7:31:E8:D2:5B:BF:7B:D2:57:A8:56:55:EC:4C:52:3F:C9:F7:F1:B7:01:72:40";
 
+/** Confirmed Play Upload key SHA-256 (verified against /workspace/wgi-notes/push/android-public-beta.md). */
+export const ANDROID_FAMILY_UPLOAD_SHA256 =
+  "3A:F9:8D:E9:A3:DA:39:F9:FF:3A:34:F1:DE:BF:00:B3:30:AD:2E:DC:19:E6:50:03:FF:70:12:C8:ED:8F:68:0A";
+
 export const ANDROID_FAMILY_FINGERPRINTS = [
   ANDROID_FAMILY_APP_SIGNING_SHA256,
+  ANDROID_FAMILY_UPLOAD_SHA256,
 ] as const;
 
 export const ASSETLINKS_STATEMENTS = [
@@ -26,7 +31,8 @@ export const ASSETLINKS_STATEMENTS = [
       "namespace": "android_app",
       "package_name": "com.whitegloveitineraries.family",
       "sha256_cert_fingerprints": [
-        "1B:42:78:E9:FD:A6:AB:48:CA:D7:31:E8:D2:5B:BF:7B:D2:57:A8:56:55:EC:4C:52:3F:C9:F7:F1:B7:01:72:40"
+        "1B:42:78:E9:FD:A6:AB:48:CA:D7:31:E8:D2:5B:BF:7B:D2:57:A8:56:55:EC:4C:52:3F:C9:F7:F1:B7:01:72:40",
+        "3A:F9:8D:E9:A3:DA:39:F9:FF:3A:34:F1:DE:BF:00:B3:30:AD:2E:DC:19:E6:50:03:FF:70:12:C8:ED:8F:68:0A"
       ]
     }
   },

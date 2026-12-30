@@ -80,7 +80,9 @@ describe("Android App Links (/.well-known/assetlinks.json)", () => {
     const body = await res.json() as Array<{ relation: string[]; target: { namespace: string; package_name: string; sha256_cert_fingerprints: string[] } }>;
     const family = body.find((entry) => entry.target.package_name === ANDROID_FAMILY_PACKAGE);
     assert.ok(family, "expected com.whitegloveitineraries.family entry");
+    assert.equal(family.target.sha256_cert_fingerprints.length, 2);
     assert.deepEqual(family.target.sha256_cert_fingerprints, [...ANDROID_FAMILY_FINGERPRINTS]);
+    assert.ok(!JSON.stringify(body).includes("FA:C6"), "debug key must never appear in assetlinks.json");
 
     const head = serveAssetLinks(new Request(`https://whitegloveitineraries.com${ASSETLINKS_PATH}`, { method: "HEAD" }));
     assert.ok(head);

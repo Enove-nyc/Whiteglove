@@ -115,12 +115,13 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
   const name = isolateLatin(tripTitle?.trim() || t.brand, lang);
   const range = tripTitle?.trim() ? dates?.trim() : "";
   const heroPhoto = destinationPhotoFor(tripTitle);
+  const compactHeader = screen === "messages";
   const glassButton = "relative grid h-[44px] w-[44px] !min-h-[44px] !min-w-[44px] aspect-square shrink-0 self-start place-items-center rounded-full border border-white/30 bg-white/18 p-0 leading-none text-[#FBF6EE] backdrop-blur-sm transition hover:bg-white/28 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBF6EE]";
   const glassStyle = { width: 44, height: 44, minWidth: 44, minHeight: 44 } as const;
   const photoCreditPrefix = lang === "he" ? HEBREW_TRIP_WORDS.hebrew.photo : lang === "es" ? "Foto:" : "Photo:";
   return <div dir={lang === "he" ? "rtl" : "ltr"} lang={lang} className="wg-family-shell relative flex h-dvh min-h-0 flex-col overflow-hidden bg-[#F6F0E6] font-sans text-[#2E211A]">
     <header className="relative shrink-0 overflow-hidden bg-[#2E211A] pt-[env(safe-area-inset-top)] text-[#FBF6EE]" data-testid="trip-photo-header">
-      <div className="relative min-h-[156px] w-full overflow-hidden">
+      <div className={`relative w-full overflow-hidden ${compactHeader ? "min-h-[60px]" : "min-h-[156px]"}`}>
         {heroPhoto ? (
           <img
             src={heroPhoto.src}
@@ -147,20 +148,20 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
               : "linear-gradient(180deg, rgba(42,30,23,0.12) 0%, rgba(26,17,12,0.52) 100%)",
           }}
         />
-        <div className="relative z-10 mx-auto flex min-h-[156px] w-full max-w-3xl flex-col justify-between gap-3 px-4 pb-4 pt-3">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex min-w-[12rem] flex-1 items-start gap-2.5" data-testid="header-trip">
+        <div className={`relative z-10 mx-auto flex w-full max-w-3xl flex-col justify-between ${compactHeader ? "min-h-[60px] gap-1 px-4 py-2" : "min-h-[156px] gap-3 px-4 pb-4 pt-3"}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex min-w-[10rem] flex-1 items-center gap-2.5" data-testid="header-trip">
               {nested && (
                 <button type="button" onClick={back} aria-label={t.back} className={glassButton} style={glassStyle}>
                   <span aria-hidden="true" className="text-2xl leading-none rtl:-scale-x-100">‹</span>
                 </button>
               )}
               <div className="min-w-0 flex-1">
-                <span className="block text-[11px] font-semibold uppercase tracking-[0.18em] text-[#E8C9B4]">WHITE GLOVE</span>
-                <Link href="/app?enter=1" prefetch={false} className="mt-1.5 block min-w-0">
-                  <h1 dir="auto" title={name} data-testid="header-trip-name" className="whitespace-normal break-words text-start font-serif text-[26px] font-medium leading-[1.2] text-[#FBF6EE]">{name}</h1>
+                {!compactHeader && <span className="block text-[11px] font-semibold uppercase tracking-[0.18em] text-[#E8C9B4]">WHITE GLOVE</span>}
+                <Link href="/app?enter=1" prefetch={false} className={`block min-w-0 ${compactHeader ? "" : "mt-1.5"}`}>
+                  <h1 dir="auto" title={name} data-testid="header-trip-name" className={`whitespace-normal break-words text-start font-serif font-medium text-[#FBF6EE] ${compactHeader ? "text-lg leading-tight" : "text-[26px] leading-[1.2]"}`}>{name}</h1>
                 </Link>
-                {range && <p dir="auto" data-testid="header-trip-dates" className="mt-1 whitespace-normal break-words text-start text-xs font-medium text-[#E8C9B4]">{range}</p>}
+                {range && <p dir="auto" data-testid="header-trip-dates" className={compactHeader ? "sr-only" : "mt-1 whitespace-normal break-words text-start text-xs font-medium text-[#E8C9B4]"}>{range}</p>}
               </div>
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -183,7 +184,7 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
               </button>
             </div>
           </div>
-          {heroPhoto && (
+          {!compactHeader && heroPhoto && (
             <div className="flex justify-end">
               <a
                 href={heroPhoto.termsHref}

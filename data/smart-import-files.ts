@@ -55,15 +55,15 @@ export function base64Bytes(base64: string): number {
  * browser sent — the same rule lib/attachments.ts states and for the same
  * reason.
  */
-export function readImportDataUrl(dataUrl: string): { file: ImportFile } | { error: string } {
+export function readImportDataUrl(dataUrl: string): { file: ImportFile } | { error: string; errorCode: "unreadableFile" | "unsupportedType" | "tooLarge" } {
   const match = /^data:([a-zA-Z0-9!#$&^_.+-]+\/[a-zA-Z0-9!#$&^_.+-]+);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
-  if (!match) return { error: "That file could not be read. Attach a PDF, a photo or a screenshot." };
+  if (!match) return { error: "That file could not be read. Attach a PDF, a photo or a screenshot.", errorCode: "unreadableFile" };
   const [, mediaType, base64] = match;
   if (!isImportMediaType(mediaType)) {
-    return { error: `That is not a kind of file this can read. Attach a ${Object.values(IMPORT_TYPES).join(", ")}.` };
+    return { error: `That is not a kind of file this can read. Attach a ${Object.values(IMPORT_TYPES).join(", ")}.`, errorCode: "unsupportedType" };
   }
   if (base64Bytes(base64) > MAX_IMPORT_BYTES) {
-    return { error: "That file is too large — try a smaller one, or a screenshot of just the confirmation." };
+    return { error: "That file is too large — try a smaller one, or a screenshot of just the confirmation.", errorCode: "tooLarge" };
   }
   return { file: { base64, mediaType } };
 }

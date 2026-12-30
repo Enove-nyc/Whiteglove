@@ -1178,7 +1178,7 @@ html[dir="rtl"] main { max-width: 100%; overflow-x: clip; }
 
 [data-testid="trip-tab-bar"][data-large-text="true"] > div { display: flex; flex-wrap: wrap; }
 [data-testid="trip-tab-bar"][data-large-text="true"] button { flex: 1 1 40%; overflow: visible; }
-[data-testid="trip-tab-bar"] button > span:last-child { white-space: normal; overflow-wrap: break-word; text-overflow: clip; }
+[data-testid="trip-tab-bar"] button > span:last-child { white-space: normal; overflow-wrap: break-word; text-overflow: clip; font-size: 11px !important; line-height: 1.15 !important; }
 
 
 /* Larger text and 200% text: keep meaningful labels whole and on screen. */
