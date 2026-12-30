@@ -170,7 +170,7 @@ describe("a page that is already built is answered before Next starts", () => {
     const source = readFileSync("open-next.config.ts", "utf8");
     assert.match(source, /enableCacheInterception: true/);
     assert.match(source, /withRegionalCache\(r2IncrementalCache, \{ mode: "long-lived" \}\)/);
-    assert.match(source, /process\.env\.WG_ISOLATED_PREVIEW === "1" \? \{\} : \{/, "the preview without storage is unchanged");
+    assert.match(source, /process\.env\.WG_ISOLATED_PREVIEW === "1" \? incremental : \{/, "the preview uses its own R2 cache and not production D1");
     assert.match(source, /tagCache: d1NextTagCache/, "a save in the admin still refreshes a page: the tag cache is still asked");
   });
 });

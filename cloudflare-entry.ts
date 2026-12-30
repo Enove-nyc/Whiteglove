@@ -163,16 +163,41 @@ export default {
       als.AsyncLocalStorage ??= hooks.AsyncLocalStorage;
     }
     try {
-      const path = new URL(request.url).pathname;
-      if ((request.method === "GET" || request.method === "HEAD") && (path === "/login" || path === "/login/")) {
+      if (request.method === "GET" || request.method === "HEAD") {
         copyEnvToProcess(env as Record<string, unknown>);
-        const { servePrerendered } = await import("./lib/prerendered-front");
-        const envObj = env as { ASSETS?: { fetch(request: Request): Promise<Response> } };
-        const page = await servePrerendered(request, envObj as never);
-        if (page) return page;
+        const cookie = request.headers.get("cookie") ?? "";
+        const path = new URL(request.url).pathname;
+        if (path === "/login" || path === "/login/" || !/(?:^|;\s*)white_glove_account=/.test(cookie)) {
+          const { servePrerendered } = await import("./lib/prerendered-front");
+          const envObj = env as { ASSETS?: { fetch(request: Request): Promise<Response> } };
+          const page = await servePrerendered(request, envObj as never);
+          if (page) return page;
+        }
       }
     } catch {
       /* the later prerender path answers instead */
+    }
+    try {
+      if (request.method === "POST" && new URL(request.url).pathname === "/api/route-times") {
+        copyEnvToProcess(env as Record<string, unknown>);
+        const { serveLightRouteTimes } = await import("./lib/light-route-times");
+        const light = await serveLightRouteTimes(request);
+        if (light) return light;
+      }
+    } catch {
+      /* the app answers instead */
+    }
+    try {
+      const path = new URL(request.url).pathname;
+      if ((request.method === "GET" || request.method === "HEAD") && (path === "/private-booking/review" || path === "/private-booking/review/")) {
+        copyEnvToProcess(env as Record<string, unknown>);
+        const { serveLightBookingReview } = await import("./lib/light-booking-review");
+        const envObj = env as { ASSETS?: { fetch(request: Request): Promise<Response> } };
+        const page = await serveLightBookingReview(request, envObj.ASSETS);
+        if (page) return page;
+      }
+    } catch {
+      /* the app answers instead */
     }
     try {
       const hot = await answerHotRoute(request, env, ctx);

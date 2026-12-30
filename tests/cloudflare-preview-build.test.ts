@@ -53,10 +53,11 @@ describe("Cloudflare preview builds do not touch a database", () => {
     ]);
   });
 
-  it("is what Workers Builds runs, and the isolated cache is the empty OpenNext config", () => {
+  it("is what Workers Builds runs, and the isolated preview uses its own R2 cache", () => {
     const pkg = JSON.parse(readFileSync("package.json", "utf8"));
     assert.equal(pkg.scripts["build:cloudflare"], "node scripts/cloudflare-build.mjs");
     const config = readFileSync("open-next.config.ts", "utf8");
-    assert.match(config, /WG_ISOLATED_PREVIEW === "1" \? \{\}/);
+    assert.match(config, /WG_ISOLATED_PREVIEW === "1" \? incremental/);
+    assert.match(readFileSync("wrangler.jsonc", "utf8"), /whiteglove-cache-preview/);
   });
 });

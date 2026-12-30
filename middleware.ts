@@ -294,6 +294,9 @@ async function routeRequest(request: NextRequest) {
   // rewrite at the bottom of this function, which does not come back through
   // here. Anybody asking for one by address gets nothing.
   if (isStaticVariantPath(pathname)) return new NextResponse("Not found", { status: 404 });
+  if (pathname === "/private-booking/review-twin" || pathname.startsWith("/private-booking/review-twin/")) {
+    return new NextResponse("Not found", { status: 404 });
+  }
 
   if (request.nextUrl.hostname === "app.whitegloveitineraries.com") {
     if (request.method !== "GET" && request.method !== "HEAD") {

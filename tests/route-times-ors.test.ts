@@ -82,8 +82,11 @@ test("route-times reports partial when OpenRouteService fails", async () => {
 
 test("route-times source no longer names Google Routes", async () => {
   const fs = await import("node:fs");
-  const source = fs.readFileSync(new URL("../app/api/route-times/route.ts", import.meta.url), "utf8");
-  assert.equal(source.includes("routes.googleapis.com"), false);
-  assert.equal(source.includes("computeRoutes"), false);
-  assert.equal(source.includes("orsChain"), true);
+  const route = fs.readFileSync(new URL("../app/api/route-times/route.ts", import.meta.url), "utf8");
+  const handler = fs.readFileSync(new URL("../lib/route-times-handler.ts", import.meta.url), "utf8");
+  assert.equal(route.includes("routes.googleapis.com"), false);
+  assert.equal(handler.includes("routes.googleapis.com"), false);
+  assert.equal(handler.includes("computeRoutes"), false);
+  assert.equal(handler.includes("orsChain"), true);
+  assert.equal(route.includes("answerRouteTimes"), true);
 });
