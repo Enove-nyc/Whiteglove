@@ -66,7 +66,7 @@ export default function SharingPanel() {
           </li>
         ))}
       </ul>
-      {guests.length > 0 && <button type="button" onClick={() => void save()} className="mt-4 min-h-11 rounded-xl bg-[#15204A] px-4 text-sm font-semibold text-white">Save</button>}
+      {guests.length > 0 && <button type="button" onClick={() => void save()} className="mt-4 min-h-11 rounded-xl bg-[#2E211A] px-4 text-sm font-semibold text-white">Save</button>}
       {viewOnlyUrl && <p className="mt-3 text-sm"><a className="font-semibold underline" href={viewOnlyUrl}>View-only link</a></p>}
       {note && <p role="status" className="mt-3 text-sm text-stone-600">{note}</p>}
     </section>

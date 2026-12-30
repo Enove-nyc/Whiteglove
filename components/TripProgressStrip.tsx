@@ -87,7 +87,7 @@ export function useDeviceClock(timeZone?: string): { today: string; nowMinutes: 
 
 // ---- The strip -------------------------------------------------------
 
-const cardClass = "rounded-2xl border p-4 shadow-[0_10px_30px_rgba(21,32,74,.06)] sm:p-6";
+const cardClass = "rounded-2xl border p-4 shadow-[0_10px_30px_rgba(46,33,26,.06)] sm:p-6";
 
 function Stop({ label, stop, tone }: { label: string; stop: FollowStop; tone: "now" | "next" }) {
   return (
