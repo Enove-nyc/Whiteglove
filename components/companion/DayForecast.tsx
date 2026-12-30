@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { coordinatesToPoint } from "@/data/route-utils";
+import { forecastLabel } from "@/lib/site-dates";
 
 type Point = { time?: string; data?: { instant?: { details?: { air_temperature?: number } }; next_1_hours?: { summary?: { symbol_code?: string } } } };
 
@@ -34,8 +35,7 @@ export default function DayForecast({ coordinates, date }: { coordinates?: strin
           else if (pref !== "c") unit = (document.documentElement.lang || "en").startsWith("en") ? "f" : "c";
         } catch { /* default Celsius from the forecast source */ }
         const shown = unit === "f" ? Math.round(temp * 9 / 5 + 32) : Math.round(temp);
-        const label = langNow() === "he" ? "תחזית " : langNow() === "es" ? "Pronóstico " : "Forecast ";
-        setText(label + shown + (unit === "f" ? "°F" : "°C") + (symbol ? " · " + symbol : ""));
+        setText(forecastLabel(langNow()) + shown + (unit === "f" ? "°F" : "°C") + (symbol ? " · " + symbol : ""));
       })
       .catch(() => undefined);
     return () => {

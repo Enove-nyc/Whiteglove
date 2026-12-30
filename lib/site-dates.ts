@@ -57,6 +57,12 @@ export const DATE_FIELD_COPY = {
   he: { pick: "בחרו תאריך", prev: "החודש הקודם", next: "החודש הבא", earliest: "הראשון", clear: "ניקוי" },
 } as const;
 
+export function forecastLabel(lang: SiteDateLang): string {
+  if (lang === "he") return "תחזית ";
+  if (lang === "es") return "Pronóstico ";
+  return "Forecast ";
+}
+
 export function assistantPrefillQuestion(title: string | undefined, dateLabel: string, lang: SiteDateLang): string {
   const name = title || (lang === "he" ? "הטיול הזה" : lang === "es" ? "este viaje" : "this trip");
   if (!dateLabel) return name;
