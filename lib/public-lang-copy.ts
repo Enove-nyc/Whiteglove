@@ -791,6 +791,19 @@ export const PUBLIC_LANG_COPY: Record<"es" | "he", Record<string, string>> = {
     "Gluten-free": "Sin gluten",
     "Child": "Infantil",
     "Still to book": "Pendiente de reservar",
+    "Your trip, messages and wallet, together in one place.": "Su viaje, los mensajes y la billetera, juntos en un solo lugar.",
+    "Your invitations and trips follow your account. You can sign in on any device.": "Sus invitaciones y viajes siguen su cuenta. Puede iniciar sesión en cualquier dispositivo.",
+    "Valid": "Válido",
+    "Expired": "Vencido",
+    "Under 6 months": "Menos de 6 meses",
+    "Today": "Hoy",
+    "TODAY": "HOY",
+    "Check in: choose a date": "Entrada: elija una fecha",
+    "Check out: choose a date": "Salida: elija una fecha",
+    "Previous month": "Mes anterior",
+    "Next month": "Mes siguiente",
+    "Clear": "Borrar",
+    "Missing tickets or confirmations": "Faltan billetes o confirmaciones",
   },
   he: {
   "Skip to content": "דילוג לתוכן",
@@ -1587,6 +1600,19 @@ export const PUBLIC_LANG_COPY: Record<"es" | "he", Record<string, string>> = {
     "Gluten-free": "ללא גלוטן",
     "Child": "לילדים",
     "Still to book": "עדיין להזמין",
+    "Your trip, messages and wallet, together in one place.": "הטיול, ההודעות והארנק שלכם, יחד במקום אחד.",
+    "Your invitations and trips follow your account. You can sign in on any device.": "ההזמנות והטיולים שלכם נשמרים בחשבון. אפשר להתחבר מכל מכשיר.",
+    "Valid": "בתוקף",
+    "Expired": "פג תוקף",
+    "Under 6 months": "פחות מ־6 חודשים",
+    "Today": "היום",
+    "TODAY": "היום",
+    "Check in: choose a date": "כניסה: בחרו תאריך",
+    "Check out: choose a date": "יציאה: בחרו תאריך",
+    "Previous month": "החודש הקודם",
+    "Next month": "החודש הבא",
+    "Clear": "ניקוי",
+    "Missing tickets or confirmations": "חסרים כרטיסים או אישורים",
 
   }
 };
@@ -1636,9 +1662,7 @@ export function translateDynamicPublicText(text: string, lang: "es" | "he"): str
     const mon = months[dayMonth[3]] ?? dayMonth[3];
     return `${dayMonth[1]}–${dayMonth[2]} ${mon} ${dayMonth[4]}`;
   }
-  if (text.includes(",") && /[A-Za-z] and [A-Za-z]/.test(text)) {
-    return lang === "he" ? text.replace(/ and /g, " ו") : text.replace(/ and /g, " y ");
-  }
+  // Whole sentences are translated in the dictionary. Do not splice "and" into leftover English.
   const gap = text.match(/^None of this trip's countries could be looked up\. (\d+) stops? (?:has|have) no country on them — so this is not the whole trip\.$/);
   if (gap) {
     const n = gap[1];

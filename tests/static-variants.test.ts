@@ -18,7 +18,7 @@ const HOST = "https://www.whitegloveitineraries.com";
 describe("who is sent to a twin", () => {
   it("signed-out visitors to the six public pages and the four Find pages", () => {
     assert.equal(staticVariantFor(req(`${HOST}/`)), "/static-variant");
-    for (const path of ["/about", "/contact", "/privacy", "/terms", "/assistant"]) {
+    for (const path of ["/about", "/contact", "/privacy", "/terms", "/assistant", "/display"]) {
       assert.equal(staticVariantFor(req(`${HOST}${path}`)), `/static-variant${path}`, path);
     }
     for (const slug of ["flights", "hotels", "car-rentals", "things-to-do"]) {
@@ -124,7 +124,7 @@ describe("the twin cannot be reached by address", () => {
 });
 
 describe("the twins are built for signed-out visitors only", () => {
-  const pages = ["", "/app", "/app-codes", "/login/[variant]", "/about", "/contact", "/privacy", "/terms", "/assistant", "/find/[slug]"];
+  const pages = ["", "/app", "/app-codes", "/login/[variant]", "/about", "/contact", "/privacy", "/terms", "/assistant", "/display", "/find/[slug]"];
   it("exist, and read nothing from the request, so Next can prerender them", () => {
     for (const path of pages) {
       const file = `app/static-variant${path}/page.tsx`;

@@ -145,6 +145,13 @@ export default {
     } catch {
       /* the site worker answers instead */
     }
+    try {
+      const { serveLightUnauth } = await import("./lib/light-unauth");
+      const early = serveLightUnauth(request);
+      if (early) return early;
+    } catch {
+      /* the site worker answers instead */
+    }
     const previewGuard = await import("./lib/preview-store-guard");
     previewGuard.installPreviewStoreGuard();
     const als = (globalThis as unknown as { AsyncLocalStorage?: unknown });

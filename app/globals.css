@@ -326,6 +326,17 @@ select {
 .wg-date-native::-webkit-calendar-picker-indicator,
 .wg-date-native::-webkit-datetime-edit { opacity: 0; }
 .wg-date-face { display: flex; }
+.wg-date-has-face { color: transparent; }
+.wg-date-has-face::-webkit-datetime-edit { opacity: 0; }
+.wg-date-localized {
+  pointer-events: none;
+  position: absolute;
+  inset-inline-start: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--navy);
+  font-size: 0.875rem;
+}
 
 select option { background-color: #FAF8F3; color: var(--navy); }
 input::placeholder, textarea::placeholder { color: #78716c; }

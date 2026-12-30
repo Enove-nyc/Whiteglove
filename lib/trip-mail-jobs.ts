@@ -8,7 +8,7 @@ const DATA_PREFIX = "white-glove:account-data:";
 const SENT_PREFIX = "white-glove:trip-mail:";
 const CURSOR_KEY = "white-glove:trip-mail:cursor";
 
-type Stay = { name?: string; freeCancelUntil?: string; notes?: string; checkIn?: string };
+type Stay = { id?: string; name?: string; freeCancelUntil?: string; notes?: string; checkIn?: string };
 type Stop = { name?: string; date?: string; startTime?: string };
 type Trip = { id?: string; name?: string; itinerary?: { lodging?: Stay[]; activities?: Stop[]; startDate?: string; endDate?: string } };
 type Data = { trips?: Trip[]; itinerary?: Trip["itinerary"] };
@@ -63,7 +63,20 @@ function tripsOf(data: Data): Trip[] {
   return data.itinerary ? [{ id: "current", itinerary: data.itinerary }] : [];
 }
 
-export type TripMailResult = { cancel: number; daily: number; scanned: number };
+export type TripMailPreview = { kind: "cancel" | "daily"; to: string; subject: string; stay?: string };
+export type TripMailResult = { cancel: number; daily: number; scanned: number; dryRun?: boolean; wouldSend?: TripMailPreview[] };
+
+export function maskEmail(email: string): string {
+  const at = email.indexOf("@");
+  if (at < 1) return "***";
+  return email[0] + "***" + email.slice(at);
+}
+
+function stayKey(stay: Stay, index: number): string {
+  const id = (stay.id || "").trim();
+  if (id) return id;
+  return [stay.name || "stay", stay.checkIn || "", String(index)].join("|");
+}
 
 /** Morning window: 13:00–14:00 UTC, the same hour the daily notifications use. */
 export function inMorningWindow(now = new Date()): boolean {
@@ -71,8 +84,9 @@ export function inMorningWindow(now = new Date()): boolean {
   return hour === 13;
 }
 
-export async function runTripMailJobs(now = new Date()): Promise<TripMailResult> {
-  const out: TripMailResult = { cancel: 0, daily: 0, scanned: 0 };
+export async function runTripMailJobs(now = new Date(), options: { dryRun?: boolean } = {}): Promise<TripMailResult> {
+  const dryRun = options.dryRun === true;
+  const out: TripMailResult = dryRun ? { cancel: 0, daily: 0, scanned: 0, dryRun: true, wouldSend: [] } : { cancel: 0, daily: 0, scanned: 0 };
   const today = now.toISOString().slice(0, 10);
   const soon = addDays(today, 3);
   const morning = inMorningWindow(now);
@@ -85,7 +99,7 @@ export async function runTripMailJobs(now = new Date()): Promise<TripMailResult>
     cursor = scanned[0] || "0";
     if (cursor === "0") break;
   }
-  await redis(["SET", CURSOR_KEY, cursor]);
+  if (!dryRun) await redis(["SET", CURSOR_KEY, cursor]);
   for (const key of keys) {
     const email = key.slice(DATA_PREFIX.length);
     if (!email.includes("@")) continue;
@@ -97,17 +111,24 @@ export async function runTripMailJobs(now = new Date()): Promise<TripMailResult>
     for (const trip of tripsOf(data)) {
       const itin = trip.itinerary;
       if (!itin) continue;
-      for (const stay of itin.lodging ?? []) {
+      for (const [index, stay] of (itin.lodging ?? []).entries()) {
         const until = deadlineOf(stay);
         if (!until || until < today || until > soon) continue;
-        const id = SENT_PREFIX + "cancel:" + email + ":" + (trip.id || "trip") + ":" + until;
-        if (!(await markOnce(id))) continue;
+        const stayId = stayKey(stay, index);
+        const id = SENT_PREFIX + "cancel:" + email + ":" + (trip.id || "trip") + ":" + stayId + ":" + until;
         const name = stay.name || "your stay";
+        const subject = "Free cancellation ends " + until;
+        if (dryRun) {
+          out.wouldSend!.push({ kind: "cancel", to: maskEmail(email), subject, stay: name });
+          out.cancel += 1;
+          continue;
+        }
+        if (!(await markOnce(id))) continue;
         const ok = await sendMail(
           email,
-          "Free cancellation ends " + until,
+          subject,
           "Free cancellation for " + name + " ends on " + until + ". Open your itinerary if you still need to change or cancel.",
-          "cancel/" + email + "/" + until + "/" + (trip.id || "trip"),
+          "cancel/" + email + "/" + stayId + "/" + until + "/" + (trip.id || "trip"),
         );
         if (ok) out.cancel += 1;
         else await redis(["DEL", id]);
@@ -117,6 +138,11 @@ export async function runTripMailJobs(now = new Date()): Promise<TripMailResult>
       const end = itin.endDate || start;
       if (!start || today < start || (end && today > end)) continue;
       const dailyId = SENT_PREFIX + "daily:" + email + ":" + (trip.id || "trip") + ":" + today;
+      if (dryRun) {
+        out.wouldSend!.push({ kind: "daily", to: maskEmail(email), subject: "Today on your trip" });
+        out.daily += 1;
+        continue;
+      }
       if (!(await markOnce(dailyId))) continue;
       const stops = (itin.activities ?? []).filter((stop) => stop.date === today);
       const lines = stops.length

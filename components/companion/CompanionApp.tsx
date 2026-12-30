@@ -70,12 +70,12 @@ import { holidayBadge } from "@/lib/holiday-badge";
 import { airlineFor } from "@/data/airline-links";
 import DayForecast from "@/components/companion/DayForecast";
 import HomeCurrencyTotal from "@/components/companion/HomeCurrencyTotal";
-import { bookingGapLabel, findBookingGaps } from "@/lib/still-to-book";
-import { searchHref } from "@/lib/travel-tabs";
+import { bookingGapHref, bookingGapLabel, findBookingGaps } from "@/lib/still-to-book";
+import { assistantPrefillQuestion } from "@/lib/site-dates";
 import { sanityFlags } from "@/lib/sanity-flags";
 import { travelLegLabel, localizeTravelLeg } from "@/lib/travel-method";
 import { localizeFlightLabel } from "@/lib/schedule-times";
-import { WALLET_COPY, localizeNote, localizeTitle, detailKindLabel, subtitleRepeatsRow, isolateLatin, localizeWalk, formatArriveNote, formatClock, formatClockAt, formatStamp, formatTripRange, walletRef, walletSub } from "@/lib/trip-wallet-copy";
+import { WALLET_COPY, localizeNote, localizeTitle, detailKindLabel, subtitleRepeatsRow, isolateLatin, localizeWalk, formatArriveNote, formatClock, formatClockAt, formatDay, formatStamp, formatTripRange, walletRef, walletSub } from "@/lib/trip-wallet-copy";
 import { warmTripForOffline } from "@/lib/offline-trip-warm";
 import { removeDocumentOffline, readDocumentOffline, saveDocumentOffline, readMessagesOffline, saveMessagesOffline } from "@/lib/offline-trip-store";
 
@@ -1831,7 +1831,7 @@ export default function CompanionApp({
           <div className="mb-3 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2">
             <p className="text-sm font-semibold">Still to book</p>
             <ul className="mt-1 list-disc pl-5 text-sm">
-              {findBookingGaps(days).map((gap, i) => <li key={i}><a className="font-semibold underline" href={gap.kind === "hotel" ? searchHref("hotels") : searchHref("flights")}>{bookingGapLabel(gap)}</a></li>)}
+              {findBookingGaps(days).map((gap, i) => <li key={i}><a className="font-semibold underline" href={bookingGapHref(gap)}>{bookingGapLabel(gap)}</a></li>)}
             </ul>
           </div>
         )}
@@ -2891,7 +2891,7 @@ export default function CompanionApp({
       extras={<>{coOrganizerEditHref&&<Link href={coOrganizerEditHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">{wc.editShared}</Link>}{detailsHref&&<Link href={detailsHref} className="flex min-h-12 items-center justify-center rounded-lg border bg-white font-semibold">{wc.completeDetails}</Link>}{(accountFamilyChat || travelerPreview) && <button type="button" onClick={() => {setPlansChannel(true);go("messages");}} aria-label={wc.suggestPlans} title={wc.suggestPlans} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold"><Icon name="lightbulb" className="size-5" />{callLang === "he" ? <span lang="he" dir="rtl">הצעת עצירה</span> : callLang === "es" ? "Sugerir una parada" : "Suggest a stop"}</button>}{trip.budget?.length ? <TripBudget rows={trip.budget} /> : null}{trip.payment && trip.payment.remainingCents > 0 ? <button type="button" onClick={() => go("pay")} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white font-semibold">{wc.viewBalance}</button> : null}</>} />;
     const headerDates = [formatTripRange(days[0]?.date, days[days.length - 1]?.date, tripLang) || (tripLang === "en" ? trip.tripDates : ""), partyLine(trip, tripLang)].filter(Boolean).join(" · ");
     const account = <FamilyAccount editSharedHref={coOrganizerEditHref} name={travelerName} profileHref={accountSignedIn && !travelerPreview ? "/app/settings" : undefined} preview={travelerPreview} signedIn={travelerInvite || accountSignedIn} accountSignedIn={accountSignedIn}
-      hideWallet={hideWallet} onWallet={() => go(hideWallet ? "home" : "wallet")} onUpdates={() => go("alerts")} onAssistant={() => { window.location.href = "/assistant?ask=" + encodeURIComponent((trip.tripTitle || "this trip") + (days[curDay]?.date ? " on " + days[curDay].date : "")); }} calendarHref={calendarHref} packingScope={accountFamilyChat ? personalWalletKey : undefined} packingCode={groupCode} personalCode={travelerInvite && liveChat?.side === "client" ? groupCode : undefined} />;
+      hideWallet={hideWallet} onWallet={() => go(hideWallet ? "home" : "wallet")} onUpdates={() => go("alerts")} onAssistant={() => { const lang = callLang ?? "en"; const when = days[curDay]?.date ? formatDay(days[curDay].date, lang, { day: "numeric", month: "long", year: "numeric" }) : ""; window.location.href = "/assistant?prefill=" + encodeURIComponent(assistantPrefillQuestion(trip.tripTitle, when, lang)); }} calendarHref={calendarHref} packingScope={accountFamilyChat ? personalWalletKey : undefined} packingCode={groupCode} personalCode={travelerInvite && liveChat?.side === "client" ? groupCode : undefined} />;
     const familyBody = st.screen === "home" || st.screen === "day" ? schedule : st.screen === "profile" ? account : body;
     return <><style>{COMPANION_CSS}</style><FamilyTripShell screen={st.screen} tripTitle={trip.tripTitle} dates={headerDates}
       callCode={(accountFamilyChat || travelerInvite) && groupCode ? groupCode : travelerPreview ? (groupCode || "12345678") : undefined} callLang={callLang} shareId={groupCode ?? liveChat?.shareId}

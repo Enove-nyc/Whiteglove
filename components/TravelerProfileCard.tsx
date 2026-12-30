@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { PASSPORT_COPY, siteDateLang } from "@/lib/site-dates";
 
 type Loyalty = { id: string; program: string; number: string };
 type Profile = { name: string; passportExpiry: string; loyalty: Loyalty[]; homeCity: string; homeAirport: string; seat: string; meal: string };
@@ -12,9 +13,10 @@ const EMPTY: Profile = { name: "", passportExpiry: "", loyalty: [], homeCity: ""
 function passportStatus(expiry: string): { text: string; warn: boolean } | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(expiry)) return null;
   const days = Math.round((Date.parse(expiry + "T00:00:00Z") - Date.now()) / 86400000);
-  if (days < 0) return { text: "Expired", warn: true };
-  if (days < 183) return { text: "Under 6 months", warn: true };
-  return { text: "Valid", warn: false };
+  const lang = typeof document === "undefined" ? "en" : siteDateLang(document.documentElement.lang);
+  if (days < 0) return { text: PASSPORT_COPY[lang].expired, warn: true };
+  if (days < 183) return { text: PASSPORT_COPY[lang].soon, warn: true };
+  return { text: PASSPORT_COPY[lang].valid, warn: false };
 }
 
 /** G3: profile, loyalty numbers, passport-expiry check, home city and airport, seat and meal. Saved on the signed-in account, and in this browser for a traveler who joined by code. */
@@ -69,7 +71,7 @@ export default function TravelerProfileCard({ initial, localOnly = false }: { in
             Passport expiry
           </span>
           <input disabled={!ready} type="date" className={field} value={profile.passportExpiry} onChange={(e) => { setSaved(false); setProfile({ ...profile, passportExpiry: e.target.value }); }} />
-          {status && <span data-testid="passport-status" className={"mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold " + (status.warn ? "bg-amber-100 text-amber-900" : "bg-[#E3F2E8] text-[#1F5C3C]")}>{status.text}</span>}
+          {status && <span data-testid="passport-status" lang={typeof document === "undefined" ? "en" : siteDateLang(document.documentElement.lang)} dir="auto" className={"mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold " + (status.warn ? "bg-amber-100 text-amber-900" : "bg-[#E3F2E8] text-[#1F5C3C]")}>{status.text}</span>}
         </label>
       </div>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">

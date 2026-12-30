@@ -119,6 +119,7 @@ export const ON_BOTH: readonly string[] = [
   "app/api/account/smart-import/route.ts",
   "app/api/account/trips/route.ts",
   "app/api/cron/trip-alerts/route.ts",
+  "app/api/cron/trip-mail/route.ts",
   "app/api/cron/trip-reminders/route.ts",
   "app/api/inbound/confirmation/route.ts",
   "app/api/itinerary/ai/route.ts",

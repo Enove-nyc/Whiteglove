@@ -29,6 +29,8 @@ cfg.WALLET = {
   client_email: wallet.client_email,
   private_key: wallet.private_key,
 };
+const orsKey = readFileSync("/workspace/secrets/ors-key.txt", "utf8").trim();
+if (orsKey) cfg.ORS_API_KEY = orsKey;
 const secretsPath = "/tmp/wgi-preview-secrets-deploy.json";
 writeFileSync(secretsPath, JSON.stringify({ WGI_CONFIG: JSON.stringify(cfg) }), { mode: 0o600 });
 chmodSync(secretsPath, 0o600);

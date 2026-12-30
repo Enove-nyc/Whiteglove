@@ -26,8 +26,9 @@ describe("next batch 6", () => {
   });
   it("links still-to-book rows to the affiliate book page", () => {
     const src = readFileSync("components/companion/FamilyTripShell.tsx", "utf8");
-    assert.match(src, /searchHref\("flights"\)/);
-    assert.match(src, /searchHref\("hotels"\)/);
+    assert.match(src, /bookingGapHref/);
+    assert.match(readFileSync("lib/still-to-book.ts", "utf8"), /searchHref\("flights"/);
+    assert.match(readFileSync("lib/still-to-book.ts", "utf8"), /searchHref\("hotels"/);
     assert.doesNotMatch(src, /duffel/i);
     assert.doesNotMatch(src, /\/book\?tab=/);
   });

@@ -83,7 +83,10 @@ export function measureAnchor(
   const rect = element.getBoundingClientRect();
   const GAP = 4;
   const EDGE = 8;
-  const below = window.innerHeight - rect.bottom - GAP - EDGE;
+  const doc = typeof document === "undefined" ? null : document;
+  const nav = doc?.querySelector<HTMLElement>(".wg-bottom-nav, [data-testid='trip-tab-bar']") ?? null;
+  const navH = nav ? Math.ceil(nav.getBoundingClientRect().height) : 0;
+  const below = window.innerHeight - rect.bottom - GAP - EDGE - navH;
   const above = rect.top - GAP - EDGE;
   // Calendars: flip when the full month does not FIT below, not merely when
   // it is cramped. Measured: a check-out field two thirds down a phone
@@ -98,7 +101,10 @@ export function measureAnchor(
     ? below < MIN_USABLE && above > below
     : below < preferredHeight && above > below;
   const height = Math.max(MIN_USABLE, Math.min(preferredHeight, flip ? above : below));
-  const left = Math.max(EDGE, Math.min(rect.left, window.innerWidth - rect.width - EDGE));
+  const panelWidth = Math.min(Math.max(rect.width, 19 * 16), window.innerWidth - EDGE * 2);
+  const rtl = (doc?.documentElement.dir || "").toLowerCase() === "rtl";
+  const preferredLeft = rtl ? rect.right - panelWidth : rect.left;
+  const left = Math.max(EDGE, Math.min(preferredLeft, window.innerWidth - panelWidth - EDGE));
 
   if (flip) {
     return {
