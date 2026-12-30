@@ -33,7 +33,7 @@ export default function DayMapPins({ markers, height = 280 }: { markers: Pin[]; 
       {placed.map(({ pin, left, top }, i) => {
         return (
           <div key={pin.id} data-testid="day-map-pin" style={{ position: "absolute", left: left + "%", top: top + "%", transform: "translate(-50%, -50%)", textAlign: "center", width: 0 }}>
-            {pin.photo ? <img src={pin.photo} alt="" style={{ width: 36, height: 36, objectFit: "cover", borderRadius: 8, border: "2px solid #fff", boxShadow: "0 1px 3px rgba(21,32,74,.35)", marginLeft: -18 }} /> : <span aria-hidden="true" style={{ display: "inline-block", width: 14, height: 14, borderRadius: "50% 50% 50% 0", transform: "rotate(-45deg)", background: "#2E211A", border: "2px solid #fff", marginLeft: -7 }} />}
+            {pin.photo ? <img src={pin.photo} alt="" style={{ width: 36, height: 36, objectFit: "cover", borderRadius: 8, border: "2px solid #fff", boxShadow: "0 1px 3px rgba(46,33,26,.35)", marginLeft: -18 }} /> : <span aria-hidden="true" style={{ display: "inline-block", width: 14, height: 14, borderRadius: "50% 50% 50% 0", transform: "rotate(-45deg)", background: "#2E211A", border: "2px solid #fff", marginLeft: -7 }} />}
             <span style={{ position: "absolute", top: "100%", left: "50%", transform: left < 34 ? "translateX(-12%)" : left > 66 ? "translateX(-88%)" : "translateX(-50%)", marginTop: 6, display: "block", width: "max-content", maxWidth: 132, fontSize: 11, fontWeight: 600, lineHeight: 1.25, color: "#2E211A", background: "rgba(255,255,255,.92)", borderRadius: 6, padding: "2px 5px", whiteSpace: "normal" }}>{i + 1}. {pin.name}</span>
           </div>
         );

@@ -283,5 +283,5 @@ export function qrSvg(text: string): string | null {
   const dim = n + quiet * 2;
   let path = "";
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (mod[r][c]) path += `M${c + quiet} ${r + quiet}h1v1h-1z`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dim} ${dim}" shape-rendering="crispEdges"><rect width="${dim}" height="${dim}" fill="#fff"/><path d="${path}" fill="#15204A"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dim} ${dim}" shape-rendering="crispEdges"><rect width="${dim}" height="${dim}" fill="#fff"/><path d="${path}" fill="#2E211A"/></svg>`;
 }

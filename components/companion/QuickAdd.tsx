@@ -100,7 +100,7 @@ export function useQuickAddItems(tripKey: string) {
 export function QuickAddButton({ onOpen, label }: { onOpen: () => void; label: string }) {
   return (
     <button type="button" onClick={onOpen} data-testid="quickadd-open" aria-label={label} title={label}
-      className="grid size-11 place-items-center rounded-xl border border-[#B5563A] bg-white text-[#1F5C3C] hover:bg-[#E3F2E8]">
+      className="grid size-11 place-items-center rounded-xl border border-[#B5563A] bg-white text-[#9A4529] hover:bg-[#F3E2D8]">
       <Icon name="sparkle" className="size-5" />
     </button>
   );
@@ -173,7 +173,7 @@ export function QuickAddDayItems({ items, date, tripKey, walletScope, walletShar
               {(item.place || item.address) && <p dir="auto" className="mt-1 text-sm text-slate-600">{item.place || item.address}</p>}
               {item.notes && <p dir="auto" className="mt-1 text-sm text-slate-600">{item.notes}</p>}
             </div>
-            <button type="button" onClick={() => setConfirm(item.id)} className="min-h-11 shrink-0 rounded-lg px-2 text-sm font-semibold text-[#1F5C3C] underline" data-testid="quickadd-remove">{t.remove}</button>
+            <button type="button" onClick={() => setConfirm(item.id)} className="min-h-11 shrink-0 rounded-lg px-2 text-sm font-semibold text-[#9A4529] underline" data-testid="quickadd-remove">{t.remove}</button>
           </div>
           {confirm === item.id && (
             <div className="mt-2 rounded-lg bg-slate-50 p-3 text-sm" role="alertdialog" aria-label={t.removeTitle}>
@@ -377,8 +377,8 @@ function QuickAddSheetInner({ onClose, tripKey, shareId, sample, days, defaultDa
   const set = (p: Partial<Form>) => setForm((f) => (f ? { ...f, ...p } : f));
   const noticeText = notice ? t[notice] : null;
   const input = "min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-[#292524]";
-  const label = "mb-1 block text-xs font-bold uppercase tracking-wide text-[#1F5C3C]";
-  const link = "font-semibold text-[#1F5C3C] underline";
+  const label = "mb-1 block text-xs font-bold uppercase tracking-wide text-[#9A4529]";
+  const link = "font-semibold text-[#9A4529] underline";
 
   return (
     <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/40 sm:items-center" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -506,8 +506,8 @@ function QuickAddSheetInner({ onClose, tripKey, shareId, sample, days, defaultDa
             {sample && phase === "review" && <p className="text-sm text-slate-600">{t.sample}</p>}
             {note && <p className={"rounded-xl p-3 text-sm " + (note.ok ? "bg-green-50 text-green-800" : "bg-red-50 text-red-700")} role="status" data-testid="quickadd-note">{note.ok ? "✓ " : ""}{note.text}</p>}
             {phase === "review" && <div className="flex gap-2" role="radiogroup" aria-label="Who sees this">
-              <button type="button" role="radio" aria-checked={scope==="only-me"} onClick={() => setScope("only-me")} className={`min-h-11 flex-1 rounded-xl px-3 text-sm font-semibold ${scope==="only-me" ? "bg-[#1F5C3C] text-white" : "border border-slate-300"}`}>Only me</button>
-              <button type="button" role="radio" aria-checked={scope==="group"} onClick={() => setScope("group")} className={`min-h-11 flex-1 rounded-xl px-3 text-sm font-semibold ${scope==="group" ? "bg-[#1F5C3C] text-white" : "border border-slate-300"}`}>Suggest to group</button>
+              <button type="button" role="radio" aria-checked={scope==="only-me"} onClick={() => setScope("only-me")} className={`min-h-11 flex-1 rounded-xl px-3 text-sm font-semibold ${scope==="only-me" ? "bg-[#B5563A] text-white" : "border border-slate-300"}`}>Only me</button>
+              <button type="button" role="radio" aria-checked={scope==="group"} onClick={() => setScope("group")} className={`min-h-11 flex-1 rounded-xl px-3 text-sm font-semibold ${scope==="group" ? "bg-[#B5563A] text-white" : "border border-slate-300"}`}>Suggest to group</button>
             </div>}
             {phase === "review"
               ? <button type="button" onClick={() => void (scope==="group" ? suggest() : save())} disabled={busy || sample} data-testid="quickadd-save" className="min-h-12 w-full rounded-xl bg-[#2E211A] font-semibold text-white disabled:opacity-40">{busy ? t.saving : scope==="group" ? "Suggest to group" : t.save}</button>

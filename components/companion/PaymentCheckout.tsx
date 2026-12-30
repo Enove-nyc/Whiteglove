@@ -65,7 +65,7 @@ function CardStep({ onPaid, onBack }: { onPaid: () => void; onBack: () => void }
         >
           {submitting ? "Paying…" : "Pay"}
         </button>
-        <button onClick={onBack} disabled={submitting} style={{ border: "1px solid rgba(21,32,74,.15)", background: "none", cursor: "pointer", color: "#57534e", font: "600 13px/1 Inter,sans-serif", padding: "13px 16px", borderRadius: 14 }}>
+        <button onClick={onBack} disabled={submitting} style={{ border: "1px solid rgba(46,33,26,.15)", background: "none", cursor: "pointer", color: "#57534e", font: "600 13px/1 Inter,sans-serif", padding: "13px 16px", borderRadius: 14 }}>
           Back
         </button>
       </div>
@@ -159,7 +159,7 @@ export default function PaymentCheckout({ payment, publishableKey, onDone }: { p
               const n = Number(e.target.value);
               if (Number.isFinite(n) && n > 0) setAmountCents(Math.min(Math.round(n * 100), payment.remainingCents));
             }}
-            style={{ border: "1px solid rgba(21,32,74,.15)", borderRadius: 10, padding: "10px 12px", fontSize: 15 }}
+            style={{ border: "1px solid rgba(46,33,26,.15)", borderRadius: 10, padding: "10px 12px", fontSize: 15 }}
           />
         </label>
       )}

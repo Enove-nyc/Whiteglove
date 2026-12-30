@@ -49,11 +49,11 @@ export default function PersonalCodeClaim({ shareId, memberId, firstName, fromHa
   }, [fromHash, autoSubmit, fromLink]);
 
   return <form onSubmit={(event) => { event.preventDefault(); void claim(code); }} className="mt-4 flex flex-col gap-2">
-    <label htmlFor="personal-code" className="text-sm font-semibold text-[#15204A]">{firstName ? t.codeFor(firstName) : t.yourCode}</label>
+    <label htmlFor="personal-code" className="text-sm font-semibold text-[#2E211A]">{firstName ? t.codeFor(firstName) : t.yourCode}</label>
     <input id="personal-code" value={code} onChange={(event) => { setTyped(event.target.value); setError(""); }} autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} maxLength={14}
       placeholder="XXXX-XXXX-XX" aria-invalid={error ? true : undefined} aria-describedby={error ? "personal-code-error" : undefined}
-      className="min-h-[52px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-lg tracking-widest text-[#15204A] outline-none focus:border-[#15204A]" />
-    <button type="submit" disabled={busy || code.trim().length < 10} className="flex min-h-[50px] items-center justify-center rounded-xl bg-[#15204A] px-4 font-semibold text-white disabled:opacity-50">{busy ? t.opening : t.openTrip}</button>
+      className="min-h-[52px] w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-lg tracking-widest text-[#2E211A] outline-none focus:border-[#2E211A]" />
+    <button type="submit" disabled={busy || code.trim().length < 10} className="flex min-h-[50px] items-center justify-center rounded-xl bg-[#2E211A] px-4 font-semibold text-white disabled:opacity-50">{busy ? t.opening : t.openTrip}</button>
     {error ? <p id="personal-code-error" role="alert" className="text-sm text-red-800">{whoError(error, lang)}</p> : null}
     <p className="text-xs leading-5 text-slate-600">{t.helper}</p>
   </form>;

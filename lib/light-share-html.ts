@@ -150,7 +150,7 @@ function progressHtml(itin: Itinerary, lang: Lang): string {
     const formatted = new Intl.DateTimeFormat(locale, { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(start);
     detail = lang === "es" ? "Empieza el " + formatted + "." : "מתחיל ב" + formatted + ".";
   }
-  return '<div class="mt-6"><section class="rounded-2xl border p-4 shadow-[0_10px_30px_rgba(21,32,74,.06)] sm:p-6 border-[var(--gold-light)] bg-[var(--surface)]" aria-label="Where this trip stands"><div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2"><div class="min-w-0"><p class="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--gold-ink)]">' + heading + '</p><p class="mt-1 font-[family-name:var(--font-display)] text-3xl leading-tight text-[var(--navy)] sm:text-4xl">' + esc(headline) + "</p>" + (detail ? '<p class="mt-1 text-sm leading-6 text-stone-600">' + esc(detail) + "</p>" : "") + "</div></div></section></div>";
+  return '<div class="mt-6"><section class="rounded-2xl border p-4 shadow-[0_10px_30px_rgba(46,33,26,.06)] sm:p-6 border-[var(--gold-light)] bg-[var(--surface)]" aria-label="Where this trip stands"><div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2"><div class="min-w-0"><p class="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--gold-ink)]">' + heading + '</p><p class="mt-1 font-[family-name:var(--font-display)] text-3xl leading-tight text-[var(--navy)] sm:text-4xl">' + esc(headline) + "</p>" + (detail ? '<p class="mt-1 text-sm leading-6 text-stone-600">' + esc(detail) + "</p>" : "") + "</div></div></section></div>";
 }
 
 

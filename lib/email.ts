@@ -249,7 +249,7 @@ export async function sendSubmissionNotification(sub: SubmissionNotification): P
       to,
       reply_to: sub.email,
       subject: `White Glove: new ${sub.kind}${sub.title ? ` — ${sub.title}` : ""}`,
-      html: `<h2 style="font-family:Georgia,serif;color:#1F2E5C;">New ${escapeHtml(sub.kind)} on White Glove</h2>${html}<p style="font-family:Arial,sans-serif;font-size:12px;color:#999;">Reply directly to this email to respond to ${escapeHtml(sub.name)}.</p>`,
+      html: `<h2 style="font-family:Georgia,serif;color:#2E211A;">New ${escapeHtml(sub.kind)} on White Glove</h2>${html}<p style="font-family:Arial,sans-serif;font-size:12px;color:#999;">Reply directly to this email to respond to ${escapeHtml(sub.name)}.</p>`,
       text,
     },
     to,
@@ -298,7 +298,7 @@ export async function sendPlanRequestNotification(request: PlanRequestNotificati
       ...(request.account.includes("@") ? { reply_to: request.account } : {}),
       subject: `White Glove: ${request.account} asked about ${request.wanted}`,
       html:
-        `<h2 style="font-family:Georgia,serif;color:#1F2E5C;">Somebody asked about ${escapeHtml(request.wanted)}</h2>${html}` +
+        `<h2 style="font-family:Georgia,serif;color:#2E211A;">Somebody asked about ${escapeHtml(request.wanted)}</h2>${html}` +
         `<p style="font-family:Arial,sans-serif;font-size:13px;color:#555;">Nothing has been charged and no card was taken — this is a request for you to answer.</p>` +
         `<p style="font-family:Arial,sans-serif;font-size:13px;color:#555;">Grant or decline it under <strong>Admin &rarr; Visitor accounts</strong>.</p>`,
       text: `${text}\n\nNothing has been charged. Grant or decline under Admin > Visitor accounts.`,
@@ -314,7 +314,7 @@ export async function sendVerificationEmail(email: string, code: string) {
     {
       to: email,
       subject: "Verify your White Glove Itineraries account",
-      html: `<div lang="en" style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#15204A"><h1 style="font-size:22px;">Welcome to White Glove Itineraries</h1><p>Enter this verification code on the sign-up screen:</p><p style="font-family:monospace;font-size:30px;font-weight:bold;letter-spacing:4px;">${escapeHtml(code)}</p><p>This code expires in 30 minutes.</p><p>Once verified, you can build or copy an itinerary and save it to your account.</p><p>If you did not request this code, you can ignore this email.</p></div>`,
+      html: `<div lang="en" style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#2E211A"><h1 style="font-size:22px;">Welcome to White Glove Itineraries</h1><p>Enter this verification code on the sign-up screen:</p><p style="font-family:monospace;font-size:30px;font-weight:bold;letter-spacing:4px;">${escapeHtml(code)}</p><p>This code expires in 30 minutes.</p><p>Once verified, you can build or copy an itinerary and save it to your account.</p><p>If you did not request this code, you can ignore this email.</p></div>`,
       text: `Welcome to White Glove Itineraries.\n\nYour verification code is: ${code}\nThis code expires in 30 minutes.\n\nOnce verified, you can build or copy an itinerary and save it to your account.\nIf you did not request this code, you can ignore this email.`,
     },
     email,
@@ -356,7 +356,7 @@ export async function sendContactMessage(msg: ContactMessage): Promise<boolean> 
       to,
       reply_to: msg.email,
       subject: `${siteName} contact${msg.subject ? `: ${msg.subject}` : " form message"}`,
-      html: `<h2 style="font-family:Georgia,serif;color:#1F2E5C;">New message from the ${siteName} contact form</h2>${html}<p style="font-family:Arial,sans-serif;font-size:12px;color:#999;">Reply directly to this email to respond to ${escapeHtml(msg.name)}.</p>`,
+      html: `<h2 style="font-family:Georgia,serif;color:#2E211A;">New message from the ${siteName} contact form</h2>${html}<p style="font-family:Arial,sans-serif;font-size:12px;color:#999;">Reply directly to this email to respond to ${escapeHtml(msg.name)}.</p>`,
       text,
     },
     to,
@@ -384,9 +384,9 @@ export async function sendItineraryShareEmail(
       to,
       subject: `${opts.fromName || "A traveler"} shared "${opts.title}" with you`,
       html:
-        `<h2 style="font-family:Georgia,serif;color:#1F2E5C;">${who} shared a trip with you</h2>` +
+        `<h2 style="font-family:Georgia,serif;color:#2E211A;">${who} shared a trip with you</h2>` +
         `<p style="font-family:Arial,sans-serif;font-size:14px;color:#333;">You've been added to <strong>${title}</strong> on ${siteName}.</p>` +
-        `<p style="font-family:Arial,sans-serif;font-size:14px;"><a href="${url}" style="display:inline-block;background:#1F2E5C;color:#fff;text-decoration:none;padding:12px 20px;font-weight:bold;">View the itinerary →</a></p>` +
+        `<p style="font-family:Arial,sans-serif;font-size:14px;"><a href="${url}" style="display:inline-block;background:#2E211A;color:#fff;text-decoration:none;padding:12px 20px;font-weight:bold;">View the itinerary →</a></p>` +
         `<p style="font-family:Arial,sans-serif;font-size:12px;color:#999;">Or open this link: ${url}</p>`,
       text: `${opts.fromName || "A fellow traveler"} shared "${opts.title}" with you on ${siteName}.\n\nView it here: ${opts.url}`,
     },
@@ -437,9 +437,9 @@ export async function sendAgencyInviteEmail(
       to,
       subject: `${opts.ownerName || "Somebody"} invited you to their agency on ${siteName}`,
       html:
-        `<h2 style="font-family:Georgia,serif;color:#1F2E5C;">${who} invited you to their agency</h2>` +
+        `<h2 style="font-family:Georgia,serif;color:#2E211A;">${who} invited you to their agency</h2>` +
         `<p style="font-family:Arial,sans-serif;font-size:14px;color:#333;">Accepting puts you on Advisor Pro, sharing ${who}&rsquo;s subscription and letterhead. Your own trips stay your own.</p>` +
-        `<p style="font-family:Arial,sans-serif;font-size:14px;"><a href="${url}" style="display:inline-block;background:#1F2E5C;color:#fff;text-decoration:none;padding:12px 20px;font-weight:bold;">See the invitation →</a></p>` +
+        `<p style="font-family:Arial,sans-serif;font-size:14px;"><a href="${url}" style="display:inline-block;background:#2E211A;color:#fff;text-decoration:none;padding:12px 20px;font-weight:bold;">See the invitation →</a></p>` +
         `<p style="font-family:Arial,sans-serif;font-size:12px;color:#999;">Or open this link: ${url}</p>`,
       text: `${opts.ownerName || "Somebody"} invited you to their agency on ${siteName}.\n\nAccepting puts you on Advisor Pro, sharing their subscription and letterhead. Your own trips stay your own.\n\nSee the invitation: ${opts.url}`,
     },
@@ -479,10 +479,10 @@ export async function sendTripNoteEmail(
       to,
       subject: `${opts.fromName || "Somebody"} left a note on "${opts.tripTitle}"`,
       html:
-        `<h2 style="font-family:Georgia,serif;color:#1F2E5C;">${who} left a note${on}</h2>` +
+        `<h2 style="font-family:Georgia,serif;color:#2E211A;">${who} left a note${on}</h2>` +
         `<p style="font-family:Arial,sans-serif;font-size:14px;color:#333;">On <strong>${title}</strong>:</p>` +
         `<blockquote style="font-family:Arial,sans-serif;font-size:14px;color:#333;border-left:4px solid #9FD4B0;margin:0;padding:8px 16px;">${note}</blockquote>` +
-        `<p style="font-family:Arial,sans-serif;font-size:14px;"><a href="${url}" style="display:inline-block;background:#1F2E5C;color:#fff;text-decoration:none;padding:12px 20px;font-weight:bold;">Open the trip →</a></p>`,
+        `<p style="font-family:Arial,sans-serif;font-size:14px;"><a href="${url}" style="display:inline-block;background:#2E211A;color:#fff;text-decoration:none;padding:12px 20px;font-weight:bold;">Open the trip →</a></p>`,
       text: `${opts.fromName || "Somebody"} left a note${opts.about ? ` on ${opts.about}` : ""} on "${opts.tripTitle}":\n\n${opts.note}\n\nOpen the trip: ${opts.url}`,
     },
     to,
@@ -517,10 +517,10 @@ export async function sendTripEditedEmail(
       to,
       subject: `${opts.fromName || "Somebody"} changed "${opts.tripTitle}"`,
       html:
-        `<h2 style="font-family:Georgia,serif;color:#1F2E5C;">${who} changed your trip</h2>` +
+        `<h2 style="font-family:Georgia,serif;color:#2E211A;">${who} changed your trip</h2>` +
         `<p style="font-family:Arial,sans-serif;font-size:14px;color:#333;">On <strong>${title}</strong>: ${summary}.</p>` +
         `<p style="font-family:Arial,sans-serif;font-size:13px;color:#666;">You gave them permission to edit. Turn it back to “can view” on the trip’s sharing settings if you would rather they did not.</p>` +
-        `<p style="font-family:Arial,sans-serif;font-size:14px;"><a href="${url}" style="display:inline-block;background:#1F2E5C;color:#fff;text-decoration:none;padding:12px 20px;font-weight:bold;">See the trip →</a></p>`,
+        `<p style="font-family:Arial,sans-serif;font-size:14px;"><a href="${url}" style="display:inline-block;background:#2E211A;color:#fff;text-decoration:none;padding:12px 20px;font-weight:bold;">See the trip →</a></p>`,
       text: `${opts.fromName || "Somebody"} changed "${opts.tripTitle}": ${opts.summary}.\n\nYou gave them permission to edit. Turn it back to "can view" on the trip's sharing settings if you would rather they did not.\n\nSee the trip: ${opts.url}`,
     },
     to,
@@ -550,9 +550,9 @@ export async function sendTripChangedForCollaboratorEmail(
       to,
       subject: `${opts.fromName || "Somebody"} changed "${opts.tripTitle}"`,
       html:
-        `<h2 style="font-family:Georgia,serif;color:#1F2E5C;">${who} changed a trip you are working on</h2>` +
+        `<h2 style="font-family:Georgia,serif;color:#2E211A;">${who} changed a trip you are working on</h2>` +
         `<p style="font-family:Arial,sans-serif;font-size:14px;color:#333;">On <strong>${title}</strong>: ${summary}.</p>` +
-        `<p style="font-family:Arial,sans-serif;font-size:14px;"><a href="${url}" style="display:inline-block;background:#1F2E5C;color:#fff;text-decoration:none;padding:12px 20px;font-weight:bold;">See the trip →</a></p>`,
+        `<p style="font-family:Arial,sans-serif;font-size:14px;"><a href="${url}" style="display:inline-block;background:#2E211A;color:#fff;text-decoration:none;padding:12px 20px;font-weight:bold;">See the trip →</a></p>`,
       text: `${opts.fromName || "Somebody"} changed "${opts.tripTitle}", a trip you are working on: ${opts.summary}.\n\nSee the trip: ${opts.url}`,
     },
     to,
@@ -597,10 +597,10 @@ export async function sendTripAlertsEmail(
           ? `${opts.alerts[0].headline} — "${opts.tripTitle}"`
           : `${opts.alerts.length} things to look at before "${opts.tripTitle}"`,
       html:
-        `<h2 style="font-family:Georgia,serif;color:#1F2E5C;">Before you go</h2>` +
+        `<h2 style="font-family:Georgia,serif;color:#2E211A;">Before you go</h2>` +
         `<p style="font-family:Arial,sans-serif;font-size:14px;color:#333;"><strong>${title}</strong>${when}.</p>` +
         `<ul style="font-family:Arial,sans-serif;font-size:14px;color:#333;padding-left:18px;">${rows}</ul>` +
-        `<p style="font-family:Arial,sans-serif;font-size:14px;"><a href="${url}" style="display:inline-block;background:#1F2E5C;color:#fff;text-decoration:none;padding:12px 20px;font-weight:bold;">Open your trip →</a></p>`,
+        `<p style="font-family:Arial,sans-serif;font-size:14px;"><a href="${url}" style="display:inline-block;background:#2E211A;color:#fff;text-decoration:none;padding:12px 20px;font-weight:bold;">Open your trip →</a></p>`,
       text:
         `Before you go — ${opts.tripTitle}${opts.leaving ? ` (${opts.leaving})` : ""}:\n\n` +
         opts.alerts.map((alert) => `• ${alert.headline}${alert.detail ? `\n  ${alert.detail}` : ""}`).join("\n") +
@@ -643,10 +643,10 @@ export async function sendHealthChangeEmail(
       to,
       subject,
       html:
-        `<h2 style="font-family:Georgia,serif;color:#1F2E5C;">${escapeHtml(subject)}</h2>` +
+        `<h2 style="font-family:Georgia,serif;color:#2E211A;">${escapeHtml(subject)}</h2>` +
         (brokeRows ? `<ul style="font-family:Arial,sans-serif;font-size:14px;color:#333;padding-left:18px;">${brokeRows}</ul>` : "") +
         (fixedRows ? `<ul style="font-family:Arial,sans-serif;font-size:14px;color:#333;padding-left:18px;">${fixedRows}</ul>` : "") +
-        `<p style="font-family:Arial,sans-serif;font-size:14px;"><a href="${url}" style="display:inline-block;background:#1F2E5C;color:#fff;text-decoration:none;padding:12px 20px;font-weight:bold;">Open the connections screen →</a></p>`,
+        `<p style="font-family:Arial,sans-serif;font-size:14px;"><a href="${url}" style="display:inline-block;background:#2E211A;color:#fff;text-decoration:none;padding:12px 20px;font-weight:bold;">Open the connections screen →</a></p>`,
       text:
         `${subject}\n\n` +
         opts.broke.map((item) => `• ${item.what} stopped working. ${item.detail} ${item.without}`).join("\n") +
@@ -715,7 +715,7 @@ export async function sendSubscriptionNotification(note: SubscriptionNotificatio
         ? `White Glove: ${note.account} is now on ${note.plan}`
         : `White Glove: ${note.account}'s ${note.plan} subscription ended`,
       html:
-        `<h2 style="font-family:Georgia,serif;color:#1F2E5C;">${started ? "New subscription" : "Subscription ended"}</h2>${html}` +
+        `<h2 style="font-family:Georgia,serif;color:#2E211A;">${started ? "New subscription" : "Subscription ended"}</h2>${html}` +
         `<p style="font-family:Arial,sans-serif;font-size:13px;color:#555;">Stripe handled the payment. The account was moved ${started ? "onto" : "off"} the plan automatically — there is nothing for you to do.</p>`,
       text: `${text}\n\nStripe handled the payment. The account was moved automatically.`,
     },
@@ -828,13 +828,13 @@ export async function sendItineraryToClient(input: {
       subject: `${input.from}: your itinerary for ${input.tripTitle || "your trip"}`,
       html:
         `<div style="max-width:560px;margin:0 auto;padding:8px 4px;">` +
-        `<h2 style="font-family:Georgia,serif;color:#1F2E5C;margin:0 0 16px;">Your itinerary from ${business}</h2>` +
+        `<h2 style="font-family:Georgia,serif;color:#2E211A;margin:0 0 16px;">Your itinerary from ${business}</h2>` +
         (note
           ? `<p style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#333;">${escapeHtml(note).replace(/\n/g, "<br>")}</p>`
           : "") +
         `<p style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#333;">` +
         `<strong>${title}</strong> is ready. Open it to see every day, and print it or save it as a PDF to take with you.</p>` +
-        `<p style="font-family:Arial,sans-serif;font-size:14px;"><a href="${url}" style="display:inline-block;background:#1F2E5C;color:#fff;text-decoration:none;padding:12px 20px;font-weight:bold;">Open your itinerary →</a></p>` +
+        `<p style="font-family:Arial,sans-serif;font-size:14px;"><a href="${url}" style="display:inline-block;background:#2E211A;color:#fff;text-decoration:none;padding:12px 20px;font-weight:bold;">Open your itinerary →</a></p>` +
         `<p style="font-family:Arial,sans-serif;font-size:12px;line-height:1.6;color:#8a8a8a;margin-top:24px;">` +
         `Sent by ${business}. Reply to this email to reach them.<br>` +
         `Planned with ${domain}.</p></div>`,
@@ -878,10 +878,10 @@ export async function sendRatingRequestEmail(input: {
       subject: `${input.from}: how did we do on ${input.tripTitle || "your trip"}?`,
       html:
         `<div style="max-width:560px;margin:0 auto;padding:8px 4px;">` +
-        `<h2 style="font-family:Georgia,serif;color:#1F2E5C;margin:0 0 16px;">Welcome back!</h2>` +
+        `<h2 style="font-family:Georgia,serif;color:#2E211A;margin:0 0 16px;">Welcome back!</h2>` +
         `<p style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#333;">` +
         `Now that <strong>${title}</strong> is behind you, ${business} would appreciate a minute of your time — not about how the trip itself went, just how the planning and the information along the way held up.</p>` +
-        `<p style="font-family:Arial,sans-serif;font-size:14px;"><a href="${url}" style="display:inline-block;background:#1F2E5C;color:#fff;text-decoration:none;padding:12px 20px;font-weight:bold;">Leave feedback →</a></p>` +
+        `<p style="font-family:Arial,sans-serif;font-size:14px;"><a href="${url}" style="display:inline-block;background:#2E211A;color:#fff;text-decoration:none;padding:12px 20px;font-weight:bold;">Leave feedback →</a></p>` +
         `<p style="font-family:Arial,sans-serif;font-size:12px;line-height:1.6;color:#8a8a8a;margin-top:24px;">Sent by ${business}. Reply to this email to reach them.</p></div>`,
       text:
         `Welcome back!\n\n` +
@@ -981,7 +981,7 @@ export async function sendSupportMessage(msg: {
       to,
       ...(msg.account && msg.account.includes("@") ? { reply_to: msg.account } : {}),
       subject: `Support (${msg.type}): ${msg.message.replace(/\s+/g, " ").slice(0, 60)}`,
-      html: `<h2 style="font-family:Georgia,serif;color:#1F2E5C;">Contact support</h2>${html}`,
+      html: `<h2 style="font-family:Georgia,serif;color:#2E211A;">Contact support</h2>${html}`,
       text,
       ...(msg.photoBase64 ? { attachments: [{ filename: "photo.jpg", content: msg.photoBase64 }] } : {}),
     },

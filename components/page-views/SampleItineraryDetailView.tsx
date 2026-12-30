@@ -63,7 +63,7 @@ export default function SampleItineraryDetailView({ slug }: { slug: string }) {
         ])}
       />
       <article className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-12">
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start"><div className="rounded-2xl bg-[#e9edf5] p-5 sm:p-8">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start"><div className="rounded-2xl bg-[#F3E2D8] p-5 sm:p-8">
         <p className="text-sm">
           <Link href="/sample-itineraries" className="font-semibold text-[var(--navy)] underline underline-offset-4">Sample itineraries</Link>
           <span className="text-stone-500"> · {sample.city}, {sample.country}</span>

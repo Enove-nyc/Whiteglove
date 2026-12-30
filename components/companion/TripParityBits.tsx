@@ -156,7 +156,7 @@ export function ImportBookingBox({ shareId, tripKey, start, end, timeZone }: { s
       {open && <>
       <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={t.importPh} aria-label={t.importPh} rows={3} className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-base" />
       <div className="mt-2 flex gap-2">
-        <button type="button" data-testid="import-parse" disabled={busy || !text.trim()} onClick={() => void read()} className="min-h-11 rounded-lg bg-[#15204A] px-4 text-sm font-semibold text-white disabled:opacity-40">{t.importParse}</button>
+        <button type="button" data-testid="import-parse" disabled={busy || !text.trim()} onClick={() => void read()} className="min-h-11 rounded-lg bg-[#2E211A] px-4 text-sm font-semibold text-white disabled:opacity-40">{t.importParse}</button>
         {draft && <button type="button" data-testid="import-save" onClick={save} className="min-h-11 rounded-lg border border-slate-300 px-4 text-sm font-semibold">{t.importSave}</button>}
       </div>
       {draft && <p dir="auto" className="mt-2 text-sm"><strong>{draft.title}</strong>{draft.date ? ` · ${draft.date}` : ""}{draft.start ? ` · ${draft.start}` : ""}{draft.end ? `–${draft.end}` : ""}</p>}
