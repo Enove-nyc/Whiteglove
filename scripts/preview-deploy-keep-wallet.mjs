@@ -93,5 +93,15 @@ const result = spawnSync("npx", ["wrangler", "preview", "--name", aliasName, "--
   cwd: root,
   stdio: "inherit",
 });
+if (result.status === 0) {
+  // Ensure WGI_CONFIG (and any preview secrets) are registered on the preview alias itself.
+  const secResult = spawnSync("npx", ["wrangler", "preview", "secret", "bulk", secretsPath, "--name", aliasName], {
+    cwd: root,
+    stdio: "inherit",
+  });
+  if (secResult.status !== 0) {
+    console.error("[preview-deploy] warning: secret bulk exited", secResult.status);
+  }
+}
 try { unlinkSync(secretsPath); } catch {}
 process.exit(result.status ?? 1);

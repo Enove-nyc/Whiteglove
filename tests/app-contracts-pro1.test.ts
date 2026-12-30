@@ -130,39 +130,43 @@ describe("Native forgot-password, reset-password, and accept-invitation endpoint
   it("forgot-password returns identical 200 response for existing and nonexistent emails, and rate-limits after 3 calls", async () => {
     delete process.env.UPSTASH_REDIS_REST_URL;
     delete process.env.UPSTASH_REDIS_REST_TOKEN;
-    const { POST } = await import("@/app/api/native/v1/identity/forgot-password/route");
+    const { POST } = await import("@/app/api/native/v1/password/forgot/route");
 
-    const bad = await POST(new NextRequest("https://whitegloveitineraries.com/api/native/v1/identity/forgot-password", {
+    const bad = await POST(new NextRequest("https://whitegloveitineraries.com/api/native/v1/password/forgot", {
       method: "POST",
       headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.10" },
       body: JSON.stringify({ email: "" }),
     }));
     assert.equal(bad.status, 400);
+    assert.equal((await bad.json()).code, "bad-request");
 
-    const r1 = await POST(new NextRequest("https://whitegloveitineraries.com/api/native/v1/identity/forgot-password", {
+    const r1 = await POST(new NextRequest("https://whitegloveitineraries.com/api/native/v1/password/forgot", {
       method: "POST",
       headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.11" },
       body: JSON.stringify({ email: "nobody-1@example.com" }),
     }));
-    const r2 = await POST(new NextRequest("https://whitegloveitineraries.com/api/native/v1/identity/forgot-password", {
+    const r2 = await POST(new NextRequest("https://whitegloveitineraries.com/api/native/v1/password/forgot", {
       method: "POST",
       headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.12" },
       body: JSON.stringify({ email: "nobody-2@example.com" }),
     }));
     assert.equal(r1.status, 200);
     assert.equal(r2.status, 200);
-    assert.deepEqual(await r1.json(), await r2.json());
+    const j1 = await r1.json();
+    const j2 = await r2.json();
+    assert.deepEqual(j1, { ok: true });
+    assert.deepEqual(j1, j2);
 
     // Rate limit: 3 allowed per IP, 4th returns 429 with Retry-After
     for (let i = 0; i < 3; i++) {
-      const ok = await POST(new NextRequest("https://whitegloveitineraries.com/api/native/v1/identity/forgot-password", {
+      const ok = await POST(new NextRequest("https://whitegloveitineraries.com/api/native/v1/password/forgot", {
         method: "POST",
         headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.55" },
         body: JSON.stringify({ email: `rl-${i}@example.com` }),
       }));
       assert.equal(ok.status, 200);
     }
-    const blocked = await POST(new NextRequest("https://whitegloveitineraries.com/api/native/v1/identity/forgot-password", {
+    const blocked = await POST(new NextRequest("https://whitegloveitineraries.com/api/native/v1/password/forgot", {
       method: "POST",
       headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.55" },
       body: JSON.stringify({ email: "rl-3@example.com" }),
@@ -174,9 +178,9 @@ describe("Native forgot-password, reset-password, and accept-invitation endpoint
   it("reset-password validates input, rejects invalid code, and rate-limits after 6 attempts", async () => {
     delete process.env.UPSTASH_REDIS_REST_URL;
     delete process.env.UPSTASH_REDIS_REST_TOKEN;
-    const { POST } = await import("@/app/api/native/v1/identity/reset-password/route");
+    const { POST } = await import("@/app/api/native/v1/password/reset/route");
 
-    const missing = await POST(new NextRequest("https://whitegloveitineraries.com/api/native/v1/identity/reset-password", {
+    const missing = await POST(new NextRequest("https://whitegloveitineraries.com/api/native/v1/password/reset", {
       method: "POST",
       headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.60" },
       body: JSON.stringify({ email: "a@example.com", code: "123456" }),
@@ -184,14 +188,14 @@ describe("Native forgot-password, reset-password, and accept-invitation endpoint
     assert.equal(missing.status, 400);
 
     for (let i = 0; i < 6; i++) {
-      const bad = await POST(new NextRequest("https://whitegloveitineraries.com/api/native/v1/identity/reset-password", {
+      const bad = await POST(new NextRequest("https://whitegloveitineraries.com/api/native/v1/password/reset", {
         method: "POST",
         headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.61" },
         body: JSON.stringify({ email: "a@example.com", code: "000000", password: "ValidPassword123!" }),
       }));
       assert.equal(bad.status, 400);
     }
-    const limited = await POST(new NextRequest("https://whitegloveitineraries.com/api/native/v1/identity/reset-password", {
+    const limited = await POST(new NextRequest("https://whitegloveitineraries.com/api/native/v1/password/reset", {
       method: "POST",
       headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.61" },
       body: JSON.stringify({ email: "a@example.com", code: "000000", password: "ValidPassword123!" }),
@@ -201,17 +205,17 @@ describe("Native forgot-password, reset-password, and accept-invitation endpoint
   });
 
   it("accept-invitation enforces Bearer auth, email-backed account, identity match, active membership, and single-use", async () => {
-    const { POST } = await import("@/app/api/native/v1/identity/accept-invitation/route");
+    const { POST } = await import("@/app/api/native/v1/invites/accept/route");
     const { signToken } = await import("@/lib/identity-crypto");
 
     process.env.UPSTASH_REDIS_REST_URL = "https://redis.test";
     process.env.UPSTASH_REDIS_REST_TOKEN = "token";
 
     // 1. Missing Bearer -> 401
-    const unauth = await POST(new NextRequest("https://whitegloveitineraries.com/api/native/v1/identity/accept-invitation", {
+    const unauth = await POST(new NextRequest("https://whitegloveitineraries.com/api/native/v1/invites/accept", {
       method: "POST",
       headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.70" },
-      body: JSON.stringify({ invitationToken: "a".repeat(43) }),
+      body: JSON.stringify({ invite: "a".repeat(43) }),
     }));
     assert.equal(unauth.status, 401);
 
@@ -268,50 +272,47 @@ describe("Native forgot-password, reset-password, and accept-invitation endpoint
     }) as typeof fetch;
 
     // 2. Code-only traveler (no email) -> 403 account-required
-    const noEmail = await POST(new NextRequest("https://whitegloveitineraries.com/api/native/v1/identity/accept-invitation", {
+    const noEmail = await POST(new NextRequest("https://whitegloveitineraries.com/api/native/v1/invites/accept", {
       method: "POST",
       headers: {
         "content-type": "application/json",
         authorization: `Bearer ${codeTok}`,
         "x-forwarded-for": "198.51.100.71",
       },
-      body: JSON.stringify({ invitationToken: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789_" }),
+      body: JSON.stringify({ invite: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789_" }),
     }));
     assert.equal(noEmail.status, 403);
-    assert.equal((await noEmail.json()).error, "account-required");
+    assert.equal((await noEmail.json()).code, "account-required");
 
-    const callAccept = () => POST(new NextRequest("https://whitegloveitineraries.com/api/native/v1/identity/accept-invitation", {
+    const callAccept = () => POST(new NextRequest("https://whitegloveitineraries.com/api/native/v1/invites/accept", {
       method: "POST",
       headers: {
         "content-type": "application/json",
         authorization: `Bearer ${emailTok}`,
         "x-forwarded-for": "198.51.100.72",
       },
-      body: JSON.stringify({ invitationToken: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789_" }),
+      body: JSON.stringify({ invite: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789_" }),
     }));
 
     evalResult = "mismatch";
     const mismatchRes = await callAccept();
     assert.equal(mismatchRes.status, 403);
-    assert.equal((await mismatchRes.json()).error, "identity-mismatch");
+    assert.equal((await mismatchRes.json()).code, "identity-mismatch");
 
     evalResult = "inactive-trip";
     const inactiveRes = await callAccept();
     assert.equal(inactiveRes.status, 403);
-    assert.equal((await inactiveRes.json()).error, "invitation-inactive");
+    assert.equal((await inactiveRes.json()).code, "invitation-inactive");
 
     evalResult = "accepted:tripShare99";
     const okRes = await callAccept();
     assert.equal(okRes.status, 200);
     const okBody = await okRes.json();
-    assert.equal(okBody.ok, true);
-    assert.equal(okBody.identity, "invitee@example.com");
-    assert.equal(okBody.tripShareId, "tripShare99");
-    assert.equal(okBody.next, "/t/tripShare99/app");
+    assert.deepEqual(okBody, { ok: true, trip: { shareId: "tripShare99" } });
 
     evalResult = "already-used";
     const usedRes = await callAccept();
     assert.equal(usedRes.status, 409);
-    assert.equal((await usedRes.json()).error, "invitation-used");
+    assert.equal((await usedRes.json()).code, "invitation-used");
   });
 });

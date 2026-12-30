@@ -1,17 +1,20 @@
 /**
  * Digital Asset Links served directly on the Worker light path (no Next load, no redirect).
  * Keeps public/.well-known/assetlinks.json and the light-path response in exact sync.
+ *
+ * Play App Signing fingerprint for com.whitegloveitineraries.family confirmed by Maneger
+ * (from Play Console > App integrity, also recorded in /workspace/wgi-notes/push/android-public-beta.md).
  */
 export const ASSETLINKS_PATH = "/.well-known/assetlinks.json";
 
 export const ANDROID_FAMILY_PACKAGE = "com.whitegloveitineraries.family";
 
-/** Play Console > App integrity fingerprints for com.whitegloveitineraries.family. */
+/** Confirmed Play App Signing key (deployment certificate) SHA-256. */
+export const ANDROID_FAMILY_APP_SIGNING_SHA256 =
+  "1B:42:78:E9:FD:A6:AB:48:CA:D7:31:E8:D2:5B:BF:7B:D2:57:A8:56:55:EC:4C:52:3F:C9:F7:F1:B7:01:72:40";
+
 export const ANDROID_FAMILY_FINGERPRINTS = [
-  // Play App Signing key (deployment certificate)
-  "1B:42:78:E9:FD:A6:AB:48:CA:D7:31:E8:D2:5B:BF:7B:D2:57:A8:56:55:EC:4C:52:3F:C9:F7:F1:B7:01:72:40",
-  // Upload key certificate
-  "3A:F9:8D:E9:A3:DA:39:F9:FF:3A:34:F1:DE:BF:00:B3:30:AD:2E:DC:19:E6:50:03:FF:70:12:C8:ED:8F:68:0A",
+  ANDROID_FAMILY_APP_SIGNING_SHA256,
 ] as const;
 
 export const ASSETLINKS_STATEMENTS = [
@@ -23,8 +26,7 @@ export const ASSETLINKS_STATEMENTS = [
       "namespace": "android_app",
       "package_name": "com.whitegloveitineraries.family",
       "sha256_cert_fingerprints": [
-        "1B:42:78:E9:FD:A6:AB:48:CA:D7:31:E8:D2:5B:BF:7B:D2:57:A8:56:55:EC:4C:52:3F:C9:F7:F1:B7:01:72:40",
-        "3A:F9:8D:E9:A3:DA:39:F9:FF:3A:34:F1:DE:BF:00:B3:30:AD:2E:DC:19:E6:50:03:FF:70:12:C8:ED:8F:68:0A"
+        "1B:42:78:E9:FD:A6:AB:48:CA:D7:31:E8:D2:5B:BF:7B:D2:57:A8:56:55:EC:4C:52:3F:C9:F7:F1:B7:01:72:40"
       ]
     }
   },
