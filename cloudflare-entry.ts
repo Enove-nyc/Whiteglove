@@ -137,12 +137,32 @@ export default {
     // Light routes below can load next/cache before cloudflare-worker.ts.
     // Next caches a fake AsyncLocalStorage if it loads first, and later Next
     // requests fail in routingHandler. Install the real one first.
+    try {
+      copyEnvToProcess(env as Record<string, unknown>);
+      const { refuseLightCron } = await import("./lib/light-cron-refusal");
+      const refused = await refuseLightCron(request);
+      if (refused) return refused;
+    } catch {
+      /* the site worker answers instead */
+    }
     const previewGuard = await import("./lib/preview-store-guard");
     previewGuard.installPreviewStoreGuard();
     const als = (globalThis as unknown as { AsyncLocalStorage?: unknown });
     if (!als.AsyncLocalStorage) {
       const hooks = await import("node:async_hooks");
       als.AsyncLocalStorage ??= hooks.AsyncLocalStorage;
+    }
+    try {
+      const path = new URL(request.url).pathname;
+      if ((request.method === "GET" || request.method === "HEAD") && (path === "/login" || path === "/login/")) {
+        copyEnvToProcess(env as Record<string, unknown>);
+        const { servePrerendered } = await import("./lib/prerendered-front");
+        const envObj = env as { ASSETS?: { fetch(request: Request): Promise<Response> } };
+        const page = await servePrerendered(request, envObj as never);
+        if (page) return page;
+      }
+    } catch {
+      /* the later prerender path answers instead */
     }
     try {
       const hot = await answerHotRoute(request, env, ctx);
@@ -162,8 +182,24 @@ export default {
       const url = new URL(request.url);
       if (request.method === "GET" && url.pathname === "/api/wallet/google") {
         copyEnvToProcess(env as Record<string, unknown>);
+        const { serveLightWalletStatus } = await import("./lib/light-wallet-status");
+        const status = serveLightWalletStatus(request);
+        if (status) return status;
         const { serveLightWallet } = await import("./lib/light-wallet");
         return await serveLightWallet(request);
+      }
+      if (request.method === "GET" && (url.pathname === "/private-booking/booking-terms" || url.pathname === "/private-booking/review")) {
+        copyEnvToProcess(env as Record<string, unknown>);
+        const { serveLightBookingPages } = await import("./lib/light-booking-pages");
+        const bookingPage = await serveLightBookingPages(request);
+        if (bookingPage) return bookingPage;
+      }
+      if (request.method === "GET" && url.pathname === "/api/account/wallet") {
+        const cookie = request.headers.get("cookie") ?? "";
+        const share = url.searchParams.get("share") || request.headers.get("x-wallet-share") || "";
+        if (!/(?:^|;\s*)white_glove_account=/.test(cookie) && !share && !request.headers.get("authorization")) {
+          return Response.json({ error: "Please sign in first." }, { status: 401, headers: { "cache-control": "private, no-store" } });
+        }
       }
       if (request.method === "GET" && (url.pathname === "/signup" || url.pathname === "/signup/")) {
         const next = new URL("/login", url.origin);
@@ -338,7 +374,8 @@ export default {
       }
       if (request.method === "GET" || request.method === "HEAD") {
         const cookie = request.headers.get("cookie") ?? "";
-        if (!/(?:^|;\s*)white_glove_account=/.test(cookie)) {
+        const pathName = new URL(request.url).pathname;
+        if (pathName === "/login" || pathName === "/login/" || !/(?:^|;\s*)white_glove_account=/.test(cookie)) {
           copyEnvToProcess(env as Record<string, unknown>);
           const { servePrerendered } = await import("./lib/prerendered-front");
           const envObj = env as { ASSETS?: { fetch(request: Request): Promise<Response> } };

@@ -11,6 +11,8 @@ type WalletConfig = {
 
 let cachedKeyPem = "";
 let cachedKey: CryptoKey | null = null;
+let cachedConfigRaw: string | undefined;
+let cachedConfig: WalletConfig | null | undefined;
 
 function parseConfig(): Record<string, unknown> | null {
   const raw = process.env.WGI_CONFIG;
@@ -39,15 +41,25 @@ function walletBlock(config: Record<string, unknown> | null): Record<string, unk
 }
 
 export function readWalletConfig(): WalletConfig | null {
+  const raw = process.env.WGI_CONFIG;
+  if (cachedConfig !== undefined && cachedConfigRaw === raw) return cachedConfig;
+  cachedConfigRaw = raw;
   const block = walletBlock(parseConfig());
-  if (!block) return null;
+  if (!block) {
+    cachedConfig = null;
+    return null;
+  }
   const issuerId = typeof block.issuerId === "string" ? block.issuerId.trim() : "";
   const emailRaw = typeof block.client_email === "string" ? block.client_email : typeof block.serviceAccountEmail === "string" ? block.serviceAccountEmail : "";
   const serviceAccountEmail = emailRaw.trim();
   const keyRaw = typeof block.private_key === "string" ? block.private_key : typeof block.privateKey === "string" ? block.privateKey : "";
   const privateKey = keyRaw.replace(/\\n/g, "\n").trim();
-  if (!issuerId || !serviceAccountEmail || !privateKey.includes("PRIVATE KEY")) return null;
-  return { issuerId, serviceAccountEmail, privateKey };
+  if (!issuerId || !serviceAccountEmail || !privateKey.includes("PRIVATE KEY")) {
+    cachedConfig = null;
+    return null;
+  }
+  cachedConfig = { issuerId, serviceAccountEmail, privateKey };
+  return cachedConfig;
 }
 
 function pemToPkcs8(pem: string): ArrayBuffer {

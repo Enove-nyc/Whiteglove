@@ -339,7 +339,7 @@ async function routeRequest(request: NextRequest) {
   }
 
   if (pathname.startsWith("/private-booking") || pathname.startsWith("/api/private-booking")) {
-    const previewBookingPath = isPreviewBookingHost(request.headers) && (pathname === "/private-booking/review" || pathname === "/private-booking");
+    const previewBookingPath = isPreviewBookingHost(request.headers) && (pathname === "/private-booking/review" || pathname === "/private-booking" || pathname === "/private-booking/booking-terms");
     if (!previewBookingPath) return new NextResponse("Not found", { status: 404 });
   }
 
