@@ -1203,7 +1203,7 @@ export default function CompanionApp({
   }, [liveChat, travelerInvite]);
 
   useEffect(() => {
-    if (!groupCode || familyChatAccess === "invite-required") return;
+    if (!groupCode || groupCode === "12345678" || familyChatAccess === "invite-required") return;
     let active = true;
     const key = `wg-family-chat-seen:${familyMemberId ?? groupCode}:${groupCode}`;
     async function check() {

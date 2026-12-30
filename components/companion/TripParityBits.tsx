@@ -171,7 +171,7 @@ export function useHiddenDays(code?: string) {
   const [hidden, setHidden] = useState<string[]>([]);
   const [undo, setUndo] = useState<string | null>(null);
   useEffect(() => {
-    if (!code) return;
+    if (!code || code === "12345678") return;
     let stop = false;
     fetch("/api/trip-group/days", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, action: "get" }) })
       .then((r) => r.ok ? r.json() : null)

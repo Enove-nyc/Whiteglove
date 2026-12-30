@@ -269,7 +269,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
   const [leadMinutes, setLeadMinutes] = useState(180);
   useEffect(() => {
     const code = quickAdd?.shareId;
-    if (!code) return;
+    if (!code || code === "12345678") return;
     fetch(`/api/trip-group/airport-lead?code=${encodeURIComponent(code)}`, { cache: "no-store" })
       .then((res) => res.ok ? res.json() : null)
       .then((body: { leadMinutes?: number } | null) => {
