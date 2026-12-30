@@ -2745,14 +2745,37 @@ export default function CompanionApp({
       </div>
       {personalWalletKey && !travelerPreview && <TravelerProfilePhoto key={personalWalletKey} travelerKey={personalWalletKey} />}
       {calendarHref && (
-        <a href={calendarHref} download className="inline-flex min-h-11 items-center self-start rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold text-[#15204A]">
-          Download trip calendar
-        </a>
-      )}
-      {calendarHref && (
-        <a href={calendarHref + (calendarHref.includes("?") ? "&" : "?") + "subscribe=1"} className="inline-flex min-h-11 items-center self-start rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold text-[#15204A]">
-          Subscribe to trip calendar
-        </a>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          <a href={calendarHref} download className="inline-flex min-h-11 items-center self-start rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold text-[#15204A]">
+            Download trip calendar (.ics)
+          </a>
+          {(() => {
+            const firstIso = trip.days[0]?.date;
+            const lastIso = trip.days[trip.days.length - 1]?.date;
+            if (!firstIso || !/^\d{4}-\d{2}-\d{2}$/.test(firstIso)) return null;
+            const start = firstIso.replaceAll("-", "");
+            const endSource = lastIso && /^\d{4}-\d{2}-\d{2}$/.test(lastIso) ? lastIso : firstIso;
+            const endDate = new Date(endSource + "T00:00:00Z");
+            endDate.setUTCDate(endDate.getUTCDate() + 1);
+            const end = endDate.toISOString().slice(0, 10).replaceAll("-", "");
+            const gcalParams = new URLSearchParams({
+              action: "TEMPLATE",
+              text: trip.tripTitle || "White Glove Trip",
+              dates: `${start}/${end}`,
+              
+            });
+            return (
+              <a
+                href={`https://calendar.google.com/calendar/render?${gcalParams.toString()}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center self-start rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold text-[#15204A]"
+              >
+                Add to Google Calendar
+              </a>
+            );
+          })()}
+        </div>
       )}
       {trip.prefs.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>

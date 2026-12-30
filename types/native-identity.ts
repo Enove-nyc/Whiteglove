@@ -74,6 +74,12 @@ export type NativeIdentityErrorCode =
   | "not-on-trip"           // 403: login — account is not a traveler or organizer on that trip
   | "choose-trip"           // 409: login without shareId and the account has several trips (see `trips`)
   | "rate-limited"          // 429: see retryAfter (seconds)
+  | "invalid-reset"         // 400: reset-password — invalid/expired code or weak password
+  | "account-required"      // 403: accept-invitation — requires an email-backed account token
+  | "identity-mismatch"     // 403: accept-invitation — token email does not match invitation
+  | "invitation-inactive"   // 403: accept-invitation — trip invitation revoked or traveler removed
+  | "invitation-invalid"    // 403: accept-invitation — unknown, revoked, or expired invitation
+  | "invitation-used"       // 409: accept-invitation — invitation already accepted
   | "unavailable";          // 503
 
 export type NativeIdentityError = {
