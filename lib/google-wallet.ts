@@ -114,7 +114,7 @@ function flightSimple(flight: ItinFlight): boolean {
 }
 
 export function buildWalletPayload(itin: Itinerary, type: WalletItemType, itemId: string, issuerId: string, tripUrl: string): Record<string, unknown> | null {
-  const suffix = safeId(issuerId + "." + type + "." + itemId);
+  const suffix = safeId(type + "." + itemId);
   if (type === "flight") {
     const flight = (itin.flights || []).find((item) => item.id === itemId);
     if (!flight) return null;
@@ -134,6 +134,7 @@ export function buildWalletPayload(itin: Itinerary, type: WalletItemType, itemId
           },
           origin: { airportIataCode: airportCode(flight.from) },
           destination: { airportIataCode: airportCode(flight.to) },
+          localScheduledDepartureDateTime: `${flight.date}T${flight.departTime && /^\d{2}:\d{2}$/.test(flight.departTime) ? flight.departTime : "00:00"}:00`,
         }],
         flightObjects: [{
           id: issuerId + "." + suffix,
@@ -163,7 +164,10 @@ function genericPass(issuerId: string, suffix: string, header: string, when: str
   const classId = issuerId + ".generic_wgi";
   const details = [when, confirmation ? "Confirmation " + confirmation : ""].filter(Boolean).join(" · ");
   return {
-    genericClasses: [{ id: classId }],
+    genericClasses: [{
+      id: classId,
+      multipleDevicesAndHoldersAllowedStatus: "MULTIPLE_HOLDERS",
+    }],
     genericObjects: [{
       id: issuerId + "." + suffix,
       classId,
