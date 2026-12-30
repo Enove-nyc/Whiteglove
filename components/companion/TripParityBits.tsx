@@ -45,7 +45,7 @@ export function dayLooksEmpty(day: CompanionDay): boolean {
   return day.items.every((item) => item.kind === "rest" || item.kind === "shabbos");
 }
 
-export function ShareTripButton({ shareId, locale: langProp }: { shareId: string; locale?: string }) {
+export function ShareTripButton({ shareId, locale: langProp, variant = "light" }: { shareId: string; locale?: string; variant?: "light" | "glass" }) {
   const langFromContext = useTripLang();
   const lang = langProp ?? langFromContext;
   const t = parityCopy(lang);
@@ -70,7 +70,7 @@ export function ShareTripButton({ shareId, locale: langProp }: { shareId: string
   }
   return (
     <>
-      <button type="button" data-testid="share-trip" onClick={() => void share()} aria-label={t.share} title={t.share} className="relative grid size-12 shrink-0 place-items-center rounded-xl border border-[#E2D9CC] bg-[#FFFDFC] hover:bg-[#EFE8DA]">
+      <button type="button" data-testid="share-trip" onClick={() => void share()} aria-label={t.share} title={t.share} className={variant === "glass" ? "relative grid h-[44px] w-[44px] shrink-0 place-items-center rounded-full border border-white/30 bg-white/18 text-[#FBF6EE] backdrop-blur-sm transition hover:bg-white/28 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBF6EE]" : "relative grid size-12 shrink-0 place-items-center rounded-xl border border-[#E8DCCB] bg-[#FFFCF7] hover:bg-[#EFE8DA]"}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
           <path d="m8.6 13.5 6.8 4" /><path d="m15.4 6.5-6.8 4" />

@@ -9,8 +9,12 @@ type WalletConfig = {
   privateKey: string;
 };
 
+let cachedRawEnv: string | undefined;
+let cachedWalletConfig: WalletConfig | null = null;
 let cachedKeyPem = "";
 let cachedKey: CryptoKey | null = null;
+const UTF8 = new TextEncoder();
+const STATIC_JWT_HEADER = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9";
 
 function parseConfig(): Record<string, unknown> | null {
   const raw = process.env.WGI_CONFIG;
@@ -39,15 +43,19 @@ function walletBlock(config: Record<string, unknown> | null): Record<string, unk
 }
 
 export function readWalletConfig(): WalletConfig | null {
+  const raw = process.env.WGI_CONFIG;
+  if (raw === cachedRawEnv) return cachedWalletConfig;
+  cachedRawEnv = raw;
   const block = walletBlock(parseConfig());
-  if (!block) return null;
+  if (!block) { cachedWalletConfig = null; return null; }
   const issuerId = typeof block.issuerId === "string" ? block.issuerId.trim() : "";
   const emailRaw = typeof block.client_email === "string" ? block.client_email : typeof block.serviceAccountEmail === "string" ? block.serviceAccountEmail : "";
   const serviceAccountEmail = emailRaw.trim();
   const keyRaw = typeof block.private_key === "string" ? block.private_key : typeof block.privateKey === "string" ? block.privateKey : "";
   const privateKey = keyRaw.replace(/\\n/g, "\n").trim();
-  if (!issuerId || !serviceAccountEmail || !privateKey.includes("PRIVATE KEY")) return null;
-  return { issuerId, serviceAccountEmail, privateKey };
+  if (!issuerId || !serviceAccountEmail || !privateKey.includes("PRIVATE KEY")) { cachedWalletConfig = null; return null; }
+  cachedWalletConfig = { issuerId, serviceAccountEmail, privateKey };
+  return cachedWalletConfig;
 }
 
 function pemToPkcs8(pem: string): ArrayBuffer {
@@ -78,15 +86,14 @@ function b64url(bytes: Uint8Array): string {
 }
 
 function b64urlJson(value: unknown): string {
-  return b64url(new TextEncoder().encode(JSON.stringify(value)));
+  return b64url(UTF8.encode(JSON.stringify(value)));
 }
 
 export async function signSaveJwt(claims: Record<string, unknown>, privateKey: string): Promise<string> {
-  const header = b64urlJson({ alg: "RS256", typ: "JWT" });
   const payload = b64urlJson(claims);
-  const input = header + "." + payload;
+  const input = STATIC_JWT_HEADER + "." + payload;
   const key = await signingKey(privateKey);
-  const signature = new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(input)));
+  const signature = new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, UTF8.encode(input)));
   return input + "." + b64url(signature);
 }
 

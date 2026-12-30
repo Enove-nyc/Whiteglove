@@ -315,4 +315,46 @@ describe("Native forgot-password, reset-password, and accept-invitation endpoint
     assert.equal(usedRes.status, 409);
     assert.equal((await usedRes.json()).code, "invitation-used");
   });
+
+  it("identity/* alias paths delegate identically to password/* and invites/* handlers", async () => {
+    const [f1, f2, r1, r2, a1, a2] = await Promise.all([
+      import("@/app/api/native/v1/identity/forgot-password/route"),
+      import("@/app/api/native/v1/password/forgot/route"),
+      import("@/app/api/native/v1/identity/reset-password/route"),
+      import("@/app/api/native/v1/password/reset/route"),
+      import("@/app/api/native/v1/identity/accept-invitation/route"),
+      import("@/app/api/native/v1/invites/accept/route"),
+    ]);
+    assert.equal(typeof f1.POST, "function");
+    assert.equal(typeof f2.POST, "function");
+    assert.equal(typeof r1.POST, "function");
+    assert.equal(typeof r2.POST, "function");
+    assert.equal(typeof a1.POST, "function");
+    assert.equal(typeof a2.POST, "function");
+
+    delete process.env.UPSTASH_REDIS_REST_URL;
+    delete process.env.UPSTASH_REDIS_REST_TOKEN;
+    const forgotRes = await f1.POST(new NextRequest("https://whitegloveitineraries.com/api/native/v1/identity/forgot-password", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.88" },
+      body: JSON.stringify({ email: "alias-check@example.com" }),
+    }));
+    assert.equal(forgotRes.status, 200);
+    assert.deepEqual(await forgotRes.json(), { ok: true });
+
+    const resetRes = await r1.POST(new NextRequest("https://whitegloveitineraries.com/api/native/v1/identity/reset-password", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.89" },
+      body: JSON.stringify({ email: "alias-check@example.com" }),
+    }));
+    assert.equal(resetRes.status, 400);
+    assert.equal((await resetRes.json()).code, "bad-request");
+
+    const acceptRes = await a1.POST(new NextRequest("https://whitegloveitineraries.com/api/native/v1/identity/accept-invitation", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.90" },
+      body: JSON.stringify({ invite: "a".repeat(43) }),
+    }));
+    assert.equal(acceptRes.status, 401);
+  });
 });

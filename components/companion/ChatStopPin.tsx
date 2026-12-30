@@ -178,7 +178,7 @@ export function ChatPinTag({
     <div
       data-testid="chat-pin-tag" data-no-localize="" translate="no"
       lang={lang} dir={dir ?? (lang === "he" ? "rtl" : "ltr")}
-      style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6, padding: "4px 8px", borderRadius: 999, background: "#FAF8F3", color: "#2E211A", fontSize: "0.75rem", fontWeight: 600, maxWidth: "100%", minWidth: 0, overflow: "visible" }}
+      style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6, padding: "6px 14px", borderRadius: 999, background: "#FAF8F3", color: "#2E211A", fontSize: "0.75rem", fontWeight: 600, maxWidth: "100%", minWidth: 0, overflow: "visible" }}
     >
       <button
         type="button"
