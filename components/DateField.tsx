@@ -104,7 +104,7 @@ export default function DateField({
   // `position: fixed`, because the booking panel hides its overflow and used
   // to cut 181px off the bottom of the month. See lib/anchored-panel.ts.
   const [anchor, setAnchor] = useState<AnchorBox | null>(null);
-  const remeasure = useCallback(() => setAnchor(measureAnchor(boxRef.current, 300)), []);
+  const remeasure = useCallback(() => setAnchor(measureAnchor(boxRef.current, 400)), []);
   useAnchorTracking(open, remeasure);
 
   useEffect(() => {
