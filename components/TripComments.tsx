@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { COMMENT_SELECTOR_COPY, detectClientLang } from "@/lib/ui-i18n";
 import { useRequireSignIn } from "@/components/SignInGate";
 import { useOnline } from "@/components/SaveState";
 import { describeSave, saveJson } from "@/lib/save-state";
@@ -225,10 +226,10 @@ export default function TripComments({
               <select
                 value={about}
                 onChange={(e) => setAbout(e.target.value)}
-                aria-label="What this is about"
+                aria-label={COMMENT_SELECTOR_COPY[detectClientLang()].ariaLabel}
                 className="w-full max-w-full min-w-0 rounded-md border border-[var(--gold-light)] bg-white px-3 py-2 text-sm text-[var(--navy)]"
               >
-                <option value="">About the whole trip</option>
+                <option value="">{COMMENT_SELECTOR_COPY[detectClientLang()].aboutWholeTrip}</option>
                 {liveIds.map((id) => (
                   <option key={id} value={id}>{labels[id] ?? id}</option>
                 ))}

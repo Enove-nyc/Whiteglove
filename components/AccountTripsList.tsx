@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ACCOUNT_SHELL_COPY, detectClientLang, type UiLang } from "@/lib/ui-i18n";
 
 type TripLink = { key: string; title: string; href: string };
 
 export default function AccountTripsList() {
   const [trips, setTrips] = useState<TripLink[] | null>(null);
+  const [lang, setLang] = useState<UiLang>("en");
   useEffect(() => {
+    setLang(detectClientLang());
     let live = true;
     Promise.all([
       fetch("/api/account/trips", { cache: "no-store" }).then((res) => res.ok ? res.json() : { trips: [] }).catch(() => ({ trips: [] })),
@@ -29,10 +32,11 @@ export default function AccountTripsList() {
     return () => { live = false; };
   }, []);
   if (!trips) return null;
+  const copy = ACCOUNT_SHELL_COPY[lang];
   return (
-    <section aria-labelledby="account-all-trips" className="mt-6 border border-[var(--gold-light)] bg-white p-5" data-testid="account-all-trips">
-      <h2 id="account-all-trips" className="font-[family-name:var(--font-display)] text-2xl text-[var(--navy)]">Your trips</h2>
-      {trips.length === 0 ? <p className="mt-2 text-sm text-stone-600">No trips yet.</p> : (
+    <section aria-labelledby="account-all-trips" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="mt-6 border border-[var(--gold-light)] bg-white p-5" data-testid="account-all-trips">
+      <h2 id="account-all-trips" className="font-[family-name:var(--font-display)] text-2xl text-[var(--navy)]">{copy.yourTrips}</h2>
+      {trips.length === 0 ? <p className="mt-2 text-sm text-stone-600">{copy.noTripsYet}</p> : (
         <ul className="mt-3 space-y-2">
           {trips.map((trip) => (
             <li key={trip.key}>
@@ -41,7 +45,7 @@ export default function AccountTripsList() {
           ))}
         </ul>
       )}
-      <a href="/app?enter=1" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold underline">Open the app</a>
+      <a href="/app?enter=1" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold underline">{copy.openApp}</a>
     </section>
   );
 }

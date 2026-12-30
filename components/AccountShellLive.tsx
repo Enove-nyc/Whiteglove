@@ -10,6 +10,7 @@ import { emptyBrand } from "@/lib/business-brand";
 import { mayBrandOwnItinerary, mayUseCompanionApp } from "@/lib/account-limits";
 import type { AccountPlan } from "@/lib/account-plans";
 import { LinkButton } from "@/components/ui/Button";
+import { ACCOUNT_SHELL_COPY, changesOnPrefix, detectClientLang, localizeTripUpdateText, yourTripFallback } from "@/lib/ui-i18n";
 
 export const ACCOUNT_LIVE_EVENT = "wgi-account-live";
 
@@ -72,12 +73,14 @@ export default function AccountShellLive() {
       const me = (await res.json()) as MeResponse;
       if (cancelled || !me.signedIn) return;
       const email = me.account?.email || me.sessionEmail || "";
-      const name = displayNameOf(me.account?.name, email);
+      const lang = detectClientLang();
+      const copy = ACCOUNT_SHELL_COPY[lang];
+      const name = displayNameOf(me.account?.name, email) || copy.travelerFallback;
       const heading = document.querySelector(".wg-account h1");
-      if (heading) heading.textContent = "Welcome, " + name + ".";
+      if (heading) heading.textContent = copy.welcome(name);
       const signed = heading?.parentElement?.querySelector("p.mt-3");
       if (signed) {
-        signed.textContent = "Signed in as " + describeIdentity(email) + "." + (me.account && !me.account.verifiedAt ? " Still waiting for its verification code." : "");
+        signed.textContent = copy.signedInAs(describeIdentity(email), Boolean(me.account && !me.account.verifiedAt));
       }
       const avatar = document.querySelector('.wg-account [role="img"]');
       if (avatar) {
@@ -126,10 +129,12 @@ export default function AccountShellLive() {
       const section = document.createElement("section");
       section.setAttribute("aria-labelledby", "trip-updates-heading");
       section.className = "mt-10";
+      section.lang = lang;
+      section.dir = lang === "he" ? "rtl" : "ltr";
       const h2 = document.createElement("h2");
       h2.id = "trip-updates-heading";
       h2.className = "font-[family-name:var(--font-display)] text-2xl text-[var(--navy)]";
-      h2.textContent = "Changes on " + (next.name || "your trip");
+      h2.textContent = changesOnPrefix(lang) + (next.name || yourTripFallback(lang));
       const ul = document.createElement("ul");
       ul.className = "mt-4 flex flex-col gap-3";
       for (const update of updates) {
@@ -137,19 +142,19 @@ export default function AccountShellLive() {
         li.className = "rounded-lg border-l-4 bg-[#fcfaf6] px-4 py-3 " + TONES[update.tone];
         const label = document.createElement("p");
         label.className = "text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--gold-ink)]";
-        label.textContent = update.label;
+        label.textContent = localizeTripUpdateText(update.label, lang);
         const title = document.createElement("p");
         title.className = "mt-1 font-semibold leading-6 text-[var(--navy)]";
-        title.textContent = update.title;
+        title.textContent = localizeTripUpdateText(update.title, lang);
         const detailP = document.createElement("p");
         detailP.className = "mt-0.5 text-sm leading-6 text-stone-600";
-        detailP.textContent = update.detail;
+        detailP.textContent = localizeTripUpdateText(update.detail, lang);
         li.append(label, title, detailP);
         if (update.href) {
           const a = document.createElement("a");
           a.className = "mt-1 inline-block text-xs font-bold text-[var(--navy)] underline decoration-[var(--gold)] underline-offset-4";
           a.href = update.href;
-          a.textContent = update.external ? "Read it at the source" : "See the detail";
+          a.textContent = update.external ? copy.readSource : copy.seeDetail;
           if (update.external) {
             a.target = "_blank";
             a.rel = "noreferrer noopener";

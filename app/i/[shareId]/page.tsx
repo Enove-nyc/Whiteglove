@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { SAMPLE_TRIP_CODE } from "@/data/sample-itinerary";
 import DocumentLang from "@/components/DocumentLang";
 import { pageLang, SHARE_COPY, SUMMARY_LABELS } from "@/lib/page-lang";
+import { COMMENT_SELECTOR_COPY, localizeCommentFlightRoute } from "@/lib/ui-i18n";
 import RememberLang from "@/components/RememberLang";
 import Footer from "@/components/Footer";
 import TripComments from "@/components/TripComments";
@@ -121,10 +122,11 @@ export default async function SharedItineraryPage({ params, searchParams }: { pa
   // What a note can be attached to, by the name a person would recognize. Only
   // what is still on the trip: a note about a deleted stop is kept and says so
   // rather than being filed under something that is not there.
+  const selCopy = COMMENT_SELECTOR_COPY[lang];
   const commentTargets = [
-    ...itin.flights.map((f) => ({ id: f.id, label: `Flight ${f.from} → ${f.to}` })),
-    ...itin.lodging.filter((l) => l.name?.trim()).map((l) => ({ id: l.id, label: l.name })),
-    ...itin.activities.filter((a) => a.name?.trim()).map((a) => ({ id: a.id, label: a.name })),
+    ...itin.flights.map((f) => ({ id: f.id, label: localizeCommentFlightRoute(f.from, f.to, lang) })),
+    ...itin.lodging.filter((l) => l.name?.trim()).map((l) => ({ id: l.id, label: selCopy.lodgingPrefix + l.name })),
+    ...itin.activities.filter((a) => a.name?.trim()).map((a) => ({ id: a.id, label: selCopy.activityPrefix + a.name })),
   ];
 
   return (

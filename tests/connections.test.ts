@@ -156,6 +156,7 @@ function envNamesInSource(): Set<string> {
  * makes on purpose instead of a regex quietly swallowing a real integration.
  */
 const NOT_A_CONNECTION = new Set([
+  "WGI_PREVIEW_ERROR_TEST",
   "NODE_ENV",
   "VERCEL_URL",
   "VERCEL_ENV",

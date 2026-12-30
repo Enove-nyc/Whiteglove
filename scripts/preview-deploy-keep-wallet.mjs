@@ -40,6 +40,7 @@ if (existsSync(orsPath)) {
 }
 
 cfg.PRO_ACCOUNTS = "whitegloveitineraries@gmail.com";
+cfg.WGI_PREVIEW_ERROR_TEST = "1";
 
 const secrets = { WGI_CONFIG: JSON.stringify(cfg) };
 

@@ -163,7 +163,7 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
               <div className="min-w-0 flex-1">
                 {!compactHeader && <span className="block text-[11px] font-semibold uppercase tracking-[0.18em] text-[#E8C9B4]">WHITE GLOVE</span>}
                 <Link href="/app?enter=1" prefetch={false} className={`block min-w-0 ${compactHeader ? "" : "mt-1.5"}`}>
-                  <h1 dir="auto" title={name} data-testid="header-trip-name" className={`text-start font-serif font-[family-name:var(--font-display)] font-medium text-[#FBF6EE] ${compactHeader ? "line-clamp-1 text-base leading-tight" : "whitespace-normal break-words text-[26px] leading-[1.2]"}`}>{name}</h1>
+                  <h1 dir="auto" title={name} data-testid="header-trip-name" className={`text-start font-serif font-[family-name:var(--font-display)] font-medium text-[#FBF6EE] ${compactHeader ? "whitespace-normal break-words text-base leading-snug" : "whitespace-normal break-words text-[26px] leading-[1.2]"}`}>{name}</h1>
                 </Link>
                 {range && <p dir="auto" data-testid="header-trip-dates" className={compactHeader ? "sr-only" : "mt-1 whitespace-normal break-words text-start text-xs font-medium text-[#E8C9B4]"}>{range}</p>}
               </div>

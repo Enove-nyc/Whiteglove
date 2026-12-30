@@ -2,7 +2,8 @@
 
 import { addUnknownDay, applyKnownDates, startDatesUnknown } from "@/lib/dates-unknown";
 import { leadingBlanks, pageWeekLang, rotateWeek, weekStartFor } from "@/lib/week-start";
-import { flightJourneyLabel, staySchedule } from "@/lib/schedule-times";
+import { flightJourneyLabel, localizeFlightLabel, staySchedule } from "@/lib/schedule-times";
+import { detectClientLang } from "@/lib/ui-i18n";
 
 import TripIdentityPanel from "@/components/identity/TripIdentityPanel";
 import { normalizeExternalLink } from "@/lib/trip-app-entry";
@@ -3091,9 +3092,7 @@ function FlightLine({ flight, direction, landsSameDay, onEdit, onEditLeg }: {
     <div className="text-sm text-[var(--navy)]">
       <p>
         ✈️{" "}
-        {direction === "depart"
-          ? <>{flightJourneyLabel(flight)}</>
-          : <>{flightJourneyLabel(flight)}</>}
+        {localizeFlightLabel(flightJourneyLabel(flight), detectClientLang())}
         {" — "}
         <span className="font-semibold">{flightRouteLabel(flight)}</span>
         {airline ? ` (${airline})` : ""}
