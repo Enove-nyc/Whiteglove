@@ -45,12 +45,12 @@ export default function AppCodeEntry({ personalCodes = false }: { personalCodes?
         autoCapitalize="none"
         spellCheck={false}
         placeholder="Paste your invitation link or trip code"
-        className="min-h-[52px] w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-[#15204A] outline-none focus:border-[#15204A]"
+        className="min-h-[52px] w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-[#2E211A] outline-none focus:border-[#2E211A]"
       />
       <button
         type="submit"
         disabled={busy || !code.trim()}
-        className="flex min-h-[50px] items-center justify-center rounded-xl bg-[#15204A] px-4 text-base font-semibold text-white disabled:opacity-50"
+        className="flex min-h-[50px] items-center justify-center rounded-xl bg-[#2E211A] px-4 text-base font-semibold text-white disabled:opacity-50"
       >
         {busy ? "Opening…" : "Open trip"}
       </button>

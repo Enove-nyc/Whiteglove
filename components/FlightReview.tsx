@@ -1,12 +1,11 @@
 "use client";
 
-import { createThreeDSecureSession, DuffelCardForm, useDuffelCardFormActions } from "@duffel/components";
 import Link from "next/link";
-import BookingAssistant from "@/components/BookingAssistant";
 import type { FlightOption } from "@/lib/duffel-flight-results";
 import SaveTripItemButton from "@/components/SaveTripItemButton";
-import { FormEvent, useEffect, useId, useMemo, useState } from "react";
-import { passengerReadback, READBACK_COPY, readbackLang } from "@/lib/passenger-readback";
+import { FormEvent, lazy, Suspense, useEffect, useId, useMemo, useState } from "react";
+
+const DuffelFlightCheckout = lazy(() => import("@/components/DuffelFlightCheckout"));
 
 type Flight = FlightOption;
 type Traveler = { firstName: string; lastName: string; email: string; bornOn: string; title: string; gender: string; phone: string; passportNumber: string; passportCountry: string; passportExpires: string };
@@ -60,7 +59,7 @@ export default function FlightReview({ backHref = "/admin/duffel", privateBookin
   } if (testMode) { await bookTestFare(entered); return; } setLoading(true); try { const response = await fetch("/api/duffel/component-key", { method: "POST" }); const result = await response.json(); if (!response.ok) throw new Error(result.message ?? "Duffel could not open secure card entry."); setClientKey(result.clientKey); } catch (error) { setMessage(error instanceof Error ? error.message : "Duffel could not open secure card entry."); } finally { setLoading(false); } }
   async function bookTestFare(entered: Traveler[] = travelers) { setLoading(true); setMessage(""); try { const normalizedTravelers = entered.map(traveler => ({ ...traveler, bornOn: toIsoDate(traveler.bornOn), passportCountry: countryCode(traveler.passportCountry), passportExpires: traveler.passportExpires ? toIsoDate(traveler.passportExpires) : "" })); const response = await fetch("/api/flights/book", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ offerId: flight!.id, travelers: normalizedTravelers }) }); const result = await response.json(); if (result.status === "pending" || result.status === "confirmed" || result.status === "not_booked") { clearTravelerDraft(); setTestResult(result); return; } throw new Error(result.message ?? "Could not confirm the test booking."); } catch (error) { setMessage(error instanceof Error ? error.message : "Could not confirm the test booking."); } finally { setLoading(false); } }
   if (checkedStorage && !flight) return <section dir="ltr" className="mx-auto max-w-3xl px-5 py-24 sm:px-8"><h1 className="font-[family-name:var(--font-display)] text-4xl text-[var(--navy)]">Choose a flight first.</h1><Link href={backHref} className="mt-6 inline-block bg-[var(--navy)] px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] text-white">Back to results</Link></section>;
-  return <section dir="ltr" className="mx-auto max-w-3xl px-5 py-20 sm:px-8">{flight ? <><Link href={backHref} className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--navy)]">← Back to flight results</Link><p className="mt-8 text-xs font-bold uppercase tracking-[0.18em] text-[var(--gold-ink)]">Flight review</p><h1 className="mt-4 font-[family-name:var(--font-display)] text-5xl text-[var(--navy)]">Your selected flight</h1><FlightCard flight={flight} />{!privateBooking && <div className="mt-4"><SaveTripItemButton item={{ id: `flight-${flight.id}`, name: `${flight.airline}: ${flight.route}`, address: `Flight selection · ${flight.departure || "date to be confirmed"}` }} label="Add to Route" /></div>}</> : <p className="text-stone-600">Loading the selected flight.</p>}{flight && !testResult && clientKey ? <DuffelCardCheckout flight={flight} travelers={travelers} clientKey={clientKey} privateBooking={privateBooking} onEdit={() => setClientKey("")} /> : !testResult ? <form onSubmit={continueToCardEntry} className="mt-8 grid gap-5 sm:grid-cols-2">{travelers.map((traveler,index) => <fieldset key={index} className="grid min-w-0 gap-5 rounded border border-[var(--gold-light)] p-[10px] sm:col-span-2 sm:grid-cols-2 sm:p-4"><legend className="px-2 font-semibold text-[var(--navy)]">Traveler {index+1} of {travelers.length}</legend><Input label="First name (as on passport)" value={traveler.firstName} onChange={(value) => change(index, "firstName", value)} /><Input label="Last name (as on passport)" value={traveler.lastName} onChange={(value) => change(index, "lastName", value)} /><Input label="Email" type="email" value={traveler.email} onChange={(value) => change(index, "email", value)} /><DateInput label="Date of birth" field={`born-${index}`} value={traveler.bornOn} onChange={(value) => change(index, "bornOn", value)} /><Select label="Title" value={traveler.title} onChange={(value) => change(index, "title", value)} options={[["mr", "Mr."], ["mrs", "Mrs."], ["ms", "Ms."], ["miss", "Miss"]]} /><Select label="Gender" value={traveler.gender} onChange={(value) => change(index, "gender", value)} options={[["m", "Male"], ["f", "Female"]]} /><Input label="Mobile number" type="tel" value={traveler.phone} onChange={(value) => change(index, "phone", value)} /><Input label="Passport number" value={traveler.passportNumber} onChange={(value) => change(index, "passportNumber", value)} required={false} /><CountryInput label="Passport issuing country" value={traveler.passportCountry} onChange={(value) => change(index, "passportCountry", value)} countries={countries} /><DateInput label="Passport expiry date" field={`expires-${index}`} value={traveler.passportExpires} onChange={(value) => change(index, "passportExpires", value)} required={false} /></fieldset>)}<p className="sm:col-span-2 text-xs leading-5 text-stone-500">Passport information is only needed when the airline requires it.</p><button disabled={loading || !flight} className="sm:col-span-2 bg-[var(--navy)] px-5 py-4 text-xs font-bold uppercase tracking-[0.14em] text-white disabled:opacity-60">{loading ? (testMode ? "Booking the test fare..." : "Opening secure card entry...") : (testMode ? "Book test fare" : "Continue to secure card entry")}</button></form> : null}{testResult && <section className="mt-8 border border-[var(--gold)] bg-[#FAF8F3] p-6" aria-live="polite"><h2 className="text-2xl text-[var(--navy)]">{testResult.status === "confirmed" ? "Test booking confirmed" : testResult.status === "not_booked" ? "Not booked" : "Booking needs confirmation"}</h2><p className="mt-3">{testResult.message ?? (testResult.bookingReference ? `Booking reference: ${testResult.bookingReference}` : "The test order was submitted.")}</p>{testResult.diagnostic && <p className="mt-2 text-sm">Diagnostic: {testResult.diagnostic.cause}{testResult.diagnostic.duffelStatus ? ` HTTP ${testResult.diagnostic.duffelStatus}` : ""}{testResult.diagnostic.duffelError?.code ? ` ${testResult.diagnostic.duffelError.code}` : ""}{testResult.diagnostic.duffelError?.type ? ` ${testResult.diagnostic.duffelError.type}` : ""}</p>}{testResult.totalAmount && <p>Total: {testResult.totalCurrency} {testResult.totalAmount}</p>}</section>}{message && !testResult && <div className="mt-6 border-l-2 border-[var(--gold)] bg-[#FAF8F3] p-5 text-sm leading-7 text-stone-700">{message}</div>}</section>;
+  return <section dir="ltr" className="mx-auto max-w-3xl px-5 py-20 sm:px-8">{flight ? <><Link href={backHref} className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--navy)]">← Back to flight results</Link><p className="mt-8 text-xs font-bold uppercase tracking-[0.18em] text-[var(--gold-ink)]">Flight review</p><h1 className="mt-4 font-[family-name:var(--font-display)] text-5xl text-[var(--navy)]">Your selected flight</h1><FlightCard flight={flight} />{!privateBooking && <div className="mt-4"><SaveTripItemButton item={{ id: `flight-${flight.id}`, name: `${flight.airline}: ${flight.route}`, address: `Flight selection · ${flight.departure || "date to be confirmed"}` }} label="Add to Route" /></div>}</> : <p className="text-stone-600">Loading the selected flight.</p>}{flight && !testResult && clientKey ? <Suspense fallback={<p className="mt-8 text-sm text-stone-600">Opening secure card entry...</p>}><DuffelFlightCheckout flight={flight} travelers={travelers} clientKey={clientKey} privateBooking={privateBooking} onEdit={() => setClientKey("")} /></Suspense> : !testResult ? <form onSubmit={continueToCardEntry} className="mt-8 grid gap-5 sm:grid-cols-2">{travelers.map((traveler,index) => <fieldset key={index} className="grid min-w-0 gap-5 rounded border border-[var(--gold-light)] p-[10px] sm:col-span-2 sm:grid-cols-2 sm:p-4"><legend className="px-2 font-semibold text-[var(--navy)]">Traveler {index+1} of {travelers.length}</legend><Input label="First name (as on passport)" value={traveler.firstName} onChange={(value) => change(index, "firstName", value)} /><Input label="Last name (as on passport)" value={traveler.lastName} onChange={(value) => change(index, "lastName", value)} /><Input label="Email" type="email" value={traveler.email} onChange={(value) => change(index, "email", value)} /><DateInput label="Date of birth" field={`born-${index}`} value={traveler.bornOn} onChange={(value) => change(index, "bornOn", value)} /><Select label="Title" value={traveler.title} onChange={(value) => change(index, "title", value)} options={[["mr", "Mr."], ["mrs", "Mrs."], ["ms", "Ms."], ["miss", "Miss"]]} /><Select label="Gender" value={traveler.gender} onChange={(value) => change(index, "gender", value)} options={[["m", "Male"], ["f", "Female"]]} /><Input label="Mobile number" type="tel" value={traveler.phone} onChange={(value) => change(index, "phone", value)} /><Input label="Passport number" value={traveler.passportNumber} onChange={(value) => change(index, "passportNumber", value)} required={false} /><CountryInput label="Passport issuing country" value={traveler.passportCountry} onChange={(value) => change(index, "passportCountry", value)} countries={countries} /><DateInput label="Passport expiry date" field={`expires-${index}`} value={traveler.passportExpires} onChange={(value) => change(index, "passportExpires", value)} required={false} /></fieldset>)}<p className="sm:col-span-2 text-xs leading-5 text-stone-500">Passport information is only needed when the airline requires it.</p><button disabled={loading || !flight} className="sm:col-span-2 bg-[var(--navy)] px-5 py-4 text-xs font-bold uppercase tracking-[0.14em] text-white disabled:opacity-60">{loading ? (testMode ? "Booking the test fare..." : "Opening secure card entry...") : (testMode ? "Book test fare" : "Continue to secure card entry")}</button></form> : null}{testResult && <section className="mt-8 border border-[var(--gold)] bg-[#FAF8F3] p-6" aria-live="polite"><h2 className="text-2xl text-[var(--navy)]">{testResult.status === "confirmed" ? "Test booking confirmed" : testResult.status === "not_booked" ? "Not booked" : "Booking needs confirmation"}</h2><p className="mt-3">{testResult.message ?? (testResult.bookingReference ? `Booking reference: ${testResult.bookingReference}` : "The test order was submitted.")}</p>{testResult.diagnostic && <p className="mt-2 text-sm">Diagnostic: {testResult.diagnostic.cause}{testResult.diagnostic.duffelStatus ? ` HTTP ${testResult.diagnostic.duffelStatus}` : ""}{testResult.diagnostic.duffelError?.code ? ` ${testResult.diagnostic.duffelError.code}` : ""}{testResult.diagnostic.duffelError?.type ? ` ${testResult.diagnostic.duffelError.type}` : ""}</p>}{testResult.totalAmount && <p>Total: {testResult.totalCurrency} {testResult.totalAmount}</p>}</section>}{message && !testResult && <div className="mt-6 border-l-2 border-[var(--gold)] bg-[#FAF8F3] p-5 text-sm leading-7 text-stone-700">{message}</div>}</section>;
 }
 
 function FlightCard({ flight }: { flight: Flight }) {
@@ -80,109 +79,6 @@ function FlightCard({ flight }: { flight: Flight }) {
     <p className="mt-5 font-[family-name:var(--font-display)] text-3xl text-[var(--navy)]">{flight.totalCurrency} {flight.totalAmount}</p>
     <p className="text-sm text-stone-600">Search price for {flight.passengerCount ?? 1} traveler(s). Final card price is confirmed before payment.</p>
   </div>;
-}
-type FinalPrice = { amount: string; currency: string; expires: number; priceToken: string };
-const bookingNotice = "Airline fare rules and conditions of carriage govern your booking. Your traveler information is processed by Duffel and the airline to arrange your flight.";
-
-function DuffelCardCheckout({ flight, travelers, clientKey, privateBooking, onEdit }: { flight: Flight; travelers: Traveler[]; clientKey: string; privateBooking: boolean; onEdit: () => void }) {
-  const { ref, createCardForTemporaryUse } = useDuffelCardFormActions();
-  const [cardId, setCardId] = useState("");
-  const [price, setPrice] = useState<FinalPrice | null>(null);
-  const [confirmed, setConfirmed] = useState(false);
-  const [namesConfirmed, setNamesConfirmed] = useState(false);
-  const [copyLang, setCopyLang] = useState<keyof typeof READBACK_COPY>("en");
-  useEffect(() => { setCopyLang(readbackLang(document.documentElement.lang)); }, []);
-  const copy = READBACK_COPY[copyLang];
-  const readback = passengerReadback(travelers);
-  const [message, setMessage] = useState("");
-  const [booking, setBooking] = useState<BookingResult | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  async function quote(id: string) {
-    setCardId(id); setPrice(null); setConfirmed(false); setLoading(true); setMessage("");
-    try {
-      const response = await fetch("/api/flights/price", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ offerId: flight.id, cardId: id }) });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.message);
-      setPrice(result);
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not confirm the final price."); }
-    finally { setLoading(false); }
-  }
-
-  async function bookFlight() {
-    if (!cardId || !price || !confirmed || loading) return;
-    if (price.expires <= Date.now()) { setConfirmed(false); setPrice(null); setMessage("The final price has expired. Refresh it before paying."); return; }
-    setLoading(true); setMessage("");
-    let submitted = false;
-    try {
-      const session = await createThreeDSecureSession(clientKey, cardId, flight.id, [], true);
-      if (session.status !== "ready_for_payment") throw new Error("Your bank did not verify the payment. The booking has not been submitted.");
-      const normalizedTravelers = travelers.map(traveler => ({ ...traveler, bornOn: toIsoDate(traveler.bornOn), passportCountry: countryCode(traveler.passportCountry), passportExpires: traveler.passportExpires ? toIsoDate(traveler.passportExpires) : "" }));
-      submitted = true;
-      const response = await fetch("/api/flights/book", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ offerId: flight.id, threeDSecureSessionId: session.id, travelers: normalizedTravelers, priceToken: price.priceToken }) });
-      const result = await response.json();
-      if (result.status === "pending" || result.status === "confirmed" || result.status === "not_booked") { clearTravelerDraft(); setBooking(result); return; }
-      // Definitive pre-submission refusals can be corrected by the traveler.
-      if (result.status === "not_submitted" || (response.status >= 400 && response.status < 500)) { submitted = false; setPrice(null); setConfirmed(false); }
-      throw new Error(result.message ?? "Could not confirm the booking.");
-    } catch (error) {
-      if (submitted) setBooking({ status: "pending", offerId: flight.id, message: "The booking outcome is uncertain. Do not pay again. Contact booking support." });
-      else setMessage(error instanceof Error ? error.message : "Could not verify the payment.");
-    } finally { setLoading(false); }
-  }
-
-  if (booking) return <section className="mt-8 border border-[var(--gold)] bg-[#FAF8F3] p-6" aria-live="polite">
-    {booking.status === "not_booked" ? <>
-      <h2 className="text-2xl text-[var(--navy)]">Not booked</h2>
-      <p className="mt-3">{booking.message}</p>
-    </> : booking.status === "pending" ? <>
-      <h2 className="text-2xl text-[var(--navy)]">Booking needs confirmation</h2>
-      <p className="mt-3">{booking.message}</p>
-      <p className="mt-3 break-all text-sm">Offer reference: {booking.offerId ?? flight.id}{booking.requestId && ` · Duffel request: ${booking.requestId}`}</p>
-      <a className="mt-4 inline-block underline" href="mailto:contact@whitegloveitineraries.com">Contact booking support</a>
-    </> : <>
-      <h2 className="text-3xl text-[var(--navy)]">{booking.testMode ? "Test booking confirmed" : "Your flight is booked"}</h2>
-      <p className="mt-3">Booking reference: <strong>{booking.bookingReference}</strong></p>
-      <p>Airline: {booking.airline ?? flight.airline}</p>
-      <p>Total: {booking.totalCurrency} {booking.totalAmount}</p>
-      {booking.itinerary?.map((segment, i) => <p key={i} className="mt-2 text-sm">{segment}</p>)}
-      <p className="mt-3">{booking.testMode ? "No real ticket or confirmation email was sent." : booking.emailSent ? "A confirmation email was accepted for delivery." : "Your booking is confirmed, but email delivery could not be confirmed. Save your reference and contact support."}</p>
-      <p className="mt-3 text-sm">{bookingNotice}</p>
-      {booking.manageUrl && <a className="mt-3 inline-block underline" href={booking.manageUrl}>Manage my booking</a>}
-      {booking.assistantReceipt && <BookingAssistant receipt={booking.assistantReceipt} />}
-    </>}
-  </section>;
-
-  return <section className="mt-8 border border-[var(--gold-light)] bg-[#FAF8F3] p-6">
-    <section className="mb-5 rounded border border-[var(--gold-light)] bg-white p-4" dir={copyLang === "he" ? "rtl" : "ltr"} lang={copyLang}>
-      <h2 className="font-semibold text-[var(--navy)]">{copy.title}</h2>
-      <ul className="mt-3 grid gap-3">
-        {readback.map((row, index) => (
-          <li key={index} className="text-sm leading-6">
-            <p><span className="font-semibold">{copy.name}: </span>{row.fullName}</p>
-            <p><span className="font-semibold">{copy.born}: </span>{row.bornOn}</p>
-            {row.passportName && <p><span className="font-semibold">{copy.passport}: </span>{row.passportName}</p>}
-            <button type="button" onClick={onEdit} className="mt-1 underline">{copy.edit}</button>
-          </li>
-        ))}
-      </ul>
-      <label className="mt-3 flex gap-3 text-sm leading-6"><input type="checkbox" checked={namesConfirmed} onChange={event => setNamesConfirmed(event.target.checked)} className="mt-1 h-4 w-4 accent-[var(--navy)]" /> {copy.confirm}</label>
-    </section>
-    <h2 className="font-semibold text-[var(--navy)]">Secure card entry</h2>
-    <p className="mt-3 text-sm leading-6 text-stone-600">Duffel securely collects your card details. The travel supplier charges your card.{!privateBooking && " This screen is admin-only."}</p>
-    <div className="mt-5 rounded border border-[var(--gold-light)] bg-white p-4">
-      <DuffelCardForm ref={ref} clientKey={clientKey} intent="to-create-card-for-temporary-use" onCreateCardForTemporaryUseSuccess={card => void quote(card.id)} onCreateCardForTemporaryUseFailure={error => { setCardId(""); setPrice(null); setConfirmed(false); setMessage(error.message); }} />
-    </div>
-    <button type="button" disabled={loading} onClick={createCardForTemporaryUse} className="mt-5 border border-[var(--gold)] px-4 py-3 text-xs font-bold text-[var(--navy)]">Verify card and final price</button>
-    {cardId && !price && <button type="button" disabled={loading} onClick={() => void quote(cardId)} className="ml-3 underline">Refresh final price</button>}
-    {price && <>
-      <p className="mt-5 text-xl font-semibold">Final total for {travelers.length}: {price.currency} {price.amount}</p>
-      <p className="mt-2 text-sm">Includes the card price and applicable supplier charges. {bookingNotice} {privateBooking && <a href="/private-booking/booking-terms" className="underline" target="_blank" rel="noreferrer">Booking terms</a>}</p>
-      <label className="mt-4 flex gap-3 text-sm leading-6"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} className="mt-1 h-4 w-4 accent-[var(--navy)]" /> I confirm the traveler details and accept the fare rules and final total. The confirmation will be emailed to the first traveler.</label>
-      <button type="button" disabled={!confirmed || !namesConfirmed || loading} onClick={bookFlight} className="mt-5 w-full bg-[var(--navy)] px-5 py-4 font-bold text-white disabled:opacity-50">{loading ? "Confirming with airline…" : `Book and pay ${price.currency} ${price.amount}`}</button>
-    </>}
-    {message && <p role="status" className="mt-4 text-sm">{message}</p>}
-  </section>;
 }
 // Every field in the passport form shrinks inside its grid cell and uses 10px side padding on phones, so long values ("United States") are never cut off at 200% text.
 function Input({ label, type = "text", value, onChange, required = true }: { label: string; type?: string; value: string; onChange: (value: string) => void; required?: boolean }) { return <label className="min-w-0 text-xs font-bold uppercase tracking-[0.1em] text-[var(--navy)]">{label}<input type={type} value={value} onChange={(event) => onChange(event.target.value)} required={required} className="mt-2 w-full min-w-0 border border-[var(--gold-light)] bg-white px-[10px] py-3 text-base font-normal normal-case tracking-normal text-stone-700 sm:px-4" /></label>; }

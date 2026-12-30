@@ -150,7 +150,7 @@ function progressHtml(itin: Itinerary, lang: Lang): string {
     const formatted = new Intl.DateTimeFormat(locale, { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(start);
     detail = lang === "es" ? "Empieza el " + formatted + "." : "מתחיל ב" + formatted + ".";
   }
-  return '<div class="mt-6"><section class="rounded-2xl border p-4 shadow-[0_10px_30px_rgba(21,32,74,.06)] sm:p-6 border-[var(--gold-light)] bg-[var(--surface)]" aria-label="Where this trip stands"><div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2"><div class="min-w-0"><p class="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--gold-ink)]">' + heading + '</p><p class="mt-1 font-[family-name:var(--font-display)] text-3xl leading-tight text-[var(--navy)] sm:text-4xl">' + esc(headline) + "</p>" + (detail ? '<p class="mt-1 text-sm leading-6 text-stone-600">' + esc(detail) + "</p>" : "") + "</div></div></section></div>";
+  return '<div class="mt-6"><section class="rounded-2xl border p-4 shadow-[0_10px_30px_rgba(46,33,26,.06)] sm:p-6 border-[var(--gold-light)] bg-[var(--surface)]" aria-label="Where this trip stands"><div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2"><div class="min-w-0"><p class="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--gold-ink)]">' + heading + '</p><p class="mt-1 font-[family-name:var(--font-display)] text-3xl leading-tight text-[var(--navy)] sm:text-4xl">' + esc(headline) + "</p>" + (detail ? '<p class="mt-1 text-sm leading-6 text-stone-600">' + esc(detail) + "</p>" : "") + "</div></div></section></div>";
 }
 
 
@@ -208,11 +208,8 @@ export async function renderSignedOutShareHtml(shareId: string, lang: Lang, asse
   summary.push({ label: copy.sharedBy, value: sharedByName });
   if (itin.startDate && itin.endDate) summary.push({ label: SUMMARY_LABELS[lang].when, value: itin.startDate + " → " + itin.endDate });
   if (days.length) summary.push({ label: SUMMARY_LABELS[lang].days, value: String(days.length) });
-  const traveling = travelerSummary(itin);
-  if (traveling) {
-    const joined = lang === "es" ? traveling.replace(/ and /g, " y ") : lang === "he" ? traveling.replace(/ and /g, " ו") : traveling;
-    summary.push({ label: SUMMARY_LABELS[lang].traveling, value: joined });
-  }
+  const traveling = travelerSummary(itin, lang);
+  if (traveling) summary.push({ label: SUMMARY_LABELS[lang].traveling, value: traveling });
   if (itin.flights.length) summary.push({ label: SUMMARY_LABELS[lang].flights, value: String(itin.flights.length) });
   if (itin.activities.length) summary.push({ label: SUMMARY_LABELS[lang].stops, value: String(itin.activities.length) });
   const keverSlugs = itin.activities.map((a) => a.keverSlug ?? "").filter(Boolean);
@@ -348,7 +345,8 @@ export async function serveLightShareMiss(request: Request, assets: AssetsLike |
   if (match[1] === "sample") return null;
   const lang = pageLang(url.searchParams.get("lang"));
   if (url.search && url.search !== "?lang=" + lang) return null;
-  const html = await renderSignedOutShareHtml(match[1], lang, assets, url.origin);
+  const html = await renderSignedOutShareHtml(match[1], lang, assets, url.origin)
+    ?? await renderUnavailableShareHtml(lang, assets, url.origin);
   if (!html) return null;
   return new Response(html, {
     status: 200,
@@ -358,4 +356,27 @@ export async function serveLightShareMiss(request: Request, assets: AssetsLike |
       "x-wg-fresh-html": "light",
     },
   });
+}
+
+async function renderUnavailableShareHtml(lang: Lang, assets: AssetsLike, origin: string): Promise<string | null> {
+  const shellName = shellKey(lang);
+  let shell = shareShellCache.get(shellName);
+  if (!shell) {
+    const shellRes = await assets.fetch(new Request(new URL("/_wg-front-html/" + shellName + ".bin", origin)));
+    if (!shellRes.ok) return null;
+    shell = await shellRes.text();
+    shareShellCache.set(shellName, shell);
+  }
+  const before = chromeBeforeBody(shell);
+  const footer = footerOf(shell);
+  if (!before || !footer) return null;
+  const copy = SHARE_COPY[lang];
+  const dir = lang === "he" ? "rtl" : "ltr";
+  const book = lang === "he" ? "הזמנת טיסות ומלונות" : lang === "es" ? "Reservar vuelos y hoteles" : "Book flights and hotels";
+  const body = '<section class="mx-auto max-w-2xl px-5 py-20 sm:px-8" lang="' + lang + '" dir="' + dir + '"><h1 class="font-[family-name:var(--font-display)] text-4xl text-[var(--navy)]">' + esc(copy.unavailable) + '</h1><p class="mt-4 text-sm leading-7 text-stone-600">' + esc(copy.unavailableDetail) + '</p><p class="mt-6 flex flex-wrap items-center gap-3"><a href="/" class="inline-flex min-h-11 items-center border border-[var(--navy)] bg-[var(--navy)] px-5 text-xs font-bold uppercase tracking-[0.12em] text-white">' + esc(copy.back) + '</a><a href="/book" aria-label="' + esc(book) + '" class="inline-grid size-12 place-items-center rounded-full bg-[var(--navy)] text-white">✈</a></p></section>';
+  const tailStart = shell.lastIndexOf("</footer>");
+  let tail = tailStart >= 0 ? shell.slice(tailStart + 9) : "</body></html>";
+  tail = tail.replace(/<script[\s\S]*?<\/script>/g, "");
+  const html = shareHead(shell) + before + body + footer + tail;
+  return lang === "en" ? html : localizeShareDocument(html, lang);
 }

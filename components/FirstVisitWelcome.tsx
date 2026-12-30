@@ -61,7 +61,7 @@ export default function FirstVisitWelcome() {
   const t = lang === "he" ? HEBREW : COPY[lang];
   const withLang = (href: string) => (lang === "en" ? href : `${href}?lang=${lang}`);
   return (
-    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-[#15204A]/40 p-3 sm:items-center" data-testid="first-visit-welcome" onClick={dismiss}>
+    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-[#2E211A]/40 p-3 sm:items-center" data-testid="first-visit-welcome" onClick={dismiss}>
       <section
         role="dialog"
         aria-modal="true"
@@ -71,7 +71,7 @@ export default function FirstVisitWelcome() {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 id="first-visit-welcome-title" className="font-[family-name:var(--font-display)] text-2xl text-[#15204A]">{t.title}</h2>
+          <h2 id="first-visit-welcome-title" className="font-[family-name:var(--font-display)] text-2xl text-[#2E211A]">{t.title}</h2>
           <button type="button" onClick={dismiss} aria-label={t.close} title={t.close} className="grid size-11 place-items-center rounded-xl hover:bg-[#EFE8DA]">
             <Icon name="close" className="size-5" />
           </button>
@@ -83,7 +83,7 @@ export default function FirstVisitWelcome() {
                 href={withLang(row.href)}
                 onClick={dismiss}
                 data-testid={`welcome-${row.key}`}
-                className={`flex min-h-14 items-center gap-3 rounded-2xl border px-4 text-base font-semibold ${row.key === "sample" ? "border-transparent text-[#15204A] hover:bg-[#EFE8DA]" : "border-[#E2D9CC] bg-white text-[#15204A] hover:bg-[#EFE8DA]"}`}
+                className={`flex min-h-14 items-center gap-3 rounded-2xl border px-4 text-base font-semibold ${row.key === "sample" ? "border-transparent text-[#2E211A] hover:bg-[#EFE8DA]" : "border-[#E2D9CC] bg-white text-[#2E211A] hover:bg-[#EFE8DA]"}`}
               >
                 <Icon name={row.icon} className="size-6 shrink-0" />
                 <span>{t[row.key]}</span>

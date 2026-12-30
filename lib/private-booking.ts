@@ -67,11 +67,21 @@ function signingSecret() {
   return secret && secret.length >= 24 && secret !== process.env.PRIVATE_BOOKING_PASSWORD ? secret : null;
 }
 
+let hmacSecret = "";
+let hmacKey: Promise<CryptoKey> | null = null;
+
+function bookingHmacKey(secret: string) {
+  if (hmacKey && hmacSecret === secret) return hmacKey;
+  hmacSecret = secret;
+  hmacKey = crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hmacKey;
+}
+
 export async function bookingSignature(value: string) {
   const password = signingSecret();
   if (!password) return null;
   const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey("raw", encoder.encode(password), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const key = await bookingHmacKey(password);
   const digest = await crypto.subtle.sign("HMAC", key, encoder.encode(value));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }

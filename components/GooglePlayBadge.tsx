@@ -10,13 +10,23 @@ export function siteLang(value: string | null | undefined): SiteLang {
 }
 
 const subscribe = () => () => {};
-const readLang = (): SiteLang => siteLang(new URLSearchParams(window.location.search).get("lang"));
+function readLang(): SiteLang {
+  const asked = siteLang(new URLSearchParams(window.location.search).get("lang"));
+  if (asked !== "en" || new URLSearchParams(window.location.search).has("lang")) return asked;
+  try {
+    const saved = localStorage.getItem("wg-lang");
+    if (saved === "he" || saved === "es") return saved;
+  } catch { /* storage blocked */ }
+  const cookie = document.cookie.match(/(?:^|; )wg-lang=(es|he|en)(?:;|$)/);
+  return cookie ? siteLang(cookie[1]) : "en";
+}
 const serverLang = (): SiteLang => "en";
 
 /**
- * The badge language: ?lang=he or ?lang=es on the page address, English otherwise.
- * The marketing site is English and has no language switch, so the page is rendered in
- * English and the badge and the problem link follow ?lang= once the page is running.
+ * The badge language: ?lang=he or ?lang=es on the page address, then the saved
+ * choice, English otherwise. The page is rendered in English and the badge,
+ * the problem link and the language switch follow the chosen language once
+ * the page is running.
  */
 export function useSiteLang(): SiteLang {
   return useSyncExternalStore(subscribe, readLang, serverLang);

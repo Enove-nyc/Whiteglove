@@ -169,7 +169,7 @@ export default async function AccountPage({ searchParams }: { searchParams?: Pro
             than below, because a delayed flight or a level-4 advisory is the
             one thing on this page that will not wait. Draws nothing at all
             when nothing has changed, which is most visits. */}
-        <TripUpdates email={who} today={new Date().toISOString().slice(0, 10)} />
+        <TripUpdates email={who} today={new Date().toISOString().slice(0, 10)} lang={((cookieStore.get("wg-lang")?.value === "es" || cookieStore.get("wg-lang")?.value === "he") ? cookieStore.get("wg-lang")?.value : "en") as "en" | "es" | "he"} />
 
         {/* Itineraries, Route, Favorites. */}
 

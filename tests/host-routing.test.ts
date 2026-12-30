@@ -24,5 +24,5 @@ test("only preview workers.dev hosts may open the preview booking review", () =>
     assert.equal(isPreviewBookingHost(headers(host)), false, host);
   }
   const middleware = readFileSync(new URL("../middleware.ts", import.meta.url), "utf8");
-  assert.match(middleware, /previewBookingPath = isPreviewBookingHost\(request\.headers\) && \(pathname === "\/private-booking\/review" || pathname === "\/private-booking"\)/);
+  assert.match(middleware, /previewBookingPath = isPreviewBookingHost\(request\.headers\) && \(pathname === "\/private-booking\/review" \|\| pathname === "\/private-booking" \|\| pathname === "\/private-booking\/booking-terms"\)/);
 });

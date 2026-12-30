@@ -1,4 +1,8 @@
 @import "tailwindcss";
+
+@theme inline {
+  --font-serif: var(--font-display);
+}
 @import "leaflet/dist/leaflet.css";
 
 :root {
@@ -20,8 +24,8 @@
    * palette", would have taken --font-display, --font-sans and all six
    * --wg-z-* tokens with it. They are defined nowhere else.
    */
-  --font-sans: Arial, Helvetica, sans-serif;
-  --font-display: Georgia, "Times New Roman", serif;
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-playfair), "Playfair Display", Georgia, "Times New Roman", serif;
 
   /* ---- What is in front of what ----------------------------------------
    *
@@ -103,7 +107,7 @@
  * overwrite the transform Leaflet positions the marker with. */
 .wg-map-pin {
   /* Bare line art on pale tiles needs an edge of its own now the disc is gone. */
-  filter: drop-shadow(0 1px 1px rgba(21,32,74, 0.5));
+  filter: drop-shadow(0 1px 1px rgba(46,33,26, 0.5));
 }
 .wg-map-pin > span {
   transform-origin: 50% 100%;
@@ -260,7 +264,7 @@ summary:focus-visible,
 [tabindex]:focus-visible {
   outline: 3px solid var(--gold);
   outline-offset: 2px;
-  box-shadow: 0 0 0 5px rgba(21,32,74, 0.55);
+  box-shadow: 0 0 0 5px rgba(46,33,26, 0.55);
 }
 
 /* Skip to content. Off-screen until it is focused, which is the first Tab on
@@ -288,7 +292,7 @@ summary:focus-visible,
   top: 1rem;
 }
 :where(button, a) { -webkit-tap-highlight-color: rgba(170, 139, 82, 0.16); }
-:where(select, input, textarea) { background-color: #FAF8F3; color: var(--navy); }
+:where(select, input, textarea) { background-color: var(--surface); color: var(--ink); }
 
 select,
 input[type="date"],
@@ -326,8 +330,19 @@ select {
 .wg-date-native::-webkit-calendar-picker-indicator,
 .wg-date-native::-webkit-datetime-edit { opacity: 0; }
 .wg-date-face { display: flex; }
+.wg-date-has-face { color: transparent; }
+.wg-date-has-face::-webkit-datetime-edit { opacity: 0; }
+.wg-date-localized {
+  pointer-events: none;
+  position: absolute;
+  inset-inline-start: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--navy);
+  font-size: 0.875rem;
+}
 
-select option { background-color: #FAF8F3; color: var(--navy); }
+select option { background-color: var(--surface); color: var(--ink); }
 input::placeholder, textarea::placeholder { color: #78716c; }
 
 /* The brand mark used as a bullet and as a small ornament.
@@ -390,14 +405,14 @@ input::placeholder, textarea::placeholder { color: #78716c; }
 
 .wg-card {
   border-radius: 0.75rem;
-  box-shadow: 0 8px 28px rgba(21,32,74, 0.055);
+  box-shadow: 0 8px 28px rgba(46,33,26, 0.055);
   transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
 
 @media (hover: hover) {
   .wg-card:hover {
     border-color: var(--gold);
-    box-shadow: 0 14px 38px rgba(21,32,74, 0.09);
+    box-shadow: 0 14px 38px rgba(46,33,26, 0.09);
     transform: translateY(-2px);
   }
 }
@@ -493,7 +508,7 @@ input::placeholder, textarea::placeholder { color: #78716c; }
 .itinerary-planner > div > div,
 .itinerary-planner article {
   border-radius: 0.75rem;
-  box-shadow: 0 5px 20px rgba(21,32,74, 0.045);
+  box-shadow: 0 5px 20px rgba(46,33,26, 0.045);
 }
 
 .itinerary-planner button,
@@ -623,79 +638,97 @@ nav :where(svg, .glove-mark),
  * both naming schemes resolve to one palette rather than competing.
  */
 :root {
-  /* Brand — navy, from the owner's own design (18 November 2026), and its
-   * dark endpoint. It replaced Deep Heritage Teal; brass stays the accent. */
-  --navy: #1F2E5C;
-  --navy-deep: #15204A;
-  /* Accent — Antique Brass. --gold is a tone for rules, borders and ornament
-   * (it is NOT a text color: ~2.5–3:1 on light grounds — fine for 3:1 non-text
-   * but fails 4.5:1 for words). */
-  /* Light green accent tokens (replaced cream-gold site-wide) */
-  --accent-fill: #9FD4B0;
-  --accent-text: #1F5C3C;
-  --accent-text-dark: #9FD4B0;
-  --accent-tint: #E3F2E8;
-  --accent-tint-dark: #1B3328;
+  /* WGI Redesign palette (app 2.1.36): warm cream, terracotta and espresso.
+   * Historical token names (--navy, --gold, --cream) are mapped here so every
+   * public and signed-in route updates together without breaking call sites. */
+  --navy: #2E211A;
+  --navy-deep: #2A1E17;
+  /* Terracotta accent tokens (WCAG AA >= 4.5:1: #9A4529 is 5.75:1 on #F6F0E6,
+   * 6.49:1 on #FFFCF7; #FFFFFF on #B5563A is 4.54:1; #E8C9B4 on #2A1E17 is 9.8:1). */
+  --accent-fill: #B5563A;
+  --accent-text: #9A4529;
+  --accent-text-dark: #E8C9B4;
+  --accent-tint: #F3E2D8;
+  --accent-tint-dark: #3A261D;
   --accent-tint-text: var(--accent-text);
+  /* Readable green status tokens (kept AA for online/success indicators). */
+  --status-green-text: #1F5C3C;
+  --status-green-bg: #E3F2E8;
   --gold: var(--accent-fill);
-  /**
-   * THE ACCENT SPLITS IN TWO, and this is the half that may be used for words.
-   *
-   * --gold-ink is the readable brass for small-caps eyebrows and gold text. It
-   * is a deliberately darker brass than the palette's display golds because
-   * none of those clear AA as text; measured against THIS block it clears
-   * 4.5:1 on every light ground here:
-   *
-   *   surface #FAF8F3 7.55:1 · mushroom #D5CEC3 5.13:1 · deep mushroom #C7BFB1 4.7:1
-   *
-   * On the teal sections the text accent is --gold-light (Bright Gold), which
-   * clears 6.2:1 on #1F2E5C; --gold-ink would be unreadable there. This is the
-   * one required accessibility shade outside the approved list, and it exists
-   * only so gold-coloured words stay legible.
-   */
   --gold-ink: var(--accent-text);
-  --gold-light: var(--accent-fill);
-  --cream: #F7F4EE;
-  /* A warm secondary surface for fields and alternate rows. */
-  --cream-deep: #EFE9DF;
-  /* Warm white cards and forms. */
-  --surface: #FFFDFC;
-  --ink: #15204A;
-  --wg-radius: 1rem;
-  --wg-shadow: 0 14px 40px rgba(21,32,74, 0.14);
+  --gold-light: #E8C9B4;
+  --cream: #F6F0E6;
+  --cream-deep: #EEE6DA;
+  --surface: #FFFCF7;
+  --ink: #2E211A;
 
-  /* Semantic aliases (approved names) — same values, so nothing competes.
-   * --color-background/--color-foreground are owned by the @theme block above. */
-  /* The header in the owner's design: light ivory with navy words. */
-  --header-background: #FAF7F1;
-  --header-ink: #15204A;
-  --header-muted: #4A5578;
-  --header-border: #E6DCC8;
+  /* Named redesign tokens */
+  --wg-canvas: #F6F0E6;
+  --wg-card: #FFFCF7;
+  --wg-ink: #2E211A;
+  --wg-ink2: #5E5046;
+  --wg-muted: #6E6056;
+  --wg-header-espresso: #2A1E17;
+  --wg-terracotta: #B5563A;
+  --wg-terracotta-ink: #9A4529;
+  --wg-terracotta-tint: #F3E2D8;
+  --wg-line: #E8DCCB;
+  --wg-on-photo: #FBF6EE;
+  --wg-eyebrow-on-photo: #E8C9B4;
+  --wg-boarding-pass: #241A14;
+  --wg-chip-track: #EEE6DA;
+  --wg-tab-bar: #FBF7F0;
+
+  /* Spacing, radii and soft espresso shadows */
+  --wg-radius-sm: 10px;
+  --wg-radius-input: 14px;
+  --wg-radius-card: 18px;
+  --wg-radius-sheet: 24px;
+  --wg-radius-pill: 999px;
+  --wg-radius: 18px;
+  --wg-shadow-card: 0 2px 8px rgba(42, 30, 23, 0.06);
+  --wg-shadow-tab: 0 6px 18px rgba(42, 30, 23, 0.16);
+  --wg-shadow: 0 8px 24px rgba(42, 30, 23, 0.08);
+
+  /* Semantic aliases */
+  --header-background: #FBF7F0;
+  --header-ink: #2E211A;
+  --header-muted: #5E5046;
+  --header-border: #E8DCCB;
   --color-canvas: var(--cream);
   --color-surface-muted: var(--cream-deep);
   --color-surface: var(--surface);
-  --color-surface-strong: #FFFFFF;
+  --color-surface-strong: #FFFCF7;
   --color-primary: var(--navy);
   --color-primary-dark: var(--navy-deep);
   --color-gold: var(--gold);
   --color-gold-highlight: var(--gold-light);
   --color-gold-deep: var(--accent-text);
   --color-text: var(--ink);
-  --color-text-muted: #536566;
-  --color-text-on-dark: var(--surface);
-  --color-border: rgba(159, 212, 176, 0.55);
-  --color-border-subtle: rgba(31,46,92, 0.16);
-  --color-focus: var(--gold-light);
-  --color-selection: rgba(159, 212, 176, 0.35);
-  --gradient-primary: linear-gradient(135deg, #1F2E5C 0%, #15204A 100%);
-  --gradient-gold: linear-gradient(135deg, #1F5C3C 0%, #9FD4B0 100%);
+  --color-text-muted: #6E6056;
+  --color-text-on-dark: #FBF6EE;
+  --color-border: #E8DCCB;
+  --color-border-subtle: rgba(46, 33, 26, 0.14);
+  --color-focus: var(--accent-fill);
+  --color-selection: rgba(181, 86, 58, 0.22);
+  --gradient-primary: linear-gradient(135deg, #2E211A 0%, #241A14 100%);
+  --gradient-gold: linear-gradient(135deg, #9A4529 0%, #B5563A 100%);
+}
+
+[data-theme="dark"] {
+  --wg-canvas: #1C1511;
+  --wg-card: #271D17;
+  --wg-ink: #F3EADF;
+  --wg-terracotta: #D9785A;
+  --wg-terracotta-ink: #E59A80;
+  --wg-terracotta-tint: #3A261D;
+  --wg-line: #3D2F26;
+  --wg-muted: #A8988A;
 }
 
 body {
-  background:
-    radial-gradient(circle at 100% 0, rgba(159, 212, 176, 0.16), transparent 32rem),
-    var(--cream);
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: var(--cream);
+  font-family: var(--font-sans);
   letter-spacing: -0.008em;
 }
 
@@ -716,7 +749,7 @@ p {
 }
 
 :where(input, select, textarea) {
-  border-radius: 0.75rem;
+  border-radius: var(--wg-radius-input, 14px);
 }
 
 /* Text fields must fit the layout on both desktop and mobile. Long messages
@@ -788,6 +821,13 @@ textarea { resize: none; max-inline-size: 100%; min-inline-size: 0; }
 
   :where(button, input, select, textarea, summary, a[class*="bg-"], a[class*="border"]):not(:where(.wg-app-root *)) {
     min-height: 3rem;
+  }
+
+  /* A month of 44px day cells cannot fit above the phone bar. The calendar
+     keeps its own shorter cells so the last day and Today stay on screen. */
+  [role="dialog"] button.wg-cal-day,
+  [role="dialog"] button.wg-cal-nav {
+    min-height: 2rem;
   }
 
   .wg-card {
@@ -1022,7 +1062,7 @@ main.min-h-screen:has(> footer:last-child) > footer:last-child {
  * stays #1F5C3C in every mode: #9FD4B0 as text is about 1.6:1 on light grounds.
  * #9FD4B0 is the accent text only on dark surfaces, through --accent-text-dark. */
 .dark, [data-theme="dark"] {
-  --accent-tint: #1B3328;
+  --accent-tint: var(--accent-tint-dark);
   --accent-tint-text: var(--accent-text-dark);
 }
 
@@ -1054,11 +1094,11 @@ html[data-theme="dark"] .wg-family-shell [style*="#F7F4EE"] {
   background: #292524 !important;
   background-color: #292524 !important;
 }
-html[data-theme="dark"] .wg-family-shell [class*="text-[#15204A]"],
+html[data-theme="dark"] .wg-family-shell [class*="text-[#2E211A]"],
 html[data-theme="dark"] .wg-family-shell [class*="text-[#292524]"],
-html[data-theme="dark"] .wg-family-shell [style*="color: #15204A"],
-html[data-theme="dark"] .wg-family-shell [style*="color:#15204A"],
-html[data-theme="dark"] .wg-family-shell [style*="color: #1F2E5C"],
+html[data-theme="dark"] .wg-family-shell [style*="color: #2E211A"],
+html[data-theme="dark"] .wg-family-shell [style*="color:#2E211A"],
+html[data-theme="dark"] .wg-family-shell [style*="color: #2E211A"],
 html[data-theme="dark"] .wg-family-shell [style*="#57534e"] {
   color: #f5f0e8 !important;
 }
@@ -1099,8 +1139,8 @@ html[data-theme="dark"] .wg-family-shell [class*="text-gray-500"],
 html[data-theme="dark"] .wg-family-shell [class*="text-gray-600"] {
   color: #e7e5e4 !important;
 }
-html[data-theme="dark"] .wg-family-shell [style*="#1F2E5C"],
-html[data-theme="dark"] .wg-family-shell [style*="#1f2e5c"],
+html[data-theme="dark"] .wg-family-shell [style*="#2E211A"],
+html[data-theme="dark"] .wg-family-shell [style*="#2E211A"],
 html[data-theme="dark"] .wg-family-shell [style*="#57534E"],
 html[data-theme="dark"] .wg-family-shell [style*="#78716c"],
 html[data-theme="dark"] .wg-family-shell [style*="#78716C"],
@@ -1115,7 +1155,7 @@ html[data-theme="dark"] .wg-family-shell [style*="color:#1F5C3C"],
 html[data-theme="dark"] .wg-family-shell [style*="color: #1f5c3c"] {
   color: #9FD4B0 !important;
 }
-html[data-theme="dark"] .wg-family-shell [class*="bg-[#edf0f7]"] {
+html[data-theme="dark"] .wg-family-shell [class*="bg-[#F3E2D8]"] {
   background-color: #1B3328 !important;
 }
 html[data-theme="dark"] .wg-family-shell [class*="border-slate-200"],
@@ -1160,7 +1200,7 @@ html[dir="rtl"] main { max-width: 100%; overflow-x: clip; }
 
 [data-testid="trip-tab-bar"][data-large-text="true"] > div { display: flex; flex-wrap: wrap; }
 [data-testid="trip-tab-bar"][data-large-text="true"] button { flex: 1 1 40%; overflow: visible; }
-[data-testid="trip-tab-bar"] button > span:last-child { white-space: nowrap; }
+[data-testid="trip-tab-bar"] button > span:last-child { white-space: normal; overflow-wrap: break-word; text-overflow: clip; font-size: 11px !important; line-height: 1.15 !important; }
 
 
 /* Larger text and 200% text: keep meaningful labels whole and on screen. */
@@ -1297,7 +1337,9 @@ h1, h2, h3, h4 {
   max-width: 100%;
   white-space: normal !important;
   overflow: hidden;
-  text-overflow: ellipsis;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: break-word;
   overflow-wrap: normal;
   word-break: normal;
   line-height: 1.15;
@@ -1382,15 +1424,29 @@ html[data-wg-text="larger"] [aria-labelledby="travel-stats-heading"] dt {
   word-break: normal;
 }
 
-/* At 200% text the composer buttons leave the message box a few pixels wide. */
+/* Narrow phones and 200% text: the message field takes the full row. */
+@media (max-width: 430px) {
+  .wg-chat-composer {
+    flex-wrap: wrap;
+  }
+  .wg-chat-composer textarea {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 100%;
+    order: -1;
+  }
+}
 html[style*="200%"] .wg-chat-composer,
-html[data-wg-text="larger"] .wg-chat-composer {
+html[data-wg-text="larger"] .wg-chat-composer,
+html[data-wg-big-text="true"] .wg-chat-composer {
   flex-wrap: wrap;
 }
 html[style*="200%"] .wg-chat-composer textarea,
-html[data-wg-text="larger"] .wg-chat-composer textarea {
+html[data-wg-text="larger"] .wg-chat-composer textarea,
+html[data-wg-big-text="true"] .wg-chat-composer textarea {
   flex: 1 1 100%;
   width: 100%;
+  min-width: 100%;
   order: -1;
 }
 
@@ -1673,18 +1729,40 @@ html[data-wg-text="larger"] .wg-family-shell article > button.flex > .min-w-0.fl
   min-width: min(100%, 12rem);
 }
 
+/* The dark trip summary sits beside a fixed icon and collapses at 200% text. */
+html[style*="200%"] .wg-family-shell [data-testid="trip-summary"],
+html[data-wg-text="larger"] .wg-family-shell [data-testid="trip-summary"],
+html[data-wg-big-text="true"] .wg-family-shell [data-testid="trip-summary"] {
+  width: 100%;
+}
+html[style*="200%"] .wg-family-shell [data-testid="trip-summary"] > div,
+html[data-wg-text="larger"] .wg-family-shell [data-testid="trip-summary"] > div,
+html[data-wg-big-text="true"] .wg-family-shell [data-testid="trip-summary"] > div {
+  flex-direction: column;
+  align-items: stretch;
+}
+html[style*="200%"] .wg-family-shell [data-testid="trip-summary"] p,
+html[data-wg-text="larger"] .wg-family-shell [data-testid="trip-summary"] p,
+html[data-wg-big-text="true"] .wg-family-shell [data-testid="trip-summary"] p {
+  width: 100%;
+  max-width: 100%;
+}
+
 /* Pinned chat titles share a row with a nowrap time and collapse to one word per line. */
 html[style*="200%"] [data-testid="chat-pin-tag"] button,
-html[data-wg-text="larger"] [data-testid="chat-pin-tag"] button {
+html[data-wg-text="larger"] [data-testid="chat-pin-tag"] button,
+html[data-wg-big-text="true"] [data-testid="chat-pin-tag"] button {
   flex-wrap: wrap;
 }
 html[style*="200%"] [data-testid="chat-pin-tag"] button > span.min-w-0.flex-1,
-html[data-wg-text="larger"] [data-testid="chat-pin-tag"] button > span.min-w-0.flex-1 {
+html[data-wg-text="larger"] [data-testid="chat-pin-tag"] button > span.min-w-0.flex-1,
+html[data-wg-big-text="true"] [data-testid="chat-pin-tag"] button > span.min-w-0.flex-1 {
   flex-basis: 100%;
   width: 100%;
   min-width: 100%;
 }
 html[style*="200%"] [data-testid="chat-pin-tag"] .whitespace-nowrap,
-html[data-wg-text="larger"] [data-testid="chat-pin-tag"] .whitespace-nowrap {
+html[data-wg-text="larger"] [data-testid="chat-pin-tag"] .whitespace-nowrap,
+html[data-wg-big-text="true"] [data-testid="chat-pin-tag"] .whitespace-nowrap {
   white-space: normal;
 }

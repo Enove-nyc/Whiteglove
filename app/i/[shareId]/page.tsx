@@ -109,7 +109,7 @@ export default async function SharedItineraryPage({ params, searchParams }: { pa
     { label: copy.sharedBy, value: sharedByName },
     itin.startDate && itin.endDate ? { label: SUMMARY_LABELS[lang].when, value: `${itin.startDate} → ${itin.endDate}` } : null,
     days.length ? { label: SUMMARY_LABELS[lang].days, value: String(days.length) } : null,
-    travelerSummary(itin) ? { label: SUMMARY_LABELS[lang].traveling, value: travelerSummary(itin) } : null,
+    travelerSummary(itin, lang) ? { label: SUMMARY_LABELS[lang].traveling, value: travelerSummary(itin, lang) } : null,
     itin.flights.length ? { label: SUMMARY_LABELS[lang].flights, value: String(itin.flights.length) } : null,
     itin.activities.length ? { label: SUMMARY_LABELS[lang].stops, value: String(itin.activities.length) } : null,
   ].filter(Boolean) as Array<{ label: string; value: string }>;

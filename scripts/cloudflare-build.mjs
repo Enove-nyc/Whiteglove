@@ -13,10 +13,12 @@
  *
  * So a preview build skips both writes, drops any database URL that was copied
  * in anyway, and builds with `WG_ISOLATED_PREVIEW`. That flag (open-next.config.ts)
- * selects OpenNext's dummy cache instead of the production R2 bucket and D1
- * database. Public pages then render from the files in the repo. A preview that
- * needs accounts or the directory at runtime wants its own free Neon branch,
- * set as a Preview secret, never this build and never the production URL.
+ * keeps the production D1 tag cache off the preview. The preview binds its own
+ * R2 incremental cache (whiteglove-cache-preview), so a cached page is not
+ * rendered again on every request. Public pages still render from the files in
+ * the repo. A preview that needs accounts or the directory at runtime wants
+ * its own free Neon branch, set as a Preview secret, never this build and
+ * never the production URL.
  */
 
 import { spawn } from "node:child_process";

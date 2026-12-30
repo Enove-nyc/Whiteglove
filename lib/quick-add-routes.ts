@@ -10,6 +10,7 @@
  * It never leaves the Worker.
  */
 import { quickAddCaller, bearerOf } from "./quick-add-auth";
+import { geocodePlacePro, resolveProGemini } from "./pro-paid-hooks";
 import { countAiRead, takeNominatimSlot } from "./quick-add-limits";
 import { BLOCKED_REGIONS } from "./quick-add/eligibility";
 import { quickAddPrompt, QUICK_ADD_SCHEMA } from "./quick-add/prompt";
@@ -122,15 +123,16 @@ export async function handleQuickAddParse(request: Request): Promise<Response> {
 
   const auth = await quickAddCaller(request, trip);
   if (!auth.ok) return fail(auth.status, auth.error);
-  if (!aiEligible(body.eligibility, countryOf(request))) return fail(403, "not_eligible");
-  const key = geminiKey();
+  const proGemini = resolveProGemini(auth.caller.email);
+  if (!proGemini && !aiEligible(body.eligibility, countryOf(request))) return fail(403, "not_eligible");
+  const key = proGemini?.apiKey ?? geminiKey();
   if (!key) return fail(501, "not_enabled");
 
   const limit = await countAiRead(auth.caller.id);
   if (!limit.ok) return fail(429, limit.scope === "traveler" ? "rate_limited" : "quota_exceeded", { "retry-after": String(limit.retryAfter) });
 
   const ctx: ParseCtx = { start: body.start, end: body.end, today: body.today, timeZone: body.timeZone, lang: locale };
-  const model = modelName();
+  const model = proGemini?.model ?? modelName();
   let response: Response;
   try {
     response = await withTimeout((signal) => fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
@@ -217,6 +219,18 @@ export async function handlePlacesSearch(request: Request, waitUntil?: (p: Promi
       headers.set("x-wgi-places-cache", "hit");
       return new Response(hit.body, { status: 200, headers });
     }
+  }
+
+  const proPlaces = await geocodePlacePro(q, auth.caller.email, { limit: 5 });
+  if (proPlaces && proPlaces.length > 0) {
+    const results: PlaceResult[] = proPlaces.map((p) => ({
+      name: p.label.split(",")[0]?.trim() || p.label,
+      address: p.label,
+      lat: p.lat,
+      lng: p.lng,
+    }));
+    const attribution = proPlaces[0].provider === "geoapify" ? "Powered by Geoapify" : "Search by LocationIQ";
+    return reply({ results, attribution }, 200, { "x-wgi-places-cache": "pro" });
   }
 
   const slot = await takeNominatimSlot();

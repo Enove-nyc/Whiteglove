@@ -2190,6 +2190,30 @@ async function notifySubscribers(ownerEmail: string, tripId: string, alerts: Tri
 }
 
 /** Every alert recorded on this trip so far, oldest first — read fresh after checkTripFlightStatus so a just-created alert is included. */
+export async function mergeTripFlightStatus(
+  email: string,
+  tripId: string,
+  checkedStatuses: Record<string, FlightStatusSnapshot>,
+  newAlerts: TripAlert[],
+): Promise<boolean> {
+  if (!hasAccountStorage()) return false;
+  const normalized = normalizeId(email);
+  const fresh = withTrips(await getAccountData(normalized));
+  if (!fresh.trips.some((t) => t.id === tripId)) return false;
+  const nextTrips = fresh.trips.map((t) =>
+    t.id === tripId
+      ? {
+          ...t,
+          flightStatus: { ...(t.flightStatus ?? {}), ...checkedStatuses },
+          alerts: [...(t.alerts ?? []), ...newAlerts],
+          updatedAt: new Date().toISOString(),
+        }
+      : t,
+  );
+  await writeTrips(normalized, nextTrips, fresh.activeId);
+  return true;
+}
+
 export async function getTripAlerts(email: string, tripId: string): Promise<TripAlert[]> {
   const data = await getAccountData(email);
   const trip = withTrips(data).trips.find((t) => t.id === tripId);

@@ -25,7 +25,7 @@
 export const STATIC_VARIANT_PREFIX = "/static-variant";
 
 /** Public paths that have a twin. "/" maps to the twin's own index. */
-const PLAIN_PATHS = new Set(["/", "/about", "/contact", "/privacy", "/terms", "/assistant", "/offline", "/sample-itineraries", "/sample-itinerary"]);
+const PLAIN_PATHS = new Set(["/", "/about", "/contact", "/privacy", "/terms", "/assistant", "/offline", "/sample-itineraries", "/sample-itinerary", "/display"]);
 /**
  * The sample itineraries (data/sample-itineraries.ts, kept in step by
  * tests/static-variants.test.ts). Their pages are built from that file alone,

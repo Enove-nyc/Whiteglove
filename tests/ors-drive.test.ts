@@ -37,7 +37,8 @@ test("ORS 429 falls back to null", async () => {
   const original = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = String(input);
-    if (url.includes("openrouteservice")) return new Response("quota", { status: 429 });
+    if (url === "https://api.heigit.org/openrouteservice/v2/directions/driving-car/json") return new Response("quota", { status: 429 });
+    if (url.includes("api.openrouteservice.org")) throw new Error("deprecated OpenRouteService host");
     return new Response(JSON.stringify({ result: null }), { status: 200 });
   }) as typeof fetch;
   try {
@@ -53,9 +54,10 @@ test("ORS segments become minutes", async () => {
   const original = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = String(input);
-    if (url.includes("openrouteservice")) {
+    if (url === "https://api.heigit.org/openrouteservice/v2/directions/driving-car/json") {
       return Response.json({ routes: [{ segments: [{ duration: 600 }, { duration: 120 }] }] });
     }
+    if (url.includes("api.openrouteservice.org")) throw new Error("deprecated OpenRouteService host");
     return new Response(JSON.stringify({ result: null }), { status: 200 });
   }) as typeof fetch;
   try {
@@ -71,9 +73,16 @@ test("ORS segments become minutes", async () => {
   }
 });
 
+test("directions use the HeiGIT OpenRouteService host", async () => {
+  const fs = await import("node:fs");
+  const source = fs.readFileSync(new URL("../lib/ors-drive.ts", import.meta.url), "utf8");
+  assert.match(source, /https:\/\/api\.heigit\.org\/openrouteservice\/v2\/directions\/driving-car\/json/);
+  assert.equal(source.includes("api.openrouteservice.org"), false);
+});
+
 test("route-times no longer calls the OSRM demo server", async () => {
   const fs = await import("node:fs");
-  const source = fs.readFileSync(new URL("../app/api/route-times/route.ts", import.meta.url), "utf8");
+  const source = fs.readFileSync(new URL("../lib/route-times-handler.ts", import.meta.url), "utf8") + fs.readFileSync(new URL("../app/api/route-times/route.ts", import.meta.url), "utf8");
   assert.equal(source.includes("router.project-osrm.org"), false);
-  assert.equal(source.includes("orsChain"), true);
+  assert.equal(source.includes("orsChainCached"), true);
 });

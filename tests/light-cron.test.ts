@@ -97,6 +97,6 @@ test("cron response reports prepared and the backfill marker, cursor and pending
 test("preview scheduled cron stays off when the preview flag is 0", () => {
   const src = readFileSync("cloudflare-entry.ts", "utf8");
   assert.match(src, /WGI_PREVIEW_SCHEDULED_CRON === "0"/);
-  const cfg = readFileSync("wrangler.jsonc", "utf8");
-  assert.match(cfg, /WGI_PREVIEW_SCHEDULED_CRON/);
+  const deploy = readFileSync("scripts/preview-deploy-keep-wallet.mjs", "utf8");
+  assert.match(deploy, /WGI_PREVIEW_SCHEDULED_CRON: "0"/);
 });

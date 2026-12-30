@@ -24,14 +24,20 @@ import memoryQueue from "@opennextjs/cloudflare/overrides/queue/memory-queue";
  * tag cache in D1 is still asked on every hit.
  *
  * A non-production Workers Builds preview sets WG_ISOLATED_PREVIEW
- * (scripts/cloudflare-build.mjs). The empty config is OpenNext's dummy cache:
- * the preview does not bind the production R2 bucket or D1 database. The
- * production build never sets the flag, so this file's R2 and D1 cache stays
- * what a real deploy uses.
+ * (scripts/cloudflare-build.mjs). The preview binds its own R2 bucket
+ * (NEXT_INC_CACHE_R2_BUCKET → whiteglove-cache-preview), never the production
+ * cache or the production D1 tag database. Cache interception still serves a
+ * page already in that preview bucket without starting Next. The production
+ * build never sets the flag, so this file's R2 and D1 cache stays what a real
+ * deploy uses.
  */
-export default defineCloudflareConfig(process.env.WG_ISOLATED_PREVIEW === "1" ? {} : {
+const incremental = {
   enableCacheInterception: true,
   incrementalCache: withRegionalCache(r2IncrementalCache, { mode: "long-lived" }),
-  tagCache: d1NextTagCache,
   queue: memoryQueue,
+};
+
+export default defineCloudflareConfig(process.env.WG_ISOLATED_PREVIEW === "1" ? incremental : {
+  ...incremental,
+  tagCache: d1NextTagCache,
 });

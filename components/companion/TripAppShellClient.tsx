@@ -44,7 +44,7 @@ export default function TripAppShellClient({ lang }: { lang: "en" | "es" | "he" 
   if (failed) return <div className="wg-trip-app-shell p-6"><p>This trip could not be opened.</p></div>;
   if (!boot) return <div className="wg-trip-app-shell" aria-busy="true" />;
   if (boot.unavailable) {
-    return <main className="mx-auto max-w-lg p-6"><ClientCodeMemory path={null} /><h1 className="text-xl font-semibold">Trip invite unavailable</h1><p className="mt-2">This invite may have been revoked or issued to a different account. Ask the person who invited you for access.</p><a href="/app?enter=1" className="mt-6 flex min-h-12 items-center justify-center rounded-xl bg-[#15204A] font-semibold text-white">Return to trips</a></main>;
+    return <main className="mx-auto max-w-lg p-6"><ClientCodeMemory path={null} /><h1 className="text-xl font-semibold">Trip invite unavailable</h1><p className="mt-2">This invite may have been revoked or issued to a different account. Ask the person who invited you for access.</p><a href="/app?enter=1" className="mt-6 flex min-h-12 items-center justify-center rounded-xl bg-[#2E211A] font-semibold text-white">Return to trips</a></main>;
   }
   const props = boot.props ?? {};
   const sampleNotice = boot.sample ? (

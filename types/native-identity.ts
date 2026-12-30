@@ -6,6 +6,8 @@
  *   POST /api/native/v1/identity/refresh  NativeRefreshRequest -> NativeTokenResponse
  *   GET  /api/native/v1/identity/me       (Bearer)             -> NativeMeResponse
  *   POST /api/native/v1/identity/revoke   (Bearer) NativeRevokeRequest -> NativeRevokeResponse
+ *   GET  /api/native/v1/profile           (Bearer)             -> NativeProfile
+ *   PUT  /api/native/v1/profile           (Bearer) NativeProfile -> NativeProfile
  * Every error body is NativeIdentityError.
  */
 
@@ -43,6 +45,8 @@ export type NativeTokenResponse = {
   participant: NativeParticipant;
   /** All trips this account can open. Present when sign-in found more than one. */
   trips?: { shareId: string; title: string }[];
+  /** Present and true only for Pro accounts (omitted for non-Pro users). */
+  pro?: boolean;
 };
 
 /** shareId may be omitted (app 2.0.6): the trip is found from the personal code. */
@@ -53,7 +57,21 @@ export type NativeRefreshRequest = { refreshToken: string };
 /** allDevices: also end this traveler's other sign-ins on THIS trip (never other trips or travelers). */
 export type NativeRevokeRequest = { allDevices?: boolean };
 export type NativeRevokeResponse = { revoked: number };
-export type NativeMeResponse = { participant: NativeParticipant; via: "code" | "email"; accessExpiresAt: string };
+export type NativeMeResponse = { participant: NativeParticipant; via: "code" | "email"; accessExpiresAt: string; pro?: boolean };
+
+/**
+ * Account traveler profile for the companion app. Same store as
+ * /api/account/traveler-profile. Email sign-in required (a personal-code
+ * token has no account). homeAirport is "" or a 3-letter IATA code.
+ * traveler ids must belong to the signed-in account.
+ */
+export type NativeProfileSeat = "no-preference" | "window" | "aisle";
+export type NativeProfileMeal = "no-preference" | "kosher" | "vegetarian" | "vegan" | "halal" | "gluten-free" | "child";
+export type NativeProfile = {
+  homeCity: string;
+  homeAirport: string;
+  travelers: { id: string; seat: NativeProfileSeat; meal: NativeProfileMeal }[];
+};
 
 export type NativeIdentityErrorCode =
   | "disabled"              // 404: the identity feature flag is off
@@ -72,6 +90,12 @@ export type NativeIdentityErrorCode =
   | "not-on-trip"           // 403: login — account is not a traveler or organizer on that trip
   | "choose-trip"           // 409: login without shareId and the account has several trips (see `trips`)
   | "rate-limited"          // 429: see retryAfter (seconds)
+  | "invalid-reset"         // 400: reset-password — invalid/expired code or weak password
+  | "account-required"      // 403: accept-invitation — requires an email-backed account token
+  | "identity-mismatch"     // 403: accept-invitation — token email does not match invitation
+  | "invitation-inactive"   // 403: accept-invitation — trip invitation revoked or traveler removed
+  | "invitation-invalid"    // 403: accept-invitation — unknown, revoked, or expired invitation
+  | "invitation-used"       // 409: accept-invitation — invitation already accepted
   | "unavailable";          // 503
 
 export type NativeIdentityError = {
@@ -96,6 +120,8 @@ export type NativeTraveler = {
   familyId: string;
   /** Chat group key (same as the family chat's). */
   group: string;
+  /** True only when the signed-in account is in WGI_CONFIG.PRO_ACCOUNTS. */
+  pro?: boolean;
 };
 
 export type NativeTravelerResult =

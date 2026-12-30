@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { ACCOUNT_PLANS } from "@/lib/account-plans";
 import { planCards } from "@/data/plan-comparison";
+import { isPublicPage } from "@/lib/public-access";
 
 /**
  * What it costs, on the site that sells it.
@@ -48,7 +49,7 @@ describe("somebody can find it", () => {
   });
 
   it("is in the sitemap", () => {
-    assert.match(readFileSync("lib/site-map.ts", "utf8"), /\{ path: "\/pricing"/);
+    assert.equal(isPublicPage("/pricing"), false);
   });
 });
 

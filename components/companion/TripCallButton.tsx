@@ -277,31 +277,31 @@ export function TripCallButton({ code, lang = "en" }: { code: string; lang?: Lan
   async function chooseOutput(id: string) { setOutput(id); S().setSink(id); await room.current?.switchActiveDevice("audiooutput", id).catch(() => undefined); }
 
   // Compact speaker toggle (app 2.0.9 "Call sounds"): saved per device, aria-pressed says whether the sounds are on.
-  const soundsToggle = <button type="button" aria-pressed={soundsOn} data-testid="web-call-sounds" data-on={soundsOn ? "1" : "0"} aria-label={c.sounds} title={c.sounds} onClick={toggleSounds} className={"inline-grid size-11 shrink-0 place-items-center rounded-full border " + (soundsOn ? "border-slate-300 text-[#15204A]" : "border-slate-300 bg-slate-100 text-slate-500")}><Icon name={soundsOn ? "volume" : "volume-off"} className="size-5" /></button>;
+  const soundsToggle = <button type="button" aria-pressed={soundsOn} data-testid="web-call-sounds" data-on={soundsOn ? "1" : "0"} aria-label={c.sounds} title={c.sounds} onClick={toggleSounds} className={"inline-grid size-11 shrink-0 place-items-center rounded-full border " + (soundsOn ? "border-slate-300 text-[#2E211A]" : "border-slate-300 bg-slate-100 text-slate-500")}><Icon name={soundsOn ? "volume" : "volume-off"} className="size-5" /></button>;
   const pill = "inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-bold disabled:opacity-60";
   return <div dir={lang === "he" ? "rtl" : "ltr"} lang={lang} data-testid="web-call" data-phase={phase} className="border-b border-slate-200 bg-white px-4 py-2">
     {phase === "inCall" ? <div data-testid="web-call-screen" className="flex flex-wrap items-center gap-3">
-      <span className="inline-flex items-center gap-2 text-sm font-bold text-[#15204A]"><span aria-hidden="true" className="size-2.5 rounded-full bg-emerald-500" />{peerLost ? c.reconnecting : others > 0 ? c.active : c.ringing}</span>
+      <span className="inline-flex items-center gap-2 text-sm font-bold text-[#2E211A]"><span aria-hidden="true" className="size-2.5 rounded-full bg-emerald-500" />{peerLost ? c.reconnecting : others > 0 ? c.active : c.ringing}</span>
       {others > 0 && <span className="text-xs text-slate-600">{fill(c.others, { n: others + 1 })}</span>}
       <div className="ms-auto flex flex-wrap items-center gap-2">
         {soundsToggle}
-        <button type="button" data-testid="web-call-camera" aria-pressed={cameraOn} onClick={() => void toggleCamera()} className={pill + (cameraOn ? " border-emerald-700 bg-emerald-50 text-emerald-900" : " border-slate-300 text-[#15204A]")}>{cameraOn ? (lang === "es" ? "Apagar cámara" : lang === "he" ? <span lang="he" dir="rtl">כבה מצלמה</span> : "Camera off") : (lang === "es" ? "Encender cámara" : lang === "he" ? <span lang="he" dir="rtl">הפעל מצלמה</span> : "Camera on")}</button>
-        <button type="button" data-testid="web-call-mute" aria-pressed={muted} onClick={() => void toggleMute()} className={pill + (muted ? " border-amber-400 bg-amber-50 text-amber-900" : " border-slate-300 text-[#15204A]")}><Icon name="microphone" className="size-[18px]" /> {muted ? c.unmute : c.mute}</button>
+        <button type="button" data-testid="web-call-camera" aria-pressed={cameraOn} onClick={() => void toggleCamera()} className={pill + (cameraOn ? " border-emerald-700 bg-emerald-50 text-emerald-900" : " border-slate-300 text-[#2E211A]")}>{cameraOn ? (lang === "es" ? "Apagar cámara" : lang === "he" ? <span lang="he" dir="rtl">כבה מצלמה</span> : "Camera off") : (lang === "es" ? "Encender cámara" : lang === "he" ? <span lang="he" dir="rtl">הפעל מצלמה</span> : "Camera on")}</button>
+        <button type="button" data-testid="web-call-mute" aria-pressed={muted} onClick={() => void toggleMute()} className={pill + (muted ? " border-amber-400 bg-amber-50 text-amber-900" : " border-slate-300 text-[#2E211A]")}><Icon name="microphone" className="size-[18px]" /> {muted ? c.unmute : c.mute}</button>
         {outputs.length > 1 && <label className="text-xs"><span className="sr-only">{c.output}</span><select aria-label={c.output} value={output} onChange={e => void chooseOutput(e.target.value)} className="min-h-11 max-w-[11rem] rounded-full border border-slate-300 bg-white px-3 text-sm">{outputs.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}</select></label>}
         <button type="button" data-testid="web-call-hangup" onClick={() => void hangUp()} className={pill + " border-red-700 bg-red-700 text-white"}><Icon name="phone" className="size-[18px] rotate-[135deg]" /> {c.hangUp}</button>
       </div>
     </div> : <div className="flex flex-wrap items-center gap-3">
       {phase === "incoming" && call ? <>
         <button type="button" data-testid="web-call-join" onClick={() => void begin(call)} className={pill + " border-emerald-700 bg-emerald-700 text-white"}><Icon name="phone" className="size-[18px]" /> {c.join}</button>
-        <button type="button" onClick={() => void decline()} className={pill + " border-slate-300 text-[#15204A]"}>{c.decline}</button>
-      </> : <button type="button" data-testid="web-call-start" aria-label={c.start} title={c.start} onClick={() => void begin()} disabled={phase === "checking" || phase === "connecting"} className="inline-grid size-11 shrink-0 place-items-center rounded-full border border-slate-300 text-[#15204A] disabled:opacity-60">
+        <button type="button" onClick={() => void decline()} className={pill + " border-slate-300 text-[#2E211A]"}>{c.decline}</button>
+      </> : <button type="button" data-testid="web-call-start" aria-label={c.start} title={c.start} onClick={() => void begin()} disabled={phase === "checking" || phase === "connecting"} className="inline-grid size-11 shrink-0 place-items-center rounded-full border border-slate-300 text-[#2E211A] disabled:opacity-60">
         <Icon name="phone" className="size-5" />
       </button>}
       {soundsToggle}
       
       <p role="status" dir="auto" className="min-w-0 flex-1 text-[0.8125rem] text-slate-600">{phase === "connecting" ? c.working : note ? c[note] : phase === "ready" ? c.ready : ""}</p>
       {<button type="button" data-testid="web-call-camera" disabled aria-disabled="true" aria-label={lang === "es" ? "Cámara, no disponible hasta que empiece una llamada" : lang === "he" ? "מצלמה, לא זמינה עד שמתחילה שיחה" : "Camera, unavailable until a call starts"} title={lang === "es" ? "Cámara, no disponible hasta que empiece una llamada" : lang === "he" ? "מצלמה, לא זמינה עד שמתחילה שיחה" : "Camera, unavailable until a call starts"} className={pill + " border-slate-300 text-slate-500"}>{lang === "es" ? "Cámara" : lang === "he" ? <span lang="he" dir="rtl">מצלמה</span> : "Camera"}</button>}
-      {(note === "declined" || note === "noAnswer") && phase === "ready" ? <button type="button" data-testid="web-call-retry" onClick={() => void begin()} className={pill + " border-slate-300 text-[#15204A]"}>{c.tryAgain}</button> : null}
+      {(note === "declined" || note === "noAnswer") && phase === "ready" ? <button type="button" data-testid="web-call-retry" onClick={() => void begin()} className={pill + " border-slate-300 text-[#2E211A]"}>{c.tryAgain}</button> : null}
     </div>}
     <div ref={audio} hidden aria-hidden="true" />
     <div ref={video} data-testid="web-call-video" className={phase === "inCall" && cameraOn ? "mt-2 grid gap-2" : "mt-2 grid gap-2"} />

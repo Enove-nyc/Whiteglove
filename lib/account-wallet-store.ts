@@ -35,6 +35,8 @@ export function walletAvailable(): boolean {
 }
 async function bucket(): Promise<WalletBucket | null> {
   if (!walletAvailable()) return null;
+  const fromWorker = (globalThis as { __wgiWorkerEnv?: { MEDIA?: WalletBucket } }).__wgiWorkerEnv?.MEDIA;
+  if (fromWorker) return fromWorker;
   try {
     const { getCloudflareContext } = await import("@opennextjs/cloudflare");
     return (getCloudflareContext().env as unknown as { MEDIA?: WalletBucket }).MEDIA ?? null;

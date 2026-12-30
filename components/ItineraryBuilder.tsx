@@ -556,16 +556,11 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
     persist(planned);
     const stillMissing = result.unplaceable.length;
     setPlanning(false);
-    // Say which engine answered. A Google time is the number Maps would give;
-    // an OSRM one assumes empty roads, and a traveler deserves to know which
-    // of those they are looking at before they build a day around it.
     const timesNote = !measuredCount
       ? measured.partial
         ? " Driving times could not be looked up just now, so the times shown are our own estimates."
         : ""
-      : measured.engine === "google"
-        ? " Driving times taken from Google Maps for an ordinary day's traffic."
-        : " Driving times measured on real roads (no traffic allowance — treat them as a floor).";
+      : " Driving times are road estimates, without live traffic.";
     setPlanNote(
       `Route planned${result.placed ? ` — ${result.placed} stop${result.placed > 1 ? "s" : ""} scheduled` : ""}.` +
         timesNote +
@@ -904,7 +899,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
                   type="button"
                   onClick={() => set({ showZmanim: !itin.showZmanim })}
                   aria-pressed={Boolean(itin.showZmanim)}
-                  className={`inline-flex h-14 items-center rounded-full border px-5 text-xs font-bold shadow-[0_4px_14px_rgba(21,32,74,.08)] transition ${
+                  className={`inline-flex h-14 items-center rounded-full border px-5 text-xs font-bold shadow-[0_4px_14px_rgba(46,33,26,.08)] transition ${
                     itin.showZmanim
                       ? "border-[var(--navy)] bg-[var(--navy)] text-white hover:bg-[var(--gold)]"
                       : "border-[var(--gold-light)] bg-white text-stone-500 hover:text-[var(--navy)]"
@@ -913,7 +908,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
                   {itin.showZmanim ? "Zmanim on" : "Show zmanim"}
                 </button>
               )}
-              <span className="relative grid h-14 w-[14rem] grid-cols-2 overflow-hidden rounded-full border border-[var(--gold-light)] bg-white p-1.5 shadow-[0_4px_14px_rgba(21,32,74,.08)]">
+              <span className="relative grid h-14 w-[14rem] grid-cols-2 overflow-hidden rounded-full border border-[var(--gold-light)] bg-white p-1.5 shadow-[0_4px_14px_rgba(46,33,26,.08)]">
                 <span aria-hidden="true" className={`absolute bottom-1.5 left-1.5 top-1.5 w-[calc(50%-0.375rem)] rounded-full bg-[var(--navy)] shadow-sm transition-transform duration-300 ease-out ${view === "calendar" ? "translate-x-full" : "translate-x-0"}`} />
                 <button type="button" onClick={() => setView("days")} aria-pressed={view === "days"} className={`relative z-10 flex min-h-0 items-center justify-center rounded-full px-4 text-xs font-bold transition-colors duration-300 ${view === "days" ? "text-white" : "text-stone-500 hover:text-[var(--navy)]"}`}>Day view</button>
                 <button type="button" onClick={() => setView("calendar")} aria-pressed={view === "calendar"} className={`relative z-10 flex min-h-0 items-center justify-center rounded-full px-4 text-xs font-bold transition-colors duration-300 ${view === "calendar" ? "text-white" : "text-stone-500 hover:text-[var(--navy)]"}`}>Calendar</button>
@@ -924,7 +919,7 @@ export default function ItineraryBuilder({ crossings = [], today: serverToday = 
                   rounded rectangle inside the pill track. Mirroring the toggle
                   above — an absolutely-inset span under a transparent link —
                   keeps the fill immune to that rule. */}
-              <span className="group relative inline-flex h-14 items-center overflow-hidden rounded-full border border-[var(--gold-light)] bg-white p-1.5 shadow-[0_4px_14px_rgba(21,32,74,.08)]">
+              <span className="group relative inline-flex h-14 items-center overflow-hidden rounded-full border border-[var(--gold-light)] bg-white p-1.5 shadow-[0_4px_14px_rgba(46,33,26,.08)]">
                 <span aria-hidden="true" className="absolute inset-1.5 rounded-full bg-[var(--navy)] transition-colors group-hover:bg-[var(--gold)]" />
                 <Link href="/itinerary/print" target="_blank" className="relative z-10 inline-flex h-full items-center justify-center px-5 text-xs font-bold text-white">Print / PDF</Link>
               </span>
@@ -1551,7 +1546,7 @@ function DayCard({ day, isToday, defaultOpen, adjustments, zmanim, onRecordAdjus
             <span className="text-stone-400">
               {day.travelLegs.every((l) => l.measured) ? "" : "≈"}
               {day.travelHours} h driving
-              {day.travelLegs.every((l) => l.source === "google") ? " (Google Maps)" : ""}
+              {day.travelLegs.some((l) => l.source) ? " (estimate)" : ""}
               {/* Said apart from the driving, and inside the total. "Seven
                   hours" says leave early; "five driving, two at the border"
                   says leave early AND that six in the morning may save one. */}
@@ -1832,12 +1827,9 @@ function EditStopForm({ activity, allDates, onSave, onRemove, onCancel }: {
   );
 }
 
-function TimeSource({ source }: { source?: "google" | "osrm" }) {
-  if (source === "google") {
-    return <span className="normal-case tracking-normal text-emerald-700" title="From Google Maps, for an ordinary day's traffic">· Google Maps</span>;
-  }
-  if (source === "osrm") {
-    return <span className="normal-case tracking-normal text-stone-400" title="Measured on real roads, but with no traffic allowance — treat it as a floor">· road routing, no traffic</span>;
+function TimeSource({ source }: { source?: "ors" | "google" | "osrm" }) {
+  if (source === "ors" || source === "google" || source === "osrm") {
+    return <span className="normal-case tracking-normal text-stone-400" title="Road estimate, without live traffic">· estimate</span>;
   }
   return <span className="normal-case tracking-normal text-stone-400" title="Our own estimate — routing was not available for this leg">· estimate</span>;
 }

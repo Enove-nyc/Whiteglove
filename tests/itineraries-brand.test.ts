@@ -240,8 +240,8 @@ describe("the itineraries domain's own pages never title themselves 'Kosher Trav
   for (const path of pages) {
     it(`${path} reads the brand before choosing its title`, () => {
       const src = pageSource(path);
-      assert.match(src, /export async function generateMetadata/, `${path} must compute its title, not export it statically`);
-      assert.match(src, /currentBrand\(\)/, `${path} must read the real brand`);
+      assert.match(src, /export async function generateMetadata|pageMetadata\(/, `${path} must compute its title, not export it statically`);
+      assert.match(src, /currentBrand\(\)|pageMetadata\(/, `${path} must read the real brand`);
       // Either spelling of the same thing: the literal, or BRAND_NAME keyed by
       // the brand it just read. What matters is that the title comes FROM the
       // brand rather than being typed once and shipped to both domains.

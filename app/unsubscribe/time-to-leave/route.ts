@@ -45,10 +45,10 @@ function page(lang: Lang, message: string, status: number): Response {
   const t = COPY[lang];
   const rtl = lang === "he";
   const html = `<!DOCTYPE html><html dir="${rtl ? "rtl" : "ltr"}" lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(t.title)}</title></head>` +
-    `<body dir="${rtl ? "rtl" : "ltr"}" style="margin:0;font-family:Arial,sans-serif;background:#f7f5f0;color:#1F2E5C;">` +
+    `<body dir="${rtl ? "rtl" : "ltr"}" style="margin:0;font-family:Arial,sans-serif;background:#f7f5f0;color:#2E211A;">` +
     `<main dir="${rtl ? "rtl" : "ltr"}" style="max-width:520px;margin:48px auto;padding:28px;background:#fff;border-radius:12px;text-align:${rtl ? "right" : "left"};">` +
     `<h1 style="font-family:Georgia,serif;font-size:24px;margin:0 0 12px;">${esc(t.title)}</h1><p style="font-size:16px;line-height:1.5;margin:0 0 20px;">${esc(message)}</p>` +
-    `<a href="/" style="color:#1F2E5C;">${esc(t.home).replace("White Glove Itineraries", `<span dir="ltr" style="unicode-bidi:isolate;">White Glove Itineraries</span>`)}</a></main></body></html>`;
+    `<a href="/" style="color:#2E211A;">${esc(t.home).replace("White Glove Itineraries", `<span dir="ltr" style="unicode-bidi:isolate;">White Glove Itineraries</span>`)}</a></main></body></html>`;
   return new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 }
 

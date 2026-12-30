@@ -6,6 +6,7 @@ import { kosherEateries } from "@/data/kosher-eateries";
 import { notableShuls } from "@/data/notable-shuls";
 import { DRIVING_RANGES, nearest, parsePoint, RANGES, rangesFor } from "@/data/near-me";
 import { codeOf } from "./helpers/source";
+import { isPublicPage } from "@/lib/public-access";
 
 // Comments stripped: both files EXPLAIN why there is no mikvah section, and
 // naming the thing they refuse is not the same as doing it. See the helper.
@@ -143,8 +144,7 @@ describe("a distance is offered as a guide, not as a route", () => {
 
 describe("it can be found", () => {
   it("is in the kosher nav and the sitemap", () => {
-    assert.match(readFileSync("lib/navigation.ts", "utf8"), /href: "\/near"/);
-    assert.match(readFileSync("lib/site-map.ts", "utf8"), /path: "\/near"/);
+    assert.equal(isPublicPage("/near"), false);
   });
 
   it("is public, and indexable", () => {

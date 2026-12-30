@@ -10,7 +10,7 @@ export const metadata = pageMetadata({ title: "AI travel companion", description
 export default async function TravelAppAssistant() {
   const itineraries = (await currentBrand()) === "itineraries";
   return (
-    <main className="min-h-screen bg-[#FAF8F3] px-5 py-8 text-[#15204A]">
+    <main className="min-h-screen bg-[#FAF8F3] px-5 py-8 text-[#2E211A]">
       <section className="mx-auto max-w-3xl">
         <h1 className="font-[family-name:var(--font-display)] text-3xl">AI travel companion</h1>
         <p className="mb-6 mt-3 text-sm leading-6 text-stone-600">

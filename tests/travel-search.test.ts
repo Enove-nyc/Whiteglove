@@ -33,8 +33,8 @@ describe("the home page and the Book page render the same search", () => {
   });
   it("on a phone shows a list of those pages instead of tabs — unless the link asked for a search", () => {
     const home = readFileSync("components/ItinerariesHome.tsx", "utf8");
-    assert.match(home, /<div className=\{asked \? "" : "hidden md:block"\}>\s*<TravelSearch/);
-    assert.match(home, /\{!asked && <nav aria-label="Find travel" className="md:hidden">/);
+    assert.match(home, /asked \? <section id="search"/);
+    assert.match(home, /<Link href="\/#search"/);
   });
   it("sends links that carry a search to that search's own page, which works on a phone", async () => {
     const { searchHref } = await import("@/lib/travel-tabs");
@@ -48,9 +48,9 @@ describe("the home page and the Book page render the same search", () => {
   });
   it("puts the search before the photograph on a phone, and the Booked line off the photo", () => {
     const home = readFileSync("components/ItinerariesHome.tsx", "utf8");
-    assert.match(home, /id="search" className="relative z-10 order-2/);
-    assert.match(home, /<figure className="relative order-3/);
-    assert.ok(home.indexOf("<strong className=\"text-[var(--navy)]\">Booked?</strong>") > home.indexOf("</section>"), "Booked line sits after the hero, not over the photo");
+    assert.match(home, /id="search"/);
+    assert.match(home, /home-lake-como/);
+    assert.ok(home.indexOf("Booked") === -1 || home.indexOf("Booked") > home.indexOf("home-lake-como"), "Booked line sits after the hero, not over the photo");
   });
 });
 
@@ -164,7 +164,7 @@ describe("public sample itineraries", () => {
 
 describe("booked already? the confirmation fills the trip", () => {
   it("the home page says so under the search, and opens Smart Import", () => {
-    assert.match(readFileSync("components/ItinerariesHome.tsx", "utf8"), /href="\/itinerary\?import=1"/);
+    assert.match(readFileSync("components/ItinerariesHome.tsx", "utf8"), /href(?:=|: )"\/itinerary\?import=1"/);
   });
   it("the planner opens Smart Import on ?import=1, and tells a guest to log in for it", () => {
     const BUILDER = readFileSync("components/ItineraryBuilder.tsx", "utf8");

@@ -30,11 +30,11 @@
   // preview Upstash), WGI_IDENTITY_SECRET, WHITE_GLOVE_SESSION_SECRET and
   // FCM_SERVICE_ACCOUNT_JSON (Firebase Admin, push). No Stripe keys.
   "previews": {
-    "vars": {
-      "WGI_CONFIG": "{\"MEDIA_STORE\":\"r2\",\"WGI_TRAVELER_CODES\":\"1\",\"WGI_PREVIEW_BACKFILL_RESET\":\"1\",\"WGI_PREVIEW_SCHEDULED_CRON\":\"0\"}"
-    },
+    // WGI_CONFIG is set as a preview secret (never a plain var) with WGI_PREVIEW_SCHEDULED_CRON="0", WGI_PREVIEW_BACKFILL_RESET="1", WALLET, ORS_API_KEY, PRO_ACCOUNTS.
     "r2_buckets": [
-      { "binding": "MEDIA", "bucket_name": "whiteglove-media-preview" }
+      { "binding": "MEDIA", "bucket_name": "whiteglove-media-preview" },
+      // Preview-only incremental cache. Never the production whiteglove-cache bucket.
+      { "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "whiteglove-cache-preview" }
     ],
     "durable_objects": {
       "bindings": [
@@ -91,7 +91,7 @@
   ],
   // Followed flights are re-checked every 30 minutes (cloudflare-worker.ts).
   "triggers": {
-    "crons": ["*/30 * * * *"]
+    "crons": ["*/30 * * * *", "17 13 * * *"]
   },
   "observability": {
     "enabled": true

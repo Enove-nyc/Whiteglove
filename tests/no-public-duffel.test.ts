@@ -281,7 +281,7 @@ describe("public copy does not promise in-site flight checkout", () => {
   const duffelComponents = new Set([
     "components/AdminDuffelStays.tsx", "components/AdminDuffelTools.tsx", "components/BookingAssistant.tsx",
     "components/BookingSearch.tsx", "components/BookingSupport.tsx", "components/DuffelFlightFilters.tsx",
-    "components/DuffelKeyTest.tsx", "components/FlightReview.tsx", "components/StayRateReview.tsx",
+    "components/DuffelKeyTest.tsx", "components/FlightReview.tsx", "components/DuffelFlightCheckout.tsx", "components/StayRateReview.tsx",
     "components/StayTestCheckout.tsx", "components/BookingPartnerNotice.tsx",
     // Shown only on the admin Duffel pages and the private booking layout (#522).
     "components/DuffelModeBanner.tsx",

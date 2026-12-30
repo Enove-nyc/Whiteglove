@@ -11,7 +11,7 @@ export default function AndroidAppStatus({ live = ANDROID_APP_LIVE, className = 
       <a
         href={ANDROID_PLAY_STORE_URL}
         aria-label="Get it on Google Play"
-        className={`inline-flex min-h-12 flex-col justify-center rounded-xl bg-[#15204A] px-5 py-2 text-white ${className}`}
+        className={`inline-flex min-h-12 flex-col justify-center rounded-xl bg-[#2E211A] px-5 py-2 text-white ${className}`}
       >
         <span className="text-base font-semibold leading-tight">Get it on Google Play</span>
       </a>

@@ -14,6 +14,7 @@ export async function GET(request: NextRequest) {
       participant: await participantForTraveler(t, t.shareAtIssue),
       via: t.via,
       accessExpiresAt: new Date(t.expiresAt * 1000).toISOString(),
+      ...(t.pro ? { pro: true } : {}),
     } satisfies NativeMeResponse);
   });
 }

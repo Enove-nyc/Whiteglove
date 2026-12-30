@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { rateLimit, requesterKey, tooManyMessage } from "@/lib/rate-limit";
 import { parseLocal, type LookupFlight } from "@/lib/flight-lookup";
+import { AERODATABOX_ATTRIBUTION, aeroDataBoxApiKey, fetchSharedAeroDataBoxFlight } from "@/lib/aerodatabox-budget";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 20;
@@ -26,19 +27,18 @@ type AdbEndpoint = { airport?: AdbAirport; scheduledTime?: { local?: string } };
 type AdbFlight = { number?: string; airline?: { name?: string }; departure?: AdbEndpoint; arrival?: AdbEndpoint };
 
 async function lookupAeroDataBox(flightNumber: string, date: string): Promise<LookupResult> {
-  const key = process.env.AERODATABOX_API_KEY?.trim();
-  if (!key) return { reason: "unconfigured" };
-  const res = await fetch(
-    `https://aerodatabox.p.rapidapi.com/flights/number/${encodeURIComponent(flightNumber)}/${encodeURIComponent(date)}?withAircraftImage=false&withLocation=false`,
-    { headers: { "X-RapidAPI-Key": key, "X-RapidAPI-Host": "aerodatabox.p.rapidapi.com" }, cache: "no-store" },
-  );
-  if (res.status === 204 || res.status === 404) return { reason: `No flight ${flightNumber} found on ${date}. Check the number and date.` };
-  if (res.status === 401 || res.status === 403) return { reason: "The flight-lookup key was rejected. Check AERODATABOX_API_KEY." };
-  if (res.status === 429) return { reason: "Flight lookups are rate-limited right now — try again shortly, or enter the details by hand." };
-  if (!res.ok) return { reason: `Flight lookup returned HTTP ${res.status}.` };
-
-  const raw = (await res.json().catch(() => null)) as AdbFlight[] | AdbFlight | null;
-  const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  const res = await fetchSharedAeroDataBoxFlight(flightNumber, date, { ttlSeconds: 6 * 3600 });
+  if (!res.ok) {
+    if (res.reason === "unconfigured") return { reason: "unconfigured" };
+    if (res.reason === "budget-exhausted" || res.reason === "storage-error") {
+      return { reason: "Live flight lookup is paused for this month's free limit — enter the details by hand." };
+    }
+    if (res.reason === "not-found") return { reason: `No flight ${flightNumber} found on ${date}. Check the number and date.` };
+    if (res.reason === "auth-error") return { reason: "The flight-lookup key was rejected. Check AERODATABOX_API_KEY." };
+    if (res.reason === "rate-limited") return { reason: "Flight lookups are rate-limited right now — try again shortly, or enter the details by hand." };
+    return { reason: `Flight lookup returned HTTP ${res.status ?? 502}.` };
+  }
+  const list = res.flights;
   const chosen = list.find((f) => parseLocal(f.departure?.scheduledTime?.local)?.date === date) ?? list[0];
   if (!chosen) return { reason: `No flight ${flightNumber} found on ${date}. Check the number and date.` };
   const dep = parseLocal(chosen.departure?.scheduledTime?.local);
@@ -63,7 +63,7 @@ async function lookupAeroDataBox(flightNumber: string, date: string): Promise<Lo
 }
 
 export async function POST(request: Request) {
-  if (!process.env.AERODATABOX_API_KEY?.trim()) {
+  if (!aeroDataBoxApiKey()) {
     return NextResponse.json({
       available: false,
       reason: "Flight lookup is off. Add an AERODATABOX_API_KEY in the site settings to enable it.",
@@ -89,7 +89,7 @@ export async function POST(request: Request) {
   try {
     const result = await lookupAeroDataBox(flightNumber, date);
     if (result.flight) {
-      return NextResponse.json({ available: true, flight: result.flight, moreResults: result.moreResults ?? 0 });
+      return NextResponse.json({ available: true, flight: result.flight, moreResults: result.moreResults ?? 0, attribution: AERODATABOX_ATTRIBUTION });
     }
     return NextResponse.json({ available: false, reason: result.reason && result.reason !== "unconfigured" ? result.reason : `No flight ${flightNumber} found on ${date}.` });
   } catch {

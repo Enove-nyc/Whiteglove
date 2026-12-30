@@ -121,7 +121,7 @@ export default function HomeDiscoveryTools() {
               onClick={() => setTool(item.id)}
               className={`min-h-11 rounded-2xl border px-2 py-3 text-center transition sm:px-4 sm:py-4 sm:text-left ${
                 selected
-                  ? "border-[var(--navy)] bg-[var(--navy)] text-white shadow-[0_14px_30px_rgba(21,32,74,.16)]"
+                  ? "border-[var(--navy)] bg-[var(--navy)] text-white shadow-[0_14px_30px_rgba(46,33,26,.16)]"
                   : "border-[var(--gold-light)] bg-[var(--surface)] text-[var(--navy)] hover:border-[var(--gold)] hover:bg-[var(--cream-deep)]"
               }`}
             >

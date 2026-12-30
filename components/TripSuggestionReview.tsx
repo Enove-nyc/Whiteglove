@@ -62,7 +62,7 @@ export default function TripSuggestionReview({ shareId }: { shareId: string }) {
             <p className="mt-1 text-sm text-slate-600">{[item.dayDate, item.time, item.place, item.by ? "Suggested by " + item.by : ""].filter(Boolean).join(" · ")}</p>
             {item.note && <p className="mt-1 text-sm text-slate-600">{item.note}</p>}
             <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" disabled={busy !== ""} onClick={() => void decide(item.id, "approve")} className="inline-flex min-h-11 items-center rounded-lg bg-[#15204A] px-4 text-sm font-semibold text-white disabled:opacity-50">Approve suggestion</button>
+              <button type="button" disabled={busy !== ""} onClick={() => void decide(item.id, "approve")} className="inline-flex min-h-11 items-center rounded-lg bg-[#2E211A] px-4 text-sm font-semibold text-white disabled:opacity-50">Approve suggestion</button>
               <button type="button" disabled={busy !== ""} onClick={() => void decide(item.id, "decline")} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 px-4 text-sm font-semibold disabled:opacity-50">Decline suggestion</button>
             </div>
           </li>

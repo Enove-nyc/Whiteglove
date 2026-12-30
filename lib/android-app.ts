@@ -19,6 +19,7 @@
  */
 export const ANDROID_APP_PACKAGES = [
   "com.whitegloveitineraries.app",
+  "com.whitegloveitineraries.family",
   "com.whitegloveadvisor.app",
 ] as const;
 

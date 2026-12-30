@@ -1,13 +1,10 @@
-// Real driving times for the itinerary planner.
+// Driving times for the itinerary planner.
 //
-// The work happens in /api/route-times on the server, which asks Google Routes
-// (traffic-aware, so it matches what Google Maps would tell you) when a key is
-// configured, and OSRM otherwise. This module is the browser side: it hands
-// over the chains of coordinates and reports back what came home, including
-// which engine answered — because a Maps time and a no-traffic estimate should
-// never be shown to a traveler as if they were the same thing.
+// /api/route-times asks OpenRouteService. The times are road estimates without
+// live traffic. This module is the browser side: it hands over the chains of
+// coordinates and reports back what came home.
 
-export type RoadTimeSource = "google" | "osrm";
+export type RoadTimeSource = "ors";
 
 export type RoadTimeResult = {
   /** Minutes per leg, keyed "fromCoords>toCoords". */

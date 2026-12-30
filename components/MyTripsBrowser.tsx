@@ -50,7 +50,7 @@ export default function MyTripsBrowser({ trips }: { trips: MyTripRow[] }) {
       <input id="my-trips-search" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search trips" className="mb-3 min-h-12 w-full rounded-xl border border-slate-300 px-3 text-base" />
       <div className="mb-3 flex flex-wrap gap-2" role="tablist" aria-label="Trip filters">
         {FILTERS.map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={filter === id} onClick={() => setFilter(id)} className={`min-h-11 rounded-full px-3 text-sm font-semibold ${filter === id ? "bg-[#1F5C3C] text-white" : "border border-slate-300 bg-white"}`}>{label}</button>
+          <button key={id} type="button" role="tab" aria-selected={filter === id} onClick={() => setFilter(id)} className={`min-h-11 rounded-full px-3 text-sm font-semibold ${filter === id ? "bg-[#B5563A] text-white" : "border border-slate-300 bg-white"}`}>{label}</button>
         ))}
       </div>
       {shown.length === 0 ? <p className="text-sm text-slate-600">No trips match.</p> : <ul className="space-y-2">{shown.map((trip) => <li key={trip.id}>{trip.node}</li>)}</ul>}

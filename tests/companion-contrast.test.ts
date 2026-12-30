@@ -125,14 +125,14 @@ describe("the bottom bar says what its four buttons are", () => {
    * all four, at 390 and at 1280, verified in a browser.
    */
   it("draws the label, not only the icon", () => {
-    assert.match(SRC, /<span style=\{\{ font: `\$\{t\.on \? 600 : 500\} 10\.5px\/1 Inter,sans-serif`[^}]*\}\}>\{t\.label\}<\/span>/);
+    assert.match(SRC, /wg-tab-label[\s\S]{0,120}\{t\.label\}/);
   });
 
   it("does not repeat that label as an aria-label as well", () => {
     // A visible word plus an aria-label saying the same thing is two facts
     // that can disagree. The unread case still needs one, because "3 unread"
     // is not written on the button.
-    assert.match(SRC, /aria-label=\{t\.badge \? `\$\{t\.label\} \(unread messages\)` : undefined\}/);
+    assert.match(SRC, /aria-label=\{t\.badge \? `\$\{t\.label\} \(unread \$\{t\.id === "messages" \? "messages" : "updates"\}\)` : undefined\}/);
   });
 });
 

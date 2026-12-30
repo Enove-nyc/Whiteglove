@@ -35,7 +35,7 @@ export default function FollowFriendFlight({ pageLang: lang }: { pageLang: "en" 
       <label className="block text-sm">{copy.to}<input className="mt-1 min-h-11 w-full rounded-lg border border-stone-300 px-3" value={to} onChange={(e) => setTo(e.target.value)} /></label>
       <label className="block text-sm">{copy.depart}<input className="mt-1 min-h-11 w-full rounded-lg border border-stone-300 px-3" value={depart} onChange={(e) => setDepart(e.target.value)} placeholder="2027-06-13 18:30" /></label>
       <label className="block text-sm">{copy.arrive}<input className="mt-1 min-h-11 w-full rounded-lg border border-stone-300 px-3" value={arrive} onChange={(e) => setArrive(e.target.value)} placeholder="2027-06-14 08:45" /></label>
-      <button type="submit" className="min-h-11 rounded-lg bg-[#15204A] px-4 text-sm font-semibold text-white">{copy.make}</button>
+      <button type="submit" className="min-h-11 rounded-lg bg-[#2E211A] px-4 text-sm font-semibold text-white">{copy.make}</button>
       {link && <p className="break-all text-sm"><a className="font-semibold underline" href={link}>{link}</a></p>}
       {link && <p className="text-xs text-stone-600">{copy.copied}</p>}
     </form>

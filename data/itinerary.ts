@@ -280,13 +280,11 @@ export type Itinerary = {
    */
   roadTimes?: Record<string, number>;
   /**
-   * Which engine produced each road time. "google" is a traffic-aware Google
-   * Routes answer — the number Google Maps itself would give. "osrm" is the
-   * open router, which assumes empty roads and so runs optimistic. Kept so the
-   * planner can label the two differently instead of passing an estimate off
-   * as a Maps time.
+   * Which engine produced each road time. "ors" is an OpenRouteService road
+   * estimate without live traffic. Older saved trips may still say "google" or
+   * "osrm"; the planner labels every measured time as an estimate.
    */
-  roadTimeSources?: Record<string, "google" | "osrm">;
+  roadTimeSources?: Record<string, "ors" | "google" | "osrm">;
   /**
    * What actually happened on the day, against what was planned — a fast
    * border, a kever that took longer. See lib/day-progress.ts.
@@ -371,7 +369,7 @@ export function travelerCount(itin: Itinerary): number {
 }
 
 /** "Sarah, Dovid and 2 children" — for the header and the printed itinerary. */
-export function travelerSummary(itin: Itinerary): string {
+export function travelerSummary(itin: Itinerary, lang: "en" | "es" | "he" = "en"): string {
   const people = travelersOf(itin);
   if (!people.length) return "";
   const adults = people.filter((p) => (p.kind ?? "adult") === "adult");
@@ -380,10 +378,21 @@ export function travelerSummary(itin: Itinerary): string {
   const names = adults.map((p) => p.name).filter(Boolean);
   const parts: string[] = [];
   if (names.length === 1) parts.push(names[0]);
-  else if (names.length > 1) parts.push(`${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
-  if (children.length) parts.push(`${children.length} ${children.length === 1 ? "child" : "children"}`);
-  if (infants.length) parts.push(`${infants.length} ${infants.length === 1 ? "infant" : "infants"}`);
-  return parts.join(", ");
+  else if (names.length > 1) {
+    const locale = lang === "he" ? "he" : lang === "es" ? "es" : "en";
+    parts.push(new Intl.ListFormat(locale, { style: "long", type: "conjunction" }).format(names));
+  }
+  if (children.length) {
+    if (lang === "he") parts.push(children.length === 1 ? "ילד אחד" : `${children.length} ילדים`);
+    else if (lang === "es") parts.push(`${children.length} ${children.length === 1 ? "niño" : "niños"}`);
+    else parts.push(`${children.length} ${children.length === 1 ? "child" : "children"}`);
+  }
+  if (infants.length) {
+    if (lang === "he") parts.push(infants.length === 1 ? "תינוק אחד" : `${infants.length} תינוקות`);
+    else if (lang === "es") parts.push(`${infants.length} ${infants.length === 1 ? "bebé" : "bebés"}`);
+    else parts.push(`${infants.length} ${infants.length === 1 ? "infant" : "infants"}`);
+  }
+  return parts.join(lang === "he" ? "، " : ", ");
 }
 
 /**
@@ -526,7 +535,7 @@ export type DayActivity = ItinActivity & {
   /** True when the time came from real road routing, not the estimate. */
   travelIsMeasured?: boolean;
   /** Which engine produced it — see Itinerary.roadTimeSources. */
-  travelSource?: "google" | "osrm";
+  travelSource?: "ors" | "google" | "osrm";
   /** Worked-out clock time the traveler reaches this stop, HH:MM. */
   arrivalTime?: string;
   /** …and leaves it. */
@@ -646,7 +655,7 @@ export type TravelLeg = {
   /** True when the time is a real road time rather than an estimate. */
   measured?: boolean;
   /** Which engine produced it — see Itinerary.roadTimeSources. */
-  source?: "google" | "osrm";
+  source?: "ors" | "google" | "osrm";
   /**
    * Time at a border on this leg, counted INSIDE `minutes` above.
    *

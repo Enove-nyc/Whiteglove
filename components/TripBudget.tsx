@@ -14,7 +14,7 @@ export default function TripBudget({ rows, onChange }: {rows: TripExpense[]; onC
   const input = "min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base";
   function reset() { setLabel(""); setEstimated(""); setActual(""); setEditing(null); }
   return <details id="trip-budget" className="scroll-mt-28 rounded-xl border border-slate-200 bg-white">
-    <summary className="cursor-pointer p-4 font-bold text-[#15204A]">Trip budget{list.length ? " · " + list.length + " expenses" : ""}</summary>
+    <summary className="cursor-pointer p-4 font-bold text-[#2E211A]">Trip budget{list.length ? " · " + list.length + " expenses" : ""}</summary>
     <div className="space-y-4 border-t border-slate-100 p-4">
       <p className="text-sm text-slate-600">Record estimates and actual expenses in their original currencies. Totals are not converted. {onChange ? "These entries are included in shared itineraries; do not add private payment details." : "The organizer manages this shared trip budget."}</p>
       {budgetTotals(list).map(total => <div key={total.currency} className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-sm"><div><p className="text-slate-600">Estimated · {total.currency}</p><strong>{format(total.estimated,total.currency)}</strong></div><div><p className="text-slate-600">Actual · {total.currency}</p><strong>{format(total.actual,total.currency)}</strong></div></div>)}
@@ -24,7 +24,7 @@ export default function TripBudget({ rows, onChange }: {rows: TripExpense[]; onC
         <label className="text-sm font-semibold">Currency<select value={currency} onChange={e=>setCurrency(e.target.value)} className={input}>{BUDGET_CURRENCIES.map(c=><option key={c}>{c}</option>)}</select></label>
         <label className="text-sm font-semibold">Estimated amount<input type="number" min="0" max="100000000" step="0.01" value={estimated} onChange={e=>setEstimated(e.target.value)} className={input} placeholder="0"/></label>
         <label className="text-sm font-semibold">Actual amount<input type="number" min="0" max="100000000" step="0.01" value={actual} onChange={e=>setActual(e.target.value)} className={input} placeholder="0"/></label>
-        <button type="submit" className="min-h-11 rounded-lg bg-[#15204A] px-4 font-semibold text-white">{editing ? "Save expense" : "Add expense"}</button>
+        <button type="submit" className="min-h-11 rounded-lg bg-[#2E211A] px-4 font-semibold text-white">{editing ? "Save expense" : "Add expense"}</button>
         {editing && <button type="button" onClick={reset} className="min-h-11 underline">Cancel editing</button>}
       </form>}
     </div>

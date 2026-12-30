@@ -137,6 +137,102 @@ export default {
     // Light routes below can load next/cache before cloudflare-worker.ts.
     // Next caches a fake AsyncLocalStorage if it loads first, and later Next
     // requests fail in routingHandler. Install the real one first.
+    try {
+      copyEnvToProcess(env as Record<string, unknown>);
+      // Thin light path for /api/pro/* (zero next/server import: avoids starting Next for 404 or Pro status)
+      if (new URL(request.url).pathname.startsWith("/api/pro/")) {
+        copyEnvToProcess(env as Record<string, unknown>);
+        const { isProEmail, proFeatureConfig } = await import("./lib/pro");
+        const auth = request.headers.get("authorization") ?? "";
+        let email: string | null = null;
+        if (auth.toLowerCase().startsWith("bearer ")) {
+          const token = auth.slice(7).trim();
+          if (token) {
+            const { verifyAccessToken } = await import("./lib/traveler-identity");
+            const verified = await verifyAccessToken(token);
+            if (verified.ok && verified.value.accountEmail) email = verified.value.accountEmail.trim().toLowerCase();
+          }
+        } else {
+          const cookie = request.headers.get("cookie") ?? "";
+          if (/(?:^|;\s*)white_glove_account=/.test(cookie)) {
+            const { accountCookieName, readSessionEmail } = await import("./lib/account-core");
+            const cName = accountCookieName();
+            for (const part of cookie.split(";")) {
+              const eq = part.indexOf("=");
+              if (eq > 0 && part.slice(0, eq).trim() === cName) {
+                const raw = part.slice(eq + 1).trim();
+                let decoded = raw;
+                try { decoded = decodeURIComponent(raw); } catch { /* ignore */ }
+                const parsed = readSessionEmail(decoded);
+                if (parsed) email = parsed.trim().toLowerCase();
+                break;
+              }
+            }
+          }
+        }
+        if (!email || !isProEmail(email)) {
+          return Response.json({ error: "Not found." }, { status: 404 });
+        }
+        if (request.method === "GET" && new URL(request.url).pathname === "/api/pro/status") {
+          return Response.json({ pro: true, features: proFeatureConfig() });
+        }
+      }
+      // Thin light path for native identity/password/invites aliases (lazy-imports only the target route handler, never full Next)
+      if (request.method === "POST") {
+        const p = new URL(request.url).pathname;
+        if (
+          p === "/api/native/v1/identity/forgot-password" ||
+          p === "/api/native/v1/password/forgot" ||
+          p === "/api/native/v1/identity/reset-password" ||
+          p === "/api/native/v1/password/reset" ||
+          p === "/api/native/v1/identity/accept-invitation" ||
+          p === "/api/native/v1/invites/accept"
+        ) {
+          copyEnvToProcess(env as Record<string, unknown>);
+          const reqWithNext = Object.assign(request, { nextUrl: new URL(request.url) });
+          if (p === "/api/native/v1/identity/forgot-password" || p === "/api/native/v1/password/forgot") {
+            const { POST } = await import("./app/api/native/v1/password/forgot/route");
+            return await POST(reqWithNext as never);
+          }
+          if (p === "/api/native/v1/identity/reset-password" || p === "/api/native/v1/password/reset") {
+            const { POST } = await import("./app/api/native/v1/password/reset/route");
+            return await POST(reqWithNext as never);
+          }
+          const { POST } = await import("./app/api/native/v1/invites/accept/route");
+          return await POST(reqWithNext as never);
+        }
+      }
+      if (request.method === "GET" && new URL(request.url).pathname === "/api/cron/trip-mail") {
+        copyEnvToProcess(env as Record<string, unknown>);
+        const { bearerMatches } = await import("./lib/cron-auth");
+        const secret = process.env.CRON_SECRET;
+        if (!secret) return Response.json({ error: "Not configured." }, { status: 403 });
+        if (!bearerMatches(request.headers.get("authorization"), secret)) {
+          return Response.json({ error: "Not authorized." }, { status: 401 });
+        }
+        if (new URL(request.url).searchParams.get("dry") !== "1") {
+          return Response.json({ error: "Use dry=1." }, { status: 400 });
+        }
+        const { runTripMailJobs } = await import("./lib/trip-mail-jobs");
+        const result = await runTripMailJobs(new Date(), { dryRun: true });
+        return Response.json(result, { headers: { "Cache-Control": "no-store" } });
+      }
+      const { refuseLightCron } = await import("./lib/light-cron-refusal");
+      const refused = await refuseLightCron(request);
+      if (refused) return refused;
+    } catch {
+      /* the site worker answers instead */
+    }
+    try {
+      const path = new URL(request.url).pathname;
+      if (path === "/api/native/v1/profile" || path === "/api/trip-group/airport-lead" || path === "/go") {
+        const { serveLightUnauth } = await import("./lib/light-unauth");
+        const early = serveLightUnauth(request);
+        if (early) return early;
+      }
+    } catch {
+      /* the site worker answers instead */
+    }
     const previewGuard = await import("./lib/preview-store-guard");
     previewGuard.installPreviewStoreGuard();
     const als = (globalThis as unknown as { AsyncLocalStorage?: unknown });
@@ -145,8 +241,53 @@ export default {
       als.AsyncLocalStorage ??= hooks.AsyncLocalStorage;
     }
     try {
+      if (request.method === "GET" || request.method === "HEAD") {
+        copyEnvToProcess(env as Record<string, unknown>);
+        const cookie = request.headers.get("cookie") ?? "";
+        const path = new URL(request.url).pathname;
+        if (path === "/login" || path === "/login/" || !/(?:^|;\s*)white_glove_account=/.test(cookie)) {
+          const { servePrerendered } = await import("./lib/prerendered-front");
+          const envObj = env as { ASSETS?: { fetch(request: Request): Promise<Response> } };
+          const page = await servePrerendered(request, envObj as never);
+          if (page) return page;
+        }
+      }
+    } catch {
+      /* the later prerender path answers instead */
+    }
+    try {
+      if (request.method === "POST" && new URL(request.url).pathname === "/api/route-times") {
+        copyEnvToProcess(env as Record<string, unknown>);
+        const { serveLightRouteTimes } = await import("./lib/light-route-times");
+        const light = await serveLightRouteTimes(request);
+        if (light) return light;
+      }
+    } catch {
+      /* the app answers instead */
+    }
+    try {
+      const path = new URL(request.url).pathname;
+      if ((request.method === "GET" || request.method === "HEAD") && (path === "/private-booking/review" || path === "/private-booking/review/")) {
+        copyEnvToProcess(env as Record<string, unknown>);
+        const { serveLightBookingReview } = await import("./lib/light-booking-review");
+        const envObj = env as { ASSETS?: { fetch(request: Request): Promise<Response> } };
+        const page = await serveLightBookingReview(request, envObj.ASSETS);
+        if (page) return page;
+      }
+    } catch {
+      /* the app answers instead */
+    }
+    try {
       const hot = await answerHotRoute(request, env, ctx);
       if (hot) return hot;
+    } catch {
+      /* the site worker answers instead */
+    }
+    try {
+      copyEnvToProcess(env as Record<string, unknown>);
+      const { serveLightBookingGate } = await import("./lib/light-booking-gate");
+      const gate = await serveLightBookingGate(request);
+      if (gate) return gate;
     } catch {
       /* the site worker answers instead */
     }
@@ -154,8 +295,24 @@ export default {
       const url = new URL(request.url);
       if (request.method === "GET" && url.pathname === "/api/wallet/google") {
         copyEnvToProcess(env as Record<string, unknown>);
+        const { serveLightWalletStatus } = await import("./lib/light-wallet-status");
+        const status = serveLightWalletStatus(request);
+        if (status) return status;
         const { serveLightWallet } = await import("./lib/light-wallet");
         return await serveLightWallet(request);
+      }
+      if (request.method === "GET" && url.pathname === "/private-booking/booking-terms") {
+        copyEnvToProcess(env as Record<string, unknown>);
+        const { serveLightBookingPages } = await import("./lib/light-booking-pages");
+        const bookingPage = await serveLightBookingPages(request);
+        if (bookingPage) return bookingPage;
+      }
+      if (request.method === "GET" && url.pathname === "/api/account/wallet") {
+        const cookie = request.headers.get("cookie") ?? "";
+        const share = url.searchParams.get("share") || request.headers.get("x-wallet-share") || "";
+        if (!/(?:^|;\s*)white_glove_account=/.test(cookie) && !share && !request.headers.get("authorization")) {
+          return Response.json({ error: "Please sign in first." }, { status: 401, headers: { "cache-control": "private, no-store" } });
+        }
       }
       if (request.method === "GET" && (url.pathname === "/signup" || url.pathname === "/signup/")) {
         const next = new URL("/login", url.origin);
@@ -268,7 +425,7 @@ export default {
     }
     try {
       const path = new URL(request.url).pathname;
-      if (request.method === "GET" && (path.startsWith("/i/") || path === "/follow-flight" || path === "/show-card" || path === "/book" || path === "/save-booking")) {
+      if (request.method === "GET" && (path === "/itinerary" || path.startsWith("/i/") || path === "/follow-flight" || path === "/show-card" || path === "/book" || path === "/save-booking")) {
         copyEnvToProcess(env as Record<string, unknown>);
         const { guardAccountCookie, responseSetsAccountCookie, upgradedAccountCookie } = await import("./lib/account-session-revocation");
         const guard = await guardAccountCookie(request);
@@ -282,7 +439,7 @@ export default {
             return worker.fetch(guard.request, env, ctx);
           },
           envObj.CF_VERSION_METADATA?.id ?? "",
-          { assets: envObj.ASSETS, hitOnly: true },
+          { assets: envObj.ASSETS, hitOnly: path.startsWith("/i/") },
         );
         if (!fresh && path.startsWith("/i/")) {
           const { serveLightShareMiss } = await import("./lib/light-share-html");
@@ -315,7 +472,14 @@ export default {
         const { guardAccountCookie, responseSetsAccountCookie, upgradedAccountCookie } = await import("./lib/account-session-revocation");
         const guard = await guardAccountCookie(request);
         const { serveLightTripApi } = await import("./lib/light-trip-api");
-        const light = await serveLightTripApi(guard.request, (p) => ctx.waitUntil(p));
+        let light: Response | null = null;
+        try {
+          light = await serveLightTripApi(guard.request, (p) => ctx.waitUntil(p));
+        } catch {
+          if (path === "/api/account/trips") {
+            return Response.json({ error: "Your trips could not be reached. Please try again." }, { status: 503, headers: { "cache-control": "private, no-store" } });
+          }
+        }
         if (light) {
           if (guard.upgradeEmail && !responseSetsAccountCookie(light)) {
             const cookie = await upgradedAccountCookie(guard.upgradeEmail);
@@ -330,11 +494,58 @@ export default {
       }
       if (request.method === "GET" || request.method === "HEAD") {
         const cookie = request.headers.get("cookie") ?? "";
-        if (!/(?:^|;\s*)white_glove_account=/.test(cookie)) {
+        const reqUrl = new URL(request.url);
+        const pathName = reqUrl.pathname;
+        const hasAccountCookie = /(?:^|;\s*)white_glove_account=/.test(cookie);
+        // Signed-in "/" redirects to /itinerary (or /advisor) without starting Next.js unless asking for booking search.
+        if (request.method === "GET" && pathName === "/" && hasAccountCookie) {
+          const sp = reqUrl.searchParams;
+          const askingForSearch = Boolean(
+            ["flights", "hotels", "cars", "activities"].includes(sp.get("type") ?? "") ||
+            sp.get("from") || sp.get("to") || sp.get("depart") || sp.get("return") || sp.get("destination"),
+          );
+          if (!askingForSearch) {
+            copyEnvToProcess(env as Record<string, unknown>);
+            const { brandFromRequestHeaders } = await import("./lib/site-brand-core");
+            if (brandFromRequestHeaders(request.headers) === "itineraries") {
+              const { accountCookieName, readSessionEmail } = await import("./lib/account-core");
+              const cName = accountCookieName();
+              let rawVal: string | undefined;
+              for (const part of cookie.split(";")) {
+                const eq = part.indexOf("=");
+                if (eq > 0 && part.slice(0, eq).trim() === cName) {
+                  const v = part.slice(eq + 1).trim();
+                  try { rawVal = decodeURIComponent(v); } catch { rawVal = v; }
+                  break;
+                }
+              }
+              const who = readSessionEmail(rawVal);
+              if (who) {
+                const [{ getPlan }, { mayServeCompanionClients }, { ADVISER_SCREENS_ARE_PUBLIC }] = await Promise.all([
+                  import("./lib/account-plan-store"),
+                  import("./lib/account-limits"),
+                  import("./lib/public-access"),
+                ]);
+                const plan = await getPlan(who).catch(() => "free" as const);
+                const dest = ADVISER_SCREENS_ARE_PUBLIC && mayServeCompanionClients(plan) ? "/advisor" : "/itinerary";
+                const lang = sp.get("lang");
+                const target = lang === "es" || lang === "he" ? dest + "?lang=" + lang : dest;
+                return Response.redirect(new URL(target, reqUrl.origin), 307);
+              }
+            }
+          }
+        }
+        if (pathName === "/login" || pathName === "/login/" || pathName === "/offline" || pathName === "/offline/" || !hasAccountCookie) {
           copyEnvToProcess(env as Record<string, unknown>);
           const { servePrerendered } = await import("./lib/prerendered-front");
           const envObj = env as { ASSETS?: { fetch(request: Request): Promise<Response> } };
-          const page = await servePrerendered(request, envObj as never);
+          let preReq = request;
+          if ((pathName === "/offline" || pathName === "/offline/") && hasAccountCookie) {
+            const hdrs = new Headers(request.headers);
+            hdrs.delete("cookie");
+            preReq = new Request(request.url, { method: request.method, headers: hdrs });
+          }
+          const page = await servePrerendered(preReq, envObj as never);
           if (page) return page;
         }
       }
@@ -345,7 +556,7 @@ export default {
     return worker.fetch(request, env, ctx);
   },
 
-  async scheduled(_controller: unknown, env: unknown, ctx: Ctx): Promise<void> {
+  async scheduled(controller: { cron?: string }, env: unknown, ctx: Ctx): Promise<void> {
     // Runs in this invocation, without starting Next or loading the request path (lib/light-cron.ts).
     copyEnvToProcess(env as Record<string, unknown>);
     // Preview deployments share one store with the Tester. Their timer must not
@@ -357,5 +568,13 @@ export default {
         console.log("[cron] flight-status", JSON.stringify(result));
       }),
     );
+    if (controller?.cron === "17 13 * * *") {
+      ctx.waitUntil(
+        import("./lib/trip-mail-jobs").then(async ({ runTripMailJobs }) => {
+          const result = await runTripMailJobs();
+          console.log("[cron] trip-mail", JSON.stringify(result));
+        }),
+      );
+    }
   },
 };

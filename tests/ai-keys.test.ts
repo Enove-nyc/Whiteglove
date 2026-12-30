@@ -45,8 +45,10 @@ describe("a public answer never touches the private directory", () => {
 
 describe("the assistant can be seen, not only found in a menu", () => {
   it("has a labelled Ask AI button in the header and the phone bar, and an ask box on the home page", () => {
-    assert.match(readFileSync("components/Navbar.tsx", "utf8"), /href="\/assistant"[\s\S]{0,400}Ask AI/);
-    assert.match(readFileSync("components/MobileBottomBar.tsx", "utf8"), /label: "Ask AI", href: "\/assistant"/);
-    assert.match(readFileSync("components/ItinerariesHome.tsx", "utf8"), /<form action="\/assistant" method="get"/);
+    assert.match(readFileSync("components/Navbar.tsx", "utf8"), /href="\/assistant"[\s\S]{0,500}(Ask AI|chrome\.ask)/);
+    assert.match(readFileSync("lib/public-lang-copy.ts", "utf8"), /ask: "Ask AI"/);
+    assert.match(readFileSync("components/MobileBottomBar.tsx", "utf8"), /label: navCopy\.assistant, href: "\/assistant"/);
+    assert.match(readFileSync("lib/public-lang-copy.ts", "utf8"), /assistant: "Ask AI"/);
+    assert.match(readFileSync("components/ItinerariesHome.tsx", "utf8"), /href="\/assistant"/);
   });
 });

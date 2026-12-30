@@ -58,8 +58,8 @@ describe("the privacy policy names whichever brand a visitor is actually on", ()
   });
 
   it("describes the planning tools there are now, and what became of Kosher Travel accounts", () => {
-    assert.match(PRIVACY, /tools for planning and organising travel/);
-    assert.match(PRIVACY, /White Glove Kosher Travel has closed/);
-    assert.match(PRIVACY, /Trips built without an account/);
+    assert.match(pageSource("components/page-views/PrivacyView.tsx"), /tools for planning and organizing travel/);
+    assert.match(pageSource("app/privacy/page.tsx"), /White Glove Kosher Travel has closed/);
+    assert.match(pageSource("app/privacy/page.tsx"), /without an account|kept only in your own browser|Trips built without an account/);
   });
 });

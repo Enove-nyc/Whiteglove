@@ -18,7 +18,7 @@ const HOST = "https://www.whitegloveitineraries.com";
 describe("who is sent to a twin", () => {
   it("signed-out visitors to the six public pages and the four Find pages", () => {
     assert.equal(staticVariantFor(req(`${HOST}/`)), "/static-variant");
-    for (const path of ["/about", "/contact", "/privacy", "/terms", "/assistant"]) {
+    for (const path of ["/about", "/contact", "/privacy", "/terms", "/assistant", "/display"]) {
       assert.equal(staticVariantFor(req(`${HOST}${path}`)), `/static-variant${path}`, path);
     }
     for (const slug of ["flights", "hotels", "car-rentals", "things-to-do"]) {
@@ -124,7 +124,7 @@ describe("the twin cannot be reached by address", () => {
 });
 
 describe("the twins are built for signed-out visitors only", () => {
-  const pages = ["", "/app", "/app-codes", "/login/[variant]", "/about", "/contact", "/privacy", "/terms", "/assistant", "/find/[slug]"];
+  const pages = ["", "/app", "/app-codes", "/login/[variant]", "/about", "/contact", "/privacy", "/terms", "/assistant", "/display", "/find/[slug]"];
   it("exist, and read nothing from the request, so Next can prerender them", () => {
     for (const path of pages) {
       const file = `app/static-variant${path}/page.tsx`;
@@ -170,7 +170,7 @@ describe("a page that is already built is answered before Next starts", () => {
     const source = readFileSync("open-next.config.ts", "utf8");
     assert.match(source, /enableCacheInterception: true/);
     assert.match(source, /withRegionalCache\(r2IncrementalCache, \{ mode: "long-lived" \}\)/);
-    assert.match(source, /process\.env\.WG_ISOLATED_PREVIEW === "1" \? \{\} : \{/, "the preview without storage is unchanged");
+    assert.match(source, /process\.env\.WG_ISOLATED_PREVIEW === "1" \? incremental : \{/, "the preview uses its own R2 cache and not production D1");
     assert.match(source, /tagCache: d1NextTagCache/, "a save in the admin still refreshes a page: the tag cache is still asked");
   });
 });

@@ -52,6 +52,14 @@ export default function DisplaySettings() {
         </select>
       </div>
       <div className={row}>
+        <label htmlFor="wg-temp">Temperature</label>
+        <select id="wg-temp" className={select} value={prefs.temp ?? "auto"} onChange={(e) => update({ temp: e.target.value as DisplayPrefs["temp"] })}>
+          <option value="auto">Automatic</option>
+          <option value="f">°F</option>
+          <option value="c">°C</option>
+        </select>
+      </div>
+      <div className={row}>
         <label htmlFor="wg-dates">Date order</label>
         <select id="wg-dates" className={select} value={prefs.dates} onChange={(e) => update({ dates: e.target.value as DisplayPrefs["dates"] })}>
           <option value="auto">Automatic</option>

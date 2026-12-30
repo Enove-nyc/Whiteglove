@@ -14,9 +14,9 @@ describe("the bare domain", () => {
     assert.match(mw, /NextResponse\.redirect\(to, 308\)/);
   });
   it("comes after the kosher closing page and before anything else", () => {
-    const closure = mw.indexOf("isClosedKosherHost(request.headers)");
+    const kosher = mw.indexOf("isClosedKosherHost(request.headers)");
     const bare = mw.indexOf("if (isBareItinerariesHost(request.headers))");
     const directory = mw.indexOf("isDirectoryApi(pathname) && !(await isOwner");
-    assert.ok(closure > 0 && bare > closure && directory > bare);
+    assert.ok(kosher > 0 && bare > kosher && directory > bare);
   });
 });

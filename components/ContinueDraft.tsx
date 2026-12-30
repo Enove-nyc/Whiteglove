@@ -24,7 +24,7 @@ export default function ContinueDraft() {
   if (!name) return null;
   return (
     <div className="mt-4 flex flex-wrap items-center gap-2">
-      <Link href="/itinerary" className="inline-flex min-h-12 items-center rounded-xl border border-[#1F5C3C] bg-[#E3F2E8] px-4 text-sm font-semibold text-[#1F5C3C]">
+      <Link href="/itinerary" className="inline-flex min-h-12 items-center rounded-xl border border-[#E8DCCB] bg-[#F3E2D8] px-4 text-sm font-semibold text-[#9A4529]">
         Continue your draft · {name}
       </Link>
       <span className="text-xs text-slate-600">Saved in this browser</span>

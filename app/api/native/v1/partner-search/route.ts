@@ -1,4 +1,7 @@
 import { kayakUrl, searchProblem, type SearchShape } from "@/lib/kayak-search";
+import { isProEmail } from "@/lib/pro";
+import { proAviasalesSearchUrl, proTravelpayoutsConfigured } from "@/lib/pro-travelpayouts";
+import { bearerOf, verifyAccessToken } from "@/lib/traveler-identity";
 import { allezUrl, getYourGuideSearchUrl, stay22FromEnv } from "@/lib/stay22";
 
 export const dynamic = "force-dynamic";
@@ -65,7 +68,26 @@ async function answer(request: Request): Promise<Response> {
     if (trip === "round-trip" && !DATE.test(returnDate)) return json({ ok: false, error: "Use a return date like 2027-06-20." }, 400);
     const problem = searchProblem(shape);
     if (problem) return json({ ok: false, error: problem }, 400);
-    return json({ ok: true, kind, partner: "kayak", url: kayakUrl(shape, { nonstop: input.nonstop === true || input.nonstop === "1" }) });
+    const baseUrl = kayakUrl(shape, { nonstop: input.nonstop === true || input.nonstop === "1" });
+    if (proTravelpayoutsConfigured()) {
+      const bearer = bearerOf(request);
+      if (bearer) {
+        const verified = await verifyAccessToken(bearer).catch(() => null);
+        if (verified?.ok && isProEmail(verified.value.accountEmail)) {
+          const aviasalesUrl = proAviasalesSearchUrl({ origin, destination, departDate, returnDate: returnDate || undefined });
+          if (aviasalesUrl) {
+            return json({
+              ok: true,
+              kind,
+              partner: "kayak",
+              url: baseUrl,
+              extraSources: [{ partner: "travelpayouts", label: "Aviasales", url: aviasalesUrl }],
+            });
+          }
+        }
+      }
+    }
+    return json({ ok: true, kind, partner: "kayak", url: baseUrl });
   }
   if (kind === "hotels") {
     const destination = text(input.destination);

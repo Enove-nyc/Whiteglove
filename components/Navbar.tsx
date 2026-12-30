@@ -22,6 +22,7 @@ import { signInHref, useViewer } from "@/lib/use-signed-in";
 import { fetchAccountMe } from "@/lib/account-me-client";
 import { forgetOfflineData } from "@/lib/offline-forget";
 import { useBookingLink } from "@/components/BookingLinkProvider";
+import LanguageSwitch from "@/components/LanguageSwitch";
 
 /**
  * The header: logo, four dropdown categories, four utility icons.
@@ -284,7 +285,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
       <nav
         ref={navRef}
         aria-label="Main"
-        className={`wg-site-header relative sticky top-0 z-[var(--wg-z-header)] border-b border-[var(--gold-light)] bg-[var(--header-background)] shadow-[0_1px_12px_rgba(21,32,74,.05)] backdrop-blur-md transition-[min-height] ${
+        className={`wg-site-header relative sticky top-0 z-[var(--wg-z-header)] border-b border-[var(--gold-light)] bg-[var(--header-background)] shadow-[0_1px_12px_rgba(46,33,26,.05)] backdrop-blur-md transition-[min-height] ${
           scrolled ? "min-h-16" : "min-h-20"
         }`}
       >
@@ -355,7 +356,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
                       role="menu"
                       onMouseEnter={stayOpen}
                       onMouseLeave={closeOnHoverOut}
-                      className={`absolute left-0 top-full z-20 mt-1 rounded-xl border border-[var(--gold-light)] bg-[#FAF8F3] shadow-[0_18px_40px_rgba(21,32,74,.15)] ${
+                      className={`absolute left-0 top-full z-20 mt-1 rounded-xl border border-[var(--gold-light)] bg-[#FAF8F3] shadow-[0_18px_40px_rgba(46,33,26,.15)] ${
                         category.groups ? "grid w-[26rem] grid-cols-2 gap-x-6 p-4" : "min-w-48 py-2"
                       }`}
                     >
@@ -413,6 +414,10 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
           </div>
 
           <div className="ml-auto flex min-w-0 max-w-full shrink flex-wrap items-center justify-end gap-1">
+            <LanguageSwitch compact />
+            <a href="/display" aria-label="Display" title="Display" className="grid size-10 place-items-center rounded-md text-[var(--navy)] hover:bg-[var(--cream-deep)]">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" /></svg>
+            </a>
             <div className="hidden items-center gap-1 sm:flex">
               {/* A BAR ACROSS THIS PAGE, NOT A PAGE OF ITS OWN. Searching used
                   to mean leaving whatever somebody was reading; the results
@@ -502,7 +507,7 @@ export default function Navbar({ brand: brandProp, minimal = false, homeHref, bo
         )}
 
         {mobileOpen && (
-          <div id="mobile-menu" className="absolute left-0 right-0 top-full z-20 max-h-[calc(100vh-4rem)] w-full overflow-y-auto border-b border-[var(--gold-light)] bg-[#FAF8F3] shadow-[0_18px_40px_rgba(21,32,74,.15)] lg:hidden">
+          <div id="mobile-menu" className="absolute left-0 right-0 top-full z-20 max-h-[calc(100vh-4rem)] w-full overflow-y-auto border-b border-[var(--gold-light)] bg-[#FAF8F3] shadow-[0_18px_40px_rgba(46,33,26,.15)] lg:hidden">
             <ul className="divide-y divide-[var(--gold-light)]/60 px-5 sm:px-8">
               {categories.map((category) => {
                 const key = category.label;

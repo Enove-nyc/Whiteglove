@@ -83,7 +83,7 @@ export default function Footer({ brand: brandProp, minimal = false, inApp = fals
   if (inApp) {
     const supportLinks = links.filter(({ href }) => ["/contact", "/terms", "/privacy"].includes(href));
     return (
-      <footer className="border-t border-stone-200 bg-white px-5 py-3 text-sm text-[#15204A]">
+      <footer className="border-t border-stone-200 bg-white px-5 py-3 text-sm text-[#2E211A]">
         <p translate="no" className="mt-1 font-semibold">White Glove {isItineraries ? "Itineraries" : "Kosher Travel"}</p>
         <nav aria-label="Trip app footer" className="flex flex-wrap gap-x-5">
           {supportLinks.map(({ href, label }) => <Link key={href} href={href} prefetch={false} className="inline-flex min-h-11 items-center underline">{FOOTER_COPY[locale][label as keyof typeof FOOTER_COPY.en] ?? label}</Link>)}

@@ -18,8 +18,8 @@ export function webManifest(brand: SiteBrand): MetadataRoute.Manifest {
     ...(itineraries ? { id: "/" } : {}),
     start_url: itineraries ? "/app" : "/travel",
     display: "standalone",
-    background_color: "#15204A",
-    theme_color: "#15204A",
+    background_color: "#2E211A",
+    theme_color: "#2E211A",
     orientation: "portrait",
     categories: ["travel", "lifestyle"],
     icons: [

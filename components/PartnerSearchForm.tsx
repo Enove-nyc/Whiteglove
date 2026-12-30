@@ -1,7 +1,14 @@
+import { cookies, headers } from "next/headers";
 import { AffiliateDisclosure } from "@/components/BookingLink";
 import { readAffiliateConfig } from "@/lib/affiliate/config";
 import { nextDay, today } from "@/lib/date-range";
 import { routeFor, type TravelProduct } from "@/lib/affiliate/partners";
+
+function dateLang(raw: string | null | undefined): string {
+  if (raw === "he") return "he";
+  if (raw === "es") return "es";
+  return "en-US";
+}
 
 /**
  * A search that hands off to a partner, as a plain HTML form.
@@ -118,6 +125,9 @@ export default async function PartnerSearchForm({
   const route = routeFor(product, await readAffiliateConfig());
   // No programme, no form. The admin says which products are connected.
   if (!route.destinationLabel) return null;
+  const jar = await cookies();
+  const hdrs = await headers();
+  const lang = dateLang(hdrs.get("x-wg-lang") || jar.get("wg-lang")?.value);
 
   const [inLabel, outLabel] = dateWordsFor(product, fields);
 
@@ -181,6 +191,7 @@ export default async function PartnerSearchForm({
             id={`${id}-in`}
             name="in"
             type="date"
+            lang={lang} dir={lang === "he" ? "rtl" : "ltr"}
             required
             min={today()}
             defaultValue={prefill?.checkIn ?? ""}
@@ -195,6 +206,7 @@ export default async function PartnerSearchForm({
             id={`${id}-out`}
             name="out"
             type="date"
+            lang={lang} dir={lang === "he" ? "rtl" : "ltr"}
             required={fields === "stay"}
             // A hotel stay of no nights is nothing, so a check-out cannot be
             // today. Everything else here can end on the day it starts: a

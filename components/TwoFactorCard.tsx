@@ -44,7 +44,7 @@ export default function TwoFactorCard() {
       <h2 id="two-step-heading" className="font-[family-name:var(--font-display)] text-3xl text-[var(--navy)]">Two-step sign-in</h2>
       <p className="mt-3 text-sm text-stone-600">{enabled ? "On" : "Off"}</p>
       {!enabled && !secret && (
-        <button type="button" onClick={() => void post("begin")} className="mt-4 min-h-11 rounded-xl bg-[#15204A] px-4 text-sm font-semibold text-white">Turn on</button>
+        <button type="button" onClick={() => void post("begin")} className="mt-4 min-h-11 rounded-xl bg-[#2E211A] px-4 text-sm font-semibold text-white">Turn on</button>
       )}
       {secret && (
         <div className="mt-4 space-y-3">
@@ -54,7 +54,7 @@ export default function TwoFactorCard() {
           <label className="block text-sm font-semibold text-[var(--navy)]">Authenticator code
             <input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" className="mt-1 min-h-11 w-full rounded-xl border border-stone-300 px-3" />
           </label>
-          <button type="button" onClick={() => void post("verify")} className="min-h-11 rounded-xl bg-[#15204A] px-4 text-sm font-semibold text-white">Confirm</button>
+          <button type="button" onClick={() => void post("verify")} className="min-h-11 rounded-xl bg-[#2E211A] px-4 text-sm font-semibold text-white">Confirm</button>
         </div>
       )}
       {enabled && (

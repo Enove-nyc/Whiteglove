@@ -39,7 +39,7 @@ export default function StayTestCheckout({ quote }: { quote: StayReview }) {
   </section>;
   return <section className="mt-5 border-t border-stone-300 pt-4">
     <h3 className="font-semibold text-lg">Test hotel checkout</h3>
-    <p className="text-sm mt-2">This test booking is paid from the Duffel test balance. No card is taken.</p>
+    <p className="text-sm mt-2">This test booking is paid from the Duffel test balance.</p>
     <form className="mt-3 grid gap-3" onSubmit={event=>{event.preventDefault();void pay();}}>
       {guests.map((guest,i)=><fieldset key={i} className="grid gap-2 sm:grid-cols-2"><legend>Guest {i+1}</legend>
         <label>First name<input required className="block w-full border p-2" value={guest.given_name} onChange={e=>setGuests(rows=>rows.map((row,j)=>j===i?{...row,given_name:e.target.value}:row))}/></label>
