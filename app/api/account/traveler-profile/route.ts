@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { accountCookieName, getCurrentAccountData } from "@/lib/account-store";
 import { sameOrigin } from "@/lib/secure-access";
-import { readTravelerProfile, writeTravelerProfile, type TravelerProfile } from "@/lib/traveler-profile-store";
+import { applyWebsiteSeatMeal, readTravelerProfile, type TravelerProfile } from "@/lib/traveler-profile-store";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +28,6 @@ export async function PUT(request: NextRequest) {
   if (!email) return reply({ error: "Please log in first." }, 401);
   const body = await request.json().catch(() => null) as Partial<TravelerProfile> | null;
   if (!body || typeof body !== "object") return reply({ error: "Could not save." }, 400);
-  const profile = await writeTravelerProfile(email, body);
+  const profile = await applyWebsiteSeatMeal(email, body);
   return reply({ ok: true, profile });
 }

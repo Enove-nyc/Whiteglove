@@ -62,12 +62,15 @@ export default function TravelAssistantBox({
   labelledOutside = false,
   /** A question handed over by the site assistant. See the note below. */
   initialAsk = "",
+  autoAsk = true,
   clearQuestionFromUrl = true,
 }: {
   embedded?: boolean;
   examples?: readonly string[];
   labelledOutside?: boolean;
   initialAsk?: string;
+  /** When false, the question is filled in and waits for Send. */
+  autoAsk?: boolean;
   clearQuestionFromUrl?: boolean;
 }) {
   // Which site this is. One line, and right on the first paint — see
@@ -129,6 +132,10 @@ export default function TravelAssistantBox({
   const asked = useRef(false);
   useEffect(() => {
     if (!initialAsk || asked.current) return;
+    if (!autoAsk) {
+      asked.current = true;
+      return;
+    }
     const timer = setTimeout(() => {
       asked.current = true;
       void ask(initialAsk);
@@ -147,7 +154,7 @@ export default function TravelAssistantBox({
     // to sit here is gone: the rule stopped objecting once the ref made the
     // dependency honest, and a directive for a problem that no longer exists
     // is itself a warning.)
-  }, [clearQuestionFromUrl, initialAsk]);
+  }, [autoAsk, clearQuestionFromUrl, initialAsk]);
 
   const visible = showMoreExamples ? examples : examples.slice(0, VISIBLE_EXAMPLES);
 

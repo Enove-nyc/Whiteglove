@@ -326,6 +326,17 @@ select {
 .wg-date-native::-webkit-calendar-picker-indicator,
 .wg-date-native::-webkit-datetime-edit { opacity: 0; }
 .wg-date-face { display: flex; }
+.wg-date-has-face { color: transparent; }
+.wg-date-has-face::-webkit-datetime-edit { opacity: 0; }
+.wg-date-localized {
+  pointer-events: none;
+  position: absolute;
+  inset-inline-start: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--navy);
+  font-size: 0.875rem;
+}
 
 select option { background-color: #FAF8F3; color: var(--navy); }
 input::placeholder, textarea::placeholder { color: #78716c; }
@@ -788,6 +799,13 @@ textarea { resize: none; max-inline-size: 100%; min-inline-size: 0; }
 
   :where(button, input, select, textarea, summary, a[class*="bg-"], a[class*="border"]):not(:where(.wg-app-root *)) {
     min-height: 3rem;
+  }
+
+  /* A month of 44px day cells cannot fit above the phone bar. The calendar
+     keeps its own shorter cells so the last day and Today stay on screen. */
+  [role="dialog"] button.wg-cal-day,
+  [role="dialog"] button.wg-cal-nav {
+    min-height: 2rem;
   }
 
   .wg-card {
@@ -1673,18 +1691,40 @@ html[data-wg-text="larger"] .wg-family-shell article > button.flex > .min-w-0.fl
   min-width: min(100%, 12rem);
 }
 
+/* The dark trip summary sits beside a fixed icon and collapses at 200% text. */
+html[style*="200%"] .wg-family-shell [data-testid="trip-summary"],
+html[data-wg-text="larger"] .wg-family-shell [data-testid="trip-summary"],
+html[data-wg-big-text="true"] .wg-family-shell [data-testid="trip-summary"] {
+  width: 100%;
+}
+html[style*="200%"] .wg-family-shell [data-testid="trip-summary"] > div,
+html[data-wg-text="larger"] .wg-family-shell [data-testid="trip-summary"] > div,
+html[data-wg-big-text="true"] .wg-family-shell [data-testid="trip-summary"] > div {
+  flex-direction: column;
+  align-items: stretch;
+}
+html[style*="200%"] .wg-family-shell [data-testid="trip-summary"] p,
+html[data-wg-text="larger"] .wg-family-shell [data-testid="trip-summary"] p,
+html[data-wg-big-text="true"] .wg-family-shell [data-testid="trip-summary"] p {
+  width: 100%;
+  max-width: 100%;
+}
+
 /* Pinned chat titles share a row with a nowrap time and collapse to one word per line. */
 html[style*="200%"] [data-testid="chat-pin-tag"] button,
-html[data-wg-text="larger"] [data-testid="chat-pin-tag"] button {
+html[data-wg-text="larger"] [data-testid="chat-pin-tag"] button,
+html[data-wg-big-text="true"] [data-testid="chat-pin-tag"] button {
   flex-wrap: wrap;
 }
 html[style*="200%"] [data-testid="chat-pin-tag"] button > span.min-w-0.flex-1,
-html[data-wg-text="larger"] [data-testid="chat-pin-tag"] button > span.min-w-0.flex-1 {
+html[data-wg-text="larger"] [data-testid="chat-pin-tag"] button > span.min-w-0.flex-1,
+html[data-wg-big-text="true"] [data-testid="chat-pin-tag"] button > span.min-w-0.flex-1 {
   flex-basis: 100%;
   width: 100%;
   min-width: 100%;
 }
 html[style*="200%"] [data-testid="chat-pin-tag"] .whitespace-nowrap,
-html[data-wg-text="larger"] [data-testid="chat-pin-tag"] .whitespace-nowrap {
+html[data-wg-text="larger"] [data-testid="chat-pin-tag"] .whitespace-nowrap,
+html[data-wg-big-text="true"] [data-testid="chat-pin-tag"] .whitespace-nowrap {
   white-space: normal;
 }

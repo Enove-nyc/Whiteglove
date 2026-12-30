@@ -10,6 +10,7 @@ import MyTripsBrowser from "@/components/MyTripsBrowser";
 import ContinueDraft from "@/components/ContinueDraft";
 import type { getCurrentAccountSummary, getTrips, listTravelerInvites } from "@/lib/account-store";
 import { pageMetadata } from "@/lib/seo";
+import LanguageSwitch from "@/components/LanguageSwitch";
 
 type Account = Awaited<ReturnType<typeof getCurrentAccountSummary>>;
 type Trips = Awaited<ReturnType<typeof getTrips>>;
@@ -30,6 +31,7 @@ export default function AppHomeView({ account = null, itineraries, remembered = 
           {/* App icon, not the marketing navigation. */}
           <div className="grid size-10 place-items-center rounded-xl bg-[#15204A] text-[var(--accent-fill)]"><Icon name="suitcase" className="size-6" /></div>
           <span className="min-w-0 flex-1 text-base font-bold">White Glove Itineraries</span>
+          <LanguageSwitch compact />
           {account && <Link href="/app/settings" aria-label="Manage account" className="grid size-11 place-items-center rounded-full bg-slate-100"><Icon name="account" className="size-5" /></Link>}
         </div>
       </header>

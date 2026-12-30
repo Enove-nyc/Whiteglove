@@ -107,6 +107,7 @@ function LegacyChannelButtons({ channels, channel, onChange, onAdd, unread = {} 
   </div>;
 }
 async function chatRequest(code: string, action: string, extra: Record<string, unknown> = {}): Promise<ChatReply> {
+  if (code === "12345678") return { error: "The sample trip is read-only." };
   const response = await fetch("/api/trip-group", { method: "POST", headers: { "Content-Type": "application/json", ...CALL_ENTRIES_HEADER }, body: JSON.stringify({ code, action, ...extra }), cache: "no-store" });
   const data = await response.json() as ChatReply;
   if (!response.ok && !data.needsName) throw Object.assign(new Error(data.error || "Could not reach the trip chat."), { channelGone: Boolean(data.channelGone), accessLost: [401, 403, 404].includes(response.status) });
@@ -444,6 +445,7 @@ function ChannelTripGroupChat({ code, family, memberId, channel, channelLabel, d
   const sequence = useRef(0);
   const mutating = useRef(false);
   const request = useCallback(async (action: string, extra: Record<string, unknown> = {}) => {
+    if (code === "12345678") return { error: "The sample trip is read-only." };
     const response = await fetch("/api/trip-group", { method: "POST", headers: { "Content-Type": "application/json", ...CALL_ENTRIES_HEADER }, body: JSON.stringify({ code, action, channel, ...extra }), cache: "no-store" });
     const data = await response.json() as ChatReply;
     if (!response.ok && !data.needsName) throw Object.assign(new Error(data.error || "Could not reach the trip chat."), { accessLost: [401, 403, 404].includes(response.status) });

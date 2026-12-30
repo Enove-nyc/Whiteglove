@@ -301,7 +301,7 @@ export async function serveTripAppBootstrap(request: Request, waitUntil?: (p: Pr
     return Response.json({
       sample: true,
       memoryPath: null,
-      props: { callLang: lang, trip, travelerPreview: true, calendarHref: `/i/${SAMPLE_TRIP_CODE}/calendar` },
+      props: { callLang: lang, trip, travelerPreview: true, travelerGroupCode: SAMPLE_TRIP_CODE, calendarHref: `/i/${SAMPLE_TRIP_CODE}/calendar` },
     }, { headers: { "cache-control": "private, no-store" } });
   }
 

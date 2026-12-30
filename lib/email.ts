@@ -932,6 +932,16 @@ export async function sendDuffelEventAlert(eventId: string, eventType: string, r
   return postResend({ to, subject: "Duffel booking update", text: lines.join("\n"), html: lines.map(line => "<p>" + escapeHtml(line) + "</p>").join("") }, to, "duffel-booking-update", true, "duffel-event/" + eventId);
 }
 
+export function sendTripNoticeEmail(to: string, subject: string, text: string, idempotencyKey: string): Promise<SendResult> {
+  const safe = escapeHtml(text);
+  return postResend({
+    to,
+    subject: subject + " | White Glove Itineraries",
+    html: `<p style="white-space:pre-wrap">${safe}</p><p><a href="https://www.whitegloveitineraries.com/itinerary">Open your itinerary</a></p>`,
+    text: text + "\n\nOpen your itinerary: https://www.whitegloveitineraries.com/itinerary",
+  }, to, "trip notice", false, idempotencyKey);
+}
+
 export function sendBookingReminderEmail(
   reminder: { id: string; kind: string; to: string; details: string },
   shareId: string,

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { anchoredStyle, measureAnchor, useAnchorTracking, type AnchorBox } from "@/lib/anchored-panel";
 import { leadingBlanks, pageWeekLang, rotateWeek, weekStartFor } from "@/lib/week-start";
+import { DATE_FIELD_COPY, chooseDateLabel, formatSiteDate, formatSiteMonthYear, siteDateLang, siteWeekdayInitials, todayLabel, type SiteDateLang } from "@/lib/site-dates";
 
 // A date field that looks like the rest of the site.
 //
@@ -21,11 +22,6 @@ import { leadingBlanks, pageWeekLang, rotateWeek, weekStartFor } from "@/lib/wee
 // so a form still validates and submits the value.
 
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
-const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
-const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
 
 function parts(iso: string) {
   const m = ISO.exec(iso ?? "");
@@ -36,13 +32,14 @@ function isoOf(y: number, m: number, d: number) {
   return `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
-/** How the date reads to a person: "Tue 11 Aug 2026". */
-export function readableDate(iso: string): string {
-  const p = parts(iso);
-  if (!p) return "";
-  // Noon UTC so a daylight-saving shift cannot move the weekday.
-  const at = new Date(Date.UTC(p.y, p.m, p.d, 12));
-  return at.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+function pageLang(): SiteDateLang {
+  if (typeof document === "undefined") return "en";
+  return siteDateLang(document.documentElement.lang);
+}
+
+/** How the date reads to a person, in the site language. */
+export function readableDate(iso: string, lang: SiteDateLang = pageLang()): string {
+  return formatSiteDate(iso, lang);
 }
 
 function daysInMonth(y: number, m: number) {
@@ -90,7 +87,12 @@ export default function DateField({
 }) {
   const [open, setOpen] = useState(false);
   const [cursor, setCursor] = useState(() => parts(value) ?? parts(min ?? "") ?? parts(todayIso())!);
+  const [lang, setLang] = useState<SiteDateLang>("en");
   const boxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setLang(pageLang());
+  }, []);
 
   // Which month the calendar shows. Set when it opens rather than kept in step
   // with the value, because it only matters while it is open — and something
@@ -102,7 +104,7 @@ export default function DateField({
   // `position: fixed`, because the booking panel hides its overflow and used
   // to cut 181px off the bottom of the month. See lib/anchored-panel.ts.
   const [anchor, setAnchor] = useState<AnchorBox | null>(null);
-  const remeasure = useCallback(() => setAnchor(measureAnchor(boxRef.current, 360)), []);
+  const remeasure = useCallback(() => setAnchor(measureAnchor(boxRef.current, 400)), []);
   useAnchorTracking(open, remeasure);
 
   useEffect(() => {
@@ -122,7 +124,7 @@ export default function DateField({
   }, [open]);
 
   const weekStart = weekStartFor(pageWeekLang());
-  const weekdays = rotateWeek(WEEKDAYS, weekStart);
+  const weekdays = rotateWeek(siteWeekdayInitials(lang), weekStart);
   const grid = useMemo(() => {
     const total = daysInMonth(cursor.y, cursor.m);
     const lead = leadingBlanks(firstWeekday(cursor.y, cursor.m), weekStart);
@@ -143,8 +145,12 @@ export default function DateField({
     setOpen(false);
   };
 
+  const shown = readableDate(value, lang);
+  const pick = chooseDateLabel(lang);
+  const rtl = lang === "he";
+
   return (
-    <div ref={boxRef} className="relative">
+    <div ref={boxRef} className="relative" dir={rtl ? "rtl" : undefined}>
       {/* The real value, so a form still validates and submits it. On a phone
           it sits invisible under the face below. */}
       <input
@@ -157,6 +163,7 @@ export default function DateField({
         required={required}
         disabled={disabled}
         aria-label={ariaLabel}
+        lang={lang === "en" ? "en-US" : lang} dir={rtl ? "rtl" : "ltr"}
         onChange={(e) => onChange(e.target.value)}
         className={`${className} wg-date-native`}
       />
@@ -167,6 +174,7 @@ export default function DateField({
         disabled={disabled}
         onClick={() => {
           if (!open) {
+            setLang(pageLang());
             openAt();
             remeasure();
           }
@@ -174,11 +182,11 @@ export default function DateField({
         }}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={ariaLabel ? `${ariaLabel}: ${readableDate(value) || "choose a date"}` : `Choose a date${value ? `, currently ${readableDate(value)}` : ""}`}
-        className={`${className} wg-date-face absolute inset-0 flex min-h-11 items-center justify-between text-left disabled:opacity-60`}
+        aria-label={ariaLabel ? `${ariaLabel}: ${shown || DATE_FIELD_COPY[lang].pick}` : `${pick}${shown ? `, ${shown}` : ""}`} lang={lang} dir={rtl ? "rtl" : "ltr"}
+        className={`${className} wg-date-face absolute inset-0 flex min-h-11 items-center justify-between text-start disabled:opacity-60`}
       >
-        <span className={value ? "text-[var(--navy)]" : "text-stone-700"}>{readableDate(value) || "Choose a date"}</span>
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="ml-2 h-4 w-4 shrink-0 text-[var(--gold-ink)]">
+        <span className={value ? "text-[var(--navy)]" : "text-stone-700"}>{shown || pick}</span>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="ms-2 h-4 w-4 shrink-0 text-[var(--gold-ink)]">
           <rect x="3" y="5" width="18" height="16" rx="2" />
           <path d="M7 3v4M17 3v4M3 10h18" />
         </svg>
@@ -187,19 +195,20 @@ export default function DateField({
       {open && (
         <div
           role="dialog"
-          aria-label="Choose a date"
+          aria-label={pick}
+          lang={lang} dir={rtl ? "rtl" : "ltr"}
           style={anchoredStyle(anchor)}
-          className="z-[var(--wg-z-popover)] w-[19rem] max-w-[92vw] border border-[var(--gold)] bg-[#FAF8F3] p-3 shadow-[0_16px_36px_rgba(23,45,82,.18)]"
+          className="z-[var(--wg-z-popover)] w-[19rem] max-w-[92vw] border border-[var(--gold)] bg-[#FAF8F3] p-2 shadow-[0_16px_36px_rgba(23,45,82,.18)]"
         >
           <div className="flex items-center justify-between gap-2">
-            <button type="button" onClick={() => step(-1)} aria-label="Previous month" className="min-h-11 min-w-11 px-2 text-[var(--navy)] transition hover:text-[var(--gold-ink)]">
-              ‹
+            <button type="button" onClick={() => step(-1)} aria-label={DATE_FIELD_COPY[lang].prev} lang={lang} dir={rtl ? "rtl" : "ltr"} className="wg-cal-nav min-h-9 min-w-9 px-2 text-[var(--navy)] transition hover:text-[var(--gold-ink)]">
+              <span className="inline-block rtl:-scale-x-100">‹</span>
             </button>
             <p className="font-[family-name:var(--font-display)] text-lg text-[var(--navy)]">
-              {MONTHS[cursor.m]} {cursor.y}
+              {formatSiteMonthYear(cursor.y, cursor.m, lang)}
             </p>
-            <button type="button" onClick={() => step(1)} aria-label="Next month" className="min-h-11 min-w-11 px-2 text-[var(--navy)] transition hover:text-[var(--gold-ink)]">
-              ›
+            <button type="button" onClick={() => step(1)} aria-label={DATE_FIELD_COPY[lang].next} lang={lang} dir={rtl ? "rtl" : "ltr"} className="wg-cal-nav min-h-9 min-w-9 px-2 text-[var(--navy)] transition hover:text-[var(--gold-ink)]">
+              <span className="inline-block rtl:-scale-x-100">›</span>
             </button>
           </div>
 
@@ -219,7 +228,7 @@ export default function DateField({
                   onClick={() => choose(iso)}
                   disabled={blocked(iso)}
                   aria-current={iso === value ? "date" : undefined}
-                  className={`min-h-10 text-sm transition sm:min-h-[34px] ${
+                  className={`wg-cal-day h-7 text-sm transition sm:h-[34px] ${
                     iso === value
                       ? "bg-[var(--navy)] font-bold text-white"
                       : blocked(iso)
@@ -235,13 +244,13 @@ export default function DateField({
             )}
           </div>
 
-          <div className="mt-2 flex items-center justify-between border-t border-[var(--gold-light)] pt-2">
+          <div className="mt-1 flex items-center justify-between border-t border-[var(--gold-light)] pt-1">
             <button
               type="button"
               onClick={() => choose(min && todayIso() < min ? min : todayIso())}
-              className="text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--navy)] underline decoration-[var(--gold)] underline-offset-4"
+              className="wg-cal-nav text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--navy)] underline decoration-[var(--gold)] underline-offset-4"
             >
-              {min && todayIso() < min ? "Earliest" : "Today"}
+              <span lang={lang} dir={rtl ? "rtl" : "ltr"}>{min && todayIso() < min ? DATE_FIELD_COPY[lang].earliest : todayLabel(lang)}</span>
             </button>
             {!required && value && (
               <button
@@ -250,9 +259,9 @@ export default function DateField({
                   onChange("");
                   setOpen(false);
                 }}
-                className="text-[11px] font-bold uppercase tracking-[0.1em] text-stone-700 underline decoration-stone-300 underline-offset-4"
+                className="wg-cal-nav text-[11px] font-bold uppercase tracking-[0.1em] text-stone-700 underline decoration-stone-300 underline-offset-4"
               >
-                Clear
+                <span lang={lang} dir={rtl ? "rtl" : "ltr"}>{DATE_FIELD_COPY[lang].clear}</span>
               </button>
             )}
           </div>

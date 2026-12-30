@@ -1,5 +1,5 @@
 import { accountCookieName, getAccountRecord, readSessionEmail } from "@/lib/account-core";
-import { readTravelerProfile, writeTravelerProfile, type TravelerProfile } from "@/lib/traveler-profile-store";
+import { applyWebsiteSeatMeal, readTravelerProfile, type TravelerProfile } from "@/lib/traveler-profile-store";
 import { sameOrigin } from "@/lib/secure-access";
 import { cookieReader } from "@/lib/cookie-reader";
 
@@ -24,6 +24,6 @@ export async function serveTravelerProfile(request: Request): Promise<Response> 
   if (!sameOrigin(request)) return reply({ error: "That request did not come from this site." }, 403);
   const body = await request.json().catch(() => null) as Partial<TravelerProfile> | null;
   if (!body || typeof body !== "object") return reply({ error: "Could not save." }, 400);
-  const profile = await writeTravelerProfile(email, body);
+  const profile = await applyWebsiteSeatMeal(email, body);
   return reply({ ok: true, profile });
 }

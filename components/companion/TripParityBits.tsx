@@ -150,8 +150,9 @@ export function ImportBookingBox({ shareId, tripKey, start, end, timeZone }: { s
 
   return (
     <section data-testid="import-booking" className="rounded-xl border border-slate-200 bg-white p-3">
-      <button type="button" data-testid="import-open" aria-expanded={open} aria-label={t.importTitle} title={t.importTitle} onClick={() => setOpen((v) => !v)} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white">
+      <button type="button" data-testid="import-open" aria-expanded={open} aria-label={t.importTitle} title={t.importTitle} onClick={() => setOpen((v) => !v)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-[#15204A]">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" /></svg>
+        <span>{t.importTitle}</span>
       </button>
       {open && <>
       <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={t.importPh} aria-label={t.importPh} rows={3} className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-base" />
@@ -170,7 +171,7 @@ export function useHiddenDays(code?: string) {
   const [hidden, setHidden] = useState<string[]>([]);
   const [undo, setUndo] = useState<string | null>(null);
   useEffect(() => {
-    if (!code) return;
+    if (!code || code === "12345678") return;
     let stop = false;
     fetch("/api/trip-group/days", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, action: "get" }) })
       .then((r) => r.ok ? r.json() : null)

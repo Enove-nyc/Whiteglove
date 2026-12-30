@@ -63,6 +63,7 @@ export const PUBLIC_PAGE_PREFIXES = [
   "/save-booking",
   "/follow-flight",
   "/show-card",
+  "/display",
   // Machine endpoints that are routes rather than files.
   "/version",
   "/site-overview.md",

@@ -110,8 +110,7 @@ export default async function ConnectionSettings() {
     // missing for ever, which tests/connections.ts catches.
     GITHUB_ISSUE_TOKEN: process.env.GITHUB_ISSUE_TOKEN,
     GITHUB_ISSUE_REPO: process.env.GITHUB_ISSUE_REPO,
-    GOOGLE_ROUTES_URL: process.env.GOOGLE_ROUTES_URL,
-    OSRM_ROUTER_URL: process.env.OSRM_ROUTER_URL,
+    ORS_API_KEY: process.env.ORS_API_KEY,
   };
 
   const duffel = inspectConfiguredDuffelToken(await headers());

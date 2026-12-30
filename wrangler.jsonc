@@ -91,7 +91,7 @@
   ],
   // Followed flights are re-checked every 30 minutes (cloudflare-worker.ts).
   "triggers": {
-    "crons": ["*/30 * * * *"]
+    "crons": ["*/30 * * * *", "17 13 * * *"]
   },
   "observability": {
     "enabled": true

@@ -1,29 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { apiKey } from "@/lib/api-key";
 import { orsChain } from "@/lib/ors-drive";
 
-// Driving times for the itinerary planner, worked out on the server.
-//
-// Two engines, in order of preference:
-//
-//   1. Google Routes API, when GOOGLE_MAPS_API_KEY is set. Asked with
-//      routingPreference TRAFFIC_AWARE and a departure time, which is the same
-//      predictive-traffic model Google Maps itself uses — so the planner shows
-//      the number the traveler would see if they typed the route into Maps.
-//   2. OSRM, the open router, when there is no key. OSRM routes on speed
-//      limits with no traffic at all, so it comes out optimistic on exactly the
-//      roads this site sends people down. Its answers are reported as
-//      estimates, never as Maps times.
-//
-// Running this server-side (rather than from the browser, as it used to) keeps
-// the API key private, sidesteps the routing hosts' CORS rules, and lets one
-// answer be cached for every traveler planning the same leg.
+// Driving times for the itinerary planner, from OpenRouteService.
+// These are road estimates without live traffic.
 
 export const runtime = "nodejs";
-
-// GOOGLE_ROUTES_URL exists so this path can be exercised against a stub without
-// spending real Routes API quota; production leaves it unset.
-const GOOGLE_ROUTES = process.env.GOOGLE_ROUTES_URL?.trim() || "https://routes.googleapis.com/directions/v2:computeRoutes";
 
 /** Matches travelLegKey() in data/itinerary.ts and legKey() in lib/road-times.ts. */
 function legKey(from: string, to: string): string {
@@ -41,76 +22,13 @@ function parseCoords(value: string): LatLng | null {
   return { lat, lng };
 }
 
-/**
- * When to ask Google to drive it. Traffic-aware routing needs a departure time
- * in the future, and the answer is only as representative as the moment picked:
- * a Tuesday mid-morning is an ordinary driving day, where a Friday rush hour or
- * a Sunday dawn is not. If the traveler's own date is still ahead, use that —
- * their trip is the day that actually matters.
- */
-function departureTime(date?: string): string {
-  const now = Date.now();
-  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    const planned = Date.parse(`${date}T09:00:00Z`);
-    if (Number.isFinite(planned) && planned > now + 60_000) return new Date(planned).toISOString();
-  }
-  // Next Tuesday, 09:00 UTC.
-  const d = new Date(now);
-  d.setUTCHours(9, 0, 0, 0);
-  const daysAhead = (2 - d.getUTCDay() + 7) % 7 || 7;
-  d.setUTCDate(d.getUTCDate() + daysAhead);
-  return d.toISOString();
-}
-
-async function googleChain(chain: LatLng[], date?: string, signal?: AbortSignal): Promise<number[] | null> {
-  // Cleaned rather than trimmed: an invisible character pasted into the
-  // variable makes fetch throw while building the header, and that throw would
-  // propagate out of here instead of falling back to the open router.
-  // See lib/api-key.ts.
-  const key = apiKey("GOOGLE_MAPS_API_KEY");
-  if (!key) return null;
-  const point = (p: LatLng) => ({ location: { latLng: { latitude: p.lat, longitude: p.lng } } });
-  const res = await fetch(GOOGLE_ROUTES, {
-    method: "POST",
-    signal,
-    headers: {
-      "Content-Type": "application/json",
-      "X-Goog-Api-Key": key,
-      "X-Goog-FieldMask": "routes.legs.duration",
-    },
-    body: JSON.stringify({
-      origin: point(chain[0]),
-      destination: point(chain[chain.length - 1]),
-      intermediates: chain.slice(1, -1).map(point),
-      travelMode: "DRIVE",
-      routingPreference: "TRAFFIC_AWARE",
-      departureTime: departureTime(date),
-      units: "METRIC",
-    }),
-  });
-  if (!res.ok) {
-    console.error("[route-times] Google Routes returned", res.status, (await res.text().catch(() => "")).slice(0, 300));
-    return null;
-  }
-  const data = (await res.json()) as { routes?: Array<{ legs?: Array<{ duration?: string }> }> };
-  const legs = data.routes?.[0]?.legs;
-  if (!legs || legs.length !== chain.length - 1) return null;
-  const out: number[] = [];
-  for (const leg of legs) {
-    const seconds = Number(/^(\d+(?:\.\d+)?)s$/.exec(leg.duration ?? "")?.[1]);
-    if (!Number.isFinite(seconds)) return null;
-    out.push(seconds / 60);
-  }
-  return out;
-}
-
 // A short-lived cache. Roads do not change hour to hour, and one traveler
-// re-planning a route should not re-bill the same leg over and over.
+// re-planning a route should not ask for the same leg over and over.
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const CACHE_MAX = 4000;
 const cache = new Map<string, { minutes: number; source: Source; at: number }>();
 
-type Source = "google" | "osrm";
+type Source = "ors";
 
 function cacheGet(key: string) {
   const hit = cache.get(key);
@@ -124,7 +42,6 @@ function cacheGet(key: string) {
 
 function cacheSet(key: string, minutes: number, source: Source) {
   if (cache.size >= CACHE_MAX) {
-    // Drop the oldest insertion; Map preserves insertion order.
     const oldest = cache.keys().next().value;
     if (oldest !== undefined) cache.delete(oldest);
   }
@@ -138,7 +55,7 @@ function cacheSet(key: string, minutes: number, source: Source) {
 const STOP_OVERHEAD_MINS = 10;
 
 const MAX_CHAINS = 40;
-const MAX_CHAIN_POINTS = 25; // Google's intermediate-waypoint ceiling
+const MAX_CHAIN_POINTS = 25;
 
 export async function POST(request: NextRequest) {
   let body: { chains?: unknown; date?: unknown };
@@ -149,7 +66,6 @@ export async function POST(request: NextRequest) {
   }
 
   const rawChains = Array.isArray(body.chains) ? body.chains : [];
-  const date = typeof body.date === "string" ? body.date : undefined;
   if (!rawChains.length) return NextResponse.json({ times: {}, sources: {}, engine: null });
 
   const times: Record<string, number> = {};
@@ -157,7 +73,6 @@ export async function POST(request: NextRequest) {
   let engine: Source | null = null;
   let anyFailed = false;
 
-  // One overall budget: a slow router must never hold up the planner.
   const signal = AbortSignal.timeout(12_000);
 
   for (const raw of rawChains.slice(0, MAX_CHAINS)) {
@@ -167,7 +82,6 @@ export async function POST(request: NextRequest) {
     if (points.length < 2 || points.some((p) => !p)) continue;
     const chain = points as LatLng[];
 
-    // Anything already cached is free; only ask about the rest.
     const needed = labels.slice(1).some((to, i) => !cacheGet(legKey(labels[i], to)));
     if (!needed) {
       labels.slice(1).forEach((to, i) => {
@@ -180,19 +94,10 @@ export async function POST(request: NextRequest) {
     }
 
     let minutes: number[] | null = null;
-    let source: Source = "google";
     try {
-      minutes = await googleChain(chain, date, signal);
+      minutes = await orsChain(chain, signal);
     } catch (error) {
-      console.error("[route-times] Google Routes failed:", error);
-    }
-    if (!minutes) {
-      source = "osrm";
-      try {
-        minutes = await orsChain(chain, signal);
-      } catch (error) {
-        console.error("[route-times] OpenRouteService failed:", error);
-      }
+      console.error("[route-times] OpenRouteService failed:", error);
     }
     if (!minutes) {
       anyFailed = true;
@@ -203,10 +108,10 @@ export async function POST(request: NextRequest) {
       const key = legKey(labels[i], labels[i + 1]);
       const total = Math.round(m) + STOP_OVERHEAD_MINS;
       times[key] = total;
-      sources[key] = source;
-      cacheSet(key, total, source);
+      sources[key] = "ors";
+      cacheSet(key, total, "ors");
     });
-    engine ??= source;
+    engine ??= "ors";
   }
 
   return NextResponse.json({ times, sources, engine, partial: anyFailed });

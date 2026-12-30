@@ -18,7 +18,7 @@ describe("PR 592 fixes", () => {
   });
 
   test("traveler profile merge keeps a missing field and clears an explicit empty field", () => {
-    const stored = { name: "[TEST] QA Profile", passportExpiry: "2031-04-02", loyalty: [{ id: "1", program: "El Al", number: "123" }] };
+    const stored = { name: "[TEST] QA Profile", passportExpiry: "2031-04-02", loyalty: [{ id: "1", program: "El Al", number: "123" }], homeCity: "", homeAirport: "", seat: "", meal: "", travelers: [] };
     const kept = mergeTravelerProfile(stored, { name: "[TEST] QA Profile UI" });
     assert.equal(kept.name, "[TEST] QA Profile UI");
     assert.equal(kept.passportExpiry, "2031-04-02");

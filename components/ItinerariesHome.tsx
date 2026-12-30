@@ -31,6 +31,7 @@ export default function ItinerariesHome({ initialTab, prefill }: { initialTab?: 
         <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
           <Link href="/itinerary" className="inline-flex min-h-[50px] items-center justify-center rounded-xl bg-[#15204A] px-3 text-center text-sm font-semibold text-white sm:px-5 sm:text-base">Start an itinerary <span aria-hidden="true" className="ml-2 hidden sm:inline">→</span></Link>
           <Link href="/#search" className="inline-flex min-h-[50px] items-center justify-center rounded-xl border border-slate-300 bg-white px-3 text-center text-sm font-semibold sm:px-5 sm:text-base">Find travel</Link>
+          <Link href="/assistant" className="inline-flex min-h-[50px] items-center justify-center rounded-xl border border-slate-300 bg-white px-3 text-center text-sm font-semibold sm:px-5 sm:text-base">Ask AI</Link>
         </div>
         <p className="mt-3 flex items-center gap-2 text-sm text-slate-600"><Icon name="check" className="size-4 text-[var(--accent-text)]" /> No account needed to start</p>
         <ContinueDraft />

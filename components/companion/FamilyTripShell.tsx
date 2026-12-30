@@ -71,6 +71,10 @@ export const TAB_BAR_CLEARANCE = "pb-[calc(6.5rem+env(safe-area-inset-bottom))]"
 export type FamilyScreen = "home" | "day" | "activity" | "chat" | "messages" | "alerts" | "wallet" | "profile" | "pay";
 
 import { SHELL_COPY, type ShellLang, type ShellTab as Tab } from "@/lib/trip-page-copy";
+import LanguageSwitch from "@/components/LanguageSwitch";
+import TravelerProfileCard from "@/components/TravelerProfileCard";
+import { bookingGapHref, bookingGapLabel, findBookingGaps } from "@/lib/still-to-book";
+import DayForecast from "@/components/companion/DayForecast";
 export { SHELL_COPY };
 
 const destinations: { screen: Tab; icon: IconName }[] = [
@@ -113,15 +117,17 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
   const t = SHELL_COPY[lang];
   const name = isolateLatin(tripTitle?.trim() || t.brand, lang);
   const range = tripTitle?.trim() ? dates?.trim() : "";
-  const headerButton = "relative grid size-12 shrink-0 place-items-center rounded-xl border border-[#E2D9CC] bg-[#FFFDFC] hover:bg-[#EFE8DA]";
+  const headerButton = "relative grid size-11 shrink-0 place-items-center rounded-xl border border-[#E2D9CC] bg-[#FFFDFC] hover:bg-[#EFE8DA]";
   return <div dir={lang === "he" ? "rtl" : "ltr"} lang={lang} className="wg-family-shell relative flex h-dvh min-h-0 flex-col overflow-hidden bg-[#F7F4EE] font-sans text-[#292524]">
     <header className="shrink-0 border-b border-[#E2D9CC] bg-[#F7F4EE] pt-[env(safe-area-inset-top)]">
-      <div className="mx-auto flex min-h-16 w-full max-w-3xl items-center gap-2 px-3">
-        {nested && <button type="button" onClick={back} aria-label={t.back} className="grid size-12 shrink-0 place-items-center rounded-xl hover:bg-slate-100"><span aria-hidden="true" className="text-3xl leading-none rtl:-scale-x-100">‹</span></button>}
-        <div className="min-w-0 flex-1 py-2" data-testid="header-trip">
-          <Link href="/app?enter=1" prefetch={false} className="block min-w-0"><h1 dir="auto" title={name} data-testid="header-trip-name" className="block truncate text-start font-serif text-xl font-normal leading-tight" style={NOWRAP}>{name}</h1></Link>
-          {range && <p dir="auto" data-testid="header-trip-dates" className="block truncate text-start text-xs text-slate-600" style={NOWRAP}>{range}</p>}
+      <div className="mx-auto flex w-full max-w-3xl items-center gap-1 px-3 py-1">
+        {nested && <button type="button" onClick={back} aria-label={t.back} className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-slate-100"><span aria-hidden="true" className="text-3xl leading-none rtl:-scale-x-100">‹</span></button>}
+        <div className="min-w-0 flex-1" data-testid="header-trip">
+          <Link href="/app?enter=1" prefetch={false} className="block min-w-0"><h1 dir="auto" title={name} data-testid="header-trip-name" className="block truncate text-start font-serif text-lg font-normal leading-tight" style={NOWRAP}>{name}</h1></Link>
         </div>
+      </div>
+      <div className="mx-auto flex w-full max-w-3xl items-center justify-end gap-1 px-3 pb-1">
+        <LanguageSwitch compact />
         {shareId && <ShareTripButton shareId={shareId} locale={lang} />}
         <Link href="/app?enter=1" prefetch={false} id="open-switcher" data-testid="open-switcher" aria-label={t.allTrips} title={t.allTrips} className={headerButton}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -140,10 +146,11 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
           {updates && <span aria-hidden="true" className="absolute end-1.5 top-1.5 size-2.5 rounded-full border-2 border-[#FFFDFC] bg-[var(--accent-fill)]" />}
         </button>
       </div>
+      {range && <p dir="auto" data-testid="header-trip-dates" className="mx-auto max-w-3xl truncate px-3 pb-1 text-start text-xs text-slate-600" style={NOWRAP}>{range}</p>}
       {preview && <p className="border-t border-slate-100 bg-[var(--accent-tint)] px-4 py-1.5 text-center text-xs font-medium text-[var(--accent-tint-text)]">{t.sample}</p>}
       {!preview && notice}
       {offline && <p role="status" className="bg-amber-50 px-4 py-2 text-center text-xs font-medium text-amber-900">{t.offline}</p>}
-      {screen === "messages" && callCode && <TripCallButton code={callCode} lang={callLang} />}
+      {screen === "messages" && callCode && callCode !== "12345678" && <TripCallButton code={callCode} lang={callLang} />}
     </header>
     <div ref={scrollRef} className={screen === "messages" ? "wg-scroll flex min-h-0 flex-1 flex-col overflow-hidden" : "wg-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain"}>
       <div className={(screen === "messages" ? "mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col" : "mx-auto w-full max-w-3xl") + (hideTabs ? "" : " " + TAB_BAR_CLEARANCE)}><TripLangContext.Provider value={lang}>{screen === "alerts" && <h2 className="px-4 pt-4 font-serif text-xl font-normal">{t.changes}</h2>}{children}</TripLangContext.Provider></div>
@@ -264,7 +271,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
   const [leadMinutes, setLeadMinutes] = useState(180);
   useEffect(() => {
     const code = quickAdd?.shareId;
-    if (!code) return;
+    if (!code || code === "12345678") return;
     fetch(`/api/trip-group/airport-lead?code=${encodeURIComponent(code)}`, { cache: "no-store" })
       .then((res) => res.ok ? res.json() : null)
       .then((body: { leadMinutes?: number } | null) => {
@@ -295,11 +302,12 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
     : [];
   const searchHitCount = ((searchFilter === "all" || searchFilter === "schedule") ? results.length + mineHits.length : 0) + (!hideWallet && (searchFilter === "all" || searchFilter === "documents") ? walletHits.length : 0) + ((searchFilter === "all" || searchFilter === "documents") ? files.length : 0) + remoteHits.length + sampleMessageHits.length;
   return <div className="space-y-4 px-4 pb-6 pt-4">
+    {findBookingGaps(days).length > 0 && <section data-testid="empty-booking" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="rounded-xl border border-slate-200 bg-white p-4 text-sm"><p className="font-semibold">{lang === "he" ? "עדיין להזמין" : lang === "es" ? "Pendiente de reservar" : "Still to book"}</p><ul className="mt-2 space-y-1">{findBookingGaps(days).map((gap, i) => <li key={i}><a className="font-semibold underline" href={bookingGapHref(gap)}>{bookingGapLabel(gap, lang)}</a></li>)}</ul></section>}
     {days[selected]?.meetingPoint ? <section data-testid="day-meeting-point" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="rounded-xl border border-slate-200 bg-white p-4 text-sm"><p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--navy)]">{lang === "he" ? "נקודת מפגש" : lang === "es" ? "Punto de encuentro" : "Meeting point"}</p><p className="mt-1" dir="auto">{days[selected]?.meetingPoint}</p>{!preview && <a href="/itinerary" className="mt-2 inline-flex min-h-11 items-center font-semibold underline">{lang === "he" ? "שינוי" : lang === "es" ? "Cambiar" : "Change"}</a>}</section> : !preview ? <p className="px-1"><a data-testid="day-meeting-point-change" href="/itinerary" className="inline-flex min-h-11 items-center text-sm font-semibold underline">{lang === "he" ? "נקודת מפגש · שינוי" : lang === "es" ? "Punto de encuentro · Cambiar" : "Meeting point · Change"}</a></p> : null}
-    <section className="rounded-2xl bg-[#15204A] p-4 text-white">
-      <div className="flex items-start gap-3">
+    <section data-testid="trip-summary" className="w-full rounded-2xl bg-[#15204A] p-4 text-white">
+      <div className="flex w-full flex-col items-stretch gap-3">
         <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10"><Icon name="suitcase" className="size-6 text-[var(--accent-fill)]" /></div>
-        <div className="min-w-0">{finished ? <p dir="auto" className="text-base font-semibold text-white">{t.tripFinished}</p> : (() => { const flight = days.flatMap((day) => day.items).find((item) => item.whenLabel || item.title.includes("→")); const summary = flight ? (localizeFlightLabel(flight.whenLabel || flight.title, lang)) : (days[0]?.items[0]?.title ?? ""); return summary ? <p dir="auto" className="whitespace-pre-line text-sm font-semibold text-white">{summary}</p> : null; })()}<span hidden>{formatTripRange(days[0]?.date, days[days.length - 1]?.date, lang) || dates}</span></div></div>
+        <div className="w-full min-w-0">{finished ? <p dir="auto" className="text-base font-semibold text-white">{t.tripFinished}</p> : (() => { const flight = days.flatMap((day) => day.items).find((item) => item.whenLabel || item.title.includes("→")); const summary = flight ? (localizeFlightLabel(flight.whenLabel || flight.title, lang)) : (days[0]?.items[0]?.title ?? ""); return summary ? <p dir="auto" className="w-full whitespace-pre-line text-sm font-semibold text-white">{summary}</p> : null; })()}<span hidden>{formatTripRange(days[0]?.date, days[days.length - 1]?.date, lang) || dates}</span></div></div>
     </section>
     {!terms.length && !finished && <details className="rounded-xl border border-slate-200 bg-white p-4"><summary className="min-h-11 cursor-pointer font-semibold">{lang === "he" ? <span lang="he" dir="rtl">מוכנים לטיול?</span> : lang === "es" ? "¿Listo para tu viaje?" : "Ready for your trip?"}</summary><ul className="mt-2 list-disc space-y-1 ps-5 text-sm">{(() => {
       const flight = days.flatMap((day) => day.items).find((item) => item.whenLabel || item.title.includes("→"));
@@ -308,7 +316,8 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
       const files = rows.flatMap((row) => row.attachments ?? []);
       return <>
         <li>{flight ? (localizeFlightLabel(flight.whenLabel || flight.title, lang)) : "No departure entered yet."}</li>
-        <li lang={lang === "he" ? "he" : undefined} dir={lang === "he" ? "rtl" : undefined}>{(() => { const passes = files.filter((file) => /boarding/i.test(file.name ?? "")).length; const hotelFiles = rows.filter((row) => row.stopKind === "lodging" && (row.attachments?.length ?? 0) > 0).length; const bits = []; if (passes) bits.push(lang === "he" ? (preview ? "כרטיס עלייה למטוס אחד לדוגמה" : passes + " כרטיסי עלייה למטוס") : lang === "es" ? (passes + (preview ? " tarjeta de embarque de ejemplo" : " tarjeta de embarque") + (passes === 1 ? "" : "s")) : (passes + (preview ? " sample" : "") + " boarding pass" + (passes === 1 ? "" : "es"))); if (!hotelFiles) bits.push(lang === "he" ? "אין אישור מלון" : lang === "es" ? "Sin confirmación del hotel" : "No hotel confirmation"); if (missing.length) bits.push("Missing tickets or confirmations: " + missing.map((row) => row.title).join(", ")); if (!bits.length) bits.push(files.length ? files.length + " trip file" + (files.length === 1 ? "" : "s") : "No tickets or confirmations on this trip"); return bits.join(" · "); })()} <button type="button" onClick={onWallet} className="font-semibold underline">{lang === "he" ? <span lang="he" dir="rtl">ארנק</span> : lang === "es" ? "Billetera" : "Wallet"}</button></li>
+        <li lang={lang === "he" ? "he" : undefined} dir={lang === "he" ? "rtl" : undefined}>{(() => { const passes = files.filter((file) => /boarding/i.test(file.name ?? "")).length; const hotelFiles = rows.filter((row) => row.stopKind === "lodging" && (row.attachments?.length ?? 0) > 0).length; const bits = []; if (passes) bits.push(lang === "he" ? (preview ? "כרטיס עלייה למטוס אחד לדוגמה" : passes + " כרטיסי עלייה למטוס") : lang === "es" ? (passes + (preview ? " tarjeta de embarque de ejemplo" : " tarjeta de embarque") + (passes === 1 ? "" : "s")) : (passes + (preview ? " sample" : "") + " boarding pass" + (passes === 1 ? "" : "es"))); if (!hotelFiles) bits.push(lang === "he" ? "אין אישור מלון" : lang === "es" ? "Sin confirmación del hotel" : "No hotel confirmation"); if (!bits.length) bits.push(files.length ? files.length + " trip file" + (files.length === 1 ? "" : "s") : "No tickets or confirmations on this trip"); return bits.join(" · "); })()} <button type="button" onClick={onWallet} className="font-semibold underline">{lang === "he" ? <span lang="he" dir="rtl">ארנק</span> : lang === "es" ? "Billetera" : "Wallet"}</button></li>
+        {missing.length > 0 && <li lang={lang === "he" ? "he" : undefined} dir={lang === "he" ? "rtl" : undefined}><span className="font-semibold">{lang === "he" ? "חסרים כרטיסים או אישורים" : lang === "es" ? "Faltan billetes o confirmaciones" : "Missing tickets or confirmations"}</span><ul className="mt-1 list-disc space-y-0.5 ps-5">{missing.map((row) => <li key={(row.id ?? row.title) + (row.stopKind ?? "")}>{row.stopKind === "flight" ? (lang === "he" ? "טיסה" : lang === "es" ? "Vuelo" : "Flight") : row.stopKind === "lodging" ? (lang === "he" ? "מלון" : lang === "es" ? "Hotel" : "Hotel") : (lang === "he" ? "פעילות" : lang === "es" ? "Actividad" : "Activity")}{" · "}{row.title}</li>)}</ul></li>}
         <li lang={lang === "he" ? "he" : undefined} dir={lang === "he" ? "rtl" : undefined}>{files.length ? lang === "he" ? (files.length === 1 ? "קובץ טיול אחד מופיע בארנק." : files.length + " קובצי טיול מופיעים בארנק.") : lang === "es" ? (files.length + (files.length === 1 ? " archivo del viaje en la billetera." : " archivos del viaje en la billetera.")) : String(files.length) + " trip file" + (files.length === 1 ? "" : "s") + " listed in Wallet." : "No trip files to save offline yet."} <button type="button" onClick={onWallet} className="font-semibold underline">{files.length ? (lang === "he" ? <span lang="he" dir="rtl">שמירת הטיול במכשיר</span> : lang === "es" ? "Guardar este viaje sin conexión" : "Save this trip offline") : (lang === "he" ? <span lang="he" dir="rtl">הוספת מסמך</span> : lang === "es" ? "Agregar un documento" : "Add a document")}</button></li>
         <li><a href="#packing" className="font-semibold underline">{lang === "he" ? <span lang="he" dir="rtl">רשימת אריזה</span> : lang === "es" ? "Lista de equipaje" : "Packing checklist"}</a></li>
       </>;
@@ -341,7 +350,7 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
       </div>
     </section>
     <section aria-label={t.dailyItin}>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div className="max-w-full" style={{ minWidth: "min-content" }}><h2 className="text-lg font-bold">{isToday ? t.today + " · " : ""}{dayOf(day).name}</h2><p className="mt-1 text-sm text-slate-600">{fill(t.dayOf, { n: selected + 1, total: days.length })}{items.some(item => item.timeZone && item.timeZone !== timeZone) ? " · " + t.localTimes : timeZone ? " · " + zoneName(timeZone, lang) : ""}</p></div><div className="ms-auto flex shrink-0 items-center gap-1">{quickAdd && !terms.length && <QuickAddButton label={QUICK_ADD_COPY[lang].open} onOpen={() => { quickAddBefore.current = new Set(myItems.map((m) => m.id)); setQuickAddOpen(true); }} />}</div></div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div className="max-w-full" style={{ minWidth: "min-content" }}><h2 className="text-lg font-bold">{isToday ? t.today + " · " : ""}{dayOf(day).name}</h2><p className="mt-1 text-sm text-slate-600">{fill(t.dayOf, { n: selected + 1, total: days.length })}{items.some(item => item.timeZone && item.timeZone !== timeZone) ? " · " + t.localTimes : timeZone ? " · " + zoneName(timeZone, lang) : ""}</p><DayForecast coordinates={items.find((item) => item.coordinates)?.coordinates || days.flatMap((d) => d.items).find((item) => item.coordinates)?.coordinates} date={day.date} /></div><div className="ms-auto flex shrink-0 items-center gap-1">{quickAdd && !terms.length && <QuickAddButton label={QUICK_ADD_COPY[lang].open} onOpen={() => { quickAddBefore.current = new Set(myItems.map((m) => m.id)); setQuickAddOpen(true); }} />}</div></div>
       <button type="button" aria-expanded={mapOpen} aria-label={mapOpen ? t.mapHide : t.mapShow} title={mapOpen ? t.mapHide : t.mapShow} onClick={() => setMapOpen(v => !v)} className="mb-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold"><Icon name="map" className="size-5" />{lang === "he" ? <span lang="he" dir="rtl">מפה והוראות הגעה</span> : lang === "es" ? "Mapa e indicaciones" : "Map & directions"}</button>
       {mapOpen && <div className="mb-3 space-y-2 rounded-xl border border-slate-200 bg-white p-3">{(markers.length > 0 || myLocation) && <DayMapPins markers={myLocation ? [...markers, { id: "my-location", name: lang === "he" ? "המיקום שלי" : lang === "es" ? "Mi ubicación" : "My location", kind: "center", lat: myLocation.lat, lng: myLocation.lng }] : markers} height={280} />}<span lang={lang} dir={lang === "he" ? "rtl" : "ltr"}><MyLocationButton lang={lang} onLocated={setMyLocation} /></span>{items.filter(item => item.place && item.kind !== "travel").map((item,i) => <div key={i} className="border-b border-slate-100 pb-2 last:border-0"><p className="font-semibold">{isolateLatin(localizeTitle(item.title, lang), lang)}</p><p className="text-sm text-slate-600">{localizeFlightLabel(item.place, lang)}</p>{actions(item)}</div>)}{!items.some(item => item.place && item.kind !== "travel") && <p className="text-sm text-slate-600">{t.noLocations}</p>}</div>}
       {day.guideNote && <p className="mb-3 rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed">{day.guideNote}</p>}
@@ -413,8 +422,8 @@ export function AppSignOut() {
   return <><button type="button" onClick={() => void signOut()} disabled={busy} className="flex min-h-12 w-full items-center justify-center rounded-xl border border-red-200 bg-white px-4 font-semibold text-red-800 disabled:opacity-50">{busy ? t.signingOut : t.signOut}</button>{error && <p role="alert" className="text-sm text-red-800">{error}</p>}</>;
 }
 
-export function FamilyAccount({ name, profileHref, preview, signedIn, onWallet, onUpdates, onAssistant, calendarHref, packingScope, packingCode, personalCode, hideWallet = false, editSharedHref }: {
-  name?: string; /** Where the avatar-and-name row leads (the profile); omitted when this traveler has no profile page. */ profileHref?: string; preview: boolean; signedIn: boolean; onWallet: () => void; hideWallet?: boolean; onUpdates: () => void; onAssistant?: () => void; calendarHref?: string; packingScope?: string; packingCode?: string; personalCode?: string; editSharedHref?: string;
+export function FamilyAccount({ name, profileHref, preview, signedIn, accountSignedIn = signedIn, onWallet, onUpdates, onAssistant, calendarHref, packingScope, packingCode, personalCode, hideWallet = false, editSharedHref }: {
+  name?: string; /** Where the avatar-and-name row leads (the profile); omitted when this traveler has no profile page. */ profileHref?: string; preview: boolean; signedIn: boolean; accountSignedIn?: boolean; onWallet: () => void; hideWallet?: boolean; onUpdates: () => void; onAssistant?: () => void; calendarHref?: string; packingScope?: string; packingCode?: string; personalCode?: string; editSharedHref?: string;
 }) {
   const t = useTripCopy();
   const lang = useTripLang();
@@ -430,6 +439,8 @@ export function FamilyAccount({ name, profileHref, preview, signedIn, onWallet, 
       return profileHref ? <Link href={profileHref} prefetch={false} data-testid="you-profile" className={box + " hover:bg-[#F7F4EE]"}>{inner}</Link> : <section className={box}>{inner}</section>;
     })()}
     {personalCode && <section className="rounded-xl border border-slate-200 bg-white p-4"><h2 className="font-bold">{t.personalCodeTitle}</h2><p className="mt-1 text-sm text-slate-600">{t.personalCodeBody}</p><input aria-label={t.personalCodeTitle} value={personalCode} readOnly onFocus={e=>e.target.select()} className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 px-3 font-mono text-sm"/></section>}
+    <div data-testid="joined-profile"><TravelerProfileCard localOnly={!accountSignedIn} /></div>
+    <a href="/display" className="flex min-h-12 items-center justify-between rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold">Display <span aria-hidden="true">›</span></a>
     <div><h2 className="mb-2 text-sm font-bold text-slate-600">{t.tripSettings}</h2><div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
       {editSharedHref && <Link href={editSharedHref} className={row}>Edit shared plans {chev}</Link>}
       <Link href="/app?enter=1" className={row}>{t.allTrips} {chev}</Link>

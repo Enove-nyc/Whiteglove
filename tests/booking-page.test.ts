@@ -16,7 +16,7 @@ const HOME_VIEW = readFileSync("components/ItinerariesHome.tsx", "utf8");
 describe("/book only redirects", () => {
   it("sends a typed link to that search's own page, keeping what it carried, and the rest to the home search", () => {
     assert.match(BOOK, /permanentRedirect\(searchHref\(tab,/);
-    assert.match(BOOK, /permanentRedirect\("\/#search"\)/);
+    assert.match(BOOK, /permanentRedirect\("\/\?type=flights#search"\)/);
     assert.match(BOOK, /SEARCH_LINK_KEYS/);
     assert.doesNotMatch(BOOK, /BookPartners|TravelSearch/);
   });
@@ -29,7 +29,7 @@ describe("the home page carries the search", () => {
     assert.match(HOME_VIEW, /id="search"/);
   });
   it("keeps the pointer to Smart Import under the search", () => {
-    assert.match(HOME_VIEW, /href="\/itinerary\?import=1"/);
+    assert.match(HOME_VIEW, /href(?:=|: )"\/itinerary\?import=1"/);
   });
   it("is no longer in the sitemap or the edge cache list as /book", () => {
     assert.doesNotMatch(readFileSync("lib/site-map.ts", "utf8"), /path: "\/book"/);

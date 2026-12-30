@@ -70,7 +70,7 @@ export default async function TermsView({ brand, inApp = false }: { brand: SiteB
 
         <Section title="The Service">
           <p>
-            {siteName} is for anyone planning a trip. It offers search links to booking partners for flights,
+            White Glove Kosher Travel has closed. {siteName} is for anyone planning a trip. It offers search links to booking partners for flights,
             hotels, car rentals, activities, transfers, eSIMs and travel insurance; an itinerary planner for laying
             the trip out day by day; and a trip app that opens a shared itinerary from its trip code. The Service is
             provided for your personal travel planning.

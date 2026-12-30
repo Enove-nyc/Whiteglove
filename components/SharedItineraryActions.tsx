@@ -74,7 +74,7 @@ export default function SharedItineraryActions({ itinerary, shareId, lang = "en"
         <button
           type="button"
           disabled={busy || signedIn === null}
-          onClick={() => requireSignIn(() => void addAsOwnTrip(), copy.signIn)}
+          onClick={() => requireSignIn(() => void addAsOwnTrip(), "Sign in to add this trip")}
           className={`${buttonBase} border border-[var(--navy)] bg-[var(--navy)] text-white hover:border-[var(--gold)] hover:bg-[var(--gold)] disabled:opacity-60`}
         >
           {busy ? copy.adding : copy.add}
