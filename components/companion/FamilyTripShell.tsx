@@ -115,7 +115,8 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
   const name = isolateLatin(tripTitle?.trim() || t.brand, lang);
   const range = tripTitle?.trim() ? dates?.trim() : "";
   const heroPhoto = destinationPhotoFor(tripTitle);
-  const glassButton = "relative grid h-[44px] w-[44px] shrink-0 place-items-center rounded-full border border-white/30 bg-white/18 text-[#FBF6EE] backdrop-blur-sm transition hover:bg-white/28 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBF6EE]";
+  const glassButton = "relative grid h-[44px] w-[44px] !min-h-[44px] !min-w-[44px] aspect-square shrink-0 self-start place-items-center rounded-full border border-white/30 bg-white/18 p-0 leading-none text-[#FBF6EE] backdrop-blur-sm transition hover:bg-white/28 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBF6EE]";
+  const glassStyle = { width: 44, height: 44, minWidth: 44, minHeight: 44 } as const;
   const photoCreditPrefix = lang === "he" ? HEBREW_TRIP_WORDS.hebrew.photo : lang === "es" ? "Foto:" : "Photo:";
   return <div dir={lang === "he" ? "rtl" : "ltr"} lang={lang} className="wg-family-shell relative flex h-dvh min-h-0 flex-col overflow-hidden bg-[#F6F0E6] font-sans text-[#2E211A]">
     <header className="relative shrink-0 overflow-hidden bg-[#2E211A] pt-[env(safe-area-inset-top)] text-[#FBF6EE]" data-testid="trip-photo-header">
@@ -150,7 +151,7 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex min-w-[12rem] flex-1 items-start gap-2.5" data-testid="header-trip">
               {nested && (
-                <button type="button" onClick={back} aria-label={t.back} className={glassButton}>
+                <button type="button" onClick={back} aria-label={t.back} className={glassButton} style={glassStyle}>
                   <span aria-hidden="true" className="text-2xl leading-none rtl:-scale-x-100">‹</span>
                 </button>
               )}
@@ -164,7 +165,7 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2">
               {shareId && <ShareTripButton shareId={shareId} locale={lang} variant="glass" />}
-              <Link href="/app?enter=1" prefetch={false} id="open-switcher" data-testid="open-switcher" aria-label={t.allTrips} title={t.allTrips} className={glassButton}>
+              <Link href="/app?enter=1" prefetch={false} id="open-switcher" data-testid="open-switcher" aria-label={t.allTrips} title={t.allTrips} className={glassButton} style={glassStyle}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M4 8h15" /><path d="m15 4 4 4-4 4" /><path d="M20 16H5" /><path d="m9 12-4 4 4 4" />
                 </svg>
@@ -173,7 +174,7 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
                 aria-label={updates ? t.unreadChanges : t.notifications}
                 aria-current={screen === "alerts" ? "page" : undefined}
                 title={t.notifications}
-                className={glassButton}>
+                className={glassButton} style={glassStyle}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
                   <path d="M13.7 21a2 2 0 0 1-3.4 0" />
@@ -211,7 +212,7 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
         const selected = active === destination;
         const badge = destination === "messages" && unread;
         return <button key={destination} type="button" onClick={() => go(destination)} aria-current={selected ? "page" : undefined} aria-label={badge ? t.unreadMessages : name} data-selected={selected ? "true" : undefined} className={`relative isolate flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 text-center overflow-hidden rounded-[22px] px-1 py-2 text-xs max-[359px]:px-2 [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#2E211A] ${selected ? "bg-[#B5563A] font-bold text-[#FBF6EE]" : "font-medium text-[#5E5046] hover:bg-[#F3E2D8]/60"}`}>
-          <span className="relative grid h-6 w-8 shrink-0 place-items-center"><Icon name={icon} className="size-[20px]" strokeWidth={selected ? 2.2 : 1.8} />{badge && <span className="absolute end-0.5 top-0 size-2.5 rounded-full border-2 border-[#FBF7F0] bg-[#B5563A]" />}</span><span data-testid={`tab-label-${destination}`} className="w-full whitespace-normal break-words text-center text-[11px] leading-tight max-[379px]:text-[13px] max-[339px]:text-xs">{name}</span>
+          <span className="relative grid h-6 w-8 shrink-0 place-items-center"><Icon name={icon} className="size-[20px]" strokeWidth={selected ? 2.2 : 1.8} />{badge && <span className="absolute end-0.5 top-0 size-2.5 rounded-full border-2 border-[#FBF7F0] bg-[#B5563A]" />}</span><span className="max-[379px]:text-[13px] max-[339px]:text-xs">{name}</span>
         </button>;
       })}
       </div>
@@ -351,10 +352,10 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
   const searchHitCount = ((searchFilter === "all" || searchFilter === "schedule") ? results.length + mineHits.length : 0) + (!hideWallet && (searchFilter === "all" || searchFilter === "documents") ? walletHits.length : 0) + ((searchFilter === "all" || searchFilter === "documents") ? files.length : 0) + remoteHits.length + sampleMessageHits.length;
   return <div className="space-y-4 px-4 pb-6 pt-4">
     {days[selected]?.meetingPoint ? <section data-testid="day-meeting-point" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="rounded-[18px] border border-[#E8DCCB] bg-[#FFFCF7] p-4 text-sm"><p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--navy)]">{lang === "he" ? "נקודת מפגש" : lang === "es" ? "Punto de encuentro" : "Meeting point"}</p><p className="mt-1" dir="auto">{days[selected]?.meetingPoint}</p>{!preview && <a href="/itinerary" className="mt-2 inline-flex min-h-11 items-center font-semibold underline">{lang === "he" ? "שינוי" : lang === "es" ? "Cambiar" : "Change"}</a>}</section> : !preview ? <p className="px-1"><a data-testid="day-meeting-point-change" href="/itinerary" className="inline-flex min-h-11 items-center text-sm font-semibold underline">{lang === "he" ? "נקודת מפגש · שינוי" : lang === "es" ? "Punto de encuentro · Cambiar" : "Meeting point · Change"}</a></p> : null}
-    <section className="rounded-[18px] bg-[#241A14] p-4 text-[#FBF6EE]">
-      <div className="flex flex-wrap items-start gap-3">
-        <div className="grid size-11 shrink-0 place-items-center rounded-[12px] bg-white/10"><Icon name="suitcase" className="size-6 text-[#E8C9B4]" /></div>
-        <div className="min-w-[12rem] flex-1">{finished ? <p dir="auto" className="text-base font-semibold text-[#FBF6EE]">{t.tripFinished}</p> : (() => { const flight = days.flatMap((day) => day.items).find((item) => item.whenLabel || item.title.includes("→")); const summary = flight ? (localizeFlightLabel(flight.whenLabel || flight.title, lang)) : (days[0]?.items[0]?.title ?? ""); return summary ? <p dir="auto" className="whitespace-pre-line text-sm font-semibold text-[#FBF6EE]">{summary}</p> : null; })()}<span hidden>{formatTripRange(days[0]?.date, days[days.length - 1]?.date, lang) || dates}</span></div></div>
+    <section data-testid="trip-summary-card" className="rounded-[18px] bg-[#241A14] p-4 text-[#FBF6EE]">
+      <div className="flex flex-col items-start gap-2.5 sm:flex-row sm:items-start sm:gap-3">
+        <div className="grid h-[40px] w-[40px] shrink-0 place-items-center rounded-[12px] bg-white/10"><Icon name="suitcase" className="h-[22px] w-[22px] text-[#E8C9B4]" /></div>
+        <div className="w-full min-w-0 sm:flex-1">{finished ? <p dir="auto" className="text-base font-semibold text-[#FBF6EE]">{t.tripFinished}</p> : (() => { const flight = days.flatMap((day) => day.items).find((item) => item.whenLabel || item.title.includes("→")); const summary = flight ? (localizeFlightLabel(flight.whenLabel || flight.title, lang)) : (days[0]?.items[0]?.title ?? ""); return summary ? <p dir="auto" className="whitespace-pre-line text-sm font-semibold text-[#FBF6EE]">{summary}</p> : null; })()}<span hidden>{formatTripRange(days[0]?.date, days[days.length - 1]?.date, lang) || dates}</span></div></div>
     </section>
     {!terms.length && !finished && <details className="rounded-[18px] border border-[#E8DCCB] bg-[#FFFCF7] p-4"><summary className="min-h-11 cursor-pointer font-semibold">{lang === "he" ? <span lang="he" dir="rtl">מוכנים לטיול?</span> : lang === "es" ? "¿Listo para tu viaje?" : "Ready for your trip?"}</summary><ul className="mt-2 list-disc space-y-1 ps-5 text-sm">{(() => {
       const flight = days.flatMap((day) => day.items).find((item) => item.whenLabel || item.title.includes("→"));
@@ -433,9 +434,9 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
           const prev = i > 0 ? items[i - 1] : undefined;
           const endClock = item.endTime || wallClockOf(item.endLocal);
           return <div key={item.event?.id ?? i} className="space-y-2">{item.layoverMinutes ? <LayoverPill minutes={item.layoverMinutes} /> : prev && <LayoverPill prev={prev} next={item} dayDate={day.date} />}<article className={`overflow-hidden rounded-[18px] border bg-[#FFFCF7] ${status ? "border-[#B5563A]" : "border-[#E8DCCB]"}`}>
-            <button type="button" onClick={() => open(selected, i)} className="flex min-h-[86px] w-full items-start gap-3 p-3.5 text-start hover:bg-slate-50">
-              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#F3E2D8]"><Icon name={eventIcon(item)} className="size-5" /></span>
-              <span className="min-w-0 flex-1">
+            <button type="button" onClick={() => open(selected, i)} className="flex min-h-[86px] w-full flex-col items-start gap-2.5 p-3.5 text-start hover:bg-[#F3E2D8]/30 sm:flex-row sm:gap-3">
+              <span className="grid h-[40px] w-[40px] shrink-0 place-items-center rounded-xl bg-[#F3E2D8]"><Icon name={eventIcon(item)} className="h-[20px] w-[20px]" /></span>
+              <span className="w-full min-w-0 sm:flex-1">
                 <span lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-[#5E5046]">{item.whenLabel ? <span className="whitespace-pre-line">{localizeFlightLabel(item.whenLabel, lang)}</span> : <>{item.title.startsWith("Staying tonight:") ? (item.time ? ((lang === "he" ? "צ׳ק-אין " : lang === "es" ? "Check-in " : "Check-in ") + formatClock(item.time, lang)) : (lang === "he" ? "שעת הצ׳ק-אין לא צוינה" : lang === "es" ? "Hora de check-in no indicada" : "Check-in time not provided")) : (formatClock(item.time, lang) || t.anytime)}{endClock && endClock !== item.time && (item.kind === "sight" || item.kind === "meal" || item.kind === "travel") ? ` – ${formatClock(endClock, lang)}` : ""}{item.time && item.timeZone && <span className="text-xs font-normal">{zoneName(item.timeZone, lang)}</span>}</>}{status && <span className="rounded-full bg-[var(--accent-tint)] px-2 py-0.5 text-[var(--accent-tint-text)]">{status}</span>}</span>
                 <span dir="auto" className="mt-1 block text-[15px] font-bold leading-snug">{isolateLatin(localizeTitle(item.title, lang), lang)}</span>{item.kind === "travel" && item.arriveNote && !item.cancelled && leaveByClock(item.time, 0, leadMinutes) && <span data-testid="time-to-leave" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="mt-1 block text-xs font-semibold text-[#5E5046]">{travelMinutes > 0 ? leaveByLabel(lang) : (lang === "he" ? "להיות בשדה התעופה עד" : lang === "es" ? "Estar en el aeropuerto antes de" : "Be at the airport by")} {formatClock(leaveByClock(item.time, travelMinutes > 0 ? travelMinutes : 0, leadMinutes)!, lang)}</span>}
                 {item.cancelled && <span data-flight-cancelled="true" lang={lang} dir="auto" className="mt-1 inline-block rounded-full border border-red-800 bg-red-50 px-2 py-0.5 text-xs font-bold text-red-800">{lang === "he" ? "בוטלה" : lang === "es" ? "Cancelado" : "Canceled"}</span>}{item.place && <span dir="auto" className="mt-1 block text-sm leading-snug text-[#5E5046]">{isolateLatin(place(item.place), lang)}</span>}

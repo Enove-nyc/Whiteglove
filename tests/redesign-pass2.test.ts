@@ -33,7 +33,8 @@ describe("Redesign pass 2 (items 1, 3, 4, 5, 8)", () => {
     const tabBarStart = src.indexOf('data-testid="trip-tab-bar"');
     const tabBarEnd = src.indexOf("</nav>", tabBarStart);
     const tabBar = src.slice(tabBarStart, tabBarEnd);
-    assert.ok(tabBar.includes("whitespace-normal break-words"));
+    const css = fs.readFileSync(path.join(ROOT, "app/globals.css"), "utf8");
+    assert.ok(css.includes('[data-testid="trip-tab-bar"] button > span:last-child { white-space: normal; overflow-wrap: break-word; text-overflow: clip; }'));
     assert.ok(!tabBar.includes("truncate"));
     assert.ok(!tabBar.includes("text-ellipsis"));
   });
@@ -63,7 +64,9 @@ describe("Redesign pass 2 (items 1, 3, 4, 5, 8)", () => {
     assert.ok(callSrc.includes('code === "sample"'));
 
     const ftsSrc = fs.readFileSync(path.join(ROOT, "components/companion/FamilyTripShell.tsx"), "utf8");
-    assert.ok(ftsSrc.includes("flex flex-wrap items-start gap-3"));
+    assert.ok(ftsSrc.includes("flex flex-col items-start gap-2.5 sm:flex-row"));
+    assert.ok(ftsSrc.includes("aspect-square shrink-0 self-start"));
+    assert.ok(ftsSrc.includes("width: 44, height: 44, minWidth: 44, minHeight: 44"));
   });
 
   it("readWalletConfig caches parsed config for unchanged WGI_CONFIG", () => {
