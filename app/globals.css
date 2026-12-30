@@ -1400,15 +1400,29 @@ html[data-wg-text="larger"] [aria-labelledby="travel-stats-heading"] dt {
   word-break: normal;
 }
 
-/* At 200% text the composer buttons leave the message box a few pixels wide. */
+/* Narrow phones and 200% text: the message field takes the full row. */
+@media (max-width: 430px) {
+  .wg-chat-composer {
+    flex-wrap: wrap;
+  }
+  .wg-chat-composer textarea {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 100%;
+    order: -1;
+  }
+}
 html[style*="200%"] .wg-chat-composer,
-html[data-wg-text="larger"] .wg-chat-composer {
+html[data-wg-text="larger"] .wg-chat-composer,
+html[data-wg-big-text="true"] .wg-chat-composer {
   flex-wrap: wrap;
 }
 html[style*="200%"] .wg-chat-composer textarea,
-html[data-wg-text="larger"] .wg-chat-composer textarea {
+html[data-wg-text="larger"] .wg-chat-composer textarea,
+html[data-wg-big-text="true"] .wg-chat-composer textarea {
   flex: 1 1 100%;
   width: 100%;
+  min-width: 100%;
   order: -1;
 }
 

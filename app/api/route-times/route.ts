@@ -8,5 +8,6 @@ export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
   const answer = await answerRouteTimes(request);
-  return NextResponse.json(answer.body, { status: answer.status });
+  const headers = answer.status === 200 && "cache" in answer ? { "x-wgi-route-cache": answer.cache } : undefined;
+  return NextResponse.json(answer.body, { status: answer.status, headers });
 }

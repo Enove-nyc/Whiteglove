@@ -87,6 +87,6 @@ test("route-times source no longer names Google Routes", async () => {
   assert.equal(route.includes("routes.googleapis.com"), false);
   assert.equal(handler.includes("routes.googleapis.com"), false);
   assert.equal(handler.includes("computeRoutes"), false);
-  assert.equal(handler.includes("orsChain"), true);
+  assert.equal(handler.includes("orsChainCached"), true);
   assert.equal(route.includes("answerRouteTimes"), true);
 });

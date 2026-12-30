@@ -55,7 +55,10 @@ export async function serveLightBookingReview(request: Request, assets: AssetsLi
 
   const mode = reviewTwinMode(request);
   const asset = htmlAssetPath(`/static-variant/private-booking-review/${mode}`);
-  const fetched = await assets.fetch(new Request(new URL(assetFetchPath(asset), url.origin), { method: request.method }));
+  let fetched = await assets.fetch(new Request(new URL(assetFetchPath(asset), url.origin), { method: request.method }));
+  if (fetched.status !== 200 && fetched.status !== 304) {
+    fetched = await assets.fetch(new Request(new URL(asset, url.origin), { method: request.method }));
+  }
   if (fetched.status !== 200 && fetched.status !== 304) return null;
   const headers = new Headers();
   applySiteResponseHeaders(headers);

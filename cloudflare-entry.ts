@@ -347,7 +347,7 @@ export default {
     }
     try {
       const path = new URL(request.url).pathname;
-      if (request.method === "GET" && (path.startsWith("/i/") || path === "/follow-flight" || path === "/show-card" || path === "/book" || path === "/save-booking")) {
+      if (request.method === "GET" && (path === "/itinerary" || path.startsWith("/i/") || path === "/follow-flight" || path === "/show-card" || path === "/book" || path === "/save-booking")) {
         copyEnvToProcess(env as Record<string, unknown>);
         const { guardAccountCookie, responseSetsAccountCookie, upgradedAccountCookie } = await import("./lib/account-session-revocation");
         const guard = await guardAccountCookie(request);
@@ -361,7 +361,7 @@ export default {
             return worker.fetch(guard.request, env, ctx);
           },
           envObj.CF_VERSION_METADATA?.id ?? "",
-          { assets: envObj.ASSETS, hitOnly: true },
+          { assets: envObj.ASSETS, hitOnly: path.startsWith("/i/") },
         );
         if (!fresh && path.startsWith("/i/")) {
           const { serveLightShareMiss } = await import("./lib/light-share-html");
@@ -394,7 +394,14 @@ export default {
         const { guardAccountCookie, responseSetsAccountCookie, upgradedAccountCookie } = await import("./lib/account-session-revocation");
         const guard = await guardAccountCookie(request);
         const { serveLightTripApi } = await import("./lib/light-trip-api");
-        const light = await serveLightTripApi(guard.request, (p) => ctx.waitUntil(p));
+        let light: Response | null = null;
+        try {
+          light = await serveLightTripApi(guard.request, (p) => ctx.waitUntil(p));
+        } catch {
+          if (path === "/api/account/trips") {
+            return Response.json({ error: "Your trips could not be reached. Please try again." }, { status: 503, headers: { "cache-control": "private, no-store" } });
+          }
+        }
         if (light) {
           if (guard.upgradeEmail && !responseSetsAccountCookie(light)) {
             const cookie = await upgradedAccountCookie(guard.upgradeEmail);

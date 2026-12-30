@@ -369,7 +369,7 @@ export function travelerCount(itin: Itinerary): number {
 }
 
 /** "Sarah, Dovid and 2 children" — for the header and the printed itinerary. */
-export function travelerSummary(itin: Itinerary): string {
+export function travelerSummary(itin: Itinerary, lang: "en" | "es" | "he" = "en"): string {
   const people = travelersOf(itin);
   if (!people.length) return "";
   const adults = people.filter((p) => (p.kind ?? "adult") === "adult");
@@ -378,10 +378,21 @@ export function travelerSummary(itin: Itinerary): string {
   const names = adults.map((p) => p.name).filter(Boolean);
   const parts: string[] = [];
   if (names.length === 1) parts.push(names[0]);
-  else if (names.length > 1) parts.push(`${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
-  if (children.length) parts.push(`${children.length} ${children.length === 1 ? "child" : "children"}`);
-  if (infants.length) parts.push(`${infants.length} ${infants.length === 1 ? "infant" : "infants"}`);
-  return parts.join(", ");
+  else if (names.length > 1) {
+    const locale = lang === "he" ? "he" : lang === "es" ? "es" : "en";
+    parts.push(new Intl.ListFormat(locale, { style: "long", type: "conjunction" }).format(names));
+  }
+  if (children.length) {
+    if (lang === "he") parts.push(children.length === 1 ? "ילד אחד" : `${children.length} ילדים`);
+    else if (lang === "es") parts.push(`${children.length} ${children.length === 1 ? "niño" : "niños"}`);
+    else parts.push(`${children.length} ${children.length === 1 ? "child" : "children"}`);
+  }
+  if (infants.length) {
+    if (lang === "he") parts.push(infants.length === 1 ? "תינוק אחד" : `${infants.length} תינוקות`);
+    else if (lang === "es") parts.push(`${infants.length} ${infants.length === 1 ? "bebé" : "bebés"}`);
+    else parts.push(`${infants.length} ${infants.length === 1 ? "infant" : "infants"}`);
+  }
+  return parts.join(lang === "he" ? "، " : ", ");
 }
 
 /**

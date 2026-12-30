@@ -51,6 +51,10 @@ const ROUTES: Record<string, string> = {
   "/api/account/itinerary/favorites": "GET",
   "/api/account/shared-with-me": "GET",
   "/api/account/branding": "GET",
+  "/api/native/v1/profile": "GET",
+  "/api/trip-group/airport-lead": "GET",
+  "/api/account/wallet": "GET",
+  "/api/weather": "GET",
 };
 
 export function isLightTripRequest(request: { method: string; url: string; headers: { get(name: string): string | null } }): boolean {
@@ -62,7 +66,8 @@ export function isLightTripRequest(request: { method: string; url: string; heade
   }
   const method = ROUTES[url.pathname];
   if (!method) return false;
-  if (url.pathname === "/api/account/traveler-profile") { if (request.method !== "GET" && request.method !== "PUT") return false; }
+  if (url.pathname === "/api/account/traveler-profile" || url.pathname === "/api/native/v1/profile") { if (request.method !== "GET" && request.method !== "PUT") return false; }
+  else if (url.pathname === "/api/trip-group/airport-lead") { if (request.method !== "GET" && request.method !== "POST") return false; }
   else if (url.pathname === "/api/account/itinerary") { if (request.method !== "GET" && request.method !== "POST") return false; }
   else if (url.pathname === "/api/trip-group/suggestions") { if (request.method !== "GET" && request.method !== "POST" && request.method !== "DELETE") return false; }
   else if (url.pathname === "/api/trip-group/ai-link" || url.pathname === "/api/trip-group/sharing" || url.pathname === "/api/native/v1/auth/2fa" || url.pathname === "/api/companion/chat") { if (request.method !== "GET" && request.method !== "POST") return false; }
@@ -206,6 +211,22 @@ export async function serveLightTripApi(request: Request, waitUntil: (promise: P
     if (path === "/api/account/branding") {
       const { serveBrandingGet } = await import("./light-account-lists");
       return serveBrandingGet(nextRequest);
+    }
+    if (path === "/api/native/v1/profile") {
+      const route = await import("../app/api/native/v1/profile/route");
+      return nextRequest.method === "PUT" ? route.PUT(nextRequest as never) : route.GET(nextRequest as never);
+    }
+    if (path === "/api/trip-group/airport-lead") {
+      const route = await import("../app/api/trip-group/airport-lead/route");
+      return nextRequest.method === "POST" ? route.POST(nextRequest as never) : route.GET(nextRequest as never);
+    }
+    if (path === "/api/account/wallet") {
+      const { serveLightAccountWalletGet } = await import("./light-account-wallet");
+      return serveLightAccountWalletGet(nextRequest);
+    }
+    if (path === "/api/weather") {
+      const { serveLightWeather } = await import("./light-weather");
+      return serveLightWeather(nextRequest);
     }
     if (path === "/api/trip-identity/who" && process.env.WGI_TRAVELER_CODES === "1") {
       // A share this isolate already answered 404 for: same 404, no heavy imports, no store reads.

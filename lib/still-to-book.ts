@@ -142,7 +142,10 @@ export function findBookingGaps(days: CompanionDay[], destination?: string): Boo
 }
 
 export function bookingGapLabel(gap: BookingGap, lang: "en" | "es" | "he" = "en"): string {
-  const where = gap.stop ? gap.stop : "";
+  const raw = gap.stop ? gap.stop : "";
+  const where = raw.includes("→")
+    ? (lang === "en" ? raw : raw.replace(/\bMilan\b/g, lang === "he" ? "מילאנו" : "Milán").replace(/\bNew York\b/g, lang === "he" ? "ניו יורק" : "Nueva York").replaceAll("→", lang === "he" ? "←" : "→"))
+    : raw;
   if (gap.kind === "outboundFlight") {
     if (lang === "he") return where ? "טיסת הלוך · " + where : "טיסת הלוך";
     if (lang === "es") return where ? "Vuelo de ida · " + where : "Vuelo de ida";

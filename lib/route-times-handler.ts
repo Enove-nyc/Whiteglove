@@ -3,7 +3,7 @@
  * Shared by the Next route and the Worker's light entry so a cached answer
  * never starts Next (free plan: 10 ms of CPU).
  */
-import { orsChain } from "./ors-drive";
+import { orsChainCached, type OrsCacheStatus } from "./ors-drive";
 
 /** Matches travelLegKey() in data/itinerary.ts and legKey() in lib/road-times.ts. */
 function legKey(from: string, to: string): string {
@@ -58,7 +58,7 @@ const MAX_CHAIN_POINTS = 25;
 
 export type RouteTimesResult =
   | { status: 400; body: { error: string } }
-  | { status: 200; body: { times: Record<string, number>; sources: Record<string, Source>; engine: Source | null; partial?: boolean } };
+  | { status: 200; body: { times: Record<string, number>; sources: Record<string, Source>; engine: Source | null; partial?: boolean }; cache: OrsCacheStatus };
 
 export async function answerRouteTimes(request: Request): Promise<RouteTimesResult> {
   let body: { chains?: unknown; date?: unknown };
@@ -69,12 +69,17 @@ export async function answerRouteTimes(request: Request): Promise<RouteTimesResu
   }
 
   const rawChains = Array.isArray(body.chains) ? body.chains : [];
-  if (!rawChains.length) return { status: 200, body: { times: {}, sources: {}, engine: null } };
+  if (!rawChains.length) return { status: 200, body: { times: {}, sources: {}, engine: null }, cache: "memory" };
 
   const times: Record<string, number> = {};
   const sources: Record<string, Source> = {};
   let engine: Source | null = null;
   let anyFailed = false;
+  let cache: OrsCacheStatus = "memory";
+  const noteCache = (status: OrsCacheStatus) => {
+    if (status === "miss") cache = "miss";
+    else if (status === "redis" && cache !== "miss") cache = "redis";
+  };
 
   const signal = AbortSignal.timeout(12_000);
 
@@ -98,9 +103,12 @@ export async function answerRouteTimes(request: Request): Promise<RouteTimesResu
 
     let minutes: number[] | null = null;
     try {
-      minutes = await orsChain(chain, signal);
+      const looked = await orsChainCached(chain, signal);
+      minutes = looked.minutes;
+      noteCache(looked.cache);
     } catch (error) {
       console.error("[route-times] OpenRouteService failed:", error);
+      noteCache("miss");
     }
     if (!minutes) {
       anyFailed = true;
@@ -117,5 +125,5 @@ export async function answerRouteTimes(request: Request): Promise<RouteTimesResu
     engine ??= "ors";
   }
 
-  return { status: 200, body: { times, sources, engine, partial: anyFailed } };
+  return { status: 200, body: { times, sources, engine, partial: anyFailed }, cache };
 }

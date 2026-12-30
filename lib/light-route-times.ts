@@ -23,5 +23,6 @@ export async function serveLightRouteTimes(request: Request): Promise<Response |
   const headers = new Headers({ "content-type": "application/json" });
   applySiteResponseHeaders(headers);
   headers.set("vary", NEXT_ROUTER_VARY);
+  if (answer.status === 200 && "cache" in answer) headers.set("x-wgi-route-cache", answer.cache);
   return new Response(JSON.stringify(answer.body), { status: answer.status, headers });
 }
