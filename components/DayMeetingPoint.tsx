@@ -34,7 +34,7 @@ export default function DayMeetingPoint({ value, onSave }: { value: string; onSa
             aria-label="Meeting point for this day"
             className="min-h-11 min-w-0 flex-1 rounded-lg border border-stone-300 px-3 text-sm"
           />
-          <button type="submit" className="min-h-11 rounded-lg bg-[#15204A] px-3 text-sm font-semibold text-white">Pin to this day</button>
+          <button type="submit" className="min-h-11 rounded-lg bg-[#2E211A] px-3 text-sm font-semibold text-white">Pin to this day</button>
         </form>
       )}
     </div>

@@ -14,7 +14,7 @@ export default function AssistantContext({ context }: { context: string }) {
       <div className="mt-2 flex flex-wrap gap-3">
         <button
           type="button"
-          className="min-h-11 rounded-lg bg-[#15204A] px-3 text-sm font-semibold text-white"
+          className="min-h-11 rounded-lg bg-[#2E211A] px-3 text-sm font-semibold text-white"
           onClick={() => {
             const box = document.querySelector<HTMLTextAreaElement | HTMLInputElement>("[data-ai-assistant] textarea, [data-ai-assistant] input[type='text']");
             if (!box) return;

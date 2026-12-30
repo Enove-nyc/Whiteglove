@@ -103,7 +103,7 @@
  * overwrite the transform Leaflet positions the marker with. */
 .wg-map-pin {
   /* Bare line art on pale tiles needs an edge of its own now the disc is gone. */
-  filter: drop-shadow(0 1px 1px rgba(21,32,74, 0.5));
+  filter: drop-shadow(0 1px 1px rgba(46,33,26, 0.5));
 }
 .wg-map-pin > span {
   transform-origin: 50% 100%;
@@ -260,7 +260,7 @@ summary:focus-visible,
 [tabindex]:focus-visible {
   outline: 3px solid var(--gold);
   outline-offset: 2px;
-  box-shadow: 0 0 0 5px rgba(21,32,74, 0.55);
+  box-shadow: 0 0 0 5px rgba(46,33,26, 0.55);
 }
 
 /* Skip to content. Off-screen until it is focused, which is the first Tab on
@@ -390,14 +390,14 @@ input::placeholder, textarea::placeholder { color: #78716c; }
 
 .wg-card {
   border-radius: 0.75rem;
-  box-shadow: 0 8px 28px rgba(21,32,74, 0.055);
+  box-shadow: 0 8px 28px rgba(46,33,26, 0.055);
   transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
 
 @media (hover: hover) {
   .wg-card:hover {
     border-color: var(--gold);
-    box-shadow: 0 14px 38px rgba(21,32,74, 0.09);
+    box-shadow: 0 14px 38px rgba(46,33,26, 0.09);
     transform: translateY(-2px);
   }
 }
@@ -493,7 +493,7 @@ input::placeholder, textarea::placeholder { color: #78716c; }
 .itinerary-planner > div > div,
 .itinerary-planner article {
   border-radius: 0.75rem;
-  box-shadow: 0 5px 20px rgba(21,32,74, 0.045);
+  box-shadow: 0 5px 20px rgba(46,33,26, 0.045);
 }
 
 .itinerary-planner button,
@@ -1072,11 +1072,11 @@ html[data-theme="dark"] .wg-family-shell [style*="#F7F4EE"] {
   background: #292524 !important;
   background-color: #292524 !important;
 }
-html[data-theme="dark"] .wg-family-shell [class*="text-[#15204A]"],
+html[data-theme="dark"] .wg-family-shell [class*="text-[#2E211A]"],
 html[data-theme="dark"] .wg-family-shell [class*="text-[#292524]"],
-html[data-theme="dark"] .wg-family-shell [style*="color: #15204A"],
-html[data-theme="dark"] .wg-family-shell [style*="color:#15204A"],
-html[data-theme="dark"] .wg-family-shell [style*="color: #1F2E5C"],
+html[data-theme="dark"] .wg-family-shell [style*="color: #2E211A"],
+html[data-theme="dark"] .wg-family-shell [style*="color:#2E211A"],
+html[data-theme="dark"] .wg-family-shell [style*="color: #2E211A"],
 html[data-theme="dark"] .wg-family-shell [style*="#57534e"] {
   color: #f5f0e8 !important;
 }
@@ -1117,8 +1117,8 @@ html[data-theme="dark"] .wg-family-shell [class*="text-gray-500"],
 html[data-theme="dark"] .wg-family-shell [class*="text-gray-600"] {
   color: #e7e5e4 !important;
 }
-html[data-theme="dark"] .wg-family-shell [style*="#1F2E5C"],
-html[data-theme="dark"] .wg-family-shell [style*="#1f2e5c"],
+html[data-theme="dark"] .wg-family-shell [style*="#2E211A"],
+html[data-theme="dark"] .wg-family-shell [style*="#2E211A"],
 html[data-theme="dark"] .wg-family-shell [style*="#57534E"],
 html[data-theme="dark"] .wg-family-shell [style*="#78716c"],
 html[data-theme="dark"] .wg-family-shell [style*="#78716C"],
@@ -1133,7 +1133,7 @@ html[data-theme="dark"] .wg-family-shell [style*="color:#1F5C3C"],
 html[data-theme="dark"] .wg-family-shell [style*="color: #1f5c3c"] {
   color: #9FD4B0 !important;
 }
-html[data-theme="dark"] .wg-family-shell [class*="bg-[#edf0f7]"] {
+html[data-theme="dark"] .wg-family-shell [class*="bg-[#F3E2D8]"] {
   background-color: #1B3328 !important;
 }
 html[data-theme="dark"] .wg-family-shell [class*="border-slate-200"],
