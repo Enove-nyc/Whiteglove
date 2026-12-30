@@ -171,7 +171,7 @@ async function cachedCompanion(itinerary: Itinerary, options: Record<string, unk
   const { buildCompanionFromItinerary } = await import("./companion-build");
   const key = cheapItinerarySig(itinerary) + "|" + JSON.stringify(options);
   const hit = companionCache.get(key);
-  if (hit) return hit as Awaited<ReturnType<typeof buildCompanionFromItinerary>>;
+  if (hit) return { ...(hit as object) } as Awaited<ReturnType<typeof buildCompanionFromItinerary>>;
   const trip = await buildCompanionFromItinerary(itinerary, options as Parameters<typeof buildCompanionFromItinerary>[1]);
   if (trip) {
     if (companionCache.size > 40) companionCache.clear();
@@ -324,16 +324,17 @@ export async function serveTripAppBootstrap(request: Request, waitUntil?: (p: Pr
       return Response.json({ unavailable: true });
     }
     const organizer = Boolean(shared.privateInvite && viewer === shared.ownerEmail);
-    const viewerRecordName = viewer ? (await getAccountRecord(viewer))?.name : undefined;
-    const hasClientFeatures = shared.privateInvite || mayServeCompanionClients(await getPlan(shared.ownerEmail));
     const label = shared.traveler.family?.trim() || shared.traveler.name;
-    const prefs = await getAppPrefs(shared.ownerEmail).catch(() => ({ kosherFeatures: false }));
-    let brandName: string | undefined;
-    if (!shared.privateInvite) {
-      const { readBrand } = await import("./business-brand-store");
-      const stored = await readBrand(shared.ownerEmail).catch(() => null);
-      brandName = stored?.enabled ? stored.name : undefined;
-    }
+    const [viewerRecord, ownerPlan, prefs, brandName] = await Promise.all([
+      viewer ? getAccountRecord(viewer).catch(() => null) : Promise.resolve(null),
+      shared.privateInvite ? Promise.resolve("free" as const) : getPlan(shared.ownerEmail).catch(() => "free" as const),
+      getAppPrefs(shared.ownerEmail).catch(() => ({ kosherFeatures: false })),
+      shared.privateInvite
+        ? Promise.resolve(undefined)
+        : import("./business-brand-store").then(({ readBrand }) => readBrand(shared.ownerEmail).catch(() => null)).then((s) => (s?.enabled ? s.name : undefined)),
+    ]);
+    const viewerRecordName = viewerRecord?.name;
+    const hasClientFeatures = shared.privateInvite || mayServeCompanionClients(ownerPlan);
     const redacted = redactForTraveler({ ...emptyItinerary(), ...shared.itinerary }, shared.traveler.id, { individual: true });
     const timeZone = tripTimeZone(redacted);
     const trip = await cachedCompanion(redacted, {

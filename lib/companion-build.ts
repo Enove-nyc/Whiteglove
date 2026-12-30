@@ -2,29 +2,22 @@ import "server-only";
 
 import { buildDays, type Itinerary } from "@/data/itinerary";
 import { coordinatesToPoint } from "@/data/route-utils";
-import { hechsherLabel } from "@/data/hechsherim";
 import { allCrossings } from "@/lib/border-store";
 import { borderCostForLegs } from "@/lib/border-legs";
 import { readAssumptions } from "@/lib/planner-settings-store";
-import { curatedKosherPlacesNear } from "@/lib/curated-kosher";
-import { zmanimRequestFor } from "@/lib/trip-zmanim";
-import { zmanimForDay } from "@/lib/zmanim-day-calculate";
 import { itineraryToCompanionTrip, type CompanionKosherNearby } from "@/lib/companion-trip";
 import type { CompanionTrip } from "@/data/companion-demo";
+import type { zmanimForDay as ZmanimForDayFn } from "@/lib/zmanim-day-calculate";
 
-/**
- * An itinerary → the app's trip, with the kosher-and-Shabbos layer folded in
- * when the account has turned it on.
- *
- * The ONE place that turns a planner itinerary into a CompanionTrip for a live
- * page, so /app and the shared /i/<id>/app never drift. It reads the same two
- * things the planner and the printed copy read — the border costs and the
- * planning figures — builds the day-by-day with the same buildDays(), and,
- * only when `opts.kosher` is true, works out candle-lighting, when Shabbos
- * ends, and the kosher places near the trip, all offline. Returns null when
- * there is nothing to show yet (no dates, or no days), and the caller decides
- * what to say instead.
- */
+let cachedRefs: { at: number; crossings: Awaited<ReturnType<typeof allCrossings>>; assume: Awaited<ReturnType<typeof readAssumptions>> } | null = null;
+async function loadRefs() {
+  const now = Date.now();
+  if (cachedRefs && now - cachedRefs.at < 60_000) return cachedRefs;
+  const [crossings, assume] = await Promise.all([allCrossings().catch(() => []), readAssumptions()]);
+  cachedRefs = { at: now, crossings, assume };
+  return cachedRefs;
+}
+
 export async function buildCompanionFromItinerary(
   itin: Itinerary,
   opts: {
@@ -39,17 +32,22 @@ export async function buildCompanionFromItinerary(
 ): Promise<CompanionTrip | null> {
   if (!itin.startDate || !itin.endDate) return null;
 
-  const [crossings, assume] = await Promise.all([allCrossings().catch(() => []), readAssumptions()]);
+  const { crossings, assume } = await loadRefs();
   const borderCost = borderCostForLegs(crossings, opts.today, assume.borderAllowanceMins);
   const days = buildDays(itin, borderCost, assume);
   if (days.length === 0) return null;
 
-  // Only work the layer out when it will be shown — no zmanim, no kosher
-  // lookup for an account that keeps the app a plain planner.
+  // Only import & compute the kosher/zmanim layer when it will actually be shown.
   const kosherOn = opts.kosher === true;
-  const zmanimByDate: Record<string, ReturnType<typeof zmanimForDay>> = {};
+  const zmanimByDate: Record<string, ReturnType<typeof ZmanimForDayFn>> = {};
   let kosher: CompanionKosherNearby[] = [];
   if (kosherOn) {
+    const [{ hechsherLabel }, { curatedKosherPlacesNear }, { zmanimRequestFor }, { zmanimForDay }] = await Promise.all([
+      import("@/data/hechsherim"),
+      import("@/lib/curated-kosher"),
+      import("@/lib/trip-zmanim"),
+      import("@/lib/zmanim-day-calculate"),
+    ]);
     for (const request of zmanimRequestFor(days)) zmanimByDate[request.date] = zmanimForDay(request);
     const centerCoords =
       itin.lodging.find((l) => l.coordinates?.trim())?.coordinates ??

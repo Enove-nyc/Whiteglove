@@ -139,6 +139,44 @@ export default {
     // requests fail in routingHandler. Install the real one first.
     try {
       copyEnvToProcess(env as Record<string, unknown>);
+      // Thin light path for /api/pro/* (avoids starting Next for signed-out/non-Pro 404 or Pro status)
+      if (new URL(request.url).pathname.startsWith("/api/pro/")) {
+        copyEnvToProcess(env as Record<string, unknown>);
+        const { resolveRequestEmail } = await import("./lib/pro-request");
+        const { isProEmail, proFeatureConfig } = await import("./lib/pro");
+        const email = await resolveRequestEmail(request);
+        if (!email || !isProEmail(email)) {
+          return Response.json({ error: "Not found." }, { status: 404 });
+        }
+        if (request.method === "GET" && new URL(request.url).pathname === "/api/pro/status") {
+          return Response.json({ pro: true, features: proFeatureConfig() });
+        }
+      }
+      // Thin light path for native identity/password/invites aliases (lazy-imports only the target route handler, never full Next)
+      if (request.method === "POST") {
+        const p = new URL(request.url).pathname;
+        if (
+          p === "/api/native/v1/identity/forgot-password" ||
+          p === "/api/native/v1/password/forgot" ||
+          p === "/api/native/v1/identity/reset-password" ||
+          p === "/api/native/v1/password/reset" ||
+          p === "/api/native/v1/identity/accept-invitation" ||
+          p === "/api/native/v1/invites/accept"
+        ) {
+          copyEnvToProcess(env as Record<string, unknown>);
+          const reqWithNext = Object.assign(request, { nextUrl: new URL(request.url) });
+          if (p === "/api/native/v1/identity/forgot-password" || p === "/api/native/v1/password/forgot") {
+            const { POST } = await import("./app/api/native/v1/password/forgot/route");
+            return await POST(reqWithNext as never);
+          }
+          if (p === "/api/native/v1/identity/reset-password" || p === "/api/native/v1/password/reset") {
+            const { POST } = await import("./app/api/native/v1/password/reset/route");
+            return await POST(reqWithNext as never);
+          }
+          const { POST } = await import("./app/api/native/v1/invites/accept/route");
+          return await POST(reqWithNext as never);
+        }
+      }
       if (request.method === "GET" && new URL(request.url).pathname === "/api/cron/trip-mail") {
         copyEnvToProcess(env as Record<string, unknown>);
         const { bearerMatches } = await import("./lib/cron-auth");
@@ -431,8 +469,48 @@ export default {
       }
       if (request.method === "GET" || request.method === "HEAD") {
         const cookie = request.headers.get("cookie") ?? "";
-        const pathName = new URL(request.url).pathname;
-        if (pathName === "/login" || pathName === "/login/" || !/(?:^|;\s*)white_glove_account=/.test(cookie)) {
+        const reqUrl = new URL(request.url);
+        const pathName = reqUrl.pathname;
+        const hasAccountCookie = /(?:^|;\s*)white_glove_account=/.test(cookie);
+        // Signed-in "/" redirects to /itinerary (or /advisor) without starting Next.js unless asking for booking search.
+        if (request.method === "GET" && pathName === "/" && hasAccountCookie) {
+          const sp = reqUrl.searchParams;
+          const askingForSearch = Boolean(
+            ["flights", "hotels", "cars", "activities"].includes(sp.get("type") ?? "") ||
+            sp.get("from") || sp.get("to") || sp.get("depart") || sp.get("return") || sp.get("destination"),
+          );
+          if (!askingForSearch) {
+            copyEnvToProcess(env as Record<string, unknown>);
+            const { brandFromRequestHeaders } = await import("./lib/site-brand-core");
+            if (brandFromRequestHeaders(request.headers) === "itineraries") {
+              const { accountCookieName, readSessionEmail } = await import("./lib/account-core");
+              const cName = accountCookieName();
+              let rawVal: string | undefined;
+              for (const part of cookie.split(";")) {
+                const eq = part.indexOf("=");
+                if (eq > 0 && part.slice(0, eq).trim() === cName) {
+                  const v = part.slice(eq + 1).trim();
+                  try { rawVal = decodeURIComponent(v); } catch { rawVal = v; }
+                  break;
+                }
+              }
+              const who = readSessionEmail(rawVal);
+              if (who) {
+                const [{ getPlan }, { mayServeCompanionClients }, { ADVISER_SCREENS_ARE_PUBLIC }] = await Promise.all([
+                  import("./lib/account-plan-store"),
+                  import("./lib/account-limits"),
+                  import("./lib/public-access"),
+                ]);
+                const plan = await getPlan(who).catch(() => "free" as const);
+                const dest = ADVISER_SCREENS_ARE_PUBLIC && mayServeCompanionClients(plan) ? "/advisor" : "/itinerary";
+                const lang = sp.get("lang");
+                const target = lang === "es" || lang === "he" ? dest + "?lang=" + lang : dest;
+                return Response.redirect(new URL(target, reqUrl.origin), 307);
+              }
+            }
+          }
+        }
+        if (pathName === "/login" || pathName === "/login/" || pathName === "/offline" || pathName === "/offline/" || !hasAccountCookie) {
           copyEnvToProcess(env as Record<string, unknown>);
           const { servePrerendered } = await import("./lib/prerendered-front");
           const envObj = env as { ASSETS?: { fetch(request: Request): Promise<Response> } };

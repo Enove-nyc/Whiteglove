@@ -10,11 +10,26 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { accountCookieName, readSessionEmail } from "@/lib/account-store";
+import { accountCookieName, readSessionEmail } from "@/lib/account-core";
 import { bearerOf, verifyAccessToken } from "@/lib/traveler-identity";
 import { isProEmail } from "@/lib/pro";
 
-export async function resolveRequestEmail(request: NextRequest): Promise<string | null> {
+function cookieValue(request: Request, name: string): string | undefined {
+  const maybeNext = request as unknown as { cookies?: { get(k: string): { value: string } | undefined } };
+  if (maybeNext.cookies?.get) return maybeNext.cookies.get(name)?.value;
+  const header = request.headers.get("cookie") ?? "";
+  for (const part of header.split(";")) {
+    const eq = part.indexOf("=");
+    if (eq <= 0) continue;
+    if (part.slice(0, eq).trim() === name) {
+      const raw = part.slice(eq + 1).trim();
+      try { return decodeURIComponent(raw); } catch { return raw; }
+    }
+  }
+  return undefined;
+}
+
+export async function resolveRequestEmail(request: Request): Promise<string | null> {
   const bearer = bearerOf(request);
   if (bearer) {
     const verified = await verifyAccessToken(bearer);
@@ -23,7 +38,7 @@ export async function resolveRequestEmail(request: NextRequest): Promise<string 
     }
     return null;
   }
-  const cookieEmail = readSessionEmail(request.cookies.get(accountCookieName())?.value);
+  const cookieEmail = readSessionEmail(cookieValue(request, accountCookieName()));
   return cookieEmail ? cookieEmail.trim().toLowerCase() : null;
 }
 
