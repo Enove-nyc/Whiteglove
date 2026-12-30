@@ -208,11 +208,8 @@ export async function renderSignedOutShareHtml(shareId: string, lang: Lang, asse
   summary.push({ label: copy.sharedBy, value: sharedByName });
   if (itin.startDate && itin.endDate) summary.push({ label: SUMMARY_LABELS[lang].when, value: itin.startDate + " → " + itin.endDate });
   if (days.length) summary.push({ label: SUMMARY_LABELS[lang].days, value: String(days.length) });
-  const traveling = travelerSummary(itin);
-  if (traveling) {
-    const joined = lang === "es" ? traveling.replace(/ and /g, " y ") : lang === "he" ? traveling.replace(/ and /g, " ו") : traveling;
-    summary.push({ label: SUMMARY_LABELS[lang].traveling, value: joined });
-  }
+  const traveling = travelerSummary(itin, lang);
+  if (traveling) summary.push({ label: SUMMARY_LABELS[lang].traveling, value: traveling });
   if (itin.flights.length) summary.push({ label: SUMMARY_LABELS[lang].flights, value: String(itin.flights.length) });
   if (itin.activities.length) summary.push({ label: SUMMARY_LABELS[lang].stops, value: String(itin.activities.length) });
   const keverSlugs = itin.activities.map((a) => a.keverSlug ?? "").filter(Boolean);
@@ -348,7 +345,8 @@ export async function serveLightShareMiss(request: Request, assets: AssetsLike |
   if (match[1] === "sample") return null;
   const lang = pageLang(url.searchParams.get("lang"));
   if (url.search && url.search !== "?lang=" + lang) return null;
-  const html = await renderSignedOutShareHtml(match[1], lang, assets, url.origin);
+  const html = await renderSignedOutShareHtml(match[1], lang, assets, url.origin)
+    ?? await renderUnavailableShareHtml(lang, assets, url.origin);
   if (!html) return null;
   return new Response(html, {
     status: 200,
@@ -358,4 +356,27 @@ export async function serveLightShareMiss(request: Request, assets: AssetsLike |
       "x-wg-fresh-html": "light",
     },
   });
+}
+
+async function renderUnavailableShareHtml(lang: Lang, assets: AssetsLike, origin: string): Promise<string | null> {
+  const shellName = shellKey(lang);
+  let shell = shareShellCache.get(shellName);
+  if (!shell) {
+    const shellRes = await assets.fetch(new Request(new URL("/_wg-front-html/" + shellName + ".bin", origin)));
+    if (!shellRes.ok) return null;
+    shell = await shellRes.text();
+    shareShellCache.set(shellName, shell);
+  }
+  const before = chromeBeforeBody(shell);
+  const footer = footerOf(shell);
+  if (!before || !footer) return null;
+  const copy = SHARE_COPY[lang];
+  const dir = lang === "he" ? "rtl" : "ltr";
+  const book = lang === "he" ? "הזמנת טיסות ומלונות" : lang === "es" ? "Reservar vuelos y hoteles" : "Book flights and hotels";
+  const body = '<section class="mx-auto max-w-2xl px-5 py-20 sm:px-8" lang="' + lang + '" dir="' + dir + '"><h1 class="font-[family-name:var(--font-display)] text-4xl text-[var(--navy)]">' + esc(copy.unavailable) + '</h1><p class="mt-4 text-sm leading-7 text-stone-600">' + esc(copy.unavailableDetail) + '</p><p class="mt-6 flex flex-wrap items-center gap-3"><a href="/" class="inline-flex min-h-11 items-center border border-[var(--navy)] bg-[var(--navy)] px-5 text-xs font-bold uppercase tracking-[0.12em] text-white">' + esc(copy.back) + '</a><a href="/book" aria-label="' + esc(book) + '" class="inline-grid size-12 place-items-center rounded-full bg-[var(--navy)] text-white">✈</a></p></section>';
+  const tailStart = shell.lastIndexOf("</footer>");
+  let tail = tailStart >= 0 ? shell.slice(tailStart + 9) : "</body></html>";
+  tail = tail.replace(/<script[\s\S]*?<\/script>/g, "");
+  const html = shareHead(shell) + before + body + footer + tail;
+  return lang === "en" ? html : localizeShareDocument(html, lang);
 }

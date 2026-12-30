@@ -84,6 +84,16 @@ export function writePrerenderedAssets(root = process.cwd(), now = Date.now()): 
     }
     manifest.pages[route] = revalidate === false ? { tags, segments } : { tags, segments, revalidate };
   }
+  // Booking review twins stay under /private-booking so Duffel is not on a
+  // public static-variant page. Copy them to the asset names the light entry reads.
+  for (const mode of ["live", "test", "blocked", "unavailable"]) {
+    const route = `/private-booking/review-twin/${mode}`;
+    const base = join(appDir, route);
+    if (!existsSync(`${base}.html`)) continue;
+    const destRoute = `/static-variant/private-booking-review/${mode}`;
+    copy(`${base}.html`, join(assets, PRERENDERED_ASSET_PREFIX, `${destRoute}.html`));
+    manifest.pages[destRoute] = { tags: [], segments: [] };
+  }
   writeFileSync(join(assets, PRERENDERED_MANIFEST_PATH), JSON.stringify(manifest));
 
   // 1. Files with no Worker at all.

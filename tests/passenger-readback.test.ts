@@ -20,7 +20,10 @@ test("read-back copy exists in English, Spanish and Hebrew", () => {
 
 test("payment stays disabled until the name confirmation is ticked", async () => {
   const fs = await import("node:fs");
-  const source = fs.readFileSync(new URL("../components/FlightReview.tsx", import.meta.url), "utf8");
+  const source = fs.readFileSync(new URL("../components/DuffelFlightCheckout.tsx", import.meta.url), "utf8");
+  const review = fs.readFileSync(new URL("../components/FlightReview.tsx", import.meta.url), "utf8");
   assert.match(source, /disabled=\{!confirmed \|\| !namesConfirmed \|\| loading\}/);
   assert.match(source, /passengerReadback/);
+  assert.match(review, /lazy\(\(\) => import\("@\/components\/DuffelFlightCheckout"\)\)/);
+  assert.doesNotMatch(review, /@duffel\/components/);
 });

@@ -1831,7 +1831,7 @@ export default function CompanionApp({
           <div className="mb-3 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2">
             <p className="text-sm font-semibold">Still to book</p>
             <ul className="mt-1 list-disc pl-5 text-sm">
-              {findBookingGaps(days).map((gap, i) => <li key={i}><a className="font-semibold underline" href={bookingGapHref(gap)}>{bookingGapLabel(gap)}</a></li>)}
+              {findBookingGaps(days).map((gap, i) => <li key={i}><a className="font-semibold underline" href={bookingGapHref(gap)}>{bookingGapLabel(gap, callLang ?? "en")}</a></li>)}
             </ul>
           </div>
         )}

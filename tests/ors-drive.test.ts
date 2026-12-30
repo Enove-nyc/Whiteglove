@@ -82,7 +82,7 @@ test("directions use the HeiGIT OpenRouteService host", async () => {
 
 test("route-times no longer calls the OSRM demo server", async () => {
   const fs = await import("node:fs");
-  const source = fs.readFileSync(new URL("../app/api/route-times/route.ts", import.meta.url), "utf8");
+  const source = fs.readFileSync(new URL("../lib/route-times-handler.ts", import.meta.url), "utf8") + fs.readFileSync(new URL("../app/api/route-times/route.ts", import.meta.url), "utf8");
   assert.equal(source.includes("router.project-osrm.org"), false);
-  assert.equal(source.includes("orsChain"), true);
+  assert.equal(source.includes("orsChainCached"), true);
 });

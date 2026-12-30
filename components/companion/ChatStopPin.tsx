@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Icon } from "@/components/icons/Icon";
+import { localizeTitle } from "@/lib/trip-wallet-copy";
 
 export type PinStop = {
   itemId: string;
@@ -189,7 +190,7 @@ export function ChatPinTag({
         style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6, minWidth: 0, flex: 1, overflow: "visible", border: 0, background: "none", cursor: missing || !onOpen ? "default" : "pointer", color: "inherit", font: "inherit", padding: 0 }}
       >
         <Icon name="map-pin" className="h-3.5 w-3.5 shrink-0" />
-        <span data-no-localize="" translate="no" dir="auto" className="min-w-0 flex-1 whitespace-normal break-normal">{itemRef.title}</span>
+        <span data-no-localize="" translate="no" dir="auto" className="min-w-0 flex-1 whitespace-normal break-normal">{localizeTitle(itemRef.title, lang)}</span>
         {when ? <span data-no-localize="" translate="no" className="shrink-0 whitespace-nowrap">· {when}</span> : null}
       </button>
       {removable && (

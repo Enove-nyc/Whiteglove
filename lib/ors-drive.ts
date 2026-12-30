@@ -64,17 +64,23 @@ async function redisSet(key: string, minutes: number[]): Promise<void> {
   await redisCommand(["SET", key, JSON.stringify(minutes), "EX", TTL_SECONDS]);
 }
 
+export type OrsCacheStatus = "memory" | "redis" | "miss";
+
 export async function orsChain(chain: LatLng[], signal?: AbortSignal): Promise<number[] | null> {
+  return (await orsChainCached(chain, signal)).minutes;
+}
+
+export async function orsChainCached(chain: LatLng[], signal?: AbortSignal): Promise<{ minutes: number[] | null; cache: OrsCacheStatus }> {
   const key = orsCacheKey(chain);
   const local = memoryGet(key);
-  if (local && local.length === chain.length - 1) return local;
+  if (local && local.length === chain.length - 1) return { minutes: local, cache: "memory" };
   const stored = await redisGet(key);
   if (stored && stored.length === chain.length - 1) {
     memory.set(key, { minutes: stored, at: Date.now() });
-    return stored;
+    return { minutes: stored, cache: "redis" };
   }
   const apiKey = getWgiSetting("ORS_API_KEY")?.trim();
-  if (!apiKey) return null;
+  if (!apiKey) return { minutes: null, cache: "miss" };
   try {
     const res = await fetch(ORS_DIRECTIONS, {
       method: "POST",
@@ -82,19 +88,19 @@ export async function orsChain(chain: LatLng[], signal?: AbortSignal): Promise<n
       headers: { authorization: apiKey, "content-type": "application/json" },
       body: JSON.stringify({ coordinates: chain.map((p) => [p.lng, p.lat]) }),
     });
-    if (!res.ok) return null;
+    if (!res.ok) return { minutes: null, cache: "miss" };
     const data = (await res.json()) as { routes?: Array<{ segments?: Array<{ duration?: number }> }> };
     const segments = data.routes?.[0]?.segments;
-    if (!segments || segments.length !== chain.length - 1) return null;
+    if (!segments || segments.length !== chain.length - 1) return { minutes: null, cache: "miss" };
     const minutes: number[] = [];
     for (const segment of segments) {
-      if (typeof segment.duration !== "number") return null;
+      if (typeof segment.duration !== "number") return { minutes: null, cache: "miss" };
       minutes.push(segment.duration / 60);
     }
     memory.set(key, { minutes, at: Date.now() });
     await redisSet(key, minutes);
-    return minutes;
+    return { minutes, cache: "miss" };
   } catch {
-    return null;
+    return { minutes: null, cache: "miss" };
   }
 }
