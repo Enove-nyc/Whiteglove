@@ -11,7 +11,7 @@ export function joinMetadata(brand: SiteBrand) {
 
 export default function JoinView({ siteBrand, codesOn }: { siteBrand: SiteBrand; codesOn: boolean }) {
   const name = BRAND_NAME[siteBrand];
-  return <main className="min-h-dvh bg-[#f5f6f9]">
+  return <main className="min-h-dvh bg-[#F6F0E6]">
     <AppUtilityHeader title={name} />
     <section className="mx-auto max-w-lg px-5 py-6 sm:px-8">
       <div className="rounded-xl border border-[var(--gold-light)] bg-white p-6 sm:p-9">

@@ -100,7 +100,7 @@ export function useQuickAddItems(tripKey: string) {
 export function QuickAddButton({ onOpen, label }: { onOpen: () => void; label: string }) {
   return (
     <button type="button" onClick={onOpen} data-testid="quickadd-open" aria-label={label} title={label}
-      className="grid size-11 place-items-center rounded-xl border border-[#9FD4B0] bg-white text-[#1F5C3C] hover:bg-[#E3F2E8]">
+      className="grid size-11 place-items-center rounded-xl border border-[#B5563A] bg-white text-[#9A4529] hover:bg-[#F3E2D8]">
       <Icon name="sparkle" className="size-5" />
     </button>
   );
@@ -162,7 +162,7 @@ export function QuickAddDayItems({ items, date, tripKey, walletScope, walletShar
   return (
     <div className="mt-3 space-y-2" data-testid="quickadd-mine">
       {mine.map((item) => (
-        <article key={item.id} data-quickadd-item={item.id} className="scroll-mb-[calc(6.5rem+env(safe-area-inset-bottom))] rounded-xl border border-dashed border-[#9FD4B0] bg-white p-3.5">
+        <article key={item.id} data-quickadd-item={item.id} className="scroll-mb-[calc(6.5rem+env(safe-area-inset-bottom))] rounded-xl border border-dashed border-[#B5563A] bg-white p-3.5">
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-600">
@@ -173,14 +173,14 @@ export function QuickAddDayItems({ items, date, tripKey, walletScope, walletShar
               {(item.place || item.address) && <p dir="auto" className="mt-1 text-sm text-slate-600">{item.place || item.address}</p>}
               {item.notes && <p dir="auto" className="mt-1 text-sm text-slate-600">{item.notes}</p>}
             </div>
-            <button type="button" onClick={() => setConfirm(item.id)} className="min-h-11 shrink-0 rounded-lg px-2 text-sm font-semibold text-[#1F5C3C] underline" data-testid="quickadd-remove">{t.remove}</button>
+            <button type="button" onClick={() => setConfirm(item.id)} className="min-h-11 shrink-0 rounded-lg px-2 text-sm font-semibold text-[#9A4529] underline" data-testid="quickadd-remove">{t.remove}</button>
           </div>
           {confirm === item.id && (
             <div className="mt-2 rounded-lg bg-slate-50 p-3 text-sm" role="alertdialog" aria-label={t.removeTitle}>
               <p className="font-semibold">{t.removeTitle}</p>
               <p className="text-slate-600">{item.walletDocId ? t.removeBodyTicket : t.removeBody}</p>
               <div className="mt-2 flex gap-2">
-                <button type="button" onClick={() => void remove(item)} className="min-h-11 rounded-lg bg-[#15204A] px-3 font-semibold text-white" data-testid="quickadd-remove-confirm">{t.remove}</button>
+                <button type="button" onClick={() => void remove(item)} className="min-h-11 rounded-lg bg-[#2E211A] px-3 font-semibold text-white" data-testid="quickadd-remove-confirm">{t.remove}</button>
                 <button type="button" onClick={() => setConfirm(null)} className="min-h-11 rounded-lg border border-slate-300 px-3 font-semibold">{t.cancel}</button>
               </div>
             </div>
@@ -377,8 +377,8 @@ function QuickAddSheetInner({ onClose, tripKey, shareId, sample, days, defaultDa
   const set = (p: Partial<Form>) => setForm((f) => (f ? { ...f, ...p } : f));
   const noticeText = notice ? t[notice] : null;
   const input = "min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-[#292524]";
-  const label = "mb-1 block text-xs font-bold uppercase tracking-wide text-[#1F5C3C]";
-  const link = "font-semibold text-[#1F5C3C] underline";
+  const label = "mb-1 block text-xs font-bold uppercase tracking-wide text-[#9A4529]";
+  const link = "font-semibold text-[#9A4529] underline";
 
   return (
     <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/40 sm:items-center" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -397,7 +397,7 @@ function QuickAddSheetInner({ onClose, tripKey, shareId, sample, days, defaultDa
               <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t.placeholder} aria-label={t.inputA11y} maxLength={300} data-testid="quickadd-text" dir="auto" autoFocus
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void read(); } }} className={input} />
               {voice && <button type="button" onClick={speak} aria-label={t.speak} title={t.speak} data-testid="quickadd-mic" className="grid size-11 shrink-0 place-items-center rounded-xl border border-slate-300 bg-white">🎤</button>}
-              <button type="button" onClick={() => void read()} disabled={!text.trim()} aria-label={t.send} data-testid="quickadd-send" className="min-h-11 shrink-0 rounded-xl bg-[#15204A] px-4 font-semibold text-white disabled:opacity-40">{t.send}</button>
+              <button type="button" onClick={() => void read()} disabled={!text.trim()} aria-label={t.send} data-testid="quickadd-send" className="min-h-11 shrink-0 rounded-xl bg-[#2E211A] px-4 font-semibold text-white disabled:opacity-40">{t.send}</button>
             </div>
             {gate === "off" && (
               <p className="text-sm text-slate-600" data-testid="quickadd-ai-off">{t.aiOff} <button type="button" onClick={changeAge} className={link}>{t.aiChange}</button></p>
@@ -416,8 +416,8 @@ function QuickAddSheetInner({ onClose, tripKey, shareId, sample, days, defaultDa
             <p className="text-base font-bold">{t.ageQ}</p>
             <p className="text-sm text-slate-600">{t.aiNotice} <button type="button" onClick={() => setDetails((v) => !v)} className={link} aria-expanded={details}>{t.details}</button></p>
             {details && <p className="rounded-xl bg-white p-3 text-sm text-slate-600">{t.detailsBody}</p>}
-            <button type="button" onClick={() => answerAge("yes")} data-testid="quickadd-age-yes" className="min-h-12 w-full rounded-xl bg-[#15204A] font-semibold text-white">{t.ageYes}</button>
-            <button type="button" onClick={() => answerAge("no")} data-testid="quickadd-age-no" className="min-h-12 w-full rounded-xl border border-[#15204A] font-semibold text-[#15204A]">{t.formOnly}</button>
+            <button type="button" onClick={() => answerAge("yes")} data-testid="quickadd-age-yes" className="min-h-12 w-full rounded-xl bg-[#2E211A] font-semibold text-white">{t.ageYes}</button>
+            <button type="button" onClick={() => answerAge("no")} data-testid="quickadd-age-no" className="min-h-12 w-full rounded-xl border border-[#2E211A] font-semibold text-[#2E211A]">{t.formOnly}</button>
           </div>
         )}
 
@@ -435,7 +435,7 @@ function QuickAddSheetInner({ onClose, tripKey, shareId, sample, days, defaultDa
               <div className="flex flex-wrap gap-2" role="radiogroup">
                 {QUICK_KINDS.map((k) => (
                   <button key={k} type="button" role="radio" aria-checked={form.kind === k} onClick={() => set({ kind: k })} data-testid={"quickadd-kind-" + k}
-                    className={"min-h-9 rounded-full border px-3.5 text-sm font-bold " + (form.kind === k ? "border-[#9FD4B0] bg-[#9FD4B0] text-[#15204A]" : "border-slate-300 bg-white text-slate-700")}>{t[k]}</button>
+                    className={"min-h-9 rounded-full border px-3.5 text-sm font-bold " + (form.kind === k ? "border-[#B5563A] bg-[#B5563A] text-[#2E211A]" : "border-slate-300 bg-white text-slate-700")}>{t[k]}</button>
                 ))}
               </div>
               <div>
@@ -445,7 +445,7 @@ function QuickAddSheetInner({ onClose, tripKey, shareId, sample, days, defaultDa
                     const on = form.date === d.date;
                     return (
                       <button key={d.date} type="button" role="radio" aria-checked={on} onClick={() => set({ date: d.date })} data-testid={"quickadd-day-" + d.date}
-                        className={"flex h-16 w-[52px] shrink-0 flex-col items-center justify-center rounded-2xl border " + (on ? "border-[#15204A] bg-[#15204A] text-white" : "border-slate-300 bg-white text-[#15204A]")}>
+                        className={"flex h-16 w-[52px] shrink-0 flex-col items-center justify-center rounded-2xl border " + (on ? "border-[#2E211A] bg-[#2E211A] text-white" : "border-slate-300 bg-white text-[#2E211A]")}>
                         <span className="text-[11px] font-bold">{localDay({ ...d, name: "" }, lang).dow}</span><span className="text-xl font-bold">{d.dom}</span>
                       </button>
                     );
@@ -478,7 +478,7 @@ function QuickAddSheetInner({ onClose, tripKey, shareId, sample, days, defaultDa
                       return (
                         <button key={p.name + i} type="button" role="radio" aria-checked={on} onClick={() => set({ place: p })} data-testid={"quickadd-place-" + i}
                           className={"block min-h-12 w-full rounded-xl px-2.5 py-2 text-start " + (on ? "bg-[var(--accent-tint)]" : "hover:bg-slate-50")}>
-                          <span dir="auto" className="block text-[15px] font-bold text-[#15204A]">{p.name}</span>
+                          <span dir="auto" className="block text-[15px] font-bold text-[#2E211A]">{p.name}</span>
                           {p.address && <span dir="auto" className="block text-xs text-slate-600">{p.address}</span>}
                         </button>
                       );
@@ -493,7 +493,7 @@ function QuickAddSheetInner({ onClose, tripKey, shareId, sample, days, defaultDa
               </div>
               {file ? (
                 <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2" data-testid="quickadd-attachment">
-                  <span className="min-w-0 flex-1"><span dir="auto" className="block truncate text-sm font-bold text-[#15204A]">{file.name}</span><span className="block text-xs text-slate-600">{t.attachHint}</span></span>
+                  <span className="min-w-0 flex-1"><span dir="auto" className="block truncate text-sm font-bold text-[#2E211A]">{file.name}</span><span className="block text-xs text-slate-600">{t.attachHint}</span></span>
                   <button type="button" onClick={() => setFile(null)} aria-label={t.removeAttach} className="grid size-11 place-items-center rounded-xl">×</button>
                 </div>
               ) : (
@@ -506,12 +506,12 @@ function QuickAddSheetInner({ onClose, tripKey, shareId, sample, days, defaultDa
             {sample && phase === "review" && <p className="text-sm text-slate-600">{t.sample}</p>}
             {note && <p className={"rounded-xl p-3 text-sm " + (note.ok ? "bg-green-50 text-green-800" : "bg-red-50 text-red-700")} role="status" data-testid="quickadd-note">{note.ok ? "✓ " : ""}{note.text}</p>}
             {phase === "review" && <div className="flex gap-2" role="radiogroup" aria-label="Who sees this">
-              <button type="button" role="radio" aria-checked={scope==="only-me"} onClick={() => setScope("only-me")} className={`min-h-11 flex-1 rounded-xl px-3 text-sm font-semibold ${scope==="only-me" ? "bg-[#1F5C3C] text-white" : "border border-slate-300"}`}>Only me</button>
-              <button type="button" role="radio" aria-checked={scope==="group"} onClick={() => setScope("group")} className={`min-h-11 flex-1 rounded-xl px-3 text-sm font-semibold ${scope==="group" ? "bg-[#1F5C3C] text-white" : "border border-slate-300"}`}>Suggest to group</button>
+              <button type="button" role="radio" aria-checked={scope==="only-me"} onClick={() => setScope("only-me")} className={`min-h-11 flex-1 rounded-xl px-3 text-sm font-semibold ${scope==="only-me" ? "bg-[#B5563A] text-white" : "border border-slate-300"}`}>Only me</button>
+              <button type="button" role="radio" aria-checked={scope==="group"} onClick={() => setScope("group")} className={`min-h-11 flex-1 rounded-xl px-3 text-sm font-semibold ${scope==="group" ? "bg-[#B5563A] text-white" : "border border-slate-300"}`}>Suggest to group</button>
             </div>}
             {phase === "review"
-              ? <button type="button" onClick={() => void (scope==="group" ? suggest() : save())} disabled={busy || sample} data-testid="quickadd-save" className="min-h-12 w-full rounded-xl bg-[#15204A] font-semibold text-white disabled:opacity-40">{busy ? t.saving : scope==="group" ? "Suggest to group" : t.save}</button>
-              : <button type="button" onClick={onClose} data-testid="quickadd-done" className="min-h-12 w-full rounded-xl bg-[#15204A] font-semibold text-white">{t.done}</button>}
+              ? <button type="button" onClick={() => void (scope==="group" ? suggest() : save())} disabled={busy || sample} data-testid="quickadd-save" className="min-h-12 w-full rounded-xl bg-[#2E211A] font-semibold text-white disabled:opacity-40">{busy ? t.saving : scope==="group" ? "Suggest to group" : t.save}</button>
+              : <button type="button" onClick={onClose} data-testid="quickadd-done" className="min-h-12 w-full rounded-xl bg-[#2E211A] font-semibold text-white">{t.done}</button>}
           </div>
         )}
       </div>

@@ -18,7 +18,7 @@ export function whoMetadata(brand: SiteBrand) {
 
 export default function WhoView({ shareId, lang }: { shareId: string; lang: WhoLang }) {
   const t = WHO_COPY[lang];
-  return <main lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="min-h-dvh bg-[#f5f6f9]">
+  return <main lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="min-h-dvh bg-[#F6F0E6]">
     <AppUtilityHeader title={t.yourTrip} lang={lang} dir={lang === "he" ? "rtl" : "ltr"} back={t.back} />
     <div className="mx-auto max-w-lg px-5 py-6"><WhoAreYou shareId={shareId} lang={lang} dir={lang === "he" ? "rtl" : "ltr"} /></div>
   </main>;

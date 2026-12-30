@@ -3,6 +3,7 @@ import "server-only";
 import { getBalance } from "@/lib/account-store";
 import { getConnectAccount } from "@/lib/stripe-connect-store";
 import { canAcceptPayments } from "@/lib/stripe-connect";
+import { canAcceptProTestBalancePay } from "@/lib/pro-balance-pay";
 import { emptyTripBalance, nextDueFor, OPEN_BALANCE_UNIT_KEY, paidCentsFor, remainingCentsFor } from "@/data/trip-payments";
 import type { CompanionPayment } from "@/data/companion-demo";
 
@@ -43,6 +44,8 @@ export async function paymentForUnit(
     paidCents: paidCentsFor(balance, payKey),
     remainingCents: remainingCentsFor(balance, payKey),
     nextDue: nextDue ? { label: nextDue.label, amountCents: nextDue.amountCents, dueDate: nextDue.dueDate } : null,
-    canPay: remainingCentsFor(balance, payKey) > 0 && canAcceptPayments() && Boolean(connect?.chargesEnabled),
+    canPay:
+      remainingCentsFor(balance, payKey) > 0 &&
+      ((canAcceptPayments() && Boolean(connect?.chargesEnabled)) || canAcceptProTestBalancePay(ownerEmail)),
   };
 }

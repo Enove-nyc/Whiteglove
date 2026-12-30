@@ -1,4 +1,5 @@
 import { parseLocal } from "@/lib/flight-lookup";
+import { fetchSharedAeroDataBoxFlight } from "@/lib/aerodatabox-budget";
 import type { FlightStatusSnapshot, FlightStatusValue } from "@/data/trip-alerts";
 
 /**
@@ -40,16 +41,10 @@ function mapStatus(raw?: string): FlightStatusValue {
 
 /** Reads one flight's current status. Null when unconfigured, not found, or the request failed — never a guess. */
 export async function checkFlightStatus(flightId: string, flightNumber: string, date: string): Promise<FlightStatusSnapshot | null> {
-  const key = process.env.AERODATABOX_API_KEY?.trim();
-  if (!key) return null;
   try {
-    const res = await fetch(
-      `https://aerodatabox.p.rapidapi.com/flights/number/${encodeURIComponent(flightNumber)}/${encodeURIComponent(date)}?withAircraftImage=false&withLocation=false`,
-      { headers: { "X-RapidAPI-Key": key, "X-RapidAPI-Host": "aerodatabox.p.rapidapi.com" }, cache: "no-store" },
-    );
+    const res = await fetchSharedAeroDataBoxFlight(flightNumber, date);
     if (!res.ok) return null;
-    const raw = (await res.json().catch(() => null)) as AdbFlight[] | AdbFlight | null;
-    const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
+    const list = res.flights;
     const chosen = list.find((f) => parseLocal(f.departure?.scheduledTime?.local)?.date === date) ?? list[0];
     if (!chosen) return null;
 

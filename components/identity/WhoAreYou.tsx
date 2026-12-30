@@ -23,13 +23,13 @@ export default function WhoAreYou({ shareId, lang = "en", dir: _dir }: { shareId
   }, [shareId, lang]);
   // Signing in with email instead keeps the language the trip link asked for.
   const next = withKeptLang(`/i/${encodeURIComponent(shareId)}/app`, lang === "en" ? null : lang);
-  return <section lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="rounded-xl border border-[var(--gold-light)] bg-white p-6 text-[#15204A]">
+  return <section lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="rounded-xl border border-[var(--gold-light)] bg-white p-6 text-[#2E211A]">
     <h1 className="text-2xl font-bold">{who?.title ?? t.yourTrip}</h1>
     <h2 className="mt-4 text-lg font-semibold">{t.whoAreYou}</h2>
     {error ? <p role="alert" className="mt-2 text-sm text-red-800">{whoError(error, lang)}</p> : null}
     {!who && !error ? <p className="mt-2 text-sm text-slate-600">{t.loading}</p> : null}
     {who && !picked ? <ul className="mt-3 grid gap-2">{who.travelers.map((t) => <li key={t.memberId}>
-      <button type="button" onClick={() => setPicked(t)} className="flex min-h-12 w-full items-center rounded-xl border border-slate-300 px-4 text-start font-semibold hover:border-[#15204A]">{t.firstName}</button>
+      <button type="button" onClick={() => setPicked(t)} className="flex min-h-12 w-full items-center rounded-xl border border-slate-300 px-4 text-start font-semibold hover:border-[#2E211A]">{t.firstName}</button>
     </li>)}</ul> : null}
     {picked ? <>
       <PersonalCodeClaim shareId={shareId} memberId={picked.memberId} firstName={picked.firstName} lang={lang} dir={lang === "he" ? "rtl" : "ltr"} />

@@ -45,7 +45,7 @@ export function dayLooksEmpty(day: CompanionDay): boolean {
   return day.items.every((item) => item.kind === "rest" || item.kind === "shabbos");
 }
 
-export function ShareTripButton({ shareId, locale: langProp }: { shareId: string; locale?: string }) {
+export function ShareTripButton({ shareId, locale: langProp, variant = "light" }: { shareId: string; locale?: string; variant?: "light" | "glass" }) {
   const langFromContext = useTripLang();
   const lang = langProp ?? langFromContext;
   const t = parityCopy(lang);
@@ -70,7 +70,7 @@ export function ShareTripButton({ shareId, locale: langProp }: { shareId: string
   }
   return (
     <>
-      <button type="button" data-testid="share-trip" onClick={() => void share()} aria-label={t.share} title={t.share} className="relative grid size-12 shrink-0 place-items-center rounded-xl border border-[#E2D9CC] bg-[#FFFDFC] hover:bg-[#EFE8DA]">
+      <button type="button" data-testid="share-trip" onClick={() => void share()} aria-label={t.share} title={t.share} style={variant === "glass" ? { width: 44, height: 44, minWidth: 44, minHeight: 44 } : undefined} className={variant === "glass" ? "relative grid h-[44px] w-[44px] !min-h-[44px] !min-w-[44px] aspect-square shrink-0 self-start place-items-center rounded-full border border-white/30 bg-white/18 p-0 leading-none text-[#FBF6EE] backdrop-blur-sm transition hover:bg-white/28 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBF6EE]" : "relative grid size-12 shrink-0 place-items-center rounded-xl border border-[#E8DCCB] bg-[#FFFCF7] hover:bg-[#EFE8DA]"}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
           <path d="m8.6 13.5 6.8 4" /><path d="m15.4 6.5-6.8 4" />
@@ -150,14 +150,14 @@ export function ImportBookingBox({ shareId, tripKey, start, end, timeZone }: { s
 
   return (
     <section data-testid="import-booking" className="rounded-xl border border-slate-200 bg-white p-3">
-      <button type="button" data-testid="import-open" aria-expanded={open} aria-label={t.importTitle} title={t.importTitle} onClick={() => setOpen((v) => !v)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-[#15204A]">
+      <button type="button" data-testid="import-open" aria-expanded={open} aria-label={t.importTitle} title={t.importTitle} onClick={() => setOpen((v) => !v)} className="inline-flex min-h-11 items-center gap-2 rounded-[18px] border border-[#E8DCCB] bg-[#FFFCF7] px-3 text-sm font-semibold text-[#2E211A]">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" /></svg>
         <span>{t.importTitle}</span>
       </button>
       {open && <>
       <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={t.importPh} aria-label={t.importPh} rows={3} className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-base" />
       <div className="mt-2 flex gap-2">
-        <button type="button" data-testid="import-parse" disabled={busy || !text.trim()} onClick={() => void read()} className="min-h-11 rounded-lg bg-[#15204A] px-4 text-sm font-semibold text-white disabled:opacity-40">{t.importParse}</button>
+        <button type="button" data-testid="import-parse" disabled={busy || !text.trim()} onClick={() => void read()} className="min-h-11 rounded-lg bg-[#2E211A] px-4 text-sm font-semibold text-white disabled:opacity-40">{t.importParse}</button>
         {draft && <button type="button" data-testid="import-save" onClick={save} className="min-h-11 rounded-lg border border-slate-300 px-4 text-sm font-semibold">{t.importSave}</button>}
       </div>
       {draft && <p dir="auto" className="mt-2 text-sm"><strong>{draft.title}</strong>{draft.date ? ` · ${draft.date}` : ""}{draft.start ? ` · ${draft.start}` : ""}{draft.end ? `–${draft.end}` : ""}</p>}

@@ -162,3 +162,71 @@ export async function createInvitedAccount(token: string, identifier: string, ac
   if (result === -2) return "exists";
   throw new InvitationStorageError();
 }
+
+const ACCEPT_EXISTING = `
+local raw = redis.call('GET', KEYS[1])
+if not raw then return 'invalid' end
+local invite = cjson.decode(raw)
+if invite.identity ~= ARGV[1] then return 'mismatch' end
+if invite.status == 'used' then return 'already-used' end
+if invite.status ~= 'pending' or invite.expiresAtMs <= tonumber(ARGV[2]) then return 'invalid' end
+if invite.tripShareId then
+  local rawShare = redis.call('GET', 'white-glove:traveler-share:' .. invite.tripShareId)
+  if not rawShare then return 'inactive-trip' end
+  local share = cjson.decode(rawShare)
+  if share.invitedEmail ~= invite.identity or share.ownerEmail ~= invite.createdBy then return 'inactive-trip' end
+  local rawData = redis.call('GET', 'white-glove:account-data:' .. share.ownerEmail)
+  if not rawData then return 'inactive-trip' end
+  local active = false
+  for _, trip in ipairs(cjson.decode(rawData).trips or {}) do
+    if trip.id == share.tripId and trip.travelerShares and trip.travelerShares[share.travelerId] == invite.tripShareId then
+      for _, traveler in ipairs(trip.itinerary.travelers or {}) do
+        if traveler.id == share.travelerId and traveler.email and traveler.email:match('^%s*(.-)%s*$'):lower() == invite.identity then
+          active = true
+        end
+      end
+    end
+  end
+  if not active then return 'inactive-trip' end
+end
+invite.status = 'used'
+invite.usedAt = ARGV[3]
+redis.call('SET', KEYS[1], cjson.encode(invite), 'KEEPTTL')
+return invite.tripShareId and ('accepted:' .. invite.tripShareId) or 'accepted'
+`;
+
+export type AcceptInvitationResult =
+  | { status: "accepted"; identity: string; tripShareId?: string }
+  | { status: "already-used" | "mismatch" | "inactive-trip" | "invalid" };
+
+/**
+ * Atomic accept for an already-signed-in account (used by the native app Bearer endpoint).
+ * Runs the same identity, expiry, and active trip-share membership checks as web sign-up.
+ */
+export async function acceptAccountInvitation(
+  token: string,
+  identifier: string,
+  now = Date.now(),
+): Promise<AcceptInvitationResult> {
+  const id = invitationId(token);
+  if (!id) return { status: "invalid" };
+  const identity = identityKey(identifier);
+  if (!identity) return { status: "invalid" };
+  const result = await command<string>([
+    "EVAL",
+    ACCEPT_EXISTING,
+    1,
+    PREFIX + id,
+    identity,
+    now,
+    new Date(now).toISOString(),
+  ]);
+  if (result === "accepted") return { status: "accepted", identity };
+  if (typeof result === "string" && result.startsWith("accepted:")) {
+    return { status: "accepted", identity, tripShareId: result.slice("accepted:".length) };
+  }
+  if (result === "already-used" || result === "mismatch" || result === "inactive-trip") {
+    return { status: result };
+  }
+  return { status: "invalid" };
+}

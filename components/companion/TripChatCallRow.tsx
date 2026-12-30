@@ -20,7 +20,7 @@ export function TripChatCallRow({ message }: { message: TripGroupMessage }) {
   if (!row) return null;
   const stamp = formatStamp(message.at, lang);
   return <li data-testid="call-entry" data-outcome={row.outcome} className="self-center">
-    <div role="img" aria-label={row.label + ", " + stamp} className={"inline-flex min-h-8 items-center gap-2 rounded-full border bg-white px-3.5 " + (row.connected ? "border-slate-200 text-[#15204A]" : "border-red-700 text-red-700")}>
+    <div role="img" aria-label={row.label + ", " + stamp} className={"inline-flex min-h-8 items-center gap-2 rounded-full border bg-white px-3.5 " + (row.connected ? "border-slate-200 text-[#2E211A]" : "border-red-700 text-red-700")}>
       <Icon name={row.connected ? "phone" : "phone-off"} className="size-4 shrink-0" strokeWidth={2} />
       {row.connected ? <bdi dir="ltr" data-testid="call-entry-length" className="text-sm font-bold tabular-nums">{row.length}</bdi> : null}
       <time dateTime={message.at} className="text-xs text-slate-600"><bdi>{stamp}</bdi></time>
