@@ -46,7 +46,7 @@ export async function GET() {
     scope: base,
     display: "standalone",
     background_color: "#F7F4EE",
-    theme_color: "#15204A",
+    theme_color: "#2E211A",
     orientation: "portrait",
     categories: ["business", "productivity"],
     icons: [

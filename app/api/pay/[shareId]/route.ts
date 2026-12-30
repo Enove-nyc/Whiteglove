@@ -4,6 +4,7 @@ import { requestTraveler, travelerCodesEnabled } from "@/lib/traveler-identity";
 import { getBalance } from "@/lib/account-store";
 import { getConnectAccount } from "@/lib/stripe-connect-store";
 import { canAcceptPayments, createDestinationPaymentIntent, stripePublishableKey } from "@/lib/stripe-connect";
+import { canAcceptProTestBalancePay, createProTestPaymentIntent, proStripeTestConfig } from "@/lib/pro-balance-pay";
 import { paymentForUnit } from "@/lib/companion-payment";
 import { emptyItinerary, travelerUnitKey, unitsOf } from "@/data/itinerary";
 import { emptyTripBalance, OPEN_BALANCE_UNIT_KEY, remainingCentsFor } from "@/data/trip-payments";
@@ -69,10 +70,19 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   // state when this deployment has no Stripe configuration, instead of a checkout that cannot work.
   const acceptsPayments = canAcceptPayments();
   if (!resolved) return NextResponse.json({ available: false, acceptsPayments });
+  const proTest = !acceptsPayments && canAcceptProTestBalancePay(resolved.ownerEmail);
+  const effectiveAccepts = acceptsPayments || proTest;
   const payment = await paymentForUnit(resolved.ownerEmail, resolved.tripId, resolved.unitKey, resolved.label, shareId);
-  if (!payment) return NextResponse.json({ available: false, acceptsPayments });
+  if (!payment) return NextResponse.json({ available: false, acceptsPayments: effectiveAccepts });
 
-  return NextResponse.json({ available: true, acceptsPayments, ...payment, publishableKey: stripePublishableKey() });
+  const publishableKey = proTest ? (proStripeTestConfig()?.publishableKey ?? "") : stripePublishableKey();
+  return NextResponse.json({
+    available: true,
+    acceptsPayments: effectiveAccepts,
+    ...payment,
+    publishableKey,
+    ...(proTest ? { testMode: true } : {}),
+  });
 }
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ shareId: string }> }) {
@@ -87,10 +97,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (who.failure) return NextResponse.json({ error: who.failure.message }, { status: who.failure.status });
   const resolved = await resolve(shareId, who.viewer, who.grant);
   if (!resolved) return NextResponse.json({ error: "This payment link isn't available." }, { status: 404 });
-  if (!canAcceptPayments()) return NextResponse.json({ error: "Payments aren't set up on this trip yet.", code: "payments-off" }, { status: 503 });
+  const proTest = !canAcceptPayments() && canAcceptProTestBalancePay(resolved.ownerEmail);
+  if (!canAcceptPayments() && !proTest) {
+    return NextResponse.json({ error: "Payments aren't set up on this trip yet.", code: "payments-off" }, { status: 503 });
+  }
 
-  const connect = await getConnectAccount(resolved.ownerEmail);
-  if (!connect?.chargesEnabled) return NextResponse.json({ error: "This trip isn't ready to accept payment yet." }, { status: 503 });
+  const connect = proTest ? null : await getConnectAccount(resolved.ownerEmail);
+  if (!proTest && !connect?.chargesEnabled) {
+    return NextResponse.json({ error: "This trip isn't ready to accept payment yet." }, { status: 503 });
+  }
 
   const balance = (await getBalance(resolved.ownerEmail, resolved.tripId)) ?? emptyTripBalance();
   const payKey = balance.splitMode === "open" ? OPEN_BALANCE_UNIT_KEY : resolved.unitKey;
@@ -111,16 +126,26 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   // installment — falls in a new window and proceeds normally.
   const idempotencyKey = `pay:${shareId}:${payKey}:${body?.scheduleItemId ?? "open"}:${amountCents}:${Math.floor(Date.now() / 10000)}`;
 
-  const result = await createDestinationPaymentIntent({
-    amountCents,
-    currency: balance.currency,
-    destinationAccountId: connect.accountId,
-    ownerEmail: resolved.ownerEmail,
-    tripId: resolved.tripId,
-    unitKey: payKey,
-    scheduleItemId: body?.scheduleItemId,
-    idempotencyKey,
-  });
+  const result = proTest
+    ? await createProTestPaymentIntent({
+        amountCents,
+        currency: balance.currency,
+        ownerEmail: resolved.ownerEmail,
+        tripId: resolved.tripId,
+        unitKey: payKey,
+        scheduleItemId: body?.scheduleItemId,
+        idempotencyKey,
+      })
+    : await createDestinationPaymentIntent({
+        amountCents,
+        currency: balance.currency,
+        destinationAccountId: connect!.accountId,
+        ownerEmail: resolved.ownerEmail,
+        tripId: resolved.tripId,
+        unitKey: payKey,
+        scheduleItemId: body?.scheduleItemId,
+        idempotencyKey,
+      });
   if ("error" in result) return NextResponse.json({ error: result.error }, { status: 502 });
-  return NextResponse.json({ clientSecret: result.clientSecret });
+  return NextResponse.json({ clientSecret: result.clientSecret, ...(proTest ? { testMode: true } : {}) });
 }

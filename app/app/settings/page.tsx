@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export default async function AppSettingsPage() {
   const account = await getCurrentAccountSummary((await cookies()).get(accountCookieName())?.value);
   if (!account) redirect("/login?next=%2Fapp%2Fsettings");
-  return <main className="min-h-dvh bg-[#f5f6f9] text-[#15204A]">
+  return <main className="min-h-dvh bg-[#F6F0E6] text-[#2E211A]">
     <AppUtilityHeader title="Account settings" />
     <div className="mx-auto max-w-lg space-y-4 p-4">
       <section className="rounded-2xl border border-slate-200 bg-white p-4">

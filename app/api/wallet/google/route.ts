@@ -13,13 +13,14 @@ function cookieReader(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
+  const startedAt = performance.now();
   const url = request.nextUrl;
   const share = url.searchParams.get("share")?.trim() ?? "";
   const statusOnly = url.searchParams.get("status") === "1";
   if (!readWalletConfig()) {
-    return NextResponse.json({ error: "wallet_unavailable" }, { status: 503, headers: { "cache-control": "private, no-store" } });
+    return NextResponse.json({ error: "wallet_unavailable" }, { status: 503, headers: { "cache-control": "private, no-store", "server-timing": `wallet;dur=${(performance.now() - startedAt).toFixed(2)}` } });
   }
-  if (statusOnly) return NextResponse.json({ available: true }, { headers: { "cache-control": "private, no-store" } });
+  if (statusOnly) return NextResponse.json({ available: true }, { headers: { "cache-control": "private, no-store", "server-timing": `wallet;dur=${(performance.now() - startedAt).toFixed(2)}` } });
 
   const type = url.searchParams.get("type") as WalletItemType | null;
   const item = url.searchParams.get("item")?.trim() ?? "";
