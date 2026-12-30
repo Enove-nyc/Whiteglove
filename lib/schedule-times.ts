@@ -273,6 +273,13 @@ export function localizeFlightLabel(text: string | undefined, lang: "en" | "es" 
     ],
   };
   let out = text;
+  const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  const locale = lang === "es" ? "es-ES" : "he-IL";
+  out = out.replace(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2})\b/g, (_m, mon: string, day: string) => {
+    const idx = MONTHS.indexOf(mon);
+    if (idx < 0) return _m;
+    return new Intl.DateTimeFormat(locale, { month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(2026, idx, Number(day))));
+  });
   for (const [en, translated] of words[lang]) out = out.split(en).join(translated);
   if (lang === "es") if (out.startsWith("Llega")) out = out.replace(" in ", " en ");
   if (lang === "he") {

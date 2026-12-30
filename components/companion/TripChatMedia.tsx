@@ -292,7 +292,7 @@ export function TripChatMediaComposer({ code, channel, disabled, onSent, draft, 
     </div> : null}
     <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/*" className="sr-only" tabIndex={-1} onChange={(e) => { void pickImage(e.target.files?.[0]); e.target.value = ""; setMenu(false); }} />
     <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} onChange={(e) => { void pickImage(e.target.files?.[0]); e.target.value = ""; setMenu(false); }} />
-    <form onSubmit={(event) => { event.preventDefault(); if (hasText && !busy) onSendText(); }} className="wg-chat-composer relative flex shrink-0 items-end gap-2 rounded-2xl border border-slate-200 bg-white p-2">
+    <form onSubmit={(event) => { event.preventDefault(); if (hasText && !busy) onSendText(); }} className="wg-chat-composer relative flex shrink-0 flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-2">
       {recording ? <div data-testid="chat-recording" className="flex min-h-11 w-full items-center gap-2">
         {/* The recording bar (app 2.0.6, NAT-049): a red dot and the time on one side, a trash can (throw it away), a stop square (listen first) and a send arrow (send now) on the other. */}
         <span aria-hidden="true" className="ms-2 size-3 shrink-0 animate-pulse rounded-full bg-red-700" />
@@ -320,14 +320,18 @@ export function TripChatMediaComposer({ code, channel, disabled, onSent, draft, 
         <button type="button" role="menuitem" onClick={() => cameraRef.current?.click()} className="flex min-h-11 w-full items-center px-4 text-start text-sm font-semibold">{t.takePhoto}</button>
         <button type="button" role="menuitem" onClick={() => fileRef.current?.click()} className="flex min-h-11 w-full items-center border-t border-slate-100 px-4 text-start text-sm font-semibold">{t.choosePhoto}</button>
       </div>}
-      {leading}
-      <button type="button" data-testid="chat-attach" disabled={busy || recording} onClick={() => setSheet(v => !v)} aria-label="Attach" title="Attach" aria-expanded={sheet} className={round + " text-[#2E211A] hover:bg-slate-100"}><Icon name="paperclip" className="size-[22px]" /></button>
-      <button ref={cameraButtonRef} type="button" data-testid="chat-camera" disabled={busy || recording} onClick={() => setMenu(v => !v)} aria-label={t.camera} title={t.camera} aria-haspopup="menu" aria-expanded={menu} className={round + " text-[#2E211A] hover:bg-slate-100"}><Icon name="camera" className="size-[22px]" /></button>
       <label htmlFor={id + "-message"} className="sr-only">{t.messageLabel}</label>
-      <textarea id={id + "-message"} dir="auto" value={draft} onChange={(event) => onDraftChange(event.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (hasText && !busy) onSendText(); } }} maxLength={2000} rows={2} disabled={textBusy} placeholder={t.placeholder} className="min-h-14 min-w-0 flex-1 resize-none overflow-x-hidden rounded-xl border border-slate-200 p-2.5 text-base [unicode-bidi:plaintext]" />
-      {hasText
+      <textarea id={id + "-message"} dir="auto" value={draft} onChange={(event) => onDraftChange(event.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (hasText && !busy) onSendText(); } }} maxLength={2000} rows={2} disabled={textBusy} placeholder={t.placeholder} className="min-h-14 w-full min-w-0 resize-none overflow-x-hidden rounded-xl border border-slate-200 p-2.5 text-base [unicode-bidi:plaintext]" />
+      <div className="flex w-full items-center justify-between gap-2">
+        <div className="flex items-center gap-1">
+          {leading}
+          <button type="button" data-testid="chat-attach" disabled={busy || recording} onClick={() => setSheet(v => !v)} aria-label="Attach" title="Attach" aria-expanded={sheet} className={round + " text-[#2E211A] hover:bg-slate-100"}><Icon name="paperclip" className="size-[22px]" /></button>
+          <button ref={cameraButtonRef} type="button" data-testid="chat-camera" disabled={busy || recording} onClick={() => setMenu(v => !v)} aria-label={t.camera} title={t.camera} aria-haspopup="menu" aria-expanded={menu} className={round + " text-[#2E211A] hover:bg-slate-100"}><Icon name="camera" className="size-[22px]" /></button>
+        </div>
+        {hasText
           ? <button type="submit" data-testid="chat-send" disabled={busy} aria-label={textBusy ? t.sending : t.send} title={t.send} className={round + " bg-[#9FD4B0] text-[#292524]"}><Icon name="send" className="size-5 rtl:-scale-x-100" /></button>
           : <button type="button" data-testid="chat-mic" disabled={busy || !canRecord} onClick={() => void startRecording()} aria-label={t.mic} title={canRecord ? t.mic : t.noRecord} className={round + " bg-[#9FD4B0] text-[#292524]"}><Icon name="microphone" className="size-5" /></button>}
+      </div>
       </>}
     </form>
   </div>;

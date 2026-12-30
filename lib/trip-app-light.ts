@@ -159,15 +159,23 @@ function viewerOf(request: Request): string | null {
 
 
 const companionCache = new Map<string, unknown>();
+function cheapItinerarySig(itinerary: Itinerary): string {
+  const parts: string[] = [itinerary.title ?? "", itinerary.startDate ?? "", itinerary.endDate ?? "", String((itinerary.notes ?? "").length)];
+  for (const f of itinerary.flights ?? []) parts.push(f.id ?? "", f.date ?? "", f.departTime ?? "", f.arriveTime ?? "", f.from ?? "", f.to ?? "");
+  for (const l of itinerary.lodging ?? []) parts.push(l.id ?? "", l.name ?? "", l.checkIn ?? "", l.checkOut ?? "");
+  for (const a of itinerary.activities ?? []) parts.push(a.id ?? "", a.name ?? "", a.date ?? "", a.startTime ?? "", a.address ?? "");
+  for (const t of itinerary.travelers ?? []) parts.push(t.id ?? "", t.name ?? "");
+  return parts.join("|");
+}
 async function cachedCompanion(itinerary: Itinerary, options: Record<string, unknown>) {
   const { buildCompanionFromItinerary } = await import("./companion-build");
-  const key = JSON.stringify([itinerary, options]);
+  const key = cheapItinerarySig(itinerary) + "|" + JSON.stringify(options);
   const hit = companionCache.get(key);
-  if (hit) return structuredClone(hit) as Awaited<ReturnType<typeof buildCompanionFromItinerary>>;
+  if (hit) return hit as Awaited<ReturnType<typeof buildCompanionFromItinerary>>;
   const trip = await buildCompanionFromItinerary(itinerary, options as Parameters<typeof buildCompanionFromItinerary>[1]);
   if (trip) {
     if (companionCache.size > 40) companionCache.clear();
-    companionCache.set(key, structuredClone(trip));
+    companionCache.set(key, trip);
   }
   return trip;
 }

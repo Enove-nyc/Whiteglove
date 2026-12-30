@@ -139,6 +139,21 @@ export default {
     // requests fail in routingHandler. Install the real one first.
     try {
       copyEnvToProcess(env as Record<string, unknown>);
+      if (request.method === "GET" && new URL(request.url).pathname === "/api/cron/trip-mail") {
+        copyEnvToProcess(env as Record<string, unknown>);
+        const { bearerMatches } = await import("./lib/cron-auth");
+        const secret = process.env.CRON_SECRET;
+        if (!secret) return Response.json({ error: "Not configured." }, { status: 403 });
+        if (!bearerMatches(request.headers.get("authorization"), secret)) {
+          return Response.json({ error: "Not authorized." }, { status: 401 });
+        }
+        if (new URL(request.url).searchParams.get("dry") !== "1") {
+          return Response.json({ error: "Use dry=1." }, { status: 400 });
+        }
+        const { runTripMailJobs } = await import("./lib/trip-mail-jobs");
+        const result = await runTripMailJobs(new Date(), { dryRun: true });
+        return Response.json(result, { headers: { "Cache-Control": "no-store" } });
+      }
       const { refuseLightCron } = await import("./lib/light-cron-refusal");
       const refused = await refuseLightCron(request);
       if (refused) return refused;

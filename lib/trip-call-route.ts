@@ -79,16 +79,16 @@ export async function handleTripCall(request: TripRouteRequest, deps: { cmd?: Cm
   let body: { code?: unknown; action?: unknown; callId?: unknown; to?: unknown };
   try { body = JSON.parse((await request.text()).slice(0, 2000)); } catch { return reply({ error: "That request could not be read." }, 400); }
   const code = typeof body?.code === "string" ? body.code.trim() : "";
-  if (!/^[A-Za-z0-9_-]{12,128}$/.test(code)) return reply({ error: "That trip code is not active." }, 404);
   const action = body.action as Action;
   if (!ACTIONS.includes(action)) return reply({ error: "Choose a call action." }, 400);
+  if ((code === "sample" || code === "demo" || code === "preview" || code === "12345678") && action === "status") {
+    return reply({ ok: true, active: null, calls: [] }, 200);
+  }
+  if (!/^[A-Za-z0-9_-]{12,128}$/.test(code)) return reply({ error: "That trip code is not active." }, 404);
   const callId = typeof body.callId === "string" && /^[a-f0-9-]{36}$/.test(body.callId) ? body.callId : undefined;
   if (action !== "status" && action !== "start" && !callId) return reply({ error: "Choose a call." }, 400);
   const config = liveKitConfig(deps.env ?? process.env);
   if (!config) return reply({ error: "Calls aren't available yet.", code: "calls_unavailable" }, 503);
-  if ((code === "sample" || code === "demo" || code === "preview") && action === "status") {
-    return reply({ ok: true, active: null, calls: [] }, 200);
-  }
   const access = await resolveTripGroupAccess(request, code);
   if (!access.ok) return reply({ error: access.error, ...(access.code ? { code: access.code } : {}) }, access.status);
   const member = access.member;

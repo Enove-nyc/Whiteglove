@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { anchoredStyle, measureAnchor, useAnchorTracking, type AnchorBox } from "@/lib/anchored-panel";
 import { leadingBlanks, pageWeekLang, rotateWeek, weekStartFor } from "@/lib/week-start";
+import { localizeDateAriaLabel } from "@/lib/ui-i18n";
 import { DATE_FIELD_COPY, chooseDateLabel, formatSiteDate, formatSiteMonthYear, siteDateLang, siteWeekdayInitials, todayLabel, type SiteDateLang } from "@/lib/site-dates";
 
 // A date field that looks like the rest of the site.
@@ -146,6 +147,7 @@ export default function DateField({
   };
 
   const shown = readableDate(value, lang);
+  const localizedAria = localizeDateAriaLabel(ariaLabel, lang);
   const pick = chooseDateLabel(lang);
   const rtl = lang === "he";
 
@@ -162,7 +164,7 @@ export default function DateField({
         max={max}
         required={required}
         disabled={disabled}
-        aria-label={ariaLabel}
+        aria-label={localizedAria}
         lang={lang === "en" ? "en-US" : lang} dir={rtl ? "rtl" : "ltr"}
         onChange={(e) => onChange(e.target.value)}
         className={`${className} wg-date-native`}
@@ -182,7 +184,7 @@ export default function DateField({
         }}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={ariaLabel ? `${ariaLabel}: ${shown || DATE_FIELD_COPY[lang].pick}` : `${pick}${shown ? `, ${shown}` : ""}`} lang={lang} dir={rtl ? "rtl" : "ltr"}
+        aria-label={localizedAria ? `${localizedAria}: ${shown || DATE_FIELD_COPY[lang].pick}` : `${pick}${shown ? `, ${shown}` : ""}`} lang={lang} dir={rtl ? "rtl" : "ltr"}
         className={`${className} wg-date-face absolute inset-0 flex min-h-11 items-center justify-between text-start disabled:opacity-60`}
       >
         <span className={value ? "text-[var(--navy)]" : "text-stone-700"}>{shown || pick}</span>

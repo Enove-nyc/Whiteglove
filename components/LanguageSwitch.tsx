@@ -31,7 +31,7 @@ export default function LanguageSwitch({ compact = false }: { compact?: boolean 
           aria-label={NAME[code]}
           title={NAME[code]}
           onClick={() => { if (code !== lang) choose(code); }}
-          className={"min-h-9 min-w-9 rounded-full px-2 text-xs font-bold " + (lang === code ? "bg-[var(--navy)] text-white" : "text-[var(--navy)] hover:bg-[var(--cream-deep)]") + (compact ? " min-h-8 min-w-8" : "")}
+          className={"min-h-11 min-w-11 rounded-full px-2.5 text-xs font-bold " + (lang === code ? "bg-[var(--navy)] text-white" : "text-[var(--navy)] hover:bg-[var(--cream-deep)]")}
         >
           {LABEL[code]}
         </button>

@@ -1,7 +1,7 @@
 "use client";
 import AddToGoogleWallet from "@/components/companion/AddToGoogleWallet";
 const HEBREW_TRIP_WORDS = {
-  hebrew: { tomorrow: "מחר", inDays: "בעוד", days: "ימים", day: "יום", of: "מתוך", leaveBy: "לצאת עד", photo: "צילום:", addIcs: "הוספה ליומן (.ics)" },
+  hebrew: { tomorrow: "מחר", inDays: "בעוד", days: "ימים", day: "יום", of: "מתוך", leaveBy: "לצאת עד", photo: "צילום:", addIcs: "הוספה ליומן (.ics)", gcalItem: "יומן Google", gcalTrip: "הוספה ליומן Google", language: "שפה" },
 };
 import MyLocationButton from "./MyLocationButton";
 
@@ -152,8 +152,8 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
               : "linear-gradient(180deg, rgba(42,30,23,0.12) 0%, rgba(26,17,12,0.52) 100%)",
           }}
         />
-        <div className={`relative z-10 mx-auto flex w-full max-w-3xl flex-col justify-between ${compactHeader ? "min-h-[60px] gap-1 px-4 py-2" : "min-h-[156px] gap-3 px-4 pb-4 pt-3"}`}>
-          <div className={compactHeader ? "flex flex-wrap items-center justify-between gap-2.5" : "flex flex-col gap-2.5"}>
+        <div className={`relative z-10 mx-auto flex w-full max-w-3xl flex-col justify-between ${compactHeader ? "min-h-[56px] gap-1 px-4 py-2" : "min-h-[156px] gap-3 px-4 pb-4 pt-3"}`}>
+          <div className={compactHeader ? "flex items-center justify-between gap-2" : "flex flex-col gap-2.5"}>
             <div className="flex min-w-0 flex-1 items-center gap-2.5" data-testid="header-trip">
               {nested && (
                 <button type="button" onClick={back} aria-label={t.back} className={glassButton} style={glassStyle}>
@@ -163,13 +163,12 @@ export function FamilyTripShell({ screen, tripTitle, dates, preview, offline, un
               <div className="min-w-0 flex-1">
                 {!compactHeader && <span className="block text-[11px] font-semibold uppercase tracking-[0.18em] text-[#E8C9B4]">WHITE GLOVE</span>}
                 <Link href="/app?enter=1" prefetch={false} className={`block min-w-0 ${compactHeader ? "" : "mt-1.5"}`}>
-                  <h1 dir="auto" title={name} data-testid="header-trip-name" className={`whitespace-normal break-words text-start font-serif font-medium text-[#FBF6EE] ${compactHeader ? "text-lg leading-tight" : "text-[26px] leading-[1.2]"}`}>{name}</h1>
+                  <h1 dir="auto" title={name} data-testid="header-trip-name" className={`text-start font-serif font-[family-name:var(--font-display)] font-medium text-[#FBF6EE] ${compactHeader ? "line-clamp-1 text-base leading-tight" : "whitespace-normal break-words text-[26px] leading-[1.2]"}`}>{name}</h1>
                 </Link>
                 {range && <p dir="auto" data-testid="header-trip-dates" className={compactHeader ? "sr-only" : "mt-1 whitespace-normal break-words text-start text-xs font-medium text-[#E8C9B4]"}>{range}</p>}
               </div>
             </div>
-            <div className={compactHeader ? "flex shrink-0 flex-wrap items-center gap-2" : "order-first flex w-full shrink-0 items-center justify-end gap-1.5"}>
-              <LanguageSwitch compact />
+            <div className={compactHeader ? "flex shrink-0 items-center gap-1.5" : "order-first flex w-full shrink-0 items-center justify-end gap-1.5"}>
               {shareId && <ShareTripButton shareId={shareId} locale={lang} variant="glass" />}
               <Link href="/app?enter=1" prefetch={false} id="open-switcher" data-testid="open-switcher" aria-label={t.allTrips} title={t.allTrips} className={glassButton} style={glassStyle}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -473,6 +472,29 @@ export function FamilySchedule({ title: _title, dates, days, selected, today, is
                   <Icon name="calendar" className="size-4 text-[#9A4529]" />
                   <span lang={lang} dir={lang === "he" ? "rtl" : "ltr"}>{lang === "he" ? HEBREW_TRIP_WORDS.hebrew.addIcs : lang === "es" ? "Añadir al calendario (.ics)" : "Add to calendar (.ics)"}</span>
                 </a>
+                {(() => {
+                  const dayIso = days[selected]?.date ?? "";
+                  const dCompact = dayIso.replaceAll("-", "");
+                  const nextIso = dayIso ? new Date(Date.parse(dayIso + "T00:00:00Z") + 86400000).toISOString().slice(0, 10).replaceAll("-", "") : "";
+                  const gParams = new URLSearchParams({
+                    action: "TEMPLATE",
+                    text: item.title || _title,
+                    ...(dCompact && nextIso ? { dates: `${dCompact}/${nextIso}` } : {}),
+                    ...(item.place ? { location: item.place } : {}),
+                  });
+                  return (
+                    <a
+                      href={`https://calendar.google.com/calendar/render?${gParams.toString()}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      data-testid="item-google-calendar"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#E8DCCB] bg-[#FBF7F0] px-3.5 text-xs font-semibold text-[#2E211A] hover:bg-[#F3E2D8]"
+                    >
+                      <Icon name="calendar" className="size-4 text-[#9A4529]" />
+                      <span lang={lang} dir={lang === "he" ? "rtl" : "ltr"}>{lang === "he" ? HEBREW_TRIP_WORDS.hebrew.gcalItem : "Google Calendar"}</span>
+                    </a>
+                  );
+                })()}
               </div>
             )}
             {links && <div className="border-t border-[#E8DCCB]/70 px-4 py-1.5">{links}</div>}
@@ -510,8 +532,8 @@ export function AppSignOut() {
   return <><button type="button" onClick={() => void signOut()} disabled={busy} className="flex min-h-12 w-full items-center justify-center rounded-xl border border-red-200 bg-white px-4 font-semibold text-red-800 disabled:opacity-50">{busy ? t.signingOut : t.signOut}</button>{error && <p role="alert" className="text-sm text-red-800">{error}</p>}</>;
 }
 
-export function FamilyAccount({ name, profileHref, preview, signedIn, accountSignedIn = signedIn, onWallet, onUpdates, onAssistant, calendarHref, packingScope, packingCode, personalCode, hideWallet = false, editSharedHref }: {
-  name?: string; /** Where the avatar-and-name row leads (the profile); omitted when this traveler has no profile page. */ profileHref?: string; preview: boolean; signedIn: boolean; accountSignedIn?: boolean; onWallet: () => void; hideWallet?: boolean; onUpdates: () => void; onAssistant?: () => void; calendarHref?: string; packingScope?: string; packingCode?: string; personalCode?: string; editSharedHref?: string;
+export function FamilyAccount({ name, profileHref, preview, signedIn, accountSignedIn = signedIn, onWallet, onUpdates, onAssistant, calendarHref, googleCalendarHref, packingScope, packingCode, personalCode, hideWallet = false, editSharedHref }: {
+  name?: string; /** Where the avatar-and-name row leads (the profile); omitted when this traveler has no profile page. */ profileHref?: string; preview: boolean; signedIn: boolean; accountSignedIn?: boolean; onWallet: () => void; hideWallet?: boolean; onUpdates: () => void; onAssistant?: () => void; calendarHref?: string; googleCalendarHref?: string; packingScope?: string; packingCode?: string; personalCode?: string; editSharedHref?: string;
 }) {
   const t = useTripCopy();
   const lang = useTripLang();
@@ -521,13 +543,14 @@ export function FamilyAccount({ name, profileHref, preview, signedIn, accountSig
     {(() => {
       const shown = preview ? t.sampleTraveler : name?.trim() || t.yourAccount;
       const inner = <><span aria-hidden="true" data-testid="you-avatar" className="grid size-14 shrink-0 place-items-center rounded-full bg-[#2E211A] text-lg font-bold text-white">{preview || !name?.trim() ? <Icon name="account" className="size-7" /> : personInitials(name)}</span>
-        <span className="min-w-0 w-0 flex-1"><span dir="auto" data-testid="you-name" className="wg-you-name block max-w-full whitespace-normal break-normal font-serif text-2xl font-normal leading-tight text-[#2E211A]">{shown}</span><span dir="auto" className="mt-0.5 block whitespace-normal break-words text-sm text-[#5E5046]">{profileHref ? t.editProfile : preview ? t.explore : signedIn ? t.signedIn : t.viewingShared}</span></span>
+        <span className="min-w-0 w-0 flex-1"><span dir="auto" data-testid="you-name" className="wg-you-name block max-w-full whitespace-normal break-normal font-[family-name:var(--font-display)] text-2xl font-normal leading-tight text-[#2E211A]">{shown}</span><span dir="auto" className="mt-0.5 block whitespace-normal break-words text-sm text-[#5E5046]">{profileHref ? t.editProfile : preview ? t.explore : signedIn ? t.signedIn : t.viewingShared}</span></span>
         {profileHref && chev}</>;
       const box = "flex min-h-[4.5rem] items-center gap-3 rounded-2xl border border-[#E8DCCB] bg-white p-4";
       return profileHref ? <Link href={profileHref} prefetch={false} data-testid="you-profile" className={box + " hover:bg-[#F7F4EE]"}>{inner}</Link> : <section className={box}>{inner}</section>;
     })()}
     {personalCode && <section className="rounded-[18px] border border-[#E8DCCB] bg-[#FFFCF7] p-4"><h2 className="font-bold">{t.personalCodeTitle}</h2><p className="mt-1 text-sm text-[#5E5046]">{t.personalCodeBody}</p><input aria-label={t.personalCodeTitle} value={personalCode} readOnly onFocus={e=>e.target.select()} className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 px-3 font-mono text-sm"/></section>}
     <div data-testid="joined-profile"><TravelerProfileCard localOnly={!accountSignedIn} /></div>
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-[#E8DCCB] bg-[#FFFCF7] px-4 py-3"><span lang={lang} dir={lang === "he" ? "rtl" : "ltr"} className="text-sm font-semibold text-[#2E211A]">{lang === "he" ? HEBREW_TRIP_WORDS.hebrew.language : lang === "es" ? "Idioma" : "Language"}</span><LanguageSwitch /></div>
     <a href="/display" className="flex min-h-12 items-center justify-between rounded-[18px] border border-[#E8DCCB] bg-[#FFFCF7] px-4 text-sm font-semibold text-[#2E211A]">Display <span aria-hidden="true">›</span></a>
     <div><h2 className="mb-2 text-sm font-bold text-[#5E5046]">{t.tripSettings}</h2><div className="divide-y divide-slate-100 overflow-hidden rounded-[18px] border border-[#E8DCCB] bg-[#FFFCF7]">
       {editSharedHref && <Link href={editSharedHref} className={row}>Edit shared plans {chev}</Link>}
@@ -535,6 +558,7 @@ export function FamilyAccount({ name, profileHref, preview, signedIn, accountSig
       <button onClick={onUpdates} className={row}>{t.notifUpdates} {chev}</button>
       {!hideWallet && <button onClick={onWallet} className={row}>{t.offlineTickets} {chev}</button>}
       {calendarHref && <a href={calendarHref} download className={row}>{t.calendar} {chev}</a>}
+      {googleCalendarHref && <a href={googleCalendarHref} target="_blank" rel="noreferrer" data-testid="trip-google-calendar" className={row}><span lang={lang} dir={lang === "he" ? "rtl" : "ltr"}>{lang === "he" ? HEBREW_TRIP_WORDS.hebrew.gcalTrip : lang === "es" ? "Añadir a Google Calendar" : "Add to Google Calendar"}</span> {chev}</a>}
       <a data-testid="friend-flight-link" lang={lang} dir={lang === "he" ? "rtl" : "ltr"} href="/follow-flight?friend=1" className={row}>{lang === "he" ? "מעקב אחרי טיסה של חבר" : lang === "es" ? "Seguir el vuelo de un amigo" : "Follow a friend's flight"} {chev}</a>
       {onAssistant && <button onClick={onAssistant} className={row}>{t.assistant} {chev}</button>}
     </div></div>

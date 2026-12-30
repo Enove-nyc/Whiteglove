@@ -90,20 +90,30 @@ export async function runTripMailJobs(now = new Date(), options: { dryRun?: bool
   const today = now.toISOString().slice(0, 10);
   const soon = addDays(today, 3);
   const morning = inMorningWindow(now);
-  let cursor = "0";
+  // Small chunk per run with cursor in Redis so each run stays within Workers Free 10 ms CPU.
+  let cursor = dryRun ? "0" : ((await redis<string>(["GET", CURSOR_KEY])) || "0");
   const keys: string[] = [];
-  for (let step = 0; step < 40; step++) {
-    const scanned = await redis<[string, string[]]>(["SCAN", cursor, "MATCH", DATA_PREFIX + "*", "COUNT", 50]);
+  const maxSteps = dryRun ? 8 : 4;
+  const maxKeys = dryRun ? 25 : 15;
+  for (let step = 0; step < maxSteps && keys.length < maxKeys; step++) {
+    const scanned = await redis<[string, string[]]>(["SCAN", cursor, "MATCH", DATA_PREFIX + "*", "COUNT", 25]);
     if (!scanned) break;
-    keys.push(...(scanned[1] ?? []));
+    for (const k of scanned[1] ?? []) {
+      if (k.slice(DATA_PREFIX.length).includes("@")) keys.push(k);
+    }
     cursor = scanned[0] || "0";
     if (cursor === "0") break;
   }
   if (!dryRun) await redis(["SET", CURSOR_KEY, cursor]);
-  for (const key of keys) {
+  let raws: (string | null)[] = [];
+  if (keys.length) {
+    const mget = await redis<(string | null)[]>(["MGET", ...keys]);
+    raws = Array.isArray(mget) && mget.length === keys.length ? mget : await Promise.all(keys.map((k) => redis<string>(["GET", k])));
+  }
+  for (let idx = 0; idx < keys.length; idx++) {
+    const key = keys[idx];
     const email = key.slice(DATA_PREFIX.length);
-    if (!email.includes("@")) continue;
-    const raw = await redis<string>(["GET", key]);
+    const raw = raws[idx];
     if (!raw) continue;
     let data: Data;
     try { data = JSON.parse(raw) as Data; } catch { continue; }

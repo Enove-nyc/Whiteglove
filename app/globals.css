@@ -1,4 +1,8 @@
 @import "tailwindcss";
+
+@theme inline {
+  --font-serif: var(--font-display);
+}
 @import "leaflet/dist/leaflet.css";
 
 :root {
