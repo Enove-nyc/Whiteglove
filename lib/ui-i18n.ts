@@ -193,9 +193,61 @@ export function localizeCommentFlightRoute(from: string, to: string, lang: UiLan
 
 export function localizeTripUpdateText(text: string, lang: UiLang): string {
   if (!text || lang === "en") return text;
+  const trimmed = text.trim();
+
+  // 1. Exact full-phrase matches FIRST so phrases like "Trip updated" never turn into Spanglish/Heblish
+  const exact: Record<"es" | "he", Record<string, string>> = {
+    es: {
+      "flight": "Vuelo",
+      "travel advisory": "Aviso de viaje",
+      "notice": "Aviso",
+      "trip updated": "Viaje actualizado",
+      "trip added": "Viaje añadido",
+      "trip removed": "Viaje eliminado",
+      "itinerary updated": "Itinerario actualizado",
+      "itinerary added": "Itinerario añadido",
+      "schedule updated": "Horario actualizado",
+      "schedule added": "Horario añadido",
+      "flight updated": "Vuelo actualizado",
+      "flight added": "Vuelo añadido",
+      "flight removed": "Vuelo eliminado",
+      "hotel updated": "Alojamiento actualizado",
+      "lodging updated": "Alojamiento actualizado",
+      "published by the us state department.": "Publicado por el Departamento de Estado de EE. UU.",
+      "published by the us state department": "Publicado por el Departamento de Estado de EE. UU.",
+      "read it at the source": "Leer en la fuente",
+      "see the detail": "Ver el detalle",
+      "view on trip": "Ver en el viaje",
+    },
+    he: {
+      "flight": "טיסה",
+      "travel advisory": "אזהרת מסע",
+      "notice": "הודעה",
+      "trip updated": "הטיול עודכן",
+      "trip added": "הטיול נוסף",
+      "trip removed": "הטיול הוסר",
+      "itinerary updated": "המסלול עודכן",
+      "itinerary added": "המסלול נוסף",
+      "schedule updated": "לוח הזמנים עודכן",
+      "schedule added": "לוח הזמנים נוסף",
+      "flight updated": "הטיסה עודכנה",
+      "flight added": "הטיסה נוספה",
+      "flight removed": "הטיסה הוסרה",
+      "hotel updated": "הלינה עודכנה",
+      "lodging updated": "הלינה עודכנה",
+      "published by the us state department.": "פורסם על ידי מחלקת המדינה של ארה״ב.",
+      "published by the us state department": "פורסם על ידי מחלקת המדינה של ארה״ב.",
+      "read it at the source": "לקריאה במקור",
+      "see the detail": "לצפייה בפרטים",
+      "view on trip": "לצפייה בטיול",
+    },
+  };
+  const exactHit = exact[lang][trimmed.toLowerCase()];
+  if (exactHit) return exactHit;
+
   let out = text;
 
-  // Structured change-summary patterns produced by data/trip-changes.ts:
+  // 2. Structured change-summary patterns produced by data/trip-changes.ts:
   // "<name> pickup time <before> → <after>."
   out = out.replace(/([^.;]+?)\s+pickup time\s+([^.;]+?)\s*→\s*([^.;]+)/gi, (_m, name: string, before: string, after: string) => {
     const cleanName = name.trim();
@@ -206,49 +258,45 @@ export function localizeTripUpdateText(text: string, lang: UiLang): string {
       : `${cleanName}: שעת איסוף ${b} → ${a}`;
   });
 
-  // "<item> removed" / "<item> added" / "<item> updated" (also handles comma/semicolon-joined clauses)
+  // 3. Full-phrase replacements inside longer sentences BEFORE single-word verb replacements
+  const phrasePairs: Record<"es" | "he", [RegExp, string][]> = {
+    es: [
+      [/\bTrip updated\b/gi, "Viaje actualizado"],
+      [/\bItinerary updated\b/gi, "Itinerario actualizado"],
+      [/\bSchedule updated\b/gi, "Horario actualizado"],
+      [/\bFlight updated\b/gi, "Vuelo actualizado"],
+      [/\bRead it at the source\b/gi, "Leer en la fuente"],
+      [/\bSee the detail\b/gi, "Ver el detalle"],
+      [/\bView on trip\b/gi, "Ver en el viaje"],
+      [/\bOn time\b/gi, "A tiempo"],
+      [/\bLevel (\d)/g, "Nivel $1"],
+      [/\bDelayed\b/g, "Retrasado"],
+      [/\bCancelled\b|\bCanceled\b/g, "Cancelado"],
+      [/\bGate\b/g, "Puerta"],
+    ],
+    he: [
+      [/\bTrip updated\b/gi, "הטיול עודכן"],
+      [/\bItinerary updated\b/gi, "המסלול עודכן"],
+      [/\bSchedule updated\b/gi, "לוח הזמנים עודכן"],
+      [/\bFlight updated\b/gi, "הטיסה עודכנה"],
+      [/\bRead it at the source\b/gi, "לקריאה במקור"],
+      [/\bSee the detail\b/gi, "לצפייה בפרטים"],
+      [/\bView on trip\b/gi, "לצפייה בטיול"],
+      [/\bOn time\b/gi, "בזמן"],
+      [/\bLevel (\d)/g, "רמה $1"],
+      [/\bDelayed\b/g, "בעיכוב"],
+      [/\bCancelled\b|\bCanceled\b/g, "בוטלה"],
+      [/\bGate\b/g, "שער"],
+    ],
+  };
+  for (const [re, rep] of phrasePairs[lang]) out = out.replace(re, rep);
+
+  // 4. Trailing item-level verbs ("<item> removed." / "<item> added." / "<item> updated.")
   out = out.replace(/\b(removed|added|updated)(?=\s*[.;,]|$)/gi, (_m, verb: string) => {
     const v = verb.toLowerCase();
     if (lang === "es") return v === "removed" ? "eliminado" : v === "added" ? "añadido" : "actualizado";
     return v === "removed" ? "הוסר" : v === "added" ? "נוסף" : "עודכן";
   });
 
-  const pairs: Record<"es" | "he", [RegExp, string][]> = {
-    es: [
-      [/^Flight$/i, "Vuelo"],
-      [/^Travel advisory$/i, "Aviso de viaje"],
-      [/^Notice$/i, "Aviso"],
-      [/^Trip updated$/i, "Viaje actualizado"],
-      [/^Itinerary updated$/i, "Itinerario actualizado"],
-      [/^Schedule updated$/i, "Horario actualizado"],
-      [/^Published by the US State Department\.?$/i, "Publicado por el Departamento de Estado de EE. UU."],
-      [/\bRead it at the source\b/gi, "Leer en la fuente"],
-      [/\bSee the detail\b/gi, "Ver el detalle"],
-      [/\bDelayed\b/g, "Retrasado"],
-      [/\bCancelled\b|\bCanceled\b/g, "Cancelado"],
-      [/\bOn time\b/gi, "A tiempo"],
-      [/\bGate\b/g, "Puerta"],
-      [/\bLevel (\d)/g, "Nivel $1"],
-      [/\bView on trip\b/gi, "Ver en el viaje"],
-    ],
-    he: [
-      [/^Flight$/i, "טיסה"],
-      [/^Travel advisory$/i, "אזהרת מסע"],
-      [/^Notice$/i, "הודעה"],
-      [/^Trip updated$/i, "הטיול עודכן"],
-      [/^Itinerary updated$/i, "המסלול עודכן"],
-      [/^Schedule updated$/i, "לוח הזמנים עודכן"],
-      [/^Published by the US State Department\.?$/i, "פורסם על ידי מחלקת המדינה של ארה״ב."],
-      [/\bRead it at the source\b/gi, "לקריאה במקור"],
-      [/\bSee the detail\b/gi, "לצפייה בפרטים"],
-      [/\bDelayed\b/g, "בעיכוב"],
-      [/\bCancelled\b|\bCanceled\b/g, "בוטלה"],
-      [/\bOn time\b/gi, "בזמן"],
-      [/\bGate\b/g, "שער"],
-      [/\bLevel (\d)/g, "רמה $1"],
-      [/\bView on trip\b/gi, "לצפייה בטיול"],
-    ],
-  };
-  for (const [re, rep] of pairs[lang]) out = out.replace(re, rep);
   return out;
 }

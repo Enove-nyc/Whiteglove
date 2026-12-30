@@ -55,6 +55,31 @@ const SHARE_META_TTL_MS = 15_000;
 const SHARE_CROSSINGS_TTL_MS = 60_000;
 const shareMetaCache = new Map<string, ShareMeta>();
 const SHARE_HTML_TTL_MS = 30_000;
+const ANON_PREF_COOKIES = new Set(["wg-lang", "wg_lang", "wg-theme", "wg-big-text"]);
+
+/**
+ * True only when the request carries no session, traveler-door, admin, or
+ * Authorization credentials — only optional display preference cookies.
+ * Edge caching and pre-Redis TTL shortcuts are restricted strictly to these
+ * anonymous signed-out requests so no viewer can ever receive another viewer's
+ * HTML and signed-in organizers immediately see their own edits.
+ */
+export function isAnonymousShareRequest(request: Request): boolean {
+  if (request.headers.get("authorization")) return false;
+  const cookie = request.headers.get("cookie");
+  if (!cookie || !cookie.trim()) return true;
+  for (const part of cookie.split(";")) {
+    const eq = part.indexOf("=");
+    const name = (eq >= 0 ? part.slice(0, eq) : part).trim();
+    if (!name) continue;
+    if (!ANON_PREF_COOKIES.has(name)) return false;
+  }
+  return true;
+}
+
+export function shareEdgeCacheKey(shareId: string, lang: Lang): string {
+  return "https://wgi-light-share.internal/anon/" + encodeURIComponent(shareId) + "?lang=" + lang;
+}
 const shareHtmlCache = new Map<string, { rawSig: string; html: string; at: number }>();
 const shareShellPartsCache = new Map<string, ShareShellParts>();
 let shareCrossingsCache: CrossingsCached | null = null;
@@ -65,9 +90,9 @@ function rawFingerprint(accountRaw: string | null | undefined, recordRaw: string
   return a.length + ":" + a.slice(0, 64) + ":" + a.slice(-64) + ":" + r.length + ":" + r.slice(0, 48);
 }
 
-async function resolveShareMeta(shareId: string): Promise<{ ownerEmail: string; expiry: string | null } | null> {
+async function resolveShareMeta(shareId: string, useMetaCache: boolean): Promise<{ ownerEmail: string; expiry: string | null } | null> {
   const now = Date.now();
-  const cached = shareMetaCache.get(shareId);
+  const cached = useMetaCache ? shareMetaCache.get(shareId) : undefined;
   if (cached && now - cached.at < SHARE_META_TTL_MS) {
     if (shareExpiryPassed(cached.expiry)) return null;
     return { ownerEmail: cached.ownerEmail, expiry: cached.expiry };
@@ -87,8 +112,8 @@ async function resolveShareMeta(shareId: string): Promise<{ ownerEmail: string; 
   return { ownerEmail, expiry };
 }
 
-async function loadSignedOutShareRaw(shareId: string): Promise<{ ownerEmail: string; accountRaw: string | null; recordRaw: string | null; rows: Array<string | null> | undefined; rawSig: string } | null> {
-  const meta = await resolveShareMeta(shareId);
+async function loadSignedOutShareRaw(shareId: string, useMetaCache: boolean): Promise<{ ownerEmail: string; accountRaw: string | null; recordRaw: string | null; rows: Array<string | null> | undefined; rawSig: string } | null> {
+  const meta = await resolveShareMeta(shareId, useMetaCache);
   if (!meta) return null;
   const owner = normalizeId(meta.ownerEmail);
   const needCrossings = !shareCrossingsCache || Date.now() - shareCrossingsCache.at >= SHARE_CROSSINGS_TTL_MS;
@@ -254,21 +279,35 @@ async function loadShellParts(lang: Lang, assets: AssetsLike, origin: string): P
   const footer = footerOf(shell);
   if (!before || !footer) return null;
   const tailStart = shell.lastIndexOf("</footer>");
-  const tail = (tailStart >= 0 ? shell.slice(tailStart + 9) : "</body></html>").replace(/<script[\s\S]*?<\/script>/g, "");
-  const parts: ShareShellParts = { head: shareHead(shell), before, footer, tail };
+  const rawTail = (tailStart >= 0 ? shell.slice(tailStart + 9) : "</body></html>").replace(/<script[\s\S]*?<\/script>/g, "");
+  const [locBefore, locFooter, locTail] = lang === "en"
+    ? [before, footer, rawTail]
+    : await Promise.all([
+        localizeShareDocument(before, lang),
+        localizeShareDocument(footer, lang),
+        localizeShareDocument(rawTail, lang),
+      ]);
+  const parts: ShareShellParts = { head: shareHead(shell), before: locBefore, footer: locFooter, tail: locTail };
   shareShellPartsCache.set(shellName, parts);
   return parts;
 }
 
-export async function renderSignedOutShareHtml(shareId: string, lang: Lang, assets: AssetsLike, origin: string): Promise<string | null> {
+export async function renderSignedOutShareHtml(
+  shareId: string,
+  lang: Lang,
+  assets: AssetsLike,
+  origin: string,
+  options?: { anonymous?: boolean },
+): Promise<string | null> {
+  const anonymous = Boolean(options?.anonymous);
   const now = Date.now();
   const cacheKey = shareId + ":" + lang + ":" + new Date(now).toISOString().slice(0, 10);
   const hit = shareHtmlCache.get(cacheKey);
-  if (hit && now - hit.at < SHARE_HTML_TTL_MS) return hit.html;
-  const raw = await loadSignedOutShareRaw(shareId);
+  if (anonymous && hit && now - hit.at < SHARE_HTML_TTL_MS) return hit.html;
+  const raw = await loadSignedOutShareRaw(shareId, anonymous);
   if (!raw) return null;
   if (hit && hit.rawSig === raw.rawSig) {
-    hit.at = now;
+    if (anonymous) hit.at = now;
     return hit.html;
   }
 
@@ -428,8 +467,9 @@ export async function serveLightShareMiss(request: Request, assets: AssetsLike |
   if (match[1] === "sample") return null;
   const lang = pageLang(url.searchParams.get("lang"));
   if (url.search && url.search !== "?lang=" + lang) return null;
-  const edgeCache = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
-  const edgeKey = edgeCache ? new Request("https://wgi-light-share.internal/" + encodeURIComponent(match[1]) + "?lang=" + lang) : null;
+  const anonymous = isAnonymousShareRequest(request);
+  const edgeCache = anonymous ? (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default : undefined;
+  const edgeKey = edgeCache ? new Request(shareEdgeCacheKey(match[1], lang)) : null;
   if (edgeCache && edgeKey) {
     const cached = await edgeCache.match(edgeKey).catch(() => undefined);
     if (cached) {
@@ -439,7 +479,7 @@ export async function serveLightShareMiss(request: Request, assets: AssetsLike |
       return new Response(cached.body, { status: 200, headers });
     }
   }
-  const html = await renderSignedOutShareHtml(match[1], lang, assets, url.origin)
+  const html = await renderSignedOutShareHtml(match[1], lang, assets, url.origin, { anonymous })
     ?? await renderUnavailableShareHtml(lang, assets, url.origin);
   if (!html) return null;
   if (edgeCache && edgeKey) {
