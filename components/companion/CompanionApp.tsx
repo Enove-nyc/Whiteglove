@@ -2340,6 +2340,9 @@ export default function CompanionApp({
           by hand. Shown only where the account actually serves clients
           (advisorInbox), never on a client's own view. */}
       {!isClientViewer && advisorInbox && trip.tripId && <AdvisorAlertComposer tripId={trip.tripId} />}
+      {liveAlerts.some((a) => a.kind === "flight_delay" || a.kind === "flight_cancelled" || a.kind === "flight_diverted" || a.kind === "gate_change" || a.kind === "terminal_change") && (
+        <p className="text-xs text-[#6E6056]">Flight data: AeroDataBox</p>
+      )}
       {/* Real flight-status alerts and hand-sent notes — never present on the
           demo. Newest first; unread until this screen is opened. */}
       {[...liveAlerts].reverse().map((a) => {

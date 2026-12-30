@@ -5,12 +5,21 @@ import { NextRequest } from "next/server";
 import { forgetWgiConfig } from "@/lib/wgi-config";
 import { getProAccounts, isPro, isProEmail, proFeatureConfig } from "@/lib/pro";
 import {
+  AERODATABOX_ATTRIBUTION,
   claimAdbBudgetUnit,
   fetchProFlightStatus,
   proFlightAlertsConfigured,
+  renderProFlightAlertEmailText,
+  renderProFlightAlertPushBody,
   resetProAdbBudgetMemory,
   runProFlightStatusSweep,
+  sparseFlightRecheckMs,
 } from "@/lib/pro-flight-alerts";
+import {
+  aeroDataBoxApiKey,
+  claimAeroDataBoxUnits,
+  fetchSharedAeroDataBoxFlight,
+} from "@/lib/aerodatabox-budget";
 import {
   buildPartnerLinkForWatch,
   evaluatePriceDrop,
@@ -198,14 +207,85 @@ describe("Pro entitlement and WGI_CONFIG gating", () => {
     assert.equal(p2?.pro, undefined);
   });
 
-  it("enforces AeroDataBox monthly budget guard", async () => {
-    setWgiConfig({ PRO_ACCOUNTS: PRO_EMAIL, PRO_AERODATABOX_API_KEY: "test-key", PRO_AERODATABOX_MONTHLY_BUDGET: "2" });
+  it("enforces AeroDataBox 70% warning, 85% hard stop, fail-closed storage, shared cache, ladder and attribution", async () => {
+    // Key precedence: existing AERODATABOX_API_KEY binding first, fallback to WGI_CONFIG.PRO_AERODATABOX_API_KEY
+    assert.equal(aeroDataBoxApiKey({ AERODATABOX_API_KEY: "prod-key", WGI_CONFIG: JSON.stringify({ PRO_AERODATABOX_API_KEY: "fallback-key" }) }), "prod-key");
+    assert.equal(aeroDataBoxApiKey({ WGI_CONFIG: JSON.stringify({ PRO_AERODATABOX_API_KEY: "fallback-key" }) }), "fallback-key");
+
+    // 70% warn (14/20) and 85% stop (17/20) with 2 units per call
+    setWgiConfig({ PRO_ACCOUNTS: PRO_EMAIL, PRO_AERODATABOX_API_KEY: "test-key", PRO_AERODATABOX_MONTHLY_BUDGET: "20" });
     const now = new Date("2027-06-15T12:00:00Z");
-    assert.equal((await claimAdbBudgetUnit(undefined, now)).allowed, true);
-    assert.equal((await claimAdbBudgetUnit(undefined, now)).allowed, true);
-    assert.equal((await claimAdbBudgetUnit(undefined, now)).allowed, false);
+    const warnings: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      const c = await claimAeroDataBoxUnits(2, { now, onWarn: (m) => warnings.push(m) });
+      assert.equal(c.allowed, true);
+      assert.equal(c.warning, false);
+    }
+    // 7th call = 14/20 = 70% -> allowed with warning
+    const at70 = await claimAeroDataBoxUnits(2, { now, onWarn: (m) => warnings.push(m) });
+    assert.equal(at70.allowed, true);
+    assert.equal(at70.warning, true);
+    assert.equal(warnings.length, 1);
+    // 8th call = 16/20 = 80% -> still allowed with warning
+    const at80 = await claimAeroDataBoxUnits(2, { now, onWarn: (m) => warnings.push(m) });
+    assert.equal(at80.allowed, true);
+    // 9th call would be 18/20 > 17 (85% stop) -> stopped!
+    const at85 = await claimAeroDataBoxUnits(2, { now, onWarn: (m) => warnings.push(m) });
+    assert.equal(at85.allowed, false);
+    assert.equal(at85.reason, "budget-exhausted");
     const blocked = await fetchProFlightStatus("f1", "LY 7", "2027-06-16", { now });
     assert.deepEqual(blocked, { ok: false, reason: "budget-exhausted" });
+
+    // Fail closed when Redis storage fails
+    const failClosed = await claimAeroDataBoxUnits(2, {
+      env: { UPSTASH_REDIS_REST_URL: "https://fake.upstash.io", UPSTASH_REDIS_REST_TOKEN: "tok" },
+      fetchImpl: (async () => { throw new Error("network down"); }) as typeof fetch,
+      now,
+    });
+    assert.equal(failClosed.allowed, false);
+    assert.equal(failClosed.reason, "storage-error");
+
+    // Shared cache across planner lookup & Pro alerts: 1 upstream call, 2nd call hits cache (0 units)
+    resetProAdbBudgetMemory();
+    setWgiConfig({ PRO_ACCOUNTS: PRO_EMAIL, PRO_AERODATABOX_API_KEY: "test-key", PRO_AERODATABOX_MONTHLY_BUDGET: "600" });
+    let upstreamCalls = 0;
+    const mockFetch = (async () => {
+      upstreamCalls += 1;
+      return new Response(JSON.stringify([{
+        number: "LY 7",
+        status: "Delayed",
+        departure: { gate: "B12", terminal: "4", scheduledTime: { local: "2027-06-16 18:00-04:00" }, revisedTime: { local: "2027-06-16 19:00-04:00" } },
+      }]), { status: 200 });
+    }) as typeof fetch;
+
+    const first = await fetchSharedAeroDataBoxFlight("LY 7", "2027-06-16", { fetchImpl: mockFetch, now });
+    assert.equal(first.ok, true);
+    if (first.ok) {
+      assert.equal(first.cached, false);
+      assert.equal(first.attribution, AERODATABOX_ATTRIBUTION);
+    }
+    const second = await fetchProFlightStatus("f1", "LY 7", "2027-06-16", { fetchImpl: mockFetch, now });
+    assert.equal(second.ok, true);
+    if (second.ok) {
+      assert.equal(second.cached, true);
+      assert.equal(second.snapshot.departureGate, "B12");
+      assert.equal(second.snapshot.delayMinutes, 60);
+      assert.equal(second.attribution, "Flight data: AeroDataBox");
+    }
+    assert.equal(upstreamCalls, 1, "shared cache prevents duplicate AeroDataBox calls");
+
+    // Sparse recheck ladder (~22 units/flight)
+    const depMs = Date.parse("2027-06-16T18:00:00Z");
+    assert.equal(sparseFlightRecheckMs(depMs, depMs - 30 * 3600_000), null);
+    assert.equal(sparseFlightRecheckMs(depMs, depMs - 12 * 3600_000), 6 * 3600_000);
+    assert.equal(sparseFlightRecheckMs(depMs, depMs - 4 * 3600_000), 60 * 60_000);
+    assert.equal(sparseFlightRecheckMs(depMs, depMs - 60 * 60_000), 30 * 60_000);
+    assert.equal(sparseFlightRecheckMs(depMs, depMs), null);
+
+    // Attribution in email & push text
+    const sampleAlert = { id: "a1", kind: "gate_change" as const, title: "LY 7 gate B12", note: "Moved from B4", createdAt: now.toISOString(), acknowledged: false };
+    assert.match(renderProFlightAlertEmailText("Rome", [sampleAlert]), /Flight data: AeroDataBox/);
+    assert.match(renderProFlightAlertPushBody(sampleAlert, "Rome"), /Flight data: AeroDataBox/);
   });
 
   it("price-drop alerts detect drops and never expose the name Stay22 to users", async () => {

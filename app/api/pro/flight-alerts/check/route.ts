@@ -26,5 +26,5 @@ export async function POST(request: NextRequest) {
     const status = res.reason === "budget-exhausted" ? 429 : res.reason === "not-found" ? 404 : 502;
     return NextResponse.json({ ok: false, reason: res.reason }, { status });
   }
-  return NextResponse.json({ ok: true, snapshot: res.snapshot });
+  return NextResponse.json({ ok: true, snapshot: res.snapshot, cached: res.cached, attribution: res.attribution });
 }

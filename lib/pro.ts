@@ -76,7 +76,7 @@ export function proFeatureConfig(env?: EnvMap) {
   const geocoderProvider = (getWgiSetting("PRO_GEOCODER_PROVIDER", env)?.trim().toLowerCase() ?? "");
   const geocoderKey = getWgiSetting("PRO_GEOCODER_API_KEY", env)?.trim() ?? "";
   return {
-    flightAlerts: Boolean(getWgiSetting("PRO_AERODATABOX_API_KEY", env)?.trim()),
+    flightAlerts: Boolean((env ?? process.env).AERODATABOX_API_KEY?.trim() || getWgiSetting("PRO_AERODATABOX_API_KEY", env)?.trim()),
     priceAlerts: true,
     balancePayTestMode: stripeSecret.startsWith("sk_test_") && stripePub.startsWith("pk_test_"),
     travelpayouts: Boolean(
