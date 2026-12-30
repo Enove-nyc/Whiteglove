@@ -146,9 +146,12 @@ export default {
       /* the site worker answers instead */
     }
     try {
-      const { serveLightUnauth } = await import("./lib/light-unauth");
-      const early = serveLightUnauth(request);
-      if (early) return early;
+      const path = new URL(request.url).pathname;
+      if (path === "/api/native/v1/profile" || path === "/api/trip-group/airport-lead" || path === "/go") {
+        const { serveLightUnauth } = await import("./lib/light-unauth");
+        const early = serveLightUnauth(request);
+        if (early) return early;
+      }
     } catch {
       /* the site worker answers instead */
     }

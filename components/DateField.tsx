@@ -104,7 +104,7 @@ export default function DateField({
   // `position: fixed`, because the booking panel hides its overflow and used
   // to cut 181px off the bottom of the month. See lib/anchored-panel.ts.
   const [anchor, setAnchor] = useState<AnchorBox | null>(null);
-  const remeasure = useCallback(() => setAnchor(measureAnchor(boxRef.current, 420)), []);
+  const remeasure = useCallback(() => setAnchor(measureAnchor(boxRef.current, 340)), []);
   useAnchorTracking(open, remeasure);
 
   useEffect(() => {
@@ -198,16 +198,16 @@ export default function DateField({
           aria-label={pick}
           lang={lang} dir={rtl ? "rtl" : "ltr"}
           style={anchoredStyle(anchor)}
-          className="z-[var(--wg-z-popover)] w-[19rem] max-w-[92vw] border border-[var(--gold)] bg-[#FAF8F3] p-3 shadow-[0_16px_36px_rgba(23,45,82,.18)]"
+          className="z-[var(--wg-z-popover)] w-[19rem] max-w-[92vw] border border-[var(--gold)] bg-[#FAF8F3] p-2 shadow-[0_16px_36px_rgba(23,45,82,.18)]"
         >
           <div className="flex items-center justify-between gap-2">
-            <button type="button" onClick={() => step(-1)} aria-label={DATE_FIELD_COPY[lang].prev} lang={lang} dir={rtl ? "rtl" : "ltr"} className="min-h-11 min-w-11 px-2 text-[var(--navy)] transition hover:text-[var(--gold-ink)]">
+            <button type="button" onClick={() => step(-1)} aria-label={DATE_FIELD_COPY[lang].prev} lang={lang} dir={rtl ? "rtl" : "ltr"} className="min-h-9 min-w-9 px-2 text-[var(--navy)] transition hover:text-[var(--gold-ink)]">
               <span className="inline-block rtl:-scale-x-100">‹</span>
             </button>
             <p className="font-[family-name:var(--font-display)] text-lg text-[var(--navy)]">
               {formatSiteMonthYear(cursor.y, cursor.m, lang)}
             </p>
-            <button type="button" onClick={() => step(1)} aria-label={DATE_FIELD_COPY[lang].next} lang={lang} dir={rtl ? "rtl" : "ltr"} className="min-h-11 min-w-11 px-2 text-[var(--navy)] transition hover:text-[var(--gold-ink)]">
+            <button type="button" onClick={() => step(1)} aria-label={DATE_FIELD_COPY[lang].next} lang={lang} dir={rtl ? "rtl" : "ltr"} className="min-h-9 min-w-9 px-2 text-[var(--navy)] transition hover:text-[var(--gold-ink)]">
               <span className="inline-block rtl:-scale-x-100">›</span>
             </button>
           </div>
@@ -228,7 +228,7 @@ export default function DateField({
                   onClick={() => choose(iso)}
                   disabled={blocked(iso)}
                   aria-current={iso === value ? "date" : undefined}
-                  className={`min-h-10 text-sm transition sm:min-h-[34px] ${
+                  className={`min-h-8 text-sm transition sm:min-h-[34px] ${
                     iso === value
                       ? "bg-[var(--navy)] font-bold text-white"
                       : blocked(iso)

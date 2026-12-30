@@ -10,6 +10,7 @@ import { formatSiteDate, formatSiteMonthYear, siteWeekdayInitials } from "../lib
 import { translateDynamicPublicText } from "../lib/public-lang-copy";
 import { serveLightUnauth } from "../lib/light-unauth";
 import { maskEmail, runTripMailJobs } from "../lib/trip-mail-jobs";
+import { weatherKind, WEATHER_LABEL } from "../lib/weather-symbol";
 
 describe("batch 6 QA round", () => {
   it("does not splice and into a leftover English sentence", () => {
@@ -56,6 +57,15 @@ describe("batch 6 QA round", () => {
     assert.equal(lead?.status, 401);
   });
 
+  it("maps weather symbols to a kind and never keeps the raw code", () => {
+    assert.equal(weatherKind("clearsky_day"), "sun");
+    assert.equal(weatherKind("partlycloudy_night"), "partly");
+    assert.equal(weatherKind("rainshowers_day"), "rain");
+    assert.equal(weatherKind("heavysnow"), "snow");
+    assert.equal(WEATHER_LABEL.es.sun, "Despejado");
+    assert.equal(WEATHER_LABEL.he.rain, "גשם");
+    assert.doesNotMatch(readFileSync("components/companion/DayForecast.tsx", "utf8"), /replaceAll\("_", " "\)/);
+  });
   it("shows the forecast on the family schedule and prefills Ask AI without auto-send", () => {
     assert.match(readFileSync("components/companion/FamilyTripShell.tsx", "utf8"), /<DayForecast /);
     assert.match(readFileSync("components/companion/CompanionApp.tsx", "utf8"), /\/assistant\?prefill=/);

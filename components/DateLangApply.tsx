@@ -44,7 +44,7 @@ export default function DateLangApply() {
     };
     apply();
     const observer = new MutationObserver(apply);
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["value"] });
+    observer.observe(document.body, { childList: true, subtree: true });
     document.addEventListener("change", apply, true);
     document.addEventListener("input", apply, true);
     return () => {
