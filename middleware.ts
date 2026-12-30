@@ -27,6 +27,8 @@ import { getBookingOrigin, hasBookingAccess, isPreviewBookingHost } from "@/lib/
 import { prefersMarkdown } from "@/lib/markdown-request";
 import { isStaticVariantPath, staticVariantFor } from "@/lib/static-variants";
 import { guardAccountCookie } from "@/lib/account-session-revocation";
+import { isPreviewErrorTestAllowed } from "@/lib/preview-error-test";
+import { getWgiSetting } from "@/lib/wgi-config";
 
 /*
  * The guide lives on the kosher site; the itineraries site is strictly the
@@ -472,7 +474,8 @@ async function routeRequest(request: NextRequest) {
   // NEVER on the admin host, and never for /admin itself: the admin has its
   // own sign-in below.
   const previewReviewPage = pathname === "/private-booking/review" && isPreviewBookingHost(request.headers);
-  if (!previewReviewPage && !onAdminHost && !pathname.startsWith("/admin") && !isPublicPage(pathname) && !(kosherHost && (isKosherDiscoveryPage(pathname) || isGuidePath(pathname) && !pathname.startsWith("/alerts"))) && !(await isOwner(request))) {
+  const previewErrorTestPage = pathname === "/__wg/error-test" && isPreviewErrorTestAllowed(getWgiSetting("WGI_PREVIEW_ERROR_TEST"), request.headers.get("x-forwarded-host") ?? request.headers.get("host"));
+  if (!previewReviewPage && !previewErrorTestPage && !onAdminHost && !pathname.startsWith("/admin") && !isPublicPage(pathname) && !(kosherHost && (isKosherDiscoveryPage(pathname) || isGuidePath(pathname) && !pathname.startsWith("/alerts"))) && !(await isOwner(request))) {
     const answer = guideAnswer(pathname);
     if (answer?.kind === "redirect" && isPublicPage(answer.to)) {
       return NextResponse.redirect(new URL(answer.to + request.nextUrl.search, request.url), 307);

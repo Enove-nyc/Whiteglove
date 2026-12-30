@@ -10,10 +10,9 @@ import { sharedDisplayName, withoutTravelerContact } from "@/lib/public-share-id
 import { travelerAttachments } from "@/lib/attachments";
 import { normalizeId, redisPipeline, shareKey, withTrips } from "@/lib/account-core";
 import { shareExpiryPassed } from "@/lib/share-expiry";
-import { BUILT_IN_CROSSINGS } from "@/data/border-crossings";
-import { mergeCrossings, type StoredCrossing } from "@/lib/border-crossings";
+import type { StoredCrossing } from "@/lib/border-crossings";
 import { borderCostForLegs } from "@/lib/border-legs";
-import { mergeAssumptions, type StoredAssumptions } from "@/lib/planner-settings";
+import type { StoredAssumptions } from "@/lib/planner-settings";
 import { tripProgress } from "@/lib/trip-progress";
 
 type AssetsLike = { fetch(request: Request): Promise<Response> };
@@ -50,7 +49,7 @@ function parseStored<T>(raw: unknown): T | undefined {
 
 type ShareMeta = { ownerEmail: string; expiry: string | null; at: number };
 type ShareShellParts = { head: string; before: string; footer: string; tail: string };
-type CrossingsCached = { crossings: ReturnType<typeof mergeCrossings>; assume: ReturnType<typeof mergeAssumptions>; at: number };
+type CrossingsCached = { crossings: Parameters<typeof borderCostForLegs>[0]; assume: ReturnType<typeof import("@/lib/planner-settings").mergeAssumptions>; at: number };
 
 const SHARE_META_TTL_MS = 15_000;
 const SHARE_CROSSINGS_TTL_MS = 60_000;
@@ -224,6 +223,11 @@ async function lightCrossingsAndAssumptions(prefetched?: Array<string | null>) {
       if (parsed && typeof parsed === "object") storedAssumptions = parsed;
     } catch { /* built-in */ }
   }
+  const [{ BUILT_IN_CROSSINGS }, { mergeCrossings }, { mergeAssumptions }] = await Promise.all([
+    import("@/data/border-crossings"),
+    import("@/lib/border-crossings"),
+    import("@/lib/planner-settings"),
+  ]);
   const computed = {
     crossings: mergeCrossings(BUILT_IN_CROSSINGS, storedCrossings),
     assume: mergeAssumptions(storedAssumptions),
