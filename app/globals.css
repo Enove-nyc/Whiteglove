@@ -1675,32 +1675,38 @@ html[data-wg-text="larger"] .wg-family-shell article > button.flex > .min-w-0.fl
 
 /* The dark trip summary sits beside a fixed icon and collapses at 200% text. */
 html[style*="200%"] .wg-family-shell [data-testid="trip-summary"],
-html[data-wg-text="larger"] .wg-family-shell [data-testid="trip-summary"] {
+html[data-wg-text="larger"] .wg-family-shell [data-testid="trip-summary"],
+html[data-wg-big-text="true"] .wg-family-shell [data-testid="trip-summary"] {
   width: 100%;
 }
 html[style*="200%"] .wg-family-shell [data-testid="trip-summary"] > div,
-html[data-wg-text="larger"] .wg-family-shell [data-testid="trip-summary"] > div {
-  flex-wrap: wrap;
+html[data-wg-text="larger"] .wg-family-shell [data-testid="trip-summary"] > div,
+html[data-wg-big-text="true"] .wg-family-shell [data-testid="trip-summary"] > div {
+  flex-direction: column;
+  align-items: stretch;
 }
-html[style*="200%"] .wg-family-shell [data-testid="trip-summary"] .min-w-0.flex-1,
-html[data-wg-text="larger"] .wg-family-shell [data-testid="trip-summary"] .min-w-0.flex-1 {
-  flex-basis: 100%;
+html[style*="200%"] .wg-family-shell [data-testid="trip-summary"] p,
+html[data-wg-text="larger"] .wg-family-shell [data-testid="trip-summary"] p,
+html[data-wg-big-text="true"] .wg-family-shell [data-testid="trip-summary"] p {
   width: 100%;
-  min-width: 100%;
+  max-width: 100%;
 }
 
 /* Pinned chat titles share a row with a nowrap time and collapse to one word per line. */
 html[style*="200%"] [data-testid="chat-pin-tag"] button,
-html[data-wg-text="larger"] [data-testid="chat-pin-tag"] button {
+html[data-wg-text="larger"] [data-testid="chat-pin-tag"] button,
+html[data-wg-big-text="true"] [data-testid="chat-pin-tag"] button {
   flex-wrap: wrap;
 }
 html[style*="200%"] [data-testid="chat-pin-tag"] button > span.min-w-0.flex-1,
-html[data-wg-text="larger"] [data-testid="chat-pin-tag"] button > span.min-w-0.flex-1 {
+html[data-wg-text="larger"] [data-testid="chat-pin-tag"] button > span.min-w-0.flex-1,
+html[data-wg-big-text="true"] [data-testid="chat-pin-tag"] button > span.min-w-0.flex-1 {
   flex-basis: 100%;
   width: 100%;
   min-width: 100%;
 }
 html[style*="200%"] [data-testid="chat-pin-tag"] .whitespace-nowrap,
-html[data-wg-text="larger"] [data-testid="chat-pin-tag"] .whitespace-nowrap {
+html[data-wg-text="larger"] [data-testid="chat-pin-tag"] .whitespace-nowrap,
+html[data-wg-big-text="true"] [data-testid="chat-pin-tag"] .whitespace-nowrap {
   white-space: normal;
 }

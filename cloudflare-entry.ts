@@ -188,7 +188,7 @@ export default {
         const { serveLightWallet } = await import("./lib/light-wallet");
         return await serveLightWallet(request);
       }
-      if (request.method === "GET" && (url.pathname === "/private-booking/booking-terms" || url.pathname === "/private-booking/review")) {
+      if (request.method === "GET" && url.pathname === "/private-booking/booking-terms") {
         copyEnvToProcess(env as Record<string, unknown>);
         const { serveLightBookingPages } = await import("./lib/light-booking-pages");
         const bookingPage = await serveLightBookingPages(request);
