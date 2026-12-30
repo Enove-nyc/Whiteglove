@@ -85,7 +85,8 @@ export function measureAnchor(
   const EDGE = 8;
   const doc = typeof document === "undefined" ? null : document;
   const nav = doc?.querySelector<HTMLElement>(".wg-bottom-nav, [data-testid='trip-tab-bar']") ?? null;
-  const navH = nav ? Math.ceil(nav.getBoundingClientRect().height) : 0;
+  const navBox = nav?.getBoundingClientRect();
+  const navH = navBox && navBox.height > 0 && navBox.top < window.innerHeight ? Math.ceil(window.innerHeight - navBox.top) : 0;
   const below = window.innerHeight - rect.bottom - GAP - EDGE - navH;
   const above = rect.top - GAP - EDGE;
   // Calendars: flip when the full month does not FIT below, not merely when

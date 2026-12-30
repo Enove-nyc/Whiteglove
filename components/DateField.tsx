@@ -104,7 +104,7 @@ export default function DateField({
   // `position: fixed`, because the booking panel hides its overflow and used
   // to cut 181px off the bottom of the month. See lib/anchored-panel.ts.
   const [anchor, setAnchor] = useState<AnchorBox | null>(null);
-  const remeasure = useCallback(() => setAnchor(measureAnchor(boxRef.current, 340)), []);
+  const remeasure = useCallback(() => setAnchor(measureAnchor(boxRef.current, 300)), []);
   useAnchorTracking(open, remeasure);
 
   useEffect(() => {
@@ -228,7 +228,7 @@ export default function DateField({
                   onClick={() => choose(iso)}
                   disabled={blocked(iso)}
                   aria-current={iso === value ? "date" : undefined}
-                  className={`min-h-8 text-sm transition sm:min-h-[34px] ${
+                  className={`h-7 text-sm transition sm:h-[34px] ${
                     iso === value
                       ? "bg-[var(--navy)] font-bold text-white"
                       : blocked(iso)
@@ -244,7 +244,7 @@ export default function DateField({
             )}
           </div>
 
-          <div className="mt-2 flex items-center justify-between border-t border-[var(--gold-light)] pt-2">
+          <div className="mt-1 flex items-center justify-between border-t border-[var(--gold-light)] pt-1">
             <button
               type="button"
               onClick={() => choose(min && todayIso() < min ? min : todayIso())}
