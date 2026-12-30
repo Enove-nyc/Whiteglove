@@ -470,16 +470,10 @@ export const CONNECTIONS: Connection[] = [
     weight: "nicety",
   },
   {
-    vars: ["GOOGLE_ROUTES_URL"],
-    what: "Where the traffic-aware driving times are asked for. Google's own address unless this says otherwise.",
-    without: "Nothing. It exists so this path can be pointed at a stub during testing.",
-    weight: "nicety",
-  },
-  {
-    vars: ["OSRM_ROUTER_URL"],
-    what: "The open router used when Google has no answer. The public one unless this points somewhere else.",
-    without: "Nothing. Set it only to use a self-hosted router.",
-    weight: "nicety",
+    vars: ["ORS_API_KEY"],
+    what: "The OpenRouteService key used for planner driving times. Those times are road estimates without live traffic.",
+    without: "Driving times fall back to the planner's own estimate.",
+    weight: "feature",
   },
   {
     vars: ["TRIP_ARRANGEMENT"],

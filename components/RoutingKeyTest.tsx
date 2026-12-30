@@ -53,11 +53,10 @@ export default function RoutingKeyTest() {
   return (
     <section className="border border-[var(--gold-light)] bg-[#FAF8F3] p-6">
       <p className="text-xs font-bold uppercase tracking-[0.17em] text-[var(--gold-ink)]">Driving times</p>
-      <h2 className="mt-2 font-[family-name:var(--font-display)] text-3xl text-[var(--navy)]">Is the Google Maps key working?</h2>
+      <h2 className="mt-2 font-[family-name:var(--font-display)] text-3xl text-[var(--navy)]">Is OpenRouteService working?</h2>
       <p className="mt-3 max-w-3xl text-sm leading-6 text-stone-600">
-        This drives a real route — Kraków to Leżajsk — through the Google Routes API and shows what comes back.
-        A key that is set but not working looks exactly the same in the planner as no key at all: the times quietly
-        fall back to an estimate. This is how you tell the difference.
+        This asks OpenRouteService for a real route, Kraków to Leżajsk, and shows what comes back.
+        The times are road estimates without live traffic.
       </p>
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -80,8 +79,8 @@ export default function RoutingKeyTest() {
           {result.ok ? (
             <>
               <strong>Working.</strong> {result.route} came back as <strong>{result.readable}</strong>
-              {result.km ? ` over ${result.km} km` : ""}, for typical traffic.
-              <p className="mt-2">Driving times in the planner are now the same numbers Google Maps would give.</p>
+              {result.km ? ` over ${result.km} km` : ""}.
+              <p className="mt-2">Planner driving times are OpenRouteService estimates, without live traffic.</p>
               {/* It works, but only because the value was repaired on the way
                   out. Said here so the variable itself gets fixed — otherwise
                   the fault sits there until somebody copies it somewhere the
@@ -95,7 +94,7 @@ export default function RoutingKeyTest() {
           ) : (
             <>
               <strong>{result.keySet === false ? "No key set." : "Not working yet."}</strong>
-              {result.status ? ` Google returned HTTP ${result.status}.` : ""}
+              {result.status ? ` OpenRouteService returned HTTP ${result.status}.` : ""}
               {result.advice ? <p className="mt-2">{result.advice}</p> : null}
               {result.error ? (
                 <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words text-xs">{result.error}</pre>
@@ -106,8 +105,7 @@ export default function RoutingKeyTest() {
       )}
 
       <p className="mt-4 text-xs leading-5 text-stone-500">
-        The variable is <code className={code}>GOOGLE_MAPS_API_KEY</code>, set in Vercel under Settings → Environment
-        Variables. Environment variables are read when the site builds, so a new key does nothing until you redeploy.
+        The key is <code className={code}>ORS_API_KEY</code>.
       </p>
     </section>
   );

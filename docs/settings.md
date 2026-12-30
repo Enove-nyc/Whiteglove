@@ -11,9 +11,7 @@ without it, it just does less.
 
 | Variable | What it does |
 | --- | --- |
-| `GOOGLE_MAPS_API_KEY` | **Optional, but this is the one that matters for accurate days.** With it set, `/api/route-times` asks the Google Routes API with `routingPreference: TRAFFIC_AWARE` and a departure time — the same predictive-traffic model Google Maps uses — so the planner shows the number a traveler would get by typing the route into Maps. |
-| `OSRM_ROUTER_URL` | Optional. Where to reach OSRM, the fallback router used when there is no Google key. Defaults to the public demo server, which is fair-use only and has no uptime promise — point this at a self-hosted instance if the planner is busy. |
-| `GOOGLE_ROUTES_URL` | Testing seam only. Leave unset in production. |
+| `ORS_API_KEY` | Optional. `/api/route-times` asks OpenRouteService. The times are road estimates without live traffic. Without the key, the planner uses its own estimate. |
 
 ## The map
 
@@ -36,16 +34,9 @@ Vercel preview domain). Then set the variable and redeploy —
 Note that the Maps JavaScript API bills separately from the Routes API, and
 every map load counts.
 
-Without a Google key the planner falls back to OSRM, which routes on speed
-limits and assumes empty roads, so its times run short. Without either, it uses
-its own straight-line estimate. **All three are labelled differently in the UI**
-— "Google Maps", "road routing, no traffic", "estimate" — so a traveler is never
-shown a guess dressed up as a Maps time.
-
-To get the key: Google Cloud console → enable the **Routes API** → create an API
-key → restrict it to the Routes API. Billing must be enabled; Google's free
-monthly credit covers a small site comfortably. Answers are cached for six hours
-per leg, so re-planning the same trip does not re-bill it.
+Without an OpenRouteService key, the planner uses its own straight-line estimate.
+Measured times are labelled as estimates. Answers are cached for six hours
+per leg, so re-planning the same trip does not ask again.
 
 ## Access control
 

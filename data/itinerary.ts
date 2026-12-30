@@ -280,13 +280,11 @@ export type Itinerary = {
    */
   roadTimes?: Record<string, number>;
   /**
-   * Which engine produced each road time. "google" is a traffic-aware Google
-   * Routes answer — the number Google Maps itself would give. "osrm" is the
-   * open router, which assumes empty roads and so runs optimistic. Kept so the
-   * planner can label the two differently instead of passing an estimate off
-   * as a Maps time.
+   * Which engine produced each road time. "ors" is an OpenRouteService road
+   * estimate without live traffic. Older saved trips may still say "google" or
+   * "osrm"; the planner labels every measured time as an estimate.
    */
-  roadTimeSources?: Record<string, "google" | "osrm">;
+  roadTimeSources?: Record<string, "ors" | "google" | "osrm">;
   /**
    * What actually happened on the day, against what was planned — a fast
    * border, a kever that took longer. See lib/day-progress.ts.
@@ -526,7 +524,7 @@ export type DayActivity = ItinActivity & {
   /** True when the time came from real road routing, not the estimate. */
   travelIsMeasured?: boolean;
   /** Which engine produced it — see Itinerary.roadTimeSources. */
-  travelSource?: "google" | "osrm";
+  travelSource?: "ors" | "google" | "osrm";
   /** Worked-out clock time the traveler reaches this stop, HH:MM. */
   arrivalTime?: string;
   /** …and leaves it. */
@@ -646,7 +644,7 @@ export type TravelLeg = {
   /** True when the time is a real road time rather than an estimate. */
   measured?: boolean;
   /** Which engine produced it — see Itinerary.roadTimeSources. */
-  source?: "google" | "osrm";
+  source?: "ors" | "google" | "osrm";
   /**
    * Time at a border on this leg, counted INSIDE `minutes` above.
    *
