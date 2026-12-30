@@ -12,7 +12,7 @@
 - F-036: Morning daily summary email, scheduled at 17 13 * * * on the Worker, with a handler that sends through Resend.
 - Native date inputs follow the site language, including the no-JS partner search form.
 - Booking-host gate requests are answered without starting Next, and the booking HMAC key is reused.
-- `/display` is open without signing in. Still-to-book links open the flights or hotels search. The You tab keeps the traveler profile for a code join, and Ask AI opens with that trip. Morning trip mail walks the account list and retries a failed send.
+- `/display` is open without signing in. Still-to-book links open the flights or hotels search, and the gap labels use the place name. The You tab keeps the traveler profile, including on the sample trip, and Ask AI opens with that trip. Morning trip mail walks the account list and retries a failed send.
 
 ## Earlier
 

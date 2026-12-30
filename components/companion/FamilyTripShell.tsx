@@ -436,7 +436,7 @@ export function FamilyAccount({ name, profileHref, preview, signedIn, accountSig
       return profileHref ? <Link href={profileHref} prefetch={false} data-testid="you-profile" className={box + " hover:bg-[#F7F4EE]"}>{inner}</Link> : <section className={box}>{inner}</section>;
     })()}
     {personalCode && <section className="rounded-xl border border-slate-200 bg-white p-4"><h2 className="font-bold">{t.personalCodeTitle}</h2><p className="mt-1 text-sm text-slate-600">{t.personalCodeBody}</p><input aria-label={t.personalCodeTitle} value={personalCode} readOnly onFocus={e=>e.target.select()} className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 px-3 font-mono text-sm"/></section>}
-    {!preview && <div data-testid="joined-profile"><TravelerProfileCard localOnly={!accountSignedIn} /></div>}
+    <div data-testid="joined-profile"><TravelerProfileCard localOnly={!accountSignedIn} /></div>
     <a href="/display" className="flex min-h-12 items-center justify-between rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold">Display <span aria-hidden="true">›</span></a>
     <div><h2 className="mb-2 text-sm font-bold text-slate-600">{t.tripSettings}</h2><div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
       {editSharedHref && <Link href={editSharedHref} className={row}>Edit shared plans {chev}</Link>}
